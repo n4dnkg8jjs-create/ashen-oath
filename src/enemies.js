@@ -6,7 +6,7 @@ const ENEMY_DEFS = {
   stalker: { hp: 30, r: 9, h: 20, speed: 150, mass: 0.8, poise: 10, dmg: 12, cinders: 3, name: 'Stalker' },
   brute: { hp: 200, r: 15, h: 58, speed: 46, mass: 4, poise: 75, dmg: 26, cinders: 10, name: 'Brute' },
   priest: { hp: 56, r: 8, h: 44, speed: 60, mass: 1, poise: 22, dmg: 11, cinders: 6, name: 'Hollow Priest' },
-  sovereign: { hp: 1300, r: 18, h: 64, speed: 58, mass: 8, poise: 240, dmg: 30, cinders: 120, name: 'The Ashen Sovereign', boss: true },
+  sovereign: { hp: 1300, r: 18, h: 96, speed: 58, mass: 8, poise: 240, dmg: 30, cinders: 120, name: 'The Ashen Sovereign', boss: true },
 };
 
 class Enemy {
@@ -27,7 +27,7 @@ class Enemy {
     this.hitStunned = 0; this.seed = Math.random() * 100;
     this.lastHitAng = 0;
   }
-  get spr() { return SPR[this.type === 'sovereign' ? 'brute' : this.type]; }
+  get spr() { return SPR[this.type]; }
 
   update(dt, game) {
     const p = game.player;

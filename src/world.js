@@ -336,6 +336,18 @@ class Level {
         addLight(sp.x - 14, sp.y - 22, 45, [1, 0.7, 0.4], 0.6, 1.5, false);
         addLight(sp.x + 14, sp.y - 22, 45, [1, 0.7, 0.4], 0.6, 1.5, false);
       }
+      if (r.arena) {
+        // ring of braziers around the throne arena + a smouldering red heart
+        for (let i = 0; i < 10; i++) {
+          const top = i < 5, k = (i % 5) / 4;
+          const cx = Math.round(r.x + 3 + k * (r.w - 7)), cy = top ? r.y + 2 : r.y + r.h - 3;
+          if (this.solid(cx, cy)) continue;
+          const p = { kind: 'brazier', x: cx * TILE + 12, y: cy * TILE + 16, r: 8, solid: true, room: r, t: rng() * 10 };
+          p.light = addLight(p.x, p.y - 28, 190, [1.0, 0.5, 0.25], 1.2, 1);
+          this.props.push(p);
+        }
+        addLight(r.cx * TILE + 12, r.cy * TILE + 12, 220, [0.7, 0.3, 0.2], 0.3, 0.5, false);
+      }
       if (r.type === 'start') {
         addLight(r.cx * TILE + 12, r.cy * TILE + 12, 180, [0.9, 0.6, 0.4], 0.6, 0.6);
       }

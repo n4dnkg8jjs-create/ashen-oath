@@ -349,8 +349,101 @@ def priest_set():
             priest({'nearArm': (1.6, 1.4), 'orb': 0, 'sway': 1})]
     return {'idle': idle, 'cast': cast}
 
+# =============================== THE ASHEN SOVEREIGN (boss) ===============================
+RAMPS['iron'] = ['k1', 's0', 's1', 's2', 's3']
+RAMPS['mantle'] = ['r0', 'r0', 'r1', 'r2', 'r3']
+DMATS['M'] = dict(ramp='mantle', kind='cyl', base=-0.05, bevel=0.25)
+DMATS['I'] = dict(ramp='iron', kind='flat', base=0.0, bevel=0.35)
+DMATS['G'] = dict(ramp='horn', kind='cyl', base=0.1, bevel=0.3)
+
+def sovereign(p):
+    W, H = 132, 124
+    g = Grid(W, H)
+    bob = p.get('bob', 0)
+    P = (52 + p.get('px', 0), 86 + bob)
+    lean = p.get('lean', 0.12)
+    C = (P[0] + math.sin(lean) * 14, P[1] - math.cos(lean) * 14)
+    S = (C[0] + math.sin(lean) * 6, C[1] - math.cos(lean) * 6)
+    Hc = (S[0] + 3 + p.get('hx', 0), S[1] - 7 + p.get('hy', 0))
+    def leg(hip, a, near):
+        ch = 'L' if near else 'l'
+        knee = fk(hip, a[0], 13); ank = fk(knee, a[1], 13)
+        g.cap(ch, hip, knee, 3.4, 2.4, border=near); g.cap(ch, knee, ank, 2.3, 1.6, border=near)
+        g.cap(ch, ank, (ank[0] + 4.5, ank[1] + 0.6), 1.6, 1.0, border=near)
+    def arm(sh, a, near):
+        ch = 'N' if near else 'n'
+        el = fk(sh, a[0], 13); wr = fk(el, a[1], 12.5)
+        g.cap(ch, sh, el, 3.0, 2.2, border=near); g.cap(ch, el, wr, 2.2, 1.6, border=near)
+        for i in range(4):
+            aa = a[1] + (i - 1.5) * 0.28
+            f = fk(wr, aa, 3.5); g.line(ch, wr, f); g.line('C', f, fk(f, aa + 0.5, 2.5))
+        return wr
+    fa = p.get('farArm', (-0.2, 0.2)); na = p.get('nearArm', (0.3, 0.5))
+    # mantle behind
+    mx = p.get('mantle', 0)
+    g.poly('M', [(S[0] - 9, S[1] - 2), (S[0] + 4, S[1] - 2), (P[0] + 2, P[1] + 4), (P[0] - 3 + mx, P[1] + 22), (P[0] - 9 + mx, P[1] + 18), (P[0] - 14 + mx, P[1] + 24), (P[0] - 18 + mx * 1.4, P[1] + 16), (S[0] - 15, S[1] + 10)])
+    arm((S[0] - 5, S[1] + 1), fa, False)
+    leg((P[0] - 2, P[1]), p.get('farLeg', (-0.1, 0.05)), False)
+    g.ell('P', P, 5, 3.6)
+    g.cap('A', P, C, 3.4, 4.6)
+    g.ell('B', (C[0] + 0.5, C[1] - 1), 7.5, 7, rot=-lean)
+    # loin rags
+    g.poly('T', [(P[0] - 6, P[1] - 1), (P[0] + 6, P[1] - 1), (P[0] + 7, P[1] + 10), (P[0] + 2, P[1] + 7), (P[0] - 1, P[1] + 12), (P[0] - 4, P[1] + 7), (P[0] - 7, P[1] + 10)])
+    leg((P[0] + 2, P[1] + 1), p.get('nearLeg', (0.12, -0.02)), True)
+    # mantle collar over shoulders
+    g.ell('M', (S[0] - 2, S[1] + 1.5), 8.5, 4)
+    g.cap('A', S, (Hc[0] - 1, Hc[1] + 3.5), 2.4, 2.0)
+    g.ell('H', Hc, 4.2, 5.0, rot=0.1)
+    jo = p.get('jaw', 0.3)
+    g.poly('J', [(Hc[0] - 1.5, Hc[1] + 2), (Hc[0] + 4, Hc[1] + 1.5), (Hc[0] + 3.5, Hc[1] + 5 + jo), (Hc[0], Hc[1] + 6 + jo * 0.6), (Hc[0] - 2, Hc[1] + 4)])
+    # crown of horns
+    for (ox, a, L) in ((-3, -2.9, 9), (-1, -3.05, 11), (1.5, 3.05, 9), (3.2, 2.75, 7), (-4.5, -2.5, 7)):
+        b = (Hc[0] + ox, Hc[1] - 3.5); t = fk(b, a, L)
+        g.cap('G', b, t, 1.1, 0.4)
+    # greatsword in the near hand
+    sa = p.get('sword', 0.6)
+    sh = (S[0] + 2, S[1] + 2)
+    el = fk(sh, na[0], 13); wr = fk(el, na[1], 12.5)
+    tip = fk(wr, sa, 44)
+    perp = (math.cos(sa), -math.sin(sa))
+    bw = 2.6
+    g.poly('#', [(wr[0] - perp[0] * (bw + 1), wr[1] - perp[1] * (bw + 1)), (wr[0] + perp[0] * (bw + 1), wr[1] + perp[1] * (bw + 1)), (tip[0] + perp[0], tip[1] + perp[1]), (tip[0] - perp[0], tip[1] - perp[1])])
+    g.poly('I', [(wr[0] - perp[0] * bw, wr[1] - perp[1] * bw), (wr[0] + perp[0] * bw, wr[1] + perp[1] * bw), (tip[0], tip[1]), (tip[0] - perp[0] * 0.5, tip[1] - perp[1] * 0.5)])
+    gx = fk(wr, sa, 2)
+    g.cap('G', (gx[0] - perp[0] * 6, gx[1] - perp[1] * 6), (gx[0] + perp[0] * 6, gx[1] + perp[1] * 6), 1.2, 1.2)  # crossguard
+    arm(sh, na, True)
+    s = render(g.rows(), DMATS, None, None, outline=None, gap='k0', global_bias=lambda x, y: -0.05 - y / H * 0.25)
+    finish(s)
+    # eyes, mouth, ember crown tips, chest core
+    ex, ey = Hc[0] + 1.5, Hc[1] - 0.2
+    for (dx, k) in ((0, 'e4'), (1, 'e3'), (2.6, 'e3'), (3.5, 'e2')): put(s, ex + dx, ey, k)
+    put(s, ex, ey + 1, 'e1'); put(s, ex + 2.6, ey + 1, 'e1')
+    for i in range(4): put(s, Hc[0] + i, Hc[1] + 3.5 + jo * 0.5, 'e2' if i % 2 else 'b2')
+    for (ox, a, L) in ((-3, -2.9, 9), (-1, -3.05, 11), (1.5, 3.05, 9), (3.2, 2.75, 7), (-4.5, -2.5, 7)):
+        t = fk((Hc[0] + ox, Hc[1] - 3.5), a, L); put(s, t[0], t[1], 'e3'); put(s, t[0], t[1] + 1, 'e1')
+    cx, cy = C[0] + 1.5, C[1] - 3
+    for (dx, dy, k) in ((0, 0, 'e3'), (1, 0, 'e4'), (0, 1, 'e4'), (1, 1, 'e3'), (-1, 0, 'e2'), (2, 1, 'e2'), (0, -1, 'e2'), (1, 2, 'e2'), (-2, 1, 'e1'), (3, 0, 'e1'), (0, 3, 'e1'), (1, -2, 'e1')):
+        put(s, cx + dx, cy + dy, k)
+    # rust + molten edge on sword
+    for i in range(6, 44, 5):
+        q = fk(wr, sa, i); put(s, q[0], q[1], 'l1')
+    return s
+
+def sovereign_set():
+    idle = [sovereign({}), sovereign({'bob': 1, 'jaw': 0.6, 'mantle': 1})]
+    walk = []
+    for i in range(4):
+        sw = math.sin(i / 4 * math.tau)
+        walk.append(sovereign({'bob': i % 2, 'nearLeg': (0.1 + sw * 0.3, -0.02 + min(0, sw) * 0.4), 'farLeg': (-0.1 - sw * 0.3, 0.05 + min(0, -sw) * 0.4),
+                               'mantle': -sw * 2, 'farArm': (-0.2 + sw * 0.2, 0.2), 'nearArm': (0.3 - sw * 0.1, 0.5), 'sword': 0.6 - sw * 0.05}))
+    slam = [
+        sovereign({'lean': -0.1, 'bob': -2, 'jaw': 1.4, 'nearArm': (2.9, 2.8), 'farArm': (2.7, 2.6), 'sword': 3.6, 'hy': -1, 'mantle': -2}),
+        sovereign({'lean': 0.55, 'bob': 3, 'px': 3, 'jaw': 1.0, 'nearArm': (1.2, 1.3), 'farArm': (0.9, 1.0), 'sword': 1.25, 'nearLeg': (0.5, -0.2), 'farLeg': (-0.4, -0.1), 'mantle': 3}),
+    ]
+    return {'idle': idle, 'walk': walk, 'slam': slam}
+
 def build_all():
-    return {'husk': husk_set(), 'stalker': stalker_set(), 'brute': brute_set(), 'priest': priest_set()}
+    return {'husk': husk_set(), 'stalker': stalker_set(), 'brute': brute_set(), 'priest': priest_set(), 'sovereign': sovereign_set()}
 
 def export():
     A = build_all()

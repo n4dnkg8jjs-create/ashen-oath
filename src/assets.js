@@ -52,7 +52,7 @@ function buildAssets() {
   SPR.stalker = G(STALKER_GEN, 26, 34);
   SPR.brute = G(BRUTE_GEN, 31, 66);
   SPR.priest = G(PRIEST_GEN, 19, 49);
-  if (typeof BOSS_GEN !== 'undefined') SPR.boss = G(BOSS_GEN, BOSS_GEN.ox, BOSS_GEN.oy);
+  SPR.sovereign = G(SOVEREIGN_GEN, 53, 113);
 
   // ---- props (generated, 24px-tile scale) ----
   const PG = G(PROPS_GEN, 0, 0);
