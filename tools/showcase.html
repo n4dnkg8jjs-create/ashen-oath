@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Ashen Oath — sprite showcase</title>
+<style>body{margin:0;background:#1e1b22;color:#aba08a;font:12px monospace}canvas{image-rendering:pixelated;display:block}</style></head>
+<body><canvas id="v"></canvas>
+<script src="../src/palette.js"></script><script src="../src/gfx.js"></script><script src="../src/core.js"></script>
+<script src="../src/audio.js"></script>
+<script src="../src/sprites/g3_knight3d.js"></script><script src="../src/sprites/g3_husk3d.js"></script><script src="../src/sprites/g3_imp3d.js"></script>
+<script src="../src/sprites/g3_brute3d.js"></script><script src="../src/sprites/g3_priest3d.js"></script><script src="../src/sprites/g3_sovereign3d.js"></script>
+<script src="../src/sprites/gen_items.js"></script><script src="../src/sprites/gen_props.js"></script><script src="../src/sprites/tiles.js"></script><script src="../src/sprites/items.js"></script>
+<script src="../src/assets.js"></script>
+<script>
+buildAssets();
+const SC = +(new URLSearchParams(location.search).get('s') || 3);
+const v = document.getElementById('v'), c = v.getContext('2d');
+v.width = 1900; v.height = 2600; c.imageSmoothingEnabled = false;
+c.fillStyle = '#2a2530'; c.fillRect(0, 0, v.width, v.height);
+const order = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'];
+const rows = [
+  ['knight idle', SPR.kn, 'idle'], ['knight run', SPR.kn, 'run', true],
+  ['husk', SPR.husk, 'idle'], ['husk walk', SPR.husk, 'walk', true], ['husk attack', SPR.husk, 'attack', true],
+  ['imp', SPR.stalker, 'run'], ['brute', SPR.brute, 'idle'], ['brute slam', SPR.brute, 'slam', true],
+  ['hollow priest', SPR.priest, 'idle'], ['priest cast', SPR.priest, 'cast', true],
+  ['the ashen sovereign', SPR.sovereign, 'idle'], ['sovereign slam', SPR.sovereign, 'slam', true],
+];
+let y = 8;
+for (const [label, set, anim, seq] of rows) {
+  let x = 120, mh = 0;
+  c.fillStyle = '#aba08a'; c.fillText(label, 8, y + 20);
+  const items = seq ? set['SE'][anim].map(s => [s, false]) : order.map(d => { const [b, f] = DIR_BASE[d]; return [set[b][anim][0], f]; });
+  for (const [s, f] of items) {
+    const q = f ? s.flipped : s;
+    c.drawImage(q.c, x, y, q.w * SC, q.h * SC);
+    x += q.w * SC + 4; mh = Math.max(mh, q.h * SC);
+  }
+  y += mh + 6;
+}
+
+</script></body></html>

@@ -2,11 +2,11 @@
 'use strict';
 
 const ENEMY_DEFS = {
-  husk: { hp: 44, r: 7, h: 40, speed: 62, mass: 1, poise: 18, dmg: 14, cinders: 3, name: 'Husk' },
-  stalker: { hp: 30, r: 9, h: 20, speed: 150, mass: 0.8, poise: 10, dmg: 12, cinders: 3, name: 'Stalker' },
-  brute: { hp: 200, r: 15, h: 58, speed: 46, mass: 4, poise: 75, dmg: 26, cinders: 10, name: 'Brute' },
-  priest: { hp: 56, r: 8, h: 44, speed: 60, mass: 1, poise: 22, dmg: 11, cinders: 6, name: 'Hollow Priest' },
-  sovereign: { hp: 1300, r: 18, h: 96, speed: 58, mass: 8, poise: 240, dmg: 30, cinders: 120, name: 'The Ashen Sovereign', boss: true },
+  husk: { hp: 44, r: 8, h: 46, speed: 62, mass: 1, poise: 18, dmg: 14, cinders: 3, name: 'Husk' },
+  stalker: { hp: 30, r: 9, h: 30, speed: 150, mass: 0.8, poise: 10, dmg: 12, cinders: 3, name: 'Stalker' },
+  brute: { hp: 200, r: 17, h: 66, speed: 46, mass: 4, poise: 75, dmg: 26, cinders: 10, name: 'Brute' },
+  priest: { hp: 56, r: 9, h: 52, speed: 60, mass: 1, poise: 22, dmg: 11, cinders: 6, name: 'Hollow Priest' },
+  sovereign: { hp: 1300, r: 22, h: 100, speed: 58, mass: 8, poise: 240, dmg: 30, cinders: 120, name: 'The Ashen Sovereign', boss: true },
 };
 
 class Enemy {
@@ -57,6 +57,7 @@ class Enemy {
     const dx = p.x - this.x, dy = p.y - this.y;
     const dist = Math.hypot(dx, dy);
     const angTo = Math.atan2(dy, dx);
+    if (p.alive && dist < 520) this.lastPlayerAng = angTo; else this.lastPlayerAng = undefined;
     if (this.state === 'hurt') {
       this.vx *= Math.pow(0.004, dt); this.vy *= Math.pow(0.004, dt);
       if (this.t > this.stunT) { this.state = 'chase'; this.t = 0; }
@@ -279,7 +280,7 @@ class Enemy {
     this.dead = true;
     game.onEnemyKilled(this, fx);
     const spr = this.currentSprite();
-    const flip = this.face < 0;
+    const flip = this._flip;
     const s = flip ? spr.flipped : spr;
     const by = this.h * 0.5;
     const big = this.type === 'brute' || this.boss;
@@ -311,32 +312,44 @@ class Enemy {
 
   // ---------------- draw ----------------
   currentSprite() {
-    const S = this.spr, st = this.state;
+    // 8-way facing: toward the attack lock while attacking, else toward the knight / travel direction
+    let ang = this.faceAng !== undefined ? this.faceAng : 0;
+    const lock = (this.state === 'windup' || this.state === 'strike' || this.state === 'leap' || this.state === 'slam') && this.lockAng !== undefined;
+    if (lock) ang = this.lockAng;
+    else if (this.lastPlayerAng !== undefined) ang = this.lastPlayerAng;
+    else if (Math.hypot(this.vx, this.vy) > 10) ang = Math.atan2(this.vy, this.vx);
+    this.faceAng = ang;
+    this.dir = dir8(ang);
+    const [base, flip] = DIR_BASE[this.dir];
+    this._flip = flip;
+    const S = this.spr[base], st = this.state;
+    const moving = Math.hypot(this.vx, this.vy) > 12;
     switch (this.type) {
       case 'husk':
-        if (st === 'windup') return S.attack[this.t < 0.25 ? 0 : 1];
-        if (st === 'strike') return S.attack[2];
-        if (st === 'recover') return S.attack[3];
+        if (st === 'windup') return S.attack[0];
+        if (st === 'strike') return S.attack[1];
+        if (st === 'recover') return S.attack[2];
         if (st === 'hurt') return S.hurt[0];
-        if (Math.hypot(this.vx, this.vy) > 12) return S.walk[Math.floor(this.anim * 9) % 6];
-        return S.idle[Math.floor(this.anim * 3) % 4];
+        if (moving) return S.walk[Math.floor(this.anim * 9) % 6];
+        return S.idle[Math.floor(this.anim * 4) % 4];
       case 'stalker':
-        if (st === 'crouch' || st === 'recover') return S.crouch[0];
+        if (st === 'crouch' || st === 'recover' || st === 'hurt') return S.crouch[0];
         if (st === 'leap') return S.leap[0];
-        return S.run[Math.floor(this.anim * (Math.hypot(this.vx, this.vy) > 20 ? 12 : 3)) % 4];
+        return S.run[Math.floor(this.anim * (moving ? 12 : 4)) % 4];
       case 'brute': case 'sovereign':
         if (st === 'windup' || st === 'volley') return S.slam[0];
         if (st === 'slam') return S.slam[1];
-        if (Math.hypot(this.vx, this.vy) > 10) return S.walk[Math.floor(this.anim * 5) % 4];
+        if (moving) return S.walk[Math.floor(this.anim * 5) % 4];
         return S.idle[Math.floor(this.anim * 2) % 2];
       case 'priest':
         if (st === 'cast') return S.cast[this.t < 0.4 ? 0 : 1];
+        if (st === 'hurt') return S.cast[2];
         return S.idle[Math.floor(this.anim * 4) % 4];
     }
   }
   draw(ctx) {
     const s0 = this.currentSprite();
-    const flip = this.face < 0;
+    const flip = this._flip;
     const s = flip ? s0.flipped : s0;
     let x = Math.round(this.x - s.ox), y = Math.round(this.y - this.z - s.oy);
     if (this.state === 'windup' || this.state === 'crouch') x += Math.round(Math.sin(this.t * 70) * 0.8);
@@ -354,7 +367,7 @@ class Enemy {
   drawEmissive(ctx) {
     if (this.spawning) return;
     const s0 = this.currentSprite();
-    const flip = this.face < 0;
+    const flip = this._flip;
     const s = flip ? s0.flipped : s0;
     if (s.e) ctx.drawImage(s.e, Math.round(this.x - s.ox), Math.round(this.y - this.z - s.oy));
     // telegraphs

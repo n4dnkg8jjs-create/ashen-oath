@@ -8,36 +8,12 @@ function buildAssets() {
   const B = (rows, leg, o) => buildSprite(rows, leg, o || O);
   const cat = (u, l) => u.concat(l);
 
-  // ---- knight (generated plate-shaded grids, 32x48, feet at row 45) ----
-  const G = (gen, ox, oy) => {
-    const out = {};
-    for (const a in gen.anims) out[a] = gen.anims[a].map(rows => buildSprite(rows, gen.legend, { ox, oy }));
-    return out;
-  };
-  const K = G(KNIGHT_GEN, 16, 45);
-  SPR.kn = {
-    S: { idle: K.S_idle, run: K.S_run },
-    N: { idle: K.N_idle, run: K.N_run },
-    E: { idle: K.E_idle, run: K.E_run },
-    kneel: K.kneel[0],
-  };
-  // tumble: rotate the tuck ball by 90deg steps (lossless)
-  const ball = K.ball[0];
-  SPR.kn.ball = [spriteFromKeys(ball.keys, ball.w, ball.h, 13, 22)];
-  let keys = ball.keys, w = ball.w, h = ball.h;
-  for (let r = 1; r < 4; r++) {
-    const nk = new Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) nk[x * h + (h - 1 - y)] = keys[y * w + x];
-    const t = w; w = h; h = t; keys = nk;
-    SPR.kn.ball.push(spriteFromKeys(keys, w, h, w >> 1, h - 2));
-  }
-  // corpse: side sprite laid down (rotate 90deg CCW)
-  {
-    const s0 = K.kneel[0], src = K.E_idle[0];
-    const nk = new Array(src.w * src.h);
-    for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) nk[(src.w - 1 - x) * src.h + y] = src.keys[y * src.w + x];
-    SPR.kn.dead = spriteFromKeys(nk, src.h, src.w, src.h >> 1, src.w - 8);
-  }
+  // ---- knight: 3D model rendered to pixel art in 5 directions (W/SW/NW are mirrors) ----
+  SPR.kn = load3D(KNIGHT3D);
+  SPR.kn.kneel = SPR.kn.anims.kneel[0];
+  SPR.kn.dead = SPR.kn.anims.dead[0];
+  SPR.kn.ball = SPR.kn.anims.roll;
+  SPR.kn.shoulders = KNIGHT3D.shoulders;
 
   // ---- weapons ----
   SPR.weapons = {};
@@ -47,14 +23,19 @@ function buildAssets() {
     SPR.weapons[k] = { spr: s, rot: buildRotations(s, 64, a.px, a.py), len: s.w - a.px };
   }
 
-  // ---- demons (rigged, generated) ----
-  SPR.husk = G(HUSK_GEN, 19, 49);
-  SPR.stalker = G(STALKER_GEN, 26, 34);
-  SPR.brute = G(BRUTE_GEN, 31, 66);
-  SPR.priest = G(PRIEST_GEN, 19, 49);
-  SPR.sovereign = G(SOVEREIGN_GEN, 53, 113);
+  // ---- demons: 3D models rendered to pixel art in 5 directions ----
+  SPR.husk = load3D(HUSK3D);
+  SPR.stalker = load3D(IMP3D);
+  SPR.brute = load3D(BRUTE3D);
+  SPR.priest = load3D(PRIEST3D);
+  SPR.sovereign = load3D(SOVEREIGN3D);
 
   // ---- props (generated, 24px-tile scale) ----
+  const G = (gen, ox, oy) => {
+    const out = {};
+    for (const a in gen.anims) out[a] = gen.anims[a].map(rows => buildSprite(rows, gen.legend, { ox, oy }));
+    return out;
+  };
   const PG = G(PROPS_GEN, 0, 0);
   const A = (spr, ox, oy) => { spr.ox = ox; spr.oy = oy; return spr; };
   SPR.brazier = A(PG.brazier[0], 12, 29);
@@ -87,6 +68,44 @@ function buildAssets() {
   SPR.iconHeart = buildSprite(ICON_HEART, WL, O);
 
   buildFont();
+}
+
+// decode a run-length-encoded generated module into sprites: out[dir][anim] = [Sprite]
+function decodeRLE(row, legend, w) {
+  const keys = new Array(w).fill(null);
+  let x = 0, i = 0;
+  while (i < row.length) {
+    const c = row[i++];
+    let n = 0;
+    while (i < row.length && row[i] >= '0' && row[i] <= '9') n = n * 10 + (row.charCodeAt(i++) - 48);
+    if (!n) n = 1;
+    const k = c === '.' ? null : legend[c];
+    for (let j = 0; j < n; j++) keys[x++] = k;
+  }
+  return keys;
+}
+function load3D(G) {
+  const out = { anims: {} };
+  for (const name in G.anims) {
+    const anc = (G.anchors && G.anchors[name]) || [G.ox, G.oy];
+    out.anims[name] = G.anims[name].map(rows => {
+      // width = decoded length of the first row
+      let w = 0; { let i = 0; const r = rows[0]; while (i < r.length) { i++; let n = 0; while (i < r.length && r[i] >= '0' && r[i] <= '9') n = n * 10 + (r.charCodeAt(i++) - 48); w += n || 1; } }
+      const h = rows.length, keys = [];
+      for (const r of rows) keys.push(...decodeRLE(r, G.legend, w));
+      return spriteFromKeys(keys, w, h, anc[0], anc[1]);
+    });
+    const m = name.match(/^(S|SE|E|NE|N)_(.+)$/);
+    if (m) { (out[m[1]] = out[m[1]] || {})[m[2]] = out.anims[name]; }
+  }
+  return out;
+}
+// 8-way facing from a screen-space angle -> base direction + mirror flag
+const DIR8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+const DIR_BASE = { E: ['E', false], SE: ['SE', false], S: ['S', false], SW: ['SE', true], W: ['E', true], NW: ['NE', true], N: ['N', false], NE: ['NE', false] };
+function dir8(a) {
+  const i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+  return DIR8[i];
 }
 
 // font -> per-color glyph atlases

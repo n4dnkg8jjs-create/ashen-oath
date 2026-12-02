@@ -6,7 +6,7 @@ const PAL = {
   // near-blacks / outline
   k0: '#0a090c', k1: '#141217', k2: '#1f1b22', k3: '#2b262d',
   // steel (knight armor)
-  s0: '#1b1824', s1: '#2f2b3b', s2: '#4a4859', s3: '#6d6d81', s4: '#9c9fae', s5: '#d0d3d2',
+  s0: '#1a1a2a', s1: '#2e3248', s2: '#4b5470', s3: '#76829b', s4: '#a9b6c6', s5: '#e2ebee',
   // crimson cloth (tabard, cape, plume)
   r0: '#2a1012', r1: '#461a1b', r2: '#652622', r3: '#86382d', r4: '#a3503a',
   // leather
@@ -28,7 +28,7 @@ const PAL = {
   // blood
   x0: '#1a0709', x1: '#2f0b0e', x2: '#4a1014', x3: '#69181a', x4: '#8a2a26',
   // demon flesh (black, faint violet sheen)
-  d0: '#08070a', d1: '#110f14', d2: '#1b181f', d3: '#28232c', d4: '#3a3340',
+  d0: '#0b0a0e', d1: '#17151c', d2: '#24212b', d3: '#36313f', d4: '#4d4657', d5: '#5d566a', d6: '#857b93',
   // sickly glow (priests, curses)
   v0: '#2c3220', v1: '#56632f', v2: '#98a656', v3: '#d2dc96',
   // soul / loot blue

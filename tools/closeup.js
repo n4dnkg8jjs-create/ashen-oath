@@ -12,8 +12,8 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(800);
   const shots = [];
   const poses = [
-    ['S', 'idle'], ['E', 'idle'], ['N', 'idle'], ['W', 'idle'],
-    ['E', 'run'], ['S', 'run'], ['E', 'swing1'], ['S', 'swing2'], ['E', 'heavy'],
+    ['S', 'idle'], ['SE', 'idle'], ['E', 'idle'], ['NE', 'idle'], ['N', 'idle'], ['W', 'idle'],
+    ['E', 'run'], ['SW', 'run'], ['E', 'swing1'], ['S', 'swing2'], ['N', 'swing1'], ['E', 'heavy'],
   ];
   for (const [face, st] of poses) {
     await p.evaluate(([face, st]) => {
@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
     // drive state for a few frames
     await p.evaluate(([face, st]) => {
       const P = Game.player;
-      const ang = { E: 0, W: Math.PI, S: Math.PI / 2, N: -Math.PI / 2 }[face];
+      const ang = DIR_ANG[face];
       if (st === 'run') { P.vx = Math.cos(ang) * 138; P.vy = Math.sin(ang) * 138; P.animDist = 25; P.face = face; }
       if (st.startsWith('swing')) { P.aimAng = ang; P.startAttack(st === 'swing1' ? 0 : 1, Game); P.t = P.cur.wind + P.cur.act * 0.7; P.swung = true; }
       if (st === 'heavy') { P.aimAng = ang; P.startHeavy(Game); P.charge = 0.7; P.charged = true; P.t = 0.3; }

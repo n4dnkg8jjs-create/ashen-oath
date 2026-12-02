@@ -32,11 +32,9 @@ function moveEntity(e, dx, dy, level, r) {
   }
   return { hitX, hitY };
 }
-function facingFromAngle(a) {
-  const c = Math.cos(a), s = Math.sin(a);
-  if (Math.abs(c) >= 0.42) return c > 0 ? 'E' : 'W';
-  return s > 0 ? 'S' : 'N';
-}
+function facingFromAngle(a) { return dir8(a); }
+const DIR_ANG = { E: 0, SE: Math.PI / 4, S: Math.PI / 2, SW: 3 * Math.PI / 4, W: Math.PI, NW: -3 * Math.PI / 4, N: -Math.PI / 2, NE: -Math.PI / 4 };
+const REST = { E: 0.8, SE: 1.05, S: 1.75, NE: 0.95, N: 1.35 };
 
 // ---------------- shaded limb rasterizer (for the IK arm) ----------------
 const LIMB_L = (() => { const v = [-0.6, -0.8, 0.55], l = Math.hypot(...v); return v.map(c => c / l); })();
@@ -184,26 +182,19 @@ class Player {
   // body-relative arm root per facing (matches the 32x48 sprite, anchor 16,45)
   shoulder() {
     const bob = this.bodyBob();
-    switch (this.face) {
-      case 'E': return { x: this.x - 1.5, y: this.y - 27 + bob };
-      case 'W': return { x: this.x + 1.5, y: this.y - 27 + bob };
-      case 'S': return { x: this.x - 9.5, y: this.y - 27 + bob };
-      default: return { x: this.x + 9.5, y: this.y - 27 + bob };
-    }
+    const [base, flip] = DIR_BASE[this.face];
+    const o = SPR.kn.shoulders[base];
+    return { x: this.x + (flip ? -o[0] : o[0]), y: this.y + o[1] + bob };
   }
   bodyBob() {
     if (this.state === 'roll' || !this.alive) return 0;
     const sp = Math.hypot(this.vx, this.vy);
-    if (this.state === 'move' && sp > 25) { const f = Math.floor(this.animDist / 10) % 6; return (f === 1 || f === 4) ? 1 : 0; }
-    return Math.floor(this.breath / 0.55) % 4 >= 2 ? 1 : 0;
+    if (this.state === 'move' && sp > 25) { const f = Math.floor(this.animDist / 9) % 8; return (f % 4 === 1 || f % 4 === 2) ? 0 : 1; }
+    return Math.floor(this.breath / 0.55) % 4 === 2 ? 1 : 0;
   }
   restAngle() {
-    switch (this.face) {
-      case 'E': return 0.75;
-      case 'W': return Math.PI - 0.75;
-      case 'S': return 1.9;
-      default: return 1.25;
-    }
+    const [base, flip] = DIR_BASE[this.face];
+    return flip ? Math.PI - REST[base] : REST[base];
   }
 
   // ---------------- attacks ----------------
@@ -461,25 +452,25 @@ class Player {
     let reach, hang;
     if (swinging || (this.state === 'heavy')) {
       const armA = A && A.thrust ? this.atkAng : this.bladeAng;
-      reach = 11 + this.thrustExt;
+      reach = 13 + this.thrustExt;
       this.handX = s.x + Math.cos(armA) * reach;
       this.handY = s.y + 3 + Math.sin(armA) * reach * 0.8;
     } else {
       const sp = Math.hypot(this.vx, this.vy);
       const swing = Math.sin(this.animDist * 0.2) * Math.min(1, sp / 80) * 2.5;
-      const fwd = this.face === 'E' ? 2 : this.face === 'W' ? -2 : 0;
-      this.handX = s.x + fwd + (this.face === 'S' || this.face === 'N' ? swing * 0.3 : swing);
-      this.handY = s.y + 12.5 - Math.abs(swing) * 0.3;
+      const fa = DIR_ANG[this.face];
+      this.handX = s.x + Math.cos(fa) * 2.5 + Math.cos(fa) * swing;
+      this.handY = s.y + 14 + Math.sin(fa) * swing * 0.5 - Math.abs(swing) * 0.3;
     }
     // two-bone IK (upper 7, fore 7)
-    const L1 = 7, L2 = 7;
+    const L1 = 8, L2 = 7.5;
     let dx = this.handX - s.x, dy = this.handY - s.y;
     let d = Math.hypot(dx, dy);
     if (d > L1 + L2 - 0.2) { const k = (L1 + L2 - 0.2) / d; dx *= k; dy *= k; d = L1 + L2 - 0.2; this.handX = s.x + dx; this.handY = s.y + dy; }
     d = Math.max(d, 2);
     const base = Math.atan2(dy, dx);
     const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
-    const bend = (this.face === 'W' || this.face === 'S') ? 1 : -1;
+    const bend = (s.x < this.x) ? 1 : -1;
     const ea = base + Math.acos(cosA) * bend;
     this.elbowX = s.x + Math.cos(ea) * L1; this.elbowY = s.y + Math.sin(ea) * L1;
     // smears
@@ -495,33 +486,37 @@ class Player {
 
   // ---------------- draw ----------------
   bodySprite() {
-    const F = this.face === 'W' ? 'E' : this.face;
-    const set = SPR.kn[F];
+    const set = SPR.kn[DIR_BASE[this.face][0]];
     if (this.state === 'roll') return SPR.kn.ball[this.rollFrame()];
     const sp = Math.hypot(this.vx, this.vy);
-    if (this.state === 'move' && sp > 25) return set.run[Math.floor(this.animDist / 10) % 6];
+    if (this.state === 'move' && sp > 25) return set.run[Math.floor(this.animDist / 9) % 8];
+    if (this.state === 'hurt') return set.hurt[0];
+    if ((this.state === 'attack' || (this.state === 'heavy' && this.phase === 'swing')) && this.swung) return set.attack[0];
+    if (this.state === 'heavy' && this.phase === 'charge') return set.attack[0];
     if (this.state === 'flask') return set.idle[2];
     return set.idle[Math.floor(this.breath / 0.55) % 4];
   }
   draw(ctx) {
     if (!this.alive) {
       const s = this.deathT < 0.6 ? SPR.kn.kneel : SPR.kn.dead;
-      drawSprite(ctx, s, this.x, this.y, this.face === 'W');
+      drawSprite(ctx, s, this.x, this.y, Math.cos(DIR_ANG[this.face]) < 0);
       return;
     }
     for (const a of this.after) {
       const s = SPR.kn.ball[a.f];
       ctx.globalAlpha = a.life / 0.16 * 0.45;
-      ctx.drawImage(s.sil(PAL.r1), Math.round(a.x - s.ox), Math.round(a.y - s.oy));
+      const q = a.flip ? s.flipped : s;
+      ctx.drawImage(q.sil(PAL.r1), Math.round(a.x - q.ox), Math.round(a.y - q.oy));
       ctx.globalAlpha = 1;
     }
-    const flip = this.face === 'W' || (this.state === 'roll' && this.rollDir < 0);
+    const flip = this.state === 'roll' ? this.rollDir < 0 : DIR_BASE[this.face][1];
     const spr = this.bodySprite();
     const blink = this.iframes > 0 && this.state !== 'roll' && Math.floor(this.iframes * 20) % 2 === 0;
     let ox = 0, oy = 0;
     if ((this.state === 'attack' || this.state === 'heavy') && this.swung) { ox = Math.round(Math.cos(this.atkAng) * 1.4); oy = Math.round(Math.sin(this.atkAng)); }
     if (this.state === 'heavy' && this.phase === 'charge') oy = 1;
-    const armBehind = this.state !== 'roll' && (this.face === 'N' || (Math.sin(this.bladeAng) < -0.55 && this.face !== 'S'));
+    const base = DIR_BASE[this.face][0];
+    const armBehind = this.state !== 'roll' && (base === 'N' || (base === 'NE' && Math.sin(this.bladeAng) < -0.3) || (Math.sin(this.bladeAng) < -0.8 && base !== 'S'));
     if (armBehind) this.drawArm(ctx);
     if (blink) ctx.globalAlpha = 0.45;
     if (this.flash > 0) {
@@ -538,16 +533,16 @@ class Player {
     const idx = ((Math.round(this.bladeAng / TAU * n) % n) + n) % n;
     const r = w.rot[idx];
     const hx = this.handX, hy = this.handY, ex = this.elbowX, ey = this.elbowY;
-    const bladeUnder = Math.sin(this.bladeAng) < -0.2 || this.face === 'N';
+    const bladeUnder = Math.sin(this.bladeAng) < -0.2 || DIR_BASE[this.face][0] === 'N';
     if (bladeUnder) ctx.drawImage(r.c, Math.round(hx) - r.ox, Math.round(hy) - r.oy);
     // outline pass then shaded pass
-    limbPixels(ctx, s.x, s.y, ex, ey, 2.3, 2.0, 'ol');
-    limbPixels(ctx, ex, ey, hx, hy, 2.0, 1.7, 'ol');
-    limbPixels(ctx, hx, hy, hx, hy, 2.5, 2.5, 'ol');
-    limbPixels(ctx, s.x, s.y, ex, ey, 2.3, 2.0, 'fill', -0.3);
-    limbPixels(ctx, ex, ey, hx, hy, 2.0, 1.7, 'fill', -0.22);
-    limbPixels(ctx, ex, ey, ex, ey, 2.4, 2.4, 'fill', -0.12);   // couter
-    limbPixels(ctx, hx, hy, hx, hy, 2.5, 2.5, 'fill', -0.25);   // gauntlet
+    limbPixels(ctx, s.x, s.y, ex, ey, 2.7, 2.4, 'ol');
+    limbPixels(ctx, ex, ey, hx, hy, 2.4, 2.1, 'ol');
+    limbPixels(ctx, hx, hy, hx, hy, 2.9, 2.9, 'ol');
+    limbPixels(ctx, s.x, s.y, ex, ey, 2.7, 2.4, 'fill', -0.12);
+    limbPixels(ctx, ex, ey, hx, hy, 2.4, 2.1, 'fill', -0.08);
+    limbPixels(ctx, ex, ey, ex, ey, 2.9, 2.9, 'fill', 0.0);    // couter
+    limbPixels(ctx, hx, hy, hx, hy, 2.9, 2.9, 'fill', -0.15);  // gauntlet
     if (!bladeUnder) ctx.drawImage(r.c, Math.round(hx) - r.ox, Math.round(hy) - r.oy);
   }
   drawEmissive(ctx) {

@@ -183,11 +183,12 @@ const UI = {
     s.drawImage(L.floorC, -cx, -cy); s.drawImage(L.wallC, -cx, -cy);
     s.setTransform(1, 0, 0, 1, -cx, -cy);
     const kx = r.cx * TILE + 12, ky = r.cy * TILE + 40;
-    s.fillStyle = 'rgba(4,3,6,0.5)'; s.fillRect(kx - 8, ky - 1, 16, 3);
+    s.fillStyle = 'rgba(4,3,6,0.5)'; s.fillRect(kx - 11, ky - 1, 22, 3); s.fillRect(kx - 8, ky - 2, 16, 5);
     drawSprite(s, SPR.kn.S.idle[Math.floor(t / 0.55) % 4], kx, ky, false);
     // sword planted
     const w = SPR.weapons.sword, rot = w.rot[16];
-    s.drawImage(rot.c, Math.round(kx - 14 - rot.ox), Math.round(ky - 22 - rot.oy));
+    s.drawImage(rot.c, Math.round(kx - 12 - rot.ox), Math.round(ky - 17 - rot.oy));
+    limbPixels(s, kx - 12, ky - 17, kx - 12, ky - 17, 2.9, 2.9, 'ol'); limbPixels(s, kx - 12, ky - 17, kx - 12, ky - 17, 2.9, 2.9, 'fill', -0.15);
     const bx = kx + 40, by = ky - 4;
     drawSprite(s, SPR.brazier, bx, by, false);
     s.setTransform(1, 0, 0, 1, 0, 0);

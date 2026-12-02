@@ -118,9 +118,9 @@ const Lighting = {
         const k = (row + (x >> 1)) * 3;
         const t = bay[by + (x & 3)];
         const p = (y * W + x) * 4;
-        const lr = Math.floor(buf[k] * LV + t) / LV;
-        const lg = Math.floor(buf[k + 1] * LV + t) / LV;
-        const lb = Math.floor(buf[k + 2] * LV + t) / LV;
+        const lr = Math.min(1.12, Math.floor(buf[k] * LV + t) / LV);
+        const lg = Math.min(1.08, Math.floor(buf[k + 1] * LV + t) / LV);
+        const lb = Math.min(1.08, Math.floor(buf[k + 2] * LV + t) / LV);
         d[p] = d[p] * lr; d[p + 1] = d[p + 1] * lg; d[p + 2] = d[p + 2] * lb;
       }
     }
