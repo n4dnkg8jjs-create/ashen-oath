@@ -1,0 +1,22 @@
+<!doctype html><html><body style="background:#5a5560;margin:0">
+<canvas id="v"></canvas>
+<script src="../src/palette.js"></script>
+<script src="../src/gfx.js"></script>
+<script src="../src/sprites/demons.js"></script>
+<script>
+const SC = +(new URLSearchParams(location.search).get('s') || 6);
+const list = [];
+const add = (arr)=>{ for (const f of arr) list.push(buildSprite(f, DM_LEG, {outline:'k0'})); };
+add(HUSK_IDLE); add(HUSK_WALK); add(HUSK_ATTACK); add(STALKER_RUN); add([STALKER_LEAP]); add(BRUTE_IDLE); add(BRUTE_SLAM); add(PRIEST_IDLE); add([PRIEST_CAST]);
+const v = document.getElementById('v');
+v.width = 1600; v.height = 1000;
+const c = v.getContext('2d'); c.imageSmoothingEnabled=false;
+let x=10,y=10,rowh=0;
+for (const s of list) {
+  if (x + s.w*SC > 1590) { x = 10; y += rowh + 10; rowh=0; }
+  c.drawImage(s.c, x, y, s.w*SC, s.h*SC);
+  if (s.e) c.drawImage(s.e, x, y, s.w*SC, s.h*SC);
+  rowh = Math.max(rowh, s.h*SC);
+  x += s.w*SC + 10;
+}
+</script></body></html>
