@@ -1,40 +1,77 @@
-// FEEL — the knight controller (placeholder body; swap the sprite in drawBody()).
+// FEEL — the knight, played on the sprite pack's sheets (idle / walk / run / roll / attack in 8 directions).
+// The sheet's own timings drive everything: the strike frame is where damage lands, the roll's
+// tumble frames are the i-frames, contact frames place footprints. Weapon slashes are baked into
+// the frames, so nothing is drawn over them.
 'use strict';
 
-const SWORD = {
-  reach: 27,
-  combo: [
-    { wind: 0.055, act: 0.075, rec: 0.19, from: -1.85, to: 1.35, dmg: 12, kb: 150, lunge: 120, stop: 0, shake: 0.18, kick: 2.0 },
-    { wind: 0.05, act: 0.075, rec: 0.19, from: 1.6, to: -1.6, dmg: 12, kb: 150, lunge: 120, stop: 0, shake: 0.18, kick: 2.0 },
-    { wind: 0.11, act: 0.095, rec: 0.32, from: -2.6, to: 2.25, dmg: 24, kb: 320, lunge: 185, stop: 3, shake: 0.38, kick: 3.5, finisher: true, reach: 31 },
-  ],
-  heavy: { wind: 0.09, act: 0.12, rec: 0.38, from: -2.9, to: 2.9, dmg: 30, kb: 380, lunge: 240, stop: 4, shake: 0.55, kick: 4.5, heavy: true, reach: 34 },
+// Per-weapon combat data. ms: frame durations of the 6 attack frames for that hit (the sheet's own
+// timing is the first entry; later hits shave the wind-up since the weapon is already moving).
+// chain: frame index from which a buffered attack starts the next hit; rollCancel / walkOut likewise.
+const WEAPONS = {
+  sword: {
+    hit: 'arc', reach: 34, half: 1.3, chain: 3, rollCancel: 3, walkOut: 5, charge: 0, death: 'sweep',
+    combo: [
+      { ms: [100, 45, 55, 70, 90, 110], dmg: 12, kb: 90, lunge: 150, shake: 0.18, kick: 2 },
+      { ms: [55, 40, 50, 70, 90, 110], dmg: 12, kb: 90, lunge: 150, shake: 0.18, kick: 2 },
+      { ms: [125, 50, 60, 90, 120, 150], dmg: 24, kb: 330, lunge: 200, stop: 3, shake: 0.38, kick: 3.5, finisher: true },
+    ],
+    heavy: { ms: [110, 40, 50, 85, 115, 150], dmg: 30, kb: 390, lunge: 250, stop: 4, shake: 0.55, kick: 4.5, heavy: true },
+  },
+  flail: {
+    hit: 'slam', reach: 22, radius: 20, chain: 5, rollCancel: 4, walkOut: 5, charge: 2, death: 'crush',
+    combo: [
+      { ms: [140, 70, 70, 70, 60, 160], dmg: 22, kb: 270, lunge: 110, stop: 2, shake: 0.36, kick: 3, finisher: true },
+      { ms: [100, 55, 60, 65, 60, 170], dmg: 26, kb: 300, lunge: 110, stop: 3, shake: 0.42, kick: 3.5, finisher: true },
+    ],
+    heavy: { ms: [120, 60, 60, 60, 60, 180], dmg: 40, kb: 420, lunge: 90, stop: 5, shake: 0.6, kick: 5, heavy: true, quake: 44 },
+  },
+  halberd: {
+    hit: 'chop', reach: 40, width: 12, chain: 4, rollCancel: 4, walkOut: 5, charge: 1, death: 'chop',
+    combo: [
+      { ms: [160, 90, 50, 80, 110, 150], dmg: 20, kb: 230, lunge: 110, stop: 2, shake: 0.3, kick: 3 },
+      { ms: [110, 80, 50, 80, 110, 150], dmg: 28, kb: 320, lunge: 140, stop: 3, shake: 0.42, kick: 4, finisher: true },
+    ],
+    heavy: { ms: [140, 70, 45, 90, 120, 160], dmg: 42, kb: 420, lunge: 170, stop: 5, shake: 0.6, kick: 5, heavy: true, quake: 36 },
+  },
+  spear: {
+    hit: 'throw', chain: 5, rollCancel: 3, walkOut: 4, charge: 1, death: 'impale',
+    combo: [{ ms: [150, 60, 60, 90, 110, 140], dmg: 18, kb: 210, shake: 0.2, kick: 2 }],
+    heavy: { ms: [120, 50, 55, 90, 110, 140], dmg: 34, kb: 380, shake: 0.4, kick: 3.5, heavy: true, pierce: 3, speed: 1.4 },
+  },
 };
+const WEAPON_ORDER = ['sword', 'flail', 'halberd', 'spear'];
 
 class Knight {
-  constructor(x, y) {
-    this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.r = 4.5;
-    this.hp = 100; this.maxHp = 100; this.alive = true;
-    this.state = 'move'; this.t = 0;
-    this.face = 0; this.aim = 0; this.moveDir = 0; this.flip = false;
-    this.lean = 0; this.sqx = 1; this.sqy = 1; this.bob = 0;
-    this.stepAcc = 0; this.stepSide = 1; this.bloodFeet = 0;
-    this.blade = 1.2; this.bladePrev = 1.2; this.hand = { x: 0, y: 0 };
-    this.iframes = 0; this.flash = 0; this.rollCd = 0;
-    this.combo = 0; this.hitSet = new Set(); this.cur = null;
-    this.charge = 0; this.charged = false; this.aimLock = 0;
-    this.spr = Knight.makeSprite();
+  constructor(x, y, weapon = 'sword') {
+    this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.r = 6;
+    this.hp = 100; this.maxHp = 100; this.alive = true; this.h = 34;
+    this.state = 'move'; this.t = 0; this.animT = 0; this.dist = 0;
+    this.face = Math.PI / 2; this.aim = Math.PI / 2; this.moveDir = Math.PI / 2; this.row = 0;
+    this.iframes = 0; this.flash = 0; this.rollCd = 0; this.bloodFeet = 0; this.slow = 0;
+    this.combo = 0; this.hitSet = new Set(); this.cur = null; this.charge = 0; this.charged = false;
+    this.anim = 'idle'; this.col = 0; this.atkIdx = 0;
+    this.setWeapon(weapon);
+  }
+  setWeapon(w) {
+    this.weapon = w; this.W = WEAPONS[w]; this.S = Pack.knight[w];
+    // an Anim for every hit: the sheet's attack strip with that hit's timing
+    const base = this.S.json.animations.attack;
+    for (const A of [...this.W.combo, this.W.heavy]) A.anim = new Anim(Object.assign({}, base, { ms: A.ms }));
+    this.strikeIdx = this.S.strike.frame;
   }
 
   // ---------------------------------------------------------------- update
   update(dt, G) {
-    this.t += dt; this.iframes -= dt; this.flash -= dt; this.rollCd -= dt; this.aimLock -= dt;
+    this.t += dt; this.animT += dt; this.iframes -= dt; this.flash -= dt; this.rollCd -= dt; this.slow -= dt;
     const mv = Input.move(), moving = Math.hypot(mv.x, mv.y) > 0.15;
     if (moving) this.moveDir = Math.atan2(mv.y, mv.x);
     const aw = Input.aimWorld();
-    if (aw) this.aim = aw.dir !== undefined ? aw.dir : Math.atan2(aw.y - (this.y - 8), aw.x - this.x);
+    if (aw) this.aim = aw.dir !== undefined ? aw.dir : Math.atan2(aw.y - (this.y - 14), aw.x - this.x);
     else if (moving) this.aim = this.moveDir;
-
+    if (Input.weapon) {
+      if (Input.weapon !== this.weapon && (this.state === 'move' || this.state === 'hurt')) { this.setWeapon(Input.weapon); FX.puff(this.x, this.y, 3, 14); Audio2.play('pickup'); }
+      Input.weapon = null;
+    }
     switch (this.state) {
       case 'move': this.updateMove(dt, mv, moving, G); break;
       case 'roll': this.updateRoll(dt, mv, G); break;
@@ -42,101 +79,104 @@ class Knight {
       case 'heavy': this.updateHeavy(dt, mv, G); break;
       case 'hurt':
         this.fric(dt, 0.004);
-        if (this.t > 0.2) this.state = 'move';
+        if (this.t > 0.22) this.state = 'move';
         else if (this.t > 0.1 && Input.buffered('roll')) this.startRoll(mv, G);
         break;
     }
     const col = G.arena.move(this, this.vx * dt, this.vy * dt, this.r);
     if (this.state === 'roll' && (col.hitX || col.hitY)) { this.vx *= col.hitX ? -0.2 : 1; this.vy *= col.hitY ? -0.2 : 1; }
     Blood.kick(this.x, this.y, this.r + 2, this.vx, this.vy);
-
-    // facing: attacks face the swing, otherwise face where you aim/move
-    const fa = (this.state === 'attack' || this.state === 'heavy') ? this.atk : (moving ? this.moveDir : this.face);
-    if (this.state !== 'roll') this.face = fa;
-    if (Math.abs(Math.cos(this.face)) > 0.2) this.flip = Math.cos(this.face) < 0;
-
-    // squash/stretch relax, lean
-    this.sqx = damp(this.sqx, 1, 18, dt); this.sqy = damp(this.sqy, 1, 18, dt);
-    const sp = Math.hypot(this.vx, this.vy);
-    const leanT = this.state === 'roll' ? 0 : clamp(this.vx / TUNE.runSpeed, -1, 1) * TUNE.leanMax;
-    this.lean = damp(this.lean, leanT, 14, dt);
-    this.updateBlade(dt);
+    this.pickFrame(dt, moving);
   }
   fric(dt, k) { const f = Math.pow(k, dt); this.vx *= f; this.vy *= f; }
 
+  // which frame of the sheet to show, and the events tied to frames (footsteps)
+  pickFrame(dt, moving) {
+    const A = this.S.anim, sp = Math.hypot(this.vx, this.vy);
+    let col, anim;
+    if (this.state === 'roll') { anim = 'roll'; col = A.roll.col(this.t * TUNE.rollAnim); }
+    else if (this.state === 'attack' || this.state === 'heavy') { anim = 'attack'; col = this.atkCol; }
+    else if (this.state === 'hurt') { anim = 'idle'; col = A.idle.from; }
+    else {
+      if (moving) this.face = this.moveDir;
+      if (sp < 10) { anim = 'idle'; col = A.idle.col(this.animT); this.dist = 0; }
+      else {
+        // walk / run cycles advance with distance travelled, so the feet don't slide
+        this.dist += sp * dt;
+        const run = sp > TUNE.runSpeed * 0.62, a = run ? A.run : A.walk;
+        const cycle = run ? TUNE.runSpeed * a.total : TUNE.runSpeed * 0.5 * a.total;
+        const i = Math.floor((this.dist / cycle % 1) * a.n);
+        anim = run ? 'run' : 'walk'; col = a.from + i;
+        if ((i === 0 || i === a.n / 2) && col !== this.col) this.footstep(i === 0 ? 1 : -1, sp);
+      }
+    }
+    this.anim = anim; this.col = col;
+    this.row = rowOf(this.face);
+  }
+  footstep(side, sp) {
+    const a = this.face, fx = this.x - Math.sin(a) * side * 3, fy = this.y + Math.cos(a) * side * 1.5;
+    Blood.footstep(this, Math.round(fx), Math.round(fy), a);
+    Audio2.play('step', this.bloodFeet > 0.1 ? 0.7 : 1);
+    if (this.bloodFeet > 0.1) Audio2.play('splat');
+  }
+
   updateMove(dt, mv, moving, G) {
-    const S = TUNE.runSpeed, tx = mv.x * S, ty = mv.y * S;
+    const S = TUNE.runSpeed * (this.slow > 0 ? 0.6 : 1), tx = mv.x * S, ty = mv.y * S;
     const dot = this.vx * tx + this.vy * ty, sp = Math.hypot(this.vx, this.vy);
     let acc = moving ? S / TUNE.accelTime : S / TUNE.decelTime;
     if (moving && dot < 0) {                       // reversing: skid + turn boost
       acc *= TUNE.turnBoost;
-      if (sp > S * 0.6 && !this.skid) { this.skid = 0.12; FX.puff(this.x, this.y, 5, 35, Math.atan2(this.vy, this.vx)); Audio2.play('step', 1.4); this.sqx = 1.2; this.sqy = 0.82; }
+      if (sp > S * 0.6 && !(this.skid > 0)) { this.skid = 0.12; FX.puff(this.x, this.y, 5, 35, Math.atan2(this.vy, this.vx)); Audio2.play('step', 1.4); }
     }
-    if (this.skid > 0) this.skid -= dt; else this.skid = 0;
-    if (moving && sp < 8) { this.sqx = 0.86; this.sqy = 1.14; }    // anticipation stretch on start
-    if (!moving && sp > S * 0.7) { this.sqx = 1.12; this.sqy = 0.9; } // plant on stop
+    if (this.skid > 0) this.skid -= dt;
     const dx = tx - this.vx, dy = ty - this.vy, dl = Math.hypot(dx, dy);
     if (dl > 0) { const st = Math.min(dl, acc * dt); this.vx += dx / dl * st; this.vy += dy / dl * st; }
-    // steps
-    const nsp = Math.hypot(this.vx, this.vy);
-    this.stepAcc += nsp * dt;
-    this.bob = nsp > 20 ? Math.abs(Math.sin(this.stepAcc / 13 * Math.PI)) : 0;
-    if (this.stepAcc > 13) {
-      this.stepAcc = 0; this.stepSide *= -1;
-      const a = Math.atan2(this.vy, this.vx), fx = this.x - Math.sin(a) * this.stepSide * 2, fy = this.y + Math.cos(a) * this.stepSide * 1;
-      FX.puff(fx, fy, 1, 10);
-      Blood.footstep(this, Math.round(fx), Math.round(fy), a);
-      Audio2.play('step', this.bloodFeet > 0.1 ? 0.7 : 1);
-      if (this.bloodFeet > 0.1) Audio2.play('splat');
-    }
     if (Input.buffered('roll') && this.rollCd <= 0) return this.startRoll(mv, G);
     if (Input.consume('attack')) return this.startAttack(0, G);
     if (Input.consume('heavy')) return this.startHeavy(G);
   }
 
-  // ---------------------------------------------------------------- roll
+  // ---------------------------------------------------------------- roll (the sheet's dive / tumble / landing)
   startRoll(mv, G) {
     Input.consume('roll');
     const has = Math.hypot(mv.x, mv.y) > 0.2;
     this.rollDir = has ? Math.atan2(mv.y, mv.x) : this.face;
-    this.state = 'roll'; this.t = 0; this.rollPrev = 0;
-    this.sqx = 1.25; this.sqy = 0.75;
-    this.face = this.rollDir; this.flip = Math.cos(this.rollDir) < 0;
-    FX.puff(this.x, this.y, 6, 40, this.rollDir + Math.PI);
+    this.state = 'roll'; this.t = 0; this.rollPrev = 0; this.face = this.rollDir; this.landed = false;
     Audio2.play('roll');
   }
   updateRoll(dt, mv, G) {
-    const T = TUNE.rollTime, k = Math.min(1, this.t / T);
-    if (Math.hypot(mv.x, mv.y) > 0.2) this.rollDir += clamp(angDiff(this.rollDir, Math.atan2(mv.y, mv.x)), -TUNE.rollSteer * dt, TUNE.rollSteer * dt);
+    const T = TUNE.rollTime, k = Math.min(1, this.t / T), has = Math.hypot(mv.x, mv.y) > 0.3;
+    if (k < 1 && Math.hypot(mv.x, mv.y) > 0.2) { this.rollDir += clamp(angDiff(this.rollDir, Math.atan2(mv.y, mv.x)), -TUNE.rollSteer * dt, TUNE.rollSteer * dt); this.face = this.rollDir; }
     const pos = TUNE.rollDist * easeOutQuad(k), d = (pos - this.rollPrev) / dt; this.rollPrev = pos;
     this.vx = Math.cos(this.rollDir) * d; this.vy = Math.sin(this.rollDir) * d;
     this.invuln = this.t >= TUNE.rollIFrom && this.t <= TUNE.rollITo;
-    this.z = Math.sin(k * Math.PI) * 2;
-    if (Math.floor(this.t / 0.035) !== Math.floor((this.t - dt) / 0.035)) {
-      const x = this.x, y = this.y, a = this.rollAngle(), f = this.flip;
-      FX.ghost(ctx => this.drawBody(ctx, x, y, a, 1, 1, f, '#7a2a2a'), 0.16);
+    if (k < 0.9 && Math.floor(this.t / 0.04) !== Math.floor((this.t - dt) / 0.04)) {
+      const x = this.x, y = this.y, col = this.col, row = this.row, S = this.S.sheet;
+      FX.ghost(ctx => S.draw(ctx, col, row, x, y, { tint: '#4a1a22' }), 0.15);
     }
-    if (rnd() < 0.4) FX.puff(this.x, this.y, 1, 12);
-    if (k > 0.72) {   // late-roll cancels
-      if (Input.consume('attack')) { this.z = 0; return this.startAttack(0, G); }
-      if (Input.consume('heavy')) { this.z = 0; return this.startHeavy(G); }
+    if (k < 1) { if (k > 0.75 && Input.consume('attack')) { this.endRoll(); return this.startAttack(0, G); } return; }
+    // landing / rising frames: cancellable into anything
+    const rec = this.t - T;
+    if (!this.landed) { this.landed = true; FX.puff(this.x, this.y, 2, 14); }
+    if (rec > 0.02) {
+      if (Input.consume('attack')) { this.endRoll(); return this.startAttack(0, G); }
+      if (Input.consume('heavy')) { this.endRoll(); return this.startHeavy(G); }
     }
-    if (k >= 1) {
-      this.state = 'move'; this.z = 0; this.invuln = false; this.rollCd = TUNE.rollCooldown;
-      this.sqx = 1.15; this.sqy = 0.88; FX.puff(this.x, this.y, 3, 18);
-      this.vx *= 0.45; this.vy *= 0.45;
+    if (rec > TUNE.rollRecover || (rec > 0.04 && has)) {
+      this.endRoll();
+      if (has) { this.vx = Math.cos(this.rollDir) * TUNE.runSpeed * 0.6; this.vy = Math.sin(this.rollDir) * TUNE.runSpeed * 0.6; }
     }
   }
-  rollAngle() { return (this.flip ? -1 : 1) * Math.min(1, this.t / TUNE.rollTime) * TAU; }
+  endRoll() { this.state = 'move'; this.invuln = false; this.rollCd = TUNE.rollCooldown; this.landed = false; }
 
   // ---------------------------------------------------------------- attacks
   pickTarget(G, dir) {
-    // soft aim-assist: bend the swing toward the best enemy inside a cone
-    let best = null, bs = 1e9;
+    // soft aim-assist: bend the attack toward the best enemy inside a cone
+    let best = null, bs = 1e9; const reach = (this.W.reach || 60) + TUNE.magnetRange;
     for (const e of G.enemies) {
-      if (e.dead) continue;
-      const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
-      if (d > TUNE.magnetRange + SWORD.reach) continue;
+      if (e.dead || e.untargetable) continue;
+      const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy) - e.r;
+      if (d > reach * (this.W.hit === 'throw' ? 3 : 1)) continue;
       const da = Math.abs(angDiff(dir, Math.atan2(dy, dx)));
       if (da > TUNE.magnetAngle) continue;
       const score = d + da * 40;
@@ -144,183 +184,193 @@ class Knight {
     }
     return best;
   }
+  aimDir(G, dir, k = 0.8) {
+    const tg = this.pickTarget(G, dir); this.target = tg;
+    return tg ? dir + angDiff(dir, Math.atan2(tg.y - this.y, tg.x - this.x)) * k : dir;
+  }
+  resetSwing() { this.hitSet.clear(); this.struck = false; this.thrown = false; this.lunged = false; }
   startAttack(i, G) {
-    this.state = 'attack'; this.t = 0; this.combo = i; this.cur = SWORD.combo[i];
-    this.hitSet.clear(); this.swung = false;
-    let dir = this.aim;
-    const tg = this.pickTarget(G, dir);
-    if (tg) dir = dir + angDiff(dir, Math.atan2(tg.y - this.y, tg.x - this.x)) * 0.75;
-    this.atk = dir; this.target = tg;
+    this.state = 'attack'; this.t = 0; this.combo = i; this.cur = this.W.combo[i]; this.charged = false; this.resetSwing();
+    this.atk = this.aimDir(G, this.aim); this.face = this.atk; this.atkCol = this.cur.anim.col(0); this.atkIdx = 0;
     this.vx *= 0.25; this.vy *= 0.25;
   }
   startHeavy(G) {
-    this.state = 'heavy'; this.t = 0; this.phase = 'charge'; this.charge = 0; this.charged = false;
-    this.cur = SWORD.heavy; this.hitSet.clear(); this.swung = false; this.atk = this.aim;
+    this.state = 'heavy'; this.t = 0; this.phase = 'charge'; this.charge = 0; this.charged = false; this.cur = this.W.heavy; this.resetSwing();
+    this.atk = this.aim; this.face = this.atk; this.atkCol = this.cur.anim.col(this.cur.anim.start(this.W.charge)); this.atkIdx = this.W.charge;
     this.vx *= 0.3; this.vy *= 0.3; Audio2.play('charge');
   }
-  // shared swing driver
-  swing(dt, A, G, power = 1) {
-    const t = this.t;
-    if (t < A.wind) {
-      // anticipation: tiny pull-back, keep tracking aim during the first half of windup
-      if (t < A.wind * 0.6) this.atk += angDiff(this.atk, this.aim) * Math.min(1, dt * 14) * (this.target ? 0.3 : 1);
-      this.vx = approach(this.vx, -Math.cos(this.atk) * 18, 900 * dt); this.vy = approach(this.vy, -Math.sin(this.atk) * 18, 900 * dt);
+  // shared driver: plays the attack strip, lunges into the strike frame, lands the hit on it
+  swing(dt, A, G, power = 1, t0 = 0) {
+    const an = A.anim, t = this.t + t0, s = this.strikeIdx, i = an.index(t);
+    this.atkCol = an.col(t); this.face = this.atk; this.atkIdx = i;
+    const strikeT = an.start(s);
+    if (t < strikeT - 0.07) {
+      // anticipation: tiny pull-back, keep tracking the aim early in the wind-up
+      if (t < strikeT * 0.5) { this.atk += angDiff(this.atk, this.aim) * Math.min(1, dt * 14) * (this.target ? 0.3 : 1); this.face = this.atk; }
+      this.vx = approach(this.vx, -Math.cos(this.atk) * 14, 900 * dt); this.vy = approach(this.vy, -Math.sin(this.atk) * 14, 900 * dt);
       return 'wind';
     }
-    if (t < A.wind + A.act) {
-      if (!this.swung) {
-        this.swung = true;
-        Audio2.play(A.heavy || A.finisher ? 'swingHeavy' : 'swing', 1 + this.combo * 0.07);
-        // lunge, but never past the target (stop ~just short of it)
-        let L = A.lunge * power;
-        if (this.target && !this.target.dead) { const d = Math.hypot(this.target.x - this.x, this.target.y - this.y) - this.target.r - 8; L = clamp(d * 7, 0, L); }
-        this.vx = Math.cos(this.atk) * L; this.vy = Math.sin(this.atk) * L;
-        this.sqx = 1.18; this.sqy = 0.86;
-        FX.arc({ x: this.x, y: this.y - 9, a0: this.atk + A.from, a1: this.atk + A.to, r0: 6, r1: (A.reach || SWORD.reach) + 2, life: A.heavy ? 0.13 : 0.09, hot: this.charged });
-      }
+    if (!this.lunged) {
+      this.lunged = true;
+      Audio2.play(A.heavy || A.finisher ? 'swingHeavy' : 'swing', 1 + this.combo * 0.07);
+      let L = (A.lunge || 0) * Math.min(power, 1.3);           // lunge, but never past the target
+      if (this.target && !this.target.dead) { const d = Math.hypot(this.target.x - this.x, this.target.y - this.y) - this.target.r - 10; L = clamp(d * 7, 0, L); }
+      this.vx = Math.cos(this.atk) * L; this.vy = Math.sin(this.atk) * L;
+    }
+    if (t < strikeT) { this.fric(dt, 0.002); return 'wind'; }
+    const hitEnd = an.end(s) + (this.W.hit === 'arc' ? an.dur[s + 1] * 0.5 : 0);
+    if (t < hitEnd || !this.struck) {
+      if (!this.struck) { this.struck = true; this.onStrike(A, G, power); }
       this.fric(dt, 0.0006);
-      this.hits(G, A, power);
+      if (this.W.hit === 'arc') this.hits(G, A, power);
       return 'act';
     }
+    if (this.W.hit === 'throw' && !this.thrown) { this.thrown = true; this.throwJavelin(G, A, power); }
     this.fric(dt, 0.0015);
-    return t < A.wind + A.act + A.rec ? 'rec' : 'done';
+    return t < an.total ? 'rec' : 'done';
+  }
+  onStrike(A, G, power) {
+    const W = this.W;
+    if (W.hit !== 'slam' && W.hit !== 'chop') return;
+    const reach = W.hit === 'slam' ? W.reach : W.reach * 0.8;
+    const ex = this.x + Math.cos(this.atk) * reach, ey = this.y + Math.sin(this.atk) * reach * 0.9;
+    FX.puff(ex, ey, W.hit === 'slam' ? 8 : 5, 45); Cam.shake(W.hit === 'slam' ? 0.22 : 0.14); Cam.kick(this.atk, 1.5); Audio2.play('slam');
+    Light.flash(ex, ey, 34, '160,140,120', 0.1);
+    this.hits(G, A, power);
+    if (A.quake && this.charged) {
+      FX.ring(ex, ey, 3, A.quake, 0.3, '#ffd28a'); FX.puff(ex, ey, 14, 70); Cam.shake(0.3);
+      for (const e of G.enemies) if (!e.dead && !this.hitSet.has(e) && Math.hypot(e.x - ex, e.y - ey) < A.quake + e.r) {
+        this.hitSet.add(e); const a = Math.atan2(e.y - ey, e.x - ex);
+        G.hitEnemy(this, e, { dmg: 14, kb: 260, shake: 0.2, kick: 2, stop: 2, heavy: true, death: W.death }, a, a);
+      }
+    }
+  }
+  // the javelin leaves the hand as the release frame ends, at the sheet's per-direction point
+  throwJavelin(G, A, power) {
+    const pd = Pack.javelin.json.per_direction[ROWS[this.row]];
+    const sx = this.x + pd.x - 48, sy = this.y + pd.y - 72;
+    // the pack's flight (speed, gravity); the throw's lift is chosen so it arrives at chest height
+    // on the target (aim-assisted enemy, else the cursor's distance) — the sludge spit's formula
+    const tg = this.target && !this.target.dead ? this.target : null, aw = Input.aimWorld();
+    let dist = tg ? Math.hypot(tg.x - sx, tg.y - (sy + pd.height)) : aw && aw.x !== undefined ? Math.hypot(aw.x - sx, aw.y + 14 - (sy + pd.height)) : 200;
+    G.javelins.push(new Javelin(sx, sy + pd.height, pd.height, this.atk, A, this.charged ? 1.25 : 1, clamp(dist, 30, 400), tg ? tg.hitZ : 16));
   }
   updateAttack(dt, mv, G) {
-    const A = this.cur, ph = this.swing(dt, A, G);
-    const into = (this.t - A.wind - A.act) / A.rec;
-    if (ph === 'wind' && this.t < A.wind * 0.5 && Input.buffered('roll') && this.rollCd <= 0) return this.startRoll(mv, G);
-    if (ph === 'rec') {
-      if (Input.buffered('roll')) return this.startRoll(mv, G);
-      if (into > 0.18 && Input.buffered('attack')) {
-        const next = this.combo + 1;
-        if (next < SWORD.combo.length) { Input.consume('attack'); return this.startAttack(next, G); }
-        if (into > 0.75) { Input.consume('attack'); return this.startAttack(0, G); }
-      }
-      if (into > 0.25 && Input.consume('heavy')) return this.startHeavy(G);
-      if (into > 0.6 && Math.hypot(mv.x, mv.y) > 0.3) { this.state = 'move'; return; }   // walk-out cancel
+    const A = this.cur, ph = this.swing(dt, A, G), i = this.atkIdx, W = this.W;
+    if (ph === 'wind' && this.t < A.anim.dur[0] * 0.5 && Input.buffered('roll') && this.rollCd <= 0) return this.startRoll(mv, G);
+    if (i >= W.rollCancel && ph !== 'act' && Input.buffered('roll')) return this.startRoll(mv, G);
+    if (i >= W.chain && ph !== 'act' && Input.buffered('attack')) {
+      const next = this.combo + 1;
+      if (next < W.combo.length) { Input.consume('attack'); return this.startAttack(next, G); }
+      if (ph === 'done' || i >= 5) { Input.consume('attack'); return this.startAttack(0, G); }
     }
+    if (i >= W.chain && ph !== 'act' && Input.consume('heavy')) return this.startHeavy(G);
+    if (i >= W.walkOut && ph !== 'act' && Math.hypot(mv.x, mv.y) > 0.3) { this.state = 'move'; return; }   // walk-out cancel
     if (ph === 'done') this.state = 'move';
   }
   updateHeavy(dt, mv, G) {
     if (this.phase === 'charge') {
       this.charge += dt;
-      this.atk += angDiff(this.atk, this.aim) * Math.min(1, dt * 12);
+      this.atk += angDiff(this.atk, this.aim) * Math.min(1, dt * 12); this.face = this.atk;
       this.vx = approach(this.vx, mv.x * 26, 700 * dt); this.vy = approach(this.vy, mv.y * 26, 700 * dt);
-      if (this.charge > 0.5 && !this.charged) { this.charged = true; Audio2.play('charged'); FX.spark(this.hand.x, this.hand.y, -Math.PI / 2, 10, 120); FX.ring(this.x, this.y, 2, 16, 0.25, '#ffd28a'); this.flash = 0.05; }
-      if (!Input.held('heavy') || this.charge > 1.2) {
-        this.phase = 'swing'; this.t = 0;
-        const tg = this.pickTarget(G, this.atk); this.target = tg;
-        if (tg) this.atk += angDiff(this.atk, Math.atan2(tg.y - this.y, tg.x - this.x)) * 0.6;
-      }
+      const g = this.grip();
+      if (this.charge > 0.5 && !this.charged) { this.charged = true; Audio2.play('charged'); FX.spark(g.x, g.y, -Math.PI / 2, 10, 120); FX.ring(this.x, this.y, 2, 18, 0.25, '#ffd28a'); this.flash = 0.06; Light.flash(g.x, g.y, 40, '255,210,140', 0.2); }
+      if (this.charged && rnd() < dt * 20) FX.spark(g.x + rr(-2, 2), g.y + rr(-2, 2), -Math.PI / 2 + rr(-1, 1), 1, 40, '#ffd28a');
+      if (!Input.held('heavy') || this.charge > 1.2) { this.phase = 'swing'; this.t = 0; this.atk = this.aimDir(G, this.atk, 0.6); this.face = this.atk; }
       if (Input.buffered('roll')) return this.startRoll(mv, G);
       return;
     }
     const power = this.charged ? 1.5 : 1 + this.charge * 0.6;
-    const ph = this.swing(dt, this.cur, G, power);
-    if (ph === 'act' && this.charged && !this.quaked) {
-      this.quaked = true;
-      const ex = this.x + Math.cos(this.atk) * 24, ey = this.y + Math.sin(this.atk) * 20;
-      FX.ring(ex, ey, 3, 40, 0.3, '#ffd28a'); FX.puff(ex, ey, 14, 70); Cam.shake(0.3); Audio2.play('slam');
-      for (const e of G.enemies) if (!e.dead && !this.hitSet.has(e) && Math.hypot(e.x - ex, e.y - ey) < 40) { this.hitSet.add(e); G.hitEnemy(this, e, { dmg: 14, kb: 260, shake: 0.2, kick: 2, stop: 2, heavy: true }, Math.atan2(e.y - ey, e.x - ex), Math.atan2(e.y - ey, e.x - ex)); }
-    }
-    if (ph === 'rec' && Input.buffered('roll')) { this.quaked = false; return this.startRoll(mv, G); }
-    if (ph === 'done') { this.state = 'move'; this.quaked = false; }
+    const ph = this.swing(dt, this.cur, G, power, this.cur.anim.start(this.W.charge));
+    if (this.atkIdx >= this.W.rollCancel && ph !== 'act' && Input.buffered('roll')) return this.startRoll(mv, G);
+    if (ph === 'done' || (this.atkIdx >= this.W.walkOut && ph !== 'act' && Math.hypot(mv.x, mv.y) > 0.3)) this.state = 'move';
   }
-  // swept-arc hit detection between last frame's blade angle and this frame's
+  // where the main hand is in the current frame (weapon_per_frame), in world space
+  grip() {
+    const idx = this.col - this.S.anim[this.anim].from;
+    const f = this.S.wpf[`${ROWS[this.row]}/${this.anim}${idx}`];
+    return f ? { x: this.x + f.grip_x - 48, y: this.y + f.grip_y - 72, a: wAng(f.angle) } : { x: this.x, y: this.y - 14, a: 0 };
+  }
+  // hit shapes on the ground plane: sword = an arc in front, flail = the ball's landing circle, halberd = a line out to the blade
   hits(G, A, power) {
-    const R = (A.reach || SWORD.reach) + (power > 1.3 ? 4 : 0);
-    const cx = this.x, cy = this.y - 6;
-    const a0 = this.bladePrev, a1 = this.blade, span = angDiff(a0, a1);
+    const W = this.W, a = this.atk, c = Math.cos(a), s = Math.sin(a);
     for (const e of G.enemies) {
       if (e.dead || this.hitSet.has(e)) continue;
-      const dx = e.x - cx, dy = (e.y - 8) - cy, d = Math.hypot(dx, dy);
-      if (d - e.r > R) continue;
-      const rel = angDiff(a0, Math.atan2(dy, dx)), pad = Math.atan2(e.r + 3, Math.max(d, 1));
-      const inside = span >= 0 ? (rel >= -pad && rel <= span + pad) : (rel <= pad && rel >= span - pad);
-      if (!inside && d > e.r + 7) continue;
+      const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
+      let ok = false;
+      if (W.hit === 'arc') ok = d - e.r <= W.reach + (power > 1.3 ? 4 : 0) && (Math.abs(angDiff(a, Math.atan2(dy, dx))) <= W.half + Math.atan2(e.r, Math.max(d, 1)) || d < e.r + 8);
+      else if (W.hit === 'slam') ok = Math.hypot(e.x - (this.x + c * W.reach), e.y - (this.y + s * W.reach * 0.9)) <= W.radius * (power > 1.3 ? 1.25 : 1) + e.r;
+      else if (W.hit === 'chop') { const u = dx * c + dy * s, v = -dx * s + dy * c; ok = u > -4 && u < W.reach + e.r && Math.abs(v) < W.width / 2 + e.r; }
+      if (!ok) continue;
       this.hitSet.add(e);
-      const cut = this.blade + (span >= 0 ? Math.PI / 2 : -Math.PI / 2);   // direction the blade is travelling
-      const away = Math.atan2(e.y - this.y, e.x - this.x);
-      G.hitEnemy(this, e, Object.assign({}, A, { dmg: Math.round(A.dmg * power), kb: A.kb * power }), cut, away);
+      // the way the weapon travels through the body: a sweep crosses it, a chop or slam drives into it
+      const cut = W.hit === 'arc' ? a + Math.PI / 2 : a;
+      G.hitEnemy(this, e, Object.assign({}, A, { dmg: Math.round(A.dmg * power), kb: A.kb * power, death: W.death, weapon: this.weapon, charged: this.charged }), cut, Math.atan2(dy, dx));
     }
   }
-  updateBlade(dt) {
-    this.bladePrev = this.blade;
-    const A = this.cur, t = this.t;
-    let target, snap = false;
-    const swinging = (this.state === 'attack' || (this.state === 'heavy' && this.phase === 'swing')) && A;
-    if (swinging) {
-      const dir = Math.sign(A.to - A.from) || 1;
-      if (t < A.wind) { target = lerp(this.restAngle(), this.atk + A.from - dir * 0.3, easeOutCubic(t / A.wind)); snap = true; this.bladePrev = target; }
-      else if (t < A.wind + A.act) { target = this.atk + lerp(A.from, A.to, easeOutCubic((t - A.wind) / A.act)); snap = true; }
-      else target = this.atk + A.to + dir * 0.18 * easeOutCubic(Math.min(1, (t - A.wind - A.act) / 0.08));
-      if (!snap) snap = true;
-    } else if (this.state === 'heavy') {
-      target = this.atk + SWORD.heavy.from - 0.5 + Math.sin(this.t * 50) * (this.charged ? 0.04 : 0.015);
-    } else target = this.restAngle() + Math.sin(this.stepAcc / 13 * Math.PI) * 0.12 * Math.min(1, Math.hypot(this.vx, this.vy) / 60);
-    if (snap) this.blade = target; else this.blade += angDiff(this.blade, target) * Math.min(1, dt * 18);
-    const reachHand = swinging ? 7 : 5;
-    this.hand.x = this.x + Math.cos(this.blade) * reachHand; this.hand.y = this.y - 8 + Math.sin(this.blade) * reachHand * 0.8;
-  }
-  restAngle() { return this.flip ? Math.PI - 0.9 : 0.9; }
 
   hurt(G, dmg, ang) {
     if (!this.alive || this.iframes > 0 || this.invuln) return false;
     this.hp -= dmg; this.iframes = 0.7; this.flash = 0.1; this.state = 'hurt'; this.t = 0;
     this.vx = Math.cos(ang) * 210; this.vy = Math.sin(ang) * 210;
     G.hitstop = Math.max(G.hitstop, 6); Cam.shake(0.45); Cam.kick(ang, 4); G.hurtFlash = 0.3;
-    Blood.spray(this.x, this.y, 10, ang, 0.7, 14, 150); Blood.mistPuff(this.x, this.y, 10, ang, 3);
-    FX.spark(this.x, this.y - 10, ang, 8, 160); Audio2.play('hurt');
+    Blood.spray(this.x, this.y, 16, ang, 0.7, 14, 150); Blood.mistPuff(this.x, this.y, 16, ang, 3);
+    FX.spark(this.x, this.y - 16, ang, 8, 160); Audio2.play('hurt');
+    if (this.hp <= 0) { this.hp = this.maxHp; G.hurtFlash = 0.6; }     // the lab never ends: refill
     return true;
   }
 
   // ---------------------------------------------------------------- draw
-  static makeSprite() {
-    // PLACEHOLDER knight (14x20). Replace with your own sprite sheet frames.
-    const c = makeCanvas(14, 20), x = c.getContext('2d');
-    const R = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
-    R('#0b0a0e', 3, 0, 8, 20); R('#0b0a0e', 1, 7, 12, 8);              // outline mass
-    R('#7c2224', 5, 0, 3, 2);                                           // plume
-    R('#9aa4b4', 4, 2, 6, 6); R('#c6cfda', 4, 2, 3, 2); R('#1a1820', 6, 4, 4, 1); // helm + slit
-    R('#6f7888', 2, 8, 10, 6); R('#9aa4b4', 2, 8, 3, 2);                // pauldrons / chest
-    R('#8a2426', 6, 9, 3, 6); R('#d8cfb4', 7, 10, 1, 3);                // tabard + cross
-    R('#555d6c', 4, 14, 6, 2);
-    R('#4b5260', 4, 16, 2, 4); R('#4b5260', 8, 16, 2, 4); R('#2c3038', 4, 19, 3, 1); R('#2c3038', 8, 19, 3, 1);
-    return c;
-  }
-  drawBody(ctx, x, y, rot, sx, sy, flip, tint) {
-    const s = this.spr;
-    ctx.save();
-    ctx.translate(Math.round(x), Math.round(y - this.z));
-    if (rot) { ctx.translate(0, -10); ctx.rotate(rot); ctx.translate(0, 10); }
-    ctx.scale((flip ? -1 : 1) * sx, sy);
-    if (tint) { ctx.globalCompositeOperation = 'source-over'; }
-    ctx.drawImage(tint ? Knight.tinted(s, tint) : s, -7, -20 - Math.round(this.bob));
-    ctx.restore();
-  }
-  static tinted(s, col) {
-    Knight._tc = Knight._tc || {};
-    if (!Knight._tc[col]) { const c = makeCanvas(s.width, s.height), x = c.getContext('2d'); x.drawImage(s, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, s.width, s.height); Knight._tc[col] = c; }
-    return Knight._tc[col];
-  }
-  drawSword(ctx) {
-    const a = this.blade, L = 18, hx = Math.round(this.hand.x), hy = Math.round(this.hand.y);
-    ctx.save(); ctx.translate(hx, hy); ctx.rotate(a);
-    ctx.fillStyle = '#0b0a0e'; ctx.fillRect(-3, -2, L + 5, 4);
-    ctx.fillStyle = '#5a4030'; ctx.fillRect(-2, -1, 3, 2);           // grip
-    ctx.fillStyle = '#b08a4a'; ctx.fillRect(1, -2, 1, 4);            // guard
-    ctx.fillStyle = '#c9d2dc'; ctx.fillRect(2, -1, L, 1); ctx.fillStyle = '#7d8796'; ctx.fillRect(2, 0, L, 1);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(L, -1, 1, 1);
-    ctx.restore();
-  }
   draw(ctx) {
     const blink = this.iframes > 0 && Math.floor(this.iframes * 24) % 2 === 0;
-    if (blink) ctx.globalAlpha = 0.5;
-    const behind = Math.sin(this.blade) < -0.25;
-    if (behind && this.state !== 'roll') this.drawSword(ctx);
-    const rot = this.state === 'roll' ? this.rollAngle() : this.lean;
-    this.drawBody(ctx, this.x, this.y, rot, this.sqx, this.sqy, this.flip, this.flash > 0 ? '#ffffff' : null);
-    if (!behind && this.state !== 'roll') this.drawSword(ctx);
-    ctx.globalAlpha = 1;
+    // charging: a one-pixel tremble, and a pulsing white-hot flash once charged
+    let jx = 0;
+    if (this.state === 'heavy' && this.phase === 'charge' && this.charge > 0.25) jx = Game.frame % 2 ? 1 : -1;
+    const white = this.flash > 0 || (this.charged && this.state === 'heavy' && this.phase === 'charge' && Math.floor(this.charge * 10) % 3 === 0);
+    const o = white ? { tint: '#ffffff' } : blink ? { alpha: 0.5 } : null;
+    this.S.sheet.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, o);
+  }
+  drawShadow(ctx) { Pack.knightShadow.draw(ctx, 0, 0, this.x, this.y); }
+}
+
+// ------------------------------------------------------------------ the thrown javelin
+class Javelin {
+  constructor(x, y, h, dir, A, power, dist = 200, hz = 16) {
+    const F = Pack.javelin.json.flight, sp = F.speed * (A.speed || 1) * power;
+    this.x = x; this.y = y; this.h = h; this.dir = dir; this.A = A;
+    this.vx = Math.cos(dir) * sp; this.vy = Math.sin(dir) * sp; this.g = F.gravity;
+    const T = dist / sp;                                   // never lob higher than the sheet's own throw
+    this.vh = Math.min(F.up_speed, (hz - h + F.gravity * T * T / 2) / T);
+    this.pierce = A.pierce || 1; this.hit = new Set(); this.stuck = false; this.t = 0; this.frame = 0;
+  }
+  update(dt, G) {
+    this.t += dt;
+    if (this.stuck) { this.life -= dt; return this.life > 0; }
+    const px = this.x, py = this.y - this.h;
+    this.x += this.vx * dt; this.y += this.vy * dt; this.vh -= this.g * dt; this.h += this.vh * dt;
+    // the frame nearest its on-screen direction of travel (ground motion plus the change in height)
+    const sx = this.x - px, sy = (this.y - this.h) - py;
+    this.frame = ((Math.round((Math.atan2(sy, sx) / DEG + 90) / 22.5) % 16) + 16) % 16;
+    for (const e of G.enemies) {
+      if (e.dead || this.hit.has(e) || this.h > e.height) continue;
+      if (Math.hypot(e.x - this.x, (e.y - this.y) * 1.2) < e.r + 3) {
+        this.hit.add(e);
+        G.hitEnemy(G.player, e, Object.assign({}, this.A, { death: 'impale', weapon: 'spear', z: Math.max(6, this.h) }), this.dir, this.dir);
+        if (--this.pierce <= 0) return false;
+      }
+    }
+    if (G.arena.solid(this.x, this.y) && this.h < 30) { FX.spark(this.x, this.y - this.h, this.dir + Math.PI, 5, 120); Audio2.play('clang', 1.2); return false; }
+    if (this.h <= 0) {
+      this.h = 0; this.stuck = true; this.life = 5;
+      FX.puff(this.x, this.y, 4, 20); Audio2.play('step', 1.6);
+    }
+    return true;
+  }
+  drawShadow(c) { if (!this.stuck) Pack.javelin.shadow.draw(c, this.frame, 0, this.x, this.y); }
+  draw(c) {
+    // stuck in the ground: tip buried, the shaft standing out behind it
+    let x = this.x, y = this.y - this.h;
+    if (this.stuck) { const a = (this.frame * 22.5 - 90) * DEG; x -= Math.cos(a) * 9; y -= Math.sin(a) * 9; }
+    Pack.javelin.sheet.draw(c, this.frame, 0, x, y, this.stuck && this.life < 1 ? { alpha: this.life } : null);
   }
 }

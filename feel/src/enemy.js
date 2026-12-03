@@ -1,159 +1,262 @@
-// FEEL — placeholder demon ("Hollow"), built from parts so it can be cut apart.
+// FEEL — the bestiary on the pack's sheets. Shared hit reaction (flash, shudder, recoil tilt,
+// knockback, sprays) lives in Enemy; each kind supplies its AI, its frame, and how it dies.
 'use strict';
 
-const PART = (() => {
-  // PLACEHOLDER part sprites. cut:'top'|'bottom'|... paints a raw cross-section.
-  const mk = (w, h, draw) => { const c = makeCanvas(w, h); draw(c.getContext('2d')); return c; };
-  const R = (x, col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
-  const flesh = (x, a, b, w, h) => { R(x, '#4a0d10', a, b, w, h); R(x, '#8a1c1c', a + 1, b, Math.max(1, w - 2), Math.max(1, h - 1)); R(x, '#c24a3a', a + 1, b, 1, 1); };
-  const P = {};
-  P.head = mk(9, 9, x => { R(x, '#07060a', 1, 0, 7, 9); R(x, '#07060a', 0, 2, 9, 5); R(x, '#26222c', 1, 1, 7, 7); R(x, '#38323f', 2, 1, 4, 2); R(x, '#ff7a2a', 2, 4, 2, 1); R(x, '#ff7a2a', 5, 4, 2, 1); R(x, '#5a1010', 3, 6, 3, 1); R(x, '#6d6676', 1, 0, 1, 1); R(x, '#6d6676', 7, 0, 1, 1); });
-  P.headCut = mk(9, 10, x => { x.drawImage(P.head, 0, 0); flesh(x, 2, 8, 5, 2); });
-  P.torso = mk(12, 13, x => { R(x, '#07060a', 0, 0, 12, 13); R(x, '#1d1a22', 1, 1, 10, 11); R(x, '#302a36', 2, 1, 6, 3); R(x, '#141217', 3, 6, 6, 1); R(x, '#141217', 3, 8, 6, 1); R(x, '#d0541c', 5, 3, 1, 3); });
-  P.torsoTop = mk(12, 8, x => { x.drawImage(P.torso, 0, 0); flesh(x, 1, 6, 10, 2); });
-  P.torsoTopNoHead = mk(12, 9, x => { flesh(x, 3, 0, 6, 2); x.drawImage(P.torso, 0, 1, 12, 7, 0, 1, 12, 7); flesh(x, 1, 7, 10, 2); });
-  P.legs = mk(12, 11, x => { R(x, '#07060a', 1, 0, 10, 11); R(x, '#1d1a22', 2, 0, 3, 10); R(x, '#1d1a22', 7, 0, 3, 10); R(x, '#121015', 5, 0, 2, 4); R(x, '#5a5260', 2, 9, 3, 1); R(x, '#5a5260', 7, 9, 3, 1); });
-  P.lower = mk(12, 16, x => { flesh(x, 1, 0, 10, 2); x.drawImage(P.torso, 0, 8, 12, 5, 0, 2, 12, 5); x.drawImage(P.legs, 0, 6); });
-  P.body = mk(12, 22, x => { flesh(x, 3, 0, 6, 2); x.drawImage(P.torso, 0, 1); x.drawImage(P.legs, 0, 12); });   // headless body
-  P.arm = mk(4, 11, x => { R(x, '#07060a', 0, 0, 4, 11); R(x, '#26222c', 1, 1, 2, 8); R(x, '#a8a090', 0, 9, 1, 2); R(x, '#a8a090', 2, 9, 1, 2); });
-  P.armCut = mk(4, 12, x => { flesh(x, 0, 0, 4, 2); x.drawImage(P.arm, 0, 1); });
-  // meat chunks: dark-red rim, wet red body, a glint; some carry a patch of black hide
-  P.chunks = [[5, 4], [6, 4], [4, 4], [6, 5], [5, 3]].map(([w, h], k) => mk(w, h, x => {
-    R(x, '#3a080b', 0, 1, w, h - 2); R(x, '#3a080b', 1, 0, w - 2, h);
-    R(x, '#7e1719', 1, 1, w - 2, h - 2); R(x, '#a8302a', 1, 1, Math.max(1, w - 3), 1); R(x, '#d9614d', 1, 1, 1, 1);
-    if (k % 2) R(x, '#1d1a22', w - 2, h - 2, 1, 1);
-  }));
-  P.bone = mk(5, 2, x => { R(x, '#d2c9b0', 0, 0, 5, 1); R(x, '#8a8270', 0, 1, 5, 1); });
-  return P;
-})();
-
-class Hollow {
+class Enemy {
   constructor(x, y, o = {}) {
-    this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0; this.r = 5.5; this.mass = o.mass || 1;
-    this.hp = this.maxHp = o.hp || 40; this.poise = 10; this.dummy = !!o.dummy;
-    this.state = 'idle'; this.t = 0; this.cd = rr(0.6, 1.4); this.face = Math.PI / 2; this.flip = false;
-    this.flash = 0; this.jitter = 0; this.sqx = 1; this.sqy = 1; this.walk = rr(0, 10); this.wounds = 0; this.dead = false; this.speed = o.speed || 52;
+    this.x = x; this.y = y; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
+    this.r = 7; this.height = 34; this.hitZ = 18; this.mass = 1; this.hp = this.maxHp = 40; this.poise = this.maxPoise = 10;
+    this.state = 'idle'; this.t = 0; this.animT = rr(0, 2); this.cd = rr(0.6, 1.4); this.face = Math.PI / 2; this.row = 0;
+    this.flash = 0; this.jitter = 0; this.tilt = 0; this.wounds = 0; this.dead = false; this.dummy = !!o.dummy;
+    this.col = 0;
   }
-  update(dt, G) {
-    const P = G.player; this.t += dt; this.flash -= dt; this.cd -= dt;
-    this.sqx = damp(this.sqx, 1, 16, dt); this.sqy = damp(this.sqy, 1, 16, dt);
-    const dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
-    // airborne from big hits
-    if (this.z > 0 || this.vz > 0) { this.vz -= 500 * dt; this.z += this.vz * dt; if (this.z <= 0) { this.z = 0; if (this.vz < -80) { this.sqx = 1.3; this.sqy = 0.7; FX.puff(this.x, this.y, 4, 25); Blood.splat(this.x, this.y, 0.6 * this.wounds + 0.2); } this.vz = 0; } }
-    switch (this.state) {
-      case 'idle': case 'chase':
-        if (this.dummy || !P.alive) { this.fric(dt, 0.001); break; }
-        this.state = 'chase';
-        this.face = ang;
-        this.steer(dt, ang + Math.sin(this.t * 2 + this.walk) * 0.3, this.speed);
-        if (d < 34 && this.cd <= 0) { this.state = 'windup'; this.t = 0; this.lock = ang; Audio2.play('growl', 1.3); }
-        break;
-      case 'windup':
-        this.fric(dt, 0.0005); this.face = this.lock;
-        this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 3);
-        if (this.t > 0.42) { this.state = 'strike'; this.t = 0; this.hitDone = false; this.vx = Math.cos(this.lock) * 260; this.vy = Math.sin(this.lock) * 260; this.sqx = 0.8; this.sqy = 1.2; Audio2.play('swing', 0.7); }
-        break;
-      case 'strike':
-        this.fric(dt, 0.002);
-        if (!this.hitDone && Math.hypot(P.x - (this.x + Math.cos(this.lock) * 10), P.y - (this.y + Math.sin(this.lock) * 8)) < 12) { this.hitDone = true; P.hurt(G, 14, this.lock); }
-        if (this.t > 0.2) { this.state = 'recover'; this.t = 0; }
-        break;
-      case 'recover': this.fric(dt, 0.01); if (this.t > 0.5) { this.state = 'chase'; this.cd = rr(0.5, 1.2); } break;
-      case 'stun': this.fric(dt, 0.004); if (this.t > this.stunT) { this.state = this.dummy ? 'idle' : 'chase'; this.cd = Math.max(this.cd, 0.25); } break;
+  get ax() { return this.P.sheet.ax; }
+  get ay() { return this.P.sheet.ay; }
+  fric(dt, k) { const f = Math.pow(k, dt); this.vx *= f; this.vy *= f; }
+  steer(dt, a, s, acc = 600) { this.vx = approach(this.vx, Math.cos(a) * s, acc * dt); this.vy = approach(this.vy, Math.sin(a) * s, acc * dt); }
+  // common physics each tick: airborne hops, separation, collision, dripping wounds, recoil spring
+  physics(dt, G) {
+    this.flash -= dt; this.cd -= dt;
+    this.tilt = damp(this.tilt, 0, 12, dt);
+    if (this.z > 0 || this.vz > 0) {
+      this.vz -= 500 * dt; this.z += this.vz * dt;
+      if (this.z <= 0) { this.z = 0; if (this.vz < -80) { FX.puff(this.x, this.y, 4, 25); Blood.splat(this.x, this.y, 0.6 * this.wounds + 0.2); } this.vz = 0; }
     }
-    // separation
-    for (const o of G.enemies) { if (o === this || o.dead) continue; const ox = this.x - o.x, oy = this.y - o.y, od = Math.hypot(ox, oy); if (od < 11 && od > 0.01) { this.x += ox / od * (11 - od) * 0.5; this.y += oy / od * (11 - od) * 0.5; } }
-    const ox = this.x, oy = this.y;
+    if (this.mass < 50) for (const o of G.enemies) {
+      if (o === this || o.dead) continue;
+      const ox = this.x - o.x, oy = this.y - o.y, od = Math.hypot(ox, oy), min = this.r + o.r;
+      if (od < min && od > 0.01) { const k = o.mass >= 50 ? 1 : 0.5; this.x += ox / od * (min - od) * k; this.y += oy / od * (min - od) * k; }
+    }
     G.arena.move(this, this.vx * dt, this.vy * dt, this.r);
     const sp = Math.hypot(this.vx, this.vy);
-    this.walk += sp * dt;
-    if (Math.abs(Math.cos(this.face)) > 0.2) this.flip = Math.cos(this.face) < 0;
-    // open wounds drip while it moves; dragged/knocked bodies smear
     if (this.wounds > 0) {
-      if (rnd() < dt * 10 * this.wounds) Blood.drop(this.x + rr(-3, 3), this.y, rr(6, 14), this.vx * 0.3 + rr(-10, 10), this.vy * 0.3 + rr(-10, 10), rr(0, 20), rr(0.15, 0.4));
+      if (rnd() < dt * 10 * this.wounds) Blood.drop(this.x + rr(-3, 3), this.y, rr(8, this.hitZ), this.vx * 0.3 + rr(-10, 10), this.vy * 0.3 + rr(-10, 10), rr(0, 20), rr(0.15, 0.4));
       if (sp > 90 && this.z <= 0) Blood.floor.deposit(Math.round(this.x), Math.round(this.y), 0.25 * this.wounds, Blood.time);
       this.wounds = Math.max(0, this.wounds - dt * 0.05);
     }
     Blood.kick(this.x, this.y, this.r, this.vx, this.vy);
   }
-  steer(dt, a, s) { this.vx = approach(this.vx, Math.cos(a) * s, 600 * dt); this.vy = approach(this.vy, Math.sin(a) * s, 600 * dt); }
-  fric(dt, k) { const f = Math.pow(k, dt); this.vx *= f; this.vy *= f; }
-
   // ---------------------------------------------------------------- getting hit
   hurt(G, A, cut, away) {
     this.hp -= A.dmg;
-    this.flash = 0.06 + 0.02 * (A.stop || 0); this.jitter = 1;
+    this.flashF = A.heavy || A.finisher ? 4 : 3; this.jitter = 1;
     this.wounds = Math.min(2, this.wounds + 0.35 + A.dmg / 40);
-    this.poise -= A.dmg * (A.heavy || A.finisher ? 2 : 1);
-    const k = (A.kb || 120) / this.mass;
-    this.vx = Math.cos(away) * k; this.vy = Math.sin(away) * k;
-    if (A.heavy || A.finisher) this.vz = 90;
-    this.sqx = 0.72; this.sqy = 1.25;
-    if (this.poise <= 0 || this.state !== 'strike') { this.state = 'stun'; this.t = 0; this.stunT = (A.heavy || A.finisher) ? 0.45 : 0.28; if (this.poise <= 0) this.poise = 10; }
-    // blood: main spray rides the blade's travel, a back-spatter, and mist
-    const z = 10, bx = this.x, by = this.y;
-    const spray = away + angDiff(away, cut) * 0.55;
     const big = A.heavy || A.finisher;
-    Blood.spray(bx, by, z, spray, 0.42, big ? 34 : 20, big ? 230 : 170);
-    Blood.spray(bx, by, z, cut, 0.25, big ? 10 : 6, 260, { vzMin: 40, vzMax: 90 });      // fast line along the cut
-    Blood.spray(bx, by, z, away + Math.PI, 0.8, 4, 70, { vzMin: 10, vzMax: 50 });        // back-spatter
+    this.poise -= A.dmg * (big ? 2 : 1);
+    if (this.mass < 50) {
+      const k = (A.kb || 120) / this.mass;
+      this.vx = Math.cos(away) * k; this.vy = Math.sin(away) * k;
+      if (big && this.mass < 3) this.vz = 90;
+      this.tilt = (Math.cos(away) >= 0 ? 1 : -1) * (big ? 0.32 : 0.2) / Math.sqrt(this.mass);
+    }
+    if (this.poise <= 0) { this.stagger(big ? 0.45 : 0.28); this.poise = this.maxPoise; }
+    else if (this.interruptible()) this.stagger(big ? 0.4 : 0.24);
+    // blood: main spray rides the blade's travel, a fast line along the cut, a back-spatter, and mist
+    const z = A.z || this.hitZ, bx = this.x, by = this.y, size = this.goreSize || 1;
+    const spray = away + angDiff(away, cut) * 0.55;
+    Blood.spray(bx, by, z, spray, 0.42, (big ? 34 : 20) * size, big ? 230 : 170);
+    Blood.spray(bx, by, z, cut, 0.25, (big ? 10 : 6) * size, 260, { vzMin: 40, vzMax: 90 });
+    Blood.spray(bx, by, z, away + Math.PI, 0.8, 4 * size, 70, { vzMin: 10, vzMax: 50 });
     Blood.mistPuff(bx, by, z, spray, big ? 6 : 3);
-    if (rnd() < (big ? 0.7 : 0.25)) { const g = new Gib(rpick(PART.chunks), bx, by, z, Math.cos(spray) * rr(60, 140), Math.sin(spray) * rr(50, 120), rr(40, 110), { bleed: 0.8, r: 2 }); Blood.gibs.push(g); }
-    if (this.hp <= 0) { this.die(G, A, cut, away); return true; }
+    if (rnd() < (big ? 0.7 : 0.25)) Gore.chunk(bx, by, z, spray, rr(60, 140), { bleed: 0.8 });
+    if (this.hp <= 0) { this.dead = true; this.die(G, A, cut, away); G.onKill(this, A); return true; }
     return false;
   }
+  interruptible() { return true; }
+  stagger(t) { this.state = 'stun'; this.t = 0; this.stunT = t; }
+  // default death: cut the frame it died on
   die(G, A, cut, away) {
-    this.dead = true;
-    const x = this.x, y = this.y, sp = away + angDiff(away, cut) * 0.5;
-    const kv = (A.kb || 150) * 0.9;
-    const style = A.style ? A.style : A.heavy ? 'bisect' : A.finisher ? (rnd() < 0.55 ? 'decap' : 'bisect') : rpick(['decap', 'arm', 'bisect']);
-    const G2 = (spr, gx, gy, gz, vx, vy, vz, o) => { const g = new Gib(spr, gx, gy, gz, vx, vy, vz, o); Blood.gibs.push(g); return g; };
-    if (style === 'decap') {
-      const head = G2(PART.headCut, x, y, 20, Math.cos(sp) * kv * 0.9, Math.sin(sp) * kv * 0.8, rr(150, 210), { spin: rr(14, 22) * (rnd() < 0.5 ? -1 : 1), bleed: 1.2, r: 3.5, big: true, mass: 0.8 });
-      const body = G2(PART.body, x, y, 0, Math.cos(away) * kv * 0.35, Math.sin(away) * kv * 0.3, 40, { topple: (Math.cos(away) >= 0 ? 1 : -1) * Math.PI / 2, bleed: 1.6, r: 5, big: true, mass: 2.2, stump: { x: 0, y: -11, a: -Math.PI / 2 } });
-      Blood.arterial(x, y, 20, -Math.PI / 2, 3.2, { host: body, power: 1.15, lift: 1.25 });
-      Blood.spray(x, y, 20, -Math.PI / 2 + rr(-0.3, 0.3), 0.5, 20, 120, { vzMin: 120, vzMax: 220 });
-    } else if (style === 'bisect') {
-      G2(PART.torsoTop, x, y, 12, Math.cos(sp) * kv, Math.sin(sp) * kv * 0.8, rr(110, 170), { spin: rr(8, 14) * (Math.cos(sp) >= 0 ? 1 : -1), bleed: 1.6, r: 4.5, big: true, mass: 1.3 });
-      const low = G2(PART.lower, x, y, 0, Math.cos(away) * 40, Math.sin(away) * 30, 20, { topple: (Math.cos(away) >= 0 ? 1 : -1) * Math.PI / 2, bleed: 1.8, r: 5, big: true, mass: 2, stump: { x: 0, y: -8, a: -Math.PI / 2 } });
-      Blood.arterial(x, y, 12, -Math.PI / 2, 2.6, { host: low, power: 1, lift: 0.9 });
-      for (let k = 0; k < 3; k++) G2(rpick(PART.chunks), x, y, 12, Math.cos(sp + rr(-0.8, 0.8)) * rr(60, 160), Math.sin(sp + rr(-0.8, 0.8)) * rr(50, 140), rr(60, 140), { bleed: 0.9, r: 2 });
-      G2(PART.bone, x, y, 12, Math.cos(sp) * rr(80, 150), Math.sin(sp) * rr(60, 120), rr(80, 150), { bleed: 0.3, r: 2 });
-    } else {
-      G2(PART.armCut, x, y, 12, Math.cos(sp) * kv, Math.sin(sp) * kv * 0.8, rr(90, 150), { spin: rr(10, 18), bleed: 1.1, r: 3, big: true });
-      const body = G2(PART.torso, x, y, 6, Math.cos(away) * kv * 0.4, Math.sin(away) * kv * 0.3, 60, { topple: (Math.cos(away) >= 0 ? 1 : -1) * Math.PI / 2, bleed: 1.4, r: 5, big: true, mass: 2, stump: { x: 0, y: -6, a: -Math.PI / 2 } });
-      G2(PART.legs, x, y, 0, Math.cos(away) * 30, Math.sin(away) * 20, 10, { spin: 2, bleed: 0.9, r: 4, mass: 1.6 });
-      G2(PART.headCut, x, y, 18, Math.cos(sp + 0.6) * kv * 0.6, Math.sin(sp + 0.6) * kv * 0.5, 120, { spin: rr(-15, 15), bleed: 0.9, r: 3, big: true });
-      Blood.arterial(x, y, 10, sp, 1.8, { host: body, power: 0.8, lift: 0.7 });
-    }
-    // the kill burst
-    Blood.spray(x, y, 12, sp, 0.6, 60, 250);
-    Blood.spray(x, y, 12, rr(0, TAU), Math.PI, 26, 120);
-    Blood.mistPuff(x, y, 12, sp, 10, 70);
-    Blood.splat(x, y, 4.5); Blood.splat(x + rr(-3, 3), y + rr(-2, 2), 2.5);
-    for (let k = 0; k < 4; k++) G2(rpick(PART.chunks), x, y, 10, Math.cos(sp + rr(-1.2, 1.2)) * rr(40, 170), Math.sin(sp + rr(-1.2, 1.2)) * rr(40, 140), rr(50, 160), { bleed: 0.7, r: 2 });
-    Audio2.play('gore'); Audio2.play('die');
-    G.onKill(this, A);
+    const fr = this.P.sheet.frame(this.col, this.row);
+    Gore.kill(G, this, fr, this.ax, this.ay, A, cut, away, { size: this.goreSize || 1, band: this.band || 1 });
   }
+  drawShadow(c) { if (this.P.shadow) this.P.shadow.draw(c, 0, 0, this.x, this.y); }
+  drawSprite(c, o = {}) {
+    let x = this.x;
+    if (this.jitter > 0) x += Game.frame % 2 ? 1 : -1;                     // shudder during hitstop
+    const opt = Object.assign({ rot: this.tilt }, o);
+    this.P.sheet.draw(c, this.col, this.row, x, this.y - this.z, opt);
+    // hit flash, counted in rendered frames (it runs through the hitstop): solid white, then fading off
+    if (this.flashF > 0) this.P.sheet.draw(c, this.col, this.row, x, this.y - this.z, Object.assign({}, opt, { tint: '#fff8f0', alpha: this.flashF >= 3 ? 0.95 : 0.5 }));
+  }
+  draw(c) { this.drawSprite(c); }
+}
 
-  // ---------------------------------------------------------------- draw
-  draw(ctx) {
-    if (this.dead) return;
-    let x = Math.round(this.x), y = Math.round(this.y - this.z);
-    if (this.jitter > 0) x += (Game.frame % 2 ? 1 : -1);                    // shudder during hitstop
-    ctx.save(); ctx.translate(x, y);
-    const lean = this.state === 'windup' ? -0.25 * (this.flip ? -1 : 1) : this.state === 'strike' ? 0.3 * (this.flip ? -1 : 1) : this.state === 'stun' ? -0.35 * (this.flip ? -1 : 1) : 0;
-    ctx.rotate(lean); ctx.scale((this.flip ? -1 : 1) * this.sqx, this.sqy);
-    const step = Math.sin(this.walk / 5), moving = Math.hypot(this.vx, this.vy) > 10;
-    const white = this.flash > 0;
-    const D = (spr, dx, dy) => ctx.drawImage(white ? Knight.tinted(spr, '#ffffff') : spr, dx, dy);
-    D(PART.legs, -6, -11 + (moving ? Math.round(Math.abs(step)) * -1 : 0));
-    const armSw = this.state === 'windup' ? -6 : this.state === 'strike' ? 5 : moving ? step * 2 : 0;
-    D(PART.arm, -8, -21 + Math.round(-armSw * 0.3));
-    D(PART.torso, -6, -22);
-    D(PART.head, -4, -30 + (this.state === 'windup' ? -1 : 0));
-    D(PART.arm, 4, -21 + Math.round(armSw * 0.3));
-    ctx.restore();
-    if (this.state === 'windup' && this.t < 0.1) { ctx.fillStyle = '#fff1c0'; ctx.fillRect(x - 1 + (this.flip ? -2 : 2), y - 36, 3, 1); ctx.fillRect(x + (this.flip ? -2 : 2), y - 37, 1, 3); }
+// ------------------------------------------------------------------ the demon: charred horned hunter
+class Demon extends Enemy {
+  constructor(x, y, o = {}) {
+    super(x, y, o); this.P = Pack.demon;
+    this.r = 7; this.height = 36; this.hitZ = 19; this.hp = this.maxHp = o.hp || 40; this.speed = o.speed || 46;
+    this.walkDist = rr(0, 30);
+  }
+  interruptible() { return !(this.state === 'attack' && this.P.anim.attack.index(this.t) >= this.P.json.strike.frame); }
+  update(dt, G) {
+    const P = G.player, A = this.P.anim; this.t += dt; this.animT += dt;
+    const dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    let anim = 'idle';
+    switch (this.state) {
+      case 'idle': case 'chase':
+        if (this.dummy || !P.alive) { this.fric(dt, 0.001); break; }
+        this.state = 'chase'; this.face = ang;
+        if (d > 30) this.steer(dt, ang + Math.sin(this.animT * 2 + this.walkDist) * 0.3, this.speed); else this.fric(dt, 0.001);
+        if (d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; Audio2.play('growl', 1.3); }
+        break;
+      case 'attack': {
+        const an = A.attack, s = this.P.json.strike.frame, i = an.index(this.t);
+        anim = 'attack';
+        if (i < 2) { this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 4); this.fric(dt, 0.0005); }
+        this.face = this.lock;
+        if (i >= 2 && !this.lunged) { this.lunged = true; this.vx = Math.cos(this.lock) * 190; this.vy = Math.sin(this.lock) * 190; Audio2.play('swing', 0.7); }
+        if (i >= 2) this.fric(dt, 0.004);
+        if (i === s && !this.hitDone) {
+          this.hitDone = true;
+          const hx = this.x + Math.cos(this.lock) * 14, hy = this.y + Math.sin(this.lock) * 12;
+          if (Math.hypot(P.x - hx, P.y - hy) < 20 + P.r) P.hurt(G, 14, this.lock);
+        }
+        if (this.t >= an.total) { this.state = 'recover'; this.t = 0; }
+        break;
+      }
+      case 'recover': this.fric(dt, 0.01); if (this.t > 0.3) { this.state = 'chase'; this.cd = rr(0.5, 1.2); } break;
+      case 'stun': this.fric(dt, 0.004); if (this.t > this.stunT) { this.state = this.dummy ? 'idle' : 'chase'; this.cd = Math.max(this.cd, 0.25); } break;
+    }
+    this.physics(dt, G);
+    // frame
+    const sp = Math.hypot(this.vx, this.vy);
+    if (anim === 'attack') this.col = A.attack.col(this.t);
+    else if (this.state === 'stun') this.col = A.idle.from;
+    else if (sp > 12) { this.walkDist += sp * dt; const cyc = 46 * A.walk.total; this.col = A.walk.from + Math.floor((this.walkDist / cyc % 1) * A.walk.n); }
+    else this.col = A.idle.col(this.animT);
+    this.row = rowOf(this.face);
+  }
+}
+
+// ------------------------------------------------------------------ the bloater: waddles in, swells, pops
+class Bloater extends Enemy {
+  constructor(x, y, o = {}) {
+    super(x, y, o); this.P = Pack.bloater; const j = this.P.json;
+    this.r = 10; this.height = 32; this.hitZ = 16; this.mass = 2.5; this.hp = this.maxHp = o.hp || 26; this.maxPoise = this.poise = 99;
+    this.beh = j.behaviour; this.popJ = j.pop; this.goreSize = 1.2;
+  }
+  interruptible() { return false; }
+  update(dt, G) {
+    const P = G.player, A = this.P.anim; this.t += dt; this.animT += dt;
+    const dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    switch (this.state) {
+      case 'idle': case 'chase': case 'stun':
+        this.state = this.dummy ? 'idle' : 'chase';
+        if (!this.dummy) { this.face = ang; this.steer(dt, ang, this.beh.walk_speed_px_per_s, 200); } else this.fric(dt, 0.01);
+        if (!this.dummy && d < this.beh.trigger_distance_px) this.ignite();
+        this.col = Math.hypot(this.vx, this.vy) > 4 ? A.walk.col(this.animT) : A.idle.col(this.animT);
+        break;
+      case 'swell': {                 // swell once, then tremble on the last two frames for the fuse
+        this.fric(dt, 0.001);
+        const an = A.swell, hold = this.beh.fuse_hold_ms / 1000;
+        if (this.t < an.total) this.col = an.col(this.t);
+        else this.col = A.swell_hold.col(this.t - an.total);
+        if (rnd() < dt * 10) FX.spark(this.x + rr(-8, 8), this.y - rr(10, 26), -Math.PI / 2, 1, 30, '#c8f06a');
+        if (this.t >= an.total + hold) this.pop(G);
+        break;
+      }
+      case 'pop': {
+        const an = A.pop, i = an.index(this.t);
+        this.col = an.col(this.t); this.fric(dt, 0.0001);
+        if (i >= this.popJ.damage_frame && !this.blasted) this.blast(G);
+        if (this.t >= an.total) {
+          this.dead = true;
+          G.decals.push(new Stain(this.x, this.y)); G.hazards.push(new SporeCloud(this.x, this.y));
+        }
+        break;
+      }
+    }
+    this.physics(dt, G);
+    this.row = rowOf(this.face);
+  }
+  ignite() { if (this.state === 'swell' || this.state === 'pop') return; this.state = 'swell'; this.t = 0; Audio2.play('growl', 0.6); }
+  pop(G) { this.state = 'pop'; this.t = 0; this.blasted = false; this.untargetable = true; Audio2.play('gore'); }
+  // the flash on pop 2: hurts everything within the radius — other bloaters go off in a chain
+  blast(G) {
+    this.blasted = true;
+    const R = this.popJ.damage_radius_px, x = this.x, y = this.y;
+    Cam.shake(0.55); G.hitstop = Math.max(G.hitstop, 5); Light.flash(x, y - 14, 140, '200,255,110', 0.35); G.killFlash = 0.08;
+    Audio2.play('slam'); Audio2.play('splat');
+    const P = G.player;
+    if (Math.hypot(P.x - x, P.y - y) < R + P.r) P.hurt(G, 18, Math.atan2(P.y - y, P.x - x));
+    for (const e of G.enemies) {
+      if (e === this || e.dead) continue;
+      const d = Math.hypot(e.x - x, e.y - y), a = Math.atan2(e.y - y, e.x - x);
+      if (d < R + e.r) { if (e instanceof Bloater && e.state !== 'pop') { e.hp = 0; e.ignite(); e.t = e.P.anim.swell.total; } else G.hitEnemy(null, e, { dmg: 30, kb: 320, heavy: true, death: 'crush', stop: 2 }, a, a); }
+    }
+    for (const g of Blood.gibs) { const d = Math.hypot(g.x - x, g.y - y); if (d < R * 1.6 && d > 0.1) { const k = (1 - d / (R * 1.6)) * 220 / g.mass; g.vx += (g.x - x) / d * k; g.vy += (g.y - y) / d * k; g.vz += k * 0.6; g.rest = false; } }
+    // meat and blood on top of the sheet's own burst
+    Blood.spray(x, y, 16, rr(0, TAU), Math.PI, 70, 200);
+    Blood.mistPuff(x, y, 16, rr(0, TAU), 12, 80);
+    for (let k = 0; k < 10; k++) Gore.chunk(x, y, 16, rr(0, TAU), rr(60, 200), { bleed: 0.9 });
+    Blood.splat(x, y, 5);
+  }
+  hurt(G, A, cut, away) {
+    if (this.state === 'pop') return false;
+    this.hp -= A.dmg; this.flashF = 3; this.jitter = 1;
+    const k = (A.kb || 120) / this.mass; if (this.state !== 'swell') { this.vx = Math.cos(away) * k; this.vy = Math.sin(away) * k; }
+    this.tilt = (Math.cos(away) >= 0 ? 1 : -1) * 0.12;
+    Blood.spray(this.x, this.y, this.hitZ, away + angDiff(away, cut) * 0.5, 0.5, 14, 150);
+    if (this.hp <= 0) { this.pop(G); this.t = this.P.anim.pop.start(0); G.onKill(this, A); return true; }   // killing it sets it off at once
+    return false;
+  }
+  drawShadow(c) {
+    const A = this.P.anim, sh = this.P.json.shadow;
+    if (this.state === 'pop' && A.pop.index(this.t) >= sh.hide_from_pop_frame) return;
+    let sx = 1;
+    if (this.state === 'swell') sx = sh.swell_scale_x[Math.min(7, A.swell.index(Math.min(this.t, A.swell.total - 0.001)))];
+    this.P.shadow.draw(c, 0, 0, this.x, this.y, sx !== 1 ? { sx } : null);
+  }
+}
+class Stain {
+  constructor(x, y) { this.x = x; this.y = y; this.t = 0; this.fresh = Pack.bloater.json.stain.fresh_ms / 1000; }
+  update(dt) { this.t += dt; return true; }
+  draw(c) { Pack.bloater.stain.draw(c, this.t < this.fresh ? 0 : 1, 0, this.x, this.y); }
+}
+class SporeCloud {
+  constructor(x, y) { this.x = x; this.y = y; this.t = 0; const j = Pack.bloater.json.cloud; this.linger = j.linger_ms / 1000; this.R = j.radius_px; this.tick = 0; }
+  update(dt, G) {
+    this.t += dt; const P = G.player, A = Pack.bloater.cloudAnim;
+    if (this.t < this.linger && Math.hypot(P.x - this.x, P.y - this.y) < this.R) {
+      P.slow = 0.2; this.tick -= dt;
+      if (this.tick <= 0) { this.tick = 0.6; P.hp = Math.max(1, P.hp - 2); P.flash = 0.04; }
+    }
+    return this.t < this.linger + A.fade.total;
+  }
+  draw(c) {
+    const A = Pack.bloater.cloudAnim;
+    const col = this.t < this.linger ? A.linger.col(this.t) : A.fade.col(this.t - this.linger);
+    Pack.bloater.cloud.draw(c, col, 0, this.x, this.y);
+  }
+}
+
+// ------------------------------------------------------------------ the monolith: a rooted eye that lashes out
+class Monolith extends Enemy {
+  constructor(x, y, o = {}) {
+    super(x, y, o); this.P = Pack.monolith;
+    this.r = 13; this.height = 90; this.hitZ = 40; this.mass = 99; this.hp = this.maxHp = o.hp || 90; this.maxPoise = this.poise = 999;
+    this.goreSize = 1.6; this.band = 1.4; this.cd = 1;
+  }
+  interruptible() { return false; }
+  update(dt, G) {
+    const P = G.player, A = this.P.anim; this.t += dt; this.animT += dt;
+    const d = Math.hypot(P.x - this.x, (P.y - this.y) * 1.3);
+    if (this.state === 'attack') {
+      const i = A.attack.index(this.t); this.col = i; this.row = A.attack.row;
+      if (i >= 14 && i <= 17 && !this.hitDone && d < 56 + P.r) { this.hitDone = true; P.hurt(G, 16, Math.atan2(P.y - this.y, P.x - this.x)); }
+      if (i === 14 && !this.whipped) { this.whipped = true; Cam.shake(0.18); Audio2.play('swingHeavy', 0.6); FX.puff(this.x, this.y, 10, 50); }
+      if (this.t >= A.attack.total) { this.state = 'idle'; this.cd = rr(0.8, 1.6); }
+    } else {
+      this.col = A.idle.index(this.animT); this.row = A.idle.row;
+      if (!this.dummy && d < 70 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.hitDone = false; this.whipped = false; Audio2.play('growl', 0.5); }
+    }
+    this.physics(dt, G);
+  }
+  drawShadow(c) { c.fillStyle = 'rgba(8,4,10,0.35)'; c.beginPath(); c.ellipse(Math.round(this.x), Math.round(this.y), 22, 7, 0, 0, TAU); c.fill(); }
+  die(G, A, cut, away) {
+    const fr = this.P.sheet.frame(this.col, this.row);
+    Gore.kill(G, this, fr, this.ax, this.ay, Object.assign({}, A, { style: A.death === 'chop' || A.heavy ? 'split' : 'bisect' }), cut, away, { size: 1.6, band: 1.4 });
+    Cam.shake(0.4);
   }
 }

@@ -1,0 +1,74 @@
+{
+ "image": "demon_sheet.png",
+ "frame": {
+  "w": 64,
+  "h": 64
+ },
+ "feet": {
+  "x": 32,
+  "y": 60
+ },
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "idle 1",
+  "idle 2",
+  "idle 3",
+  "idle 4",
+  "walk 1",
+  "walk 2",
+  "walk 3",
+  "walk 4",
+  "walk 5",
+  "walk 6",
+  "attack 1",
+  "attack 2",
+  "attack 3",
+  "attack 4",
+  "attack 5",
+  "attack 6"
+ ],
+ "animations": {
+  "idle": {
+   "from": 0,
+   "frames": 4,
+   "ms": 260
+  },
+  "walk": {
+   "from": 4,
+   "frames": 6,
+   "ms": 140
+  },
+  "attack": {
+   "from": 10,
+   "frames": 6,
+   "ms": [
+    110,
+    180,
+    70,
+    60,
+    110,
+    160
+   ]
+  }
+ },
+ "shadow": "demon_shadow.png",
+ "strike": {
+  "animation": "attack",
+  "frame": 3,
+  "column": 13
+ },
+ "notes": [
+  "every direction is the figure turned, not mirrored",
+  "demon_shadow.png goes under every frame",
+  "the claw swipe crescent is baked into attack 4 and 5 (indices 3 and 4); the slash lands on attack 4"
+ ]
+}

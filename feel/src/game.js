@@ -2,129 +2,200 @@
 'use strict';
 
 const Game = {
-  frame: 0, hitstop: 0, slow: 0, slowScale: 0.3, hurtFlash: 0, killFlash: 0, manual: false, debug: false, sel: 0,
+  frame: 0, time: 0, hitstop: 0, slow: 0, slowScale: 0.3, hurtFlash: 0, killFlash: 0, manual: false, debug: false, sel: 0,
   init() {
-    this.cv = document.getElementById('screen'); this.ctx = this.cv.getContext('2d'); this.ctx.imageSmoothingEnabled = false;
+    this.cv = document.getElementById('screen'); this.cv.width = W; this.cv.height = H;
+    this.ctx = this.cv.getContext('2d'); this.ctx.imageSmoothingEnabled = false;
     Input.init(this.cv);
     addEventListener('resize', () => this.resize()); this.resize();
-    const q = new URLSearchParams(location.search);
-    if (q.get('test')) { this.manual = true; this.test(q.get('test')); }
-    else this.sandbox();
-    if (!this.manual) this.loop();
+    Pack.load(() => {
+      const q = new URLSearchParams(location.search);
+      if (q.get('test')) { this.manual = true; this.test(q.get('test')); }
+      else this.sandbox();
+      this.ready = true;
+      if (!this.manual) this.loop();
+    });
   },
   resize() {
     const s = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
     this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px';
   },
+  // o: { cols, rows, seed, arena: {...Arena options}, px, py, weapon }
   setup(o = {}) {
     srand(o.seed || 99);
-    this.arena = new Arena(o.w || 480, o.h || 300, { pillars: o.pillars || [], seed: o.seed || 7 });
-    Blood.init(this.arena); FX.reset();
-    this.player = new Knight(o.px || 120, o.py || 170);
-    this.enemies = []; this.hitstop = 0; this.slow = 0; this.frame = 0;
-    Cam.snap(this.player.x, this.player.y - 10);
+    this.arena = new Arena(o.cols || 20, o.rows || 12, Object.assign({ seed: o.seed || 7 }, o.arena || {}));
+    Blood.init(this.arena); FX.reset(); Light.flashes = [];
+    this.player = new Knight(o.px || 160, o.py || 200, o.weapon || 'sword');
+    this.enemies = []; this.javelins = []; this.decals = []; this.hazards = [];
+    this.hitstop = 0; this.slow = 0; this.frame = 0; this.time = 0;
+    Cam.snap(this.player.x, this.player.y - 14);
+  },
+  // a ruined clearing sunk between dirt cliffs, with a raised outcrop in the middle
+  sandboxArena(cols, rows) {
+    const n = (x, y) => Math.sin(x * 1.7 + y * 0.6) * Math.cos(y * 1.3 - x * 0.4);
+    return {
+      cliff: 'dirt',
+      raise: (vx, vy) => vy <= 1 || vx <= 0 || vx >= cols || vy >= rows
+        || (vy === 2 && n(vx, vy) > 0.55) || (vx === 1 && n(vx, vy) > 0.45) || (vx === cols - 1 && n(vx, vy) > 0.5) || (vy === rows - 1 && n(vx, vy) > 0.6)
+        || (vx >= 7 && vx <= 9 && vy >= 6 && vy <= 7),
+      trees: [[120, 150, 2], [700, 130, 2], [760, 430, 1], [90, 470, 2], [520, 470, 2]],
+      rocks: [[400, 140, 3], [610, 300, 0], [180, 330, 1], [640, 470, 2]],
+      torches: [[330, 230], [470, 230], [300, 400], [560, 380]],
+      bones: [[230, 420, true], [690, 210, false], [450, 330, false]],
+      decor: [[150, 240, 'bush_dead'], [560, 150, 'stump'], [740, 330, 'log'], [380, 480, 'bush_dead'], [80, 300, 'mushrooms_brown']],
+      chest: [420, 170],
+    };
   },
   sandbox() {
-    this.setup({ w: 640, h: 420, pillars: [{ x: 200, y: 140, r: 9 }, { x: 440, y: 300, r: 9 }], px: 320, py: 220 });
+    const cols = 26, rows = 17;
+    this.setup({ cols, rows, arena: this.sandboxArena(cols, rows), px: 420, py: 300, weapon: this.player ? this.player.weapon : 'sword' });
     this.wave = 0; this.spawnWave();
+  },
+  spawnAround(make, n, dmin = 110, dmax = 200) {
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 30; k++) {
+        const a = rr(0, TAU), d = rr(dmin, dmax);
+        const x = this.player.x + Math.cos(a) * d, y = this.player.y + Math.sin(a) * d;
+        const e = make(x, y);
+        if (!this.arena.blocked(x, y, e.r + 2)) { this.enemies.push(e); FX.ring(x, y, 2, 16, 0.4, '#743660'); FX.puff(x, y, 6, 20, null, '#3a2a44'); break; }
+      }
+    }
   },
   spawnWave() {
     this.wave++;
     const n = 2 + Math.min(6, this.wave);
-    for (let i = 0; i < n; i++) {
-      const a = rr(0, TAU), d = rr(110, 180);
-      const x = clamp(this.player.x + Math.cos(a) * d, 40, this.arena.w - 40), y = clamp(this.player.y + Math.sin(a) * d, 60, this.arena.h - 40);
-      const e = new Hollow(x, y); e.cd = rr(0.8, 2); this.enemies.push(e);
-      FX.ring(x, y, 2, 14, 0.4, '#743660'); FX.puff(x, y, 6, 20, null, '#3a2a44');
-    }
+    this.spawnAround((x, y) => { const e = new Demon(x, y); e.cd = rr(0.8, 2); return e; }, n);
+    if (this.wave % 2 === 0) this.spawnAround((x, y) => new Bloater(x, y), 1 + (this.wave >> 2));
   },
 
   // ---------------------------------------------------------------- combat glue
   hitEnemy(p, e, A, cut, away) {
-    const hx = e.x, hy = e.y - 12;
+    const hx = e.x, hy = e.y - (A.z || e.hitZ);
     const killed = e.hurt(this, A, cut, away);
     const stop = Math.min(TUNE.hitstopMax, Math.round(TUNE.hitstopBase + A.dmg * TUNE.hitstopPerDmg + (A.stop || 0) + (killed ? TUNE.hitstopKill : 0)));
     this.hitstop = Math.max(this.hitstop, stop);
     Cam.shake((A.shake || TUNE.shakeHit) * (killed ? 1.6 : 1)); Cam.kick(away, (A.kick || 2) * (killed ? 1.3 : 1));
     FX.impact(hx, hy, cut, A.heavy || A.finisher || killed);
-    FX.mark(hx, hy, cut, A.heavy || A.finisher ? 11 : 8);
+    FX.mark(hx, hy, cut, A.heavy || A.finisher ? 13 : 9);
     FX.spark(hx, hy, away, killed ? 14 : 8, 220);
+    Light.flash(hx, hy, killed ? 40 : 28, '150,140,130', killed ? 0.12 : 0.07);
     Audio2.play(A.heavy || A.finisher || killed ? 'hitHeavy' : 'hit');
     if (!killed) Audio2.play('splat');
   },
   onKill(e) {
     this.killFlash = 0.06;
-    if (this.enemies.every(o => o.dead || o === e)) { this.slow = 0.45; this.hitstop = Math.max(this.hitstop, 9); }
+    if (this.enemies.every(o => o.dead || o === e || o.untargetable)) { this.slow = Math.max(this.slow, 0.45); this.hitstop = Math.max(this.hitstop, 9); }
   },
 
   // ---------------------------------------------------------------- update
   update(dt) {
     this.frame++;
+    for (const e of this.enemies) if (e.flashF > 0) e.flashF--;
     Input.poll(dt);
     if (Input.pressed.has('F1')) this.debug = !this.debug;
     if (this.debug) this.debugKeys();
-    if (Input.pressed.has('KeyR') && !this.manual) this.sandbox();
+    if (!this.manual) this.sandboxKeys();
     if (this.hitstop > 0) {
       // the world freezes; only the camera keeps moving (shake/kick) and victims shudder
       this.hitstop--;
       if (this.hitstop === 0) for (const e of this.enemies) e.jitter = 0;
-      Cam.update(dt, this.player.x, this.player.y - 10, this.camBounds());
+      Cam.update(dt, this.player.x, this.player.y - 14, this.camBounds());
       return;
     }
     let sdt = dt;
     if (this.slow > 0) { this.slow -= dt; sdt = dt * this.slowScale; }
+    this.time += sdt;
     this.player.update(sdt, this);
     for (const e of this.enemies) if (!e.dead) e.update(sdt, this);
     this.enemies = this.enemies.filter(e => !e.dead);
-    Blood.update(sdt); FX.update(sdt);
+    this.bodies();
+    this.javelins = this.javelins.filter(j => j.update(sdt, this));
+    this.hazards = this.hazards.filter(h => h.update(sdt, this));
+    this.decals = this.decals.filter(d => d.update(sdt, this));
+    Blood.update(sdt); FX.update(sdt); Light.update(sdt);
+    if (this.arena.chestP && this.arena.chestP.t >= 0) this.arena.chestP.t += sdt;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt); this.killFlash = Math.max(0, this.killFlash - dt);
     if (!this.manual && !this.enemies.length) { this.waveT = (this.waveT || 0) + dt; if (this.waveT > 1.6) { this.waveT = 0; this.spawnWave(); } }
-    const P = this.player, look = 14;
-    Cam.update(dt, P.x + Math.cos(P.aim) * look, P.y - 10 + Math.sin(P.aim) * look * 0.6, this.camBounds());
+    const P = this.player, look = 16;
+    Cam.update(dt, P.x + Math.cos(P.aim) * look, P.y - 14 + Math.sin(P.aim) * look * 0.6, this.camBounds());
+  },
+  // bodies don't pass through each other (a roll slips through)
+  bodies() {
+    const P = this.player; if (P.state === 'roll') return;
+    for (const e of this.enemies) {
+      if (e.dead || e.untargetable) continue;
+      const dx = P.x - e.x, dy = (P.y - e.y) * 1.2, d = Math.hypot(dx, dy), min = P.r + e.r - 1;
+      if (d >= min || d < 0.01) continue;
+      const push = min - d, k = e.mass >= 50 ? 1 : clamp(e.mass / (e.mass + 1), 0.35, 0.9);
+      this.arena.move(P, dx / d * push * k, dy / d * push * k / 1.2, P.r);
+      if (k < 1) this.arena.move(e, -dx / d * push * (1 - k), -dy / d * push * (1 - k) / 1.2, e.r);
+    }
+  },
+  sandboxKeys() {
+    const K = Input.pressed;
+    if (K.has('KeyR')) this.sandbox();
+    if (K.has('KeyL')) Light.on = !Light.on;
+    if (K.has('KeyZ')) this.spawnAround((x, y) => new Demon(x, y), 3);
+    if (K.has('KeyX')) this.spawnAround((x, y) => new Bloater(x, y), 2, 90, 150);
+    if (K.has('KeyC')) this.spawnAround((x, y) => new Monolith(x, y), 1, 90, 140);
+    if (K.has('KeyV')) this.spawnAround((x, y) => new Ram(x, y), 1, 140, 180);
+    if (K.has('KeyB')) this.spawnAround((x, y) => new MonolithBoss(x, y), 1, 150, 190);
+    if (K.has('KeyE') && this.arena.chestP && this.arena.chestP.t < 0 && Math.hypot(this.player.x - this.arena.chestP.x, this.player.y - this.arena.chestP.y) < 30) { this.arena.chestP.t = 0; Audio2.play('chest'); }
   },
   camBounds() { return { x0: 0, y0: 0, x1: Math.max(W, this.arena.w), y1: Math.max(H, this.arena.h) }; },
 
   // ---------------------------------------------------------------- render
   render() {
-    const c = this.ctx, cx = Cam.ox, cy = Cam.oy;
+    const c = this.ctx, cx = Cam.ox, cy = Cam.oy, A = this.arena;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#0a090c'; c.fillRect(0, 0, W, H);
-    c.drawImage(this.arena.floorC, -cx, -cy);
+    c.drawImage(A.floorC, -cx, -cy);
     Blood.drawFloor(c, cx, cy, Blood.time);
     c.setTransform(1, 0, 0, 1, -cx, -cy);
+    for (const d of this.decals) d.draw(c);                                   // ground decals (bloater stains)
+    for (const h of this.hazards) if (h.ground) h.draw(c);                    // puddles, splats
     // shadows
-    c.fillStyle = 'rgba(6,4,8,0.5)';
-    const sh = (x, y, w) => { c.fillRect(Math.round(x - w), Math.round(y - 1), w * 2, 2); c.fillRect(Math.round(x - w + 1), Math.round(y - 2), w * 2 - 2, 4); };
-    sh(this.player.x, this.player.y, 5);
-    for (const e of this.enemies) sh(e.x, e.y, 6);
+    this.player.drawShadow(c);
+    for (const e of this.enemies) e.drawShadow(c);
+    for (const j of this.javelins) j.drawShadow(c);
     Blood.drawShadows(c);
     FX.drawUnder(c);
-    // y-sorted bodies, gibs, pillars
+    // everything standing, sorted by the ground point it stands on
     const list = [];
+    for (const p of A.props) list.push([p.y, p.draw]);
     for (const g of Blood.gibs) list.push([g.y + (g.rest ? -6 : 0), () => Blood.drawGib(c, g)]);
     for (const e of this.enemies) list.push([e.y, () => e.draw(c)]);
-    for (const p of this.arena.pillars) list.push([p.y, () => this.arena.drawPillar(c, p)]);
+    for (const j of this.javelins) list.push([j.y, () => j.draw(c)]);
+    for (const h of this.hazards) if (!h.ground) list.push([h.y, () => h.draw(c)]);
     list.push([this.player.y, () => this.player.draw(c)]);
     list.sort((a, b) => a[0] - b[0]);
-    for (const [, d] of list) d();
+    for (const [, d] of list) d(c);
     Blood.drawAir(c);
     FX.drawOver(c);
+    // light: darkness multiplied over the scene, then the torches' glows added on top
     c.setTransform(1, 0, 0, 1, 0, 0);
-    // overlays
-    if (!this.vig) { this.vig = makeCanvas(W, H); const v = this.vig.getContext('2d'), g = v.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,2,6,0.6)'); v.fillStyle = g; v.fillRect(0, 0, W, H); }
+    Light.render(c, A, cx, cy, this.time);
+    c.setTransform(1, 0, 0, 1, -cx, -cy);
+    if (Light.on) Light.glows(c, A, this.time);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (!this.vig) { this.vig = makeCanvas(W, H); const v = this.vig.getContext('2d'), g = v.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.9); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,2,6,0.55)'); v.fillStyle = g; v.fillRect(0, 0, W, H); }
     c.drawImage(this.vig, 0, 0);
     if (this.hurtFlash > 0) { c.fillStyle = `rgba(150,10,14,${this.hurtFlash})`; c.fillRect(0, 0, W, H); }
     if (this.killFlash > 0) { c.fillStyle = 'rgba(255,240,220,0.06)'; c.fillRect(0, 0, W, H); }
     this.hud(c);
   },
   hud(c) {
-    c.font = '8px monospace'; c.fillStyle = '#8a8090';
-    if (this.label) { c.fillStyle = '#d8cfb4'; c.fillText(this.label, 6, 12); c.fillStyle = '#6a6070'; if (this.sub) c.fillText(this.sub, 6, 22); }
+    c.font = '8px monospace';
+    if (this.label) { c.fillStyle = '#d8cfb4'; c.fillText(this.label, 6, 12); c.fillStyle = '#8a8090'; if (this.sub) c.fillText(this.sub, 6, 22); }
     if (!this.manual) {
-      c.fillStyle = '#5a5262';
-      c.fillText('WASD move  MOUSE aim  LMB combo  RMB hold: heavy  SPACE roll  R reset  F1 tuning', 6, H - 6);
+      c.fillStyle = '#6a6272';
+      c.fillText('WASD move  MOUSE aim  LMB attack  RMB hold: heavy  SPACE roll  1-4 / Q weapon  E chest', 6, H - 15);
+      c.fillText('spawn: Z demons  X bloaters  C monolith  V ram  B monolith boss     L light  R reset  F1 tuning', 6, H - 6);
       c.fillStyle = '#3a0a0c'; c.fillRect(6, 6, 80, 4); c.fillStyle = '#a3302a'; c.fillRect(6, 6, 80 * Math.max(0, this.player.hp) / 100, 4);
+      c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
     }
+    const boss = this.enemies.find(e => e.boss && !e.dead);
+    if (boss) { const w = 220; c.fillStyle = '#1a0a0e'; c.fillRect(W / 2 - w / 2, H - 22, w, 5); c.fillStyle = '#8a1c1c'; c.fillRect(W / 2 - w / 2, H - 22, w * Math.max(0, boss.hp) / boss.maxHp, 5); }
     if (this.debug) {
       const keys = Object.keys(TUNE);
       c.fillStyle = 'rgba(8,6,10,0.85)'; c.fillRect(W - 150, 4, 146, keys.length * 9 + 14);
@@ -163,80 +234,92 @@ const Game = {
   },
 };
 
+// a compact test arena: 20 x 12 cells, cliffs all round, a few props
+const testArena = (extra = {}) => Object.assign({
+  cliff: 'dirt', raise: (vx, vy) => vy <= 1 || vx <= 0 || vx >= 20 || vy >= 12,
+  trees: [[70, 150, 2], [590, 330, 1]], rocks: [[560, 140, 0]], torches: [[250, 120], [420, 300]], bones: [[120, 330, true]], decor: [[600, 230, 'bush_dead']], flat: 14, tufts: 40,
+}, extra);
+
 // Each test: sets up a scene and installs Game.scriptTick(t) to drive inputs.
 const TESTS = {
-  // 3-hit combo on a dummy, then a charged heavy that cuts the second one in half
+  // 3-hit sword combo on a dummy, then a charged heavy that cuts the second one in half
   combo({ S, press, aimAt, goTo, at }) {
-    this.setup({ px: 120, py: 170 }); this.label = 'TEST 1  combo + charged heavy'; this.sub = 'directional spray, satellites, pooling, bisection';
-    const a = new Hollow(200, 168, { dummy: true, hp: 50 }), b = new Hollow(320, 180, { dummy: true, hp: 34 });
+    this.setup({ arena: testArena(), px: 180, py: 220 }); this.label = 'TEST 1  sword combo + charged heavy'; this.sub = 'strike-frame hits, directional spray, pooling, the frame cut in two';
+    const a = new Demon(270, 218, { dummy: true, hp: 48 }), b = new Demon(420, 232, { dummy: true, hp: 34 });
     this.enemies.push(a, b);
     this.scriptTick = t => {
-      if (t < 0.9) { goTo(176, 168); aimAt(a.x, a.y - 8); }
-      else S.move = { x: 0, y: 0 };
+      if (t < 0.9) goTo(240, 218); else if (t < 2.9) S.move = { x: 0, y: 0 };
+      if (t < 2.9 && !a.dead) aimAt(a.x, a.y - 12);
       at(0.95, 'a1', () => press('attack')); at(1.2, 'a2', () => press('attack')); at(1.45, 'a3', () => press('attack'));
-      at(1.9, 'a4', () => press('attack')); at(2.15, 'a5', () => press('attack'));
-      if (t > 2.8 && t < 3.6) { goTo(288, 182); aimAt(b.x, b.y - 8); }
-      if (t > 3.6) { S.move = { x: 0, y: 0 }; aimAt(b.x + 10, b.y - 8); }
-      at(3.65, 'h', () => { press('heavy'); S.held.add('heavy'); });
-      at(4.4, 'hr', () => S.held.delete('heavy'));
+      if (t > 2.9 && t < 4.1) { goTo(392, 234); aimAt(b.x, b.y - 12); }
+      if (t > 4.1) { S.move = { x: 0, y: 0 }; aimAt(b.x + 10, b.y - 12); }
+      at(4.15, 'h', () => { press('heavy'); S.held.add('heavy'); });
+      at(4.85, 'hr', () => S.held.delete('heavy'));
     };
   },
-  // decapitation finisher: pulsing arterial fountain, pool creeping along the grout
+  // decapitation: the head flies, the body stands a beat pumping blood, then drops
   arterial({ S, press, aimAt, goTo, at }) {
-    this.setup({ px: 200, py: 160, seed: 11 }); this.label = 'TEST 2  decapitation'; this.sub = 'heartbeat arterial spurt riding the toppling body';
-    const a = new Hollow(236, 160, { dummy: true, hp: 30 }); this.enemies.push(a);
+    this.setup({ arena: testArena(), px: 260, py: 220, seed: 11 }); this.label = 'TEST 2  decapitation'; this.sub = 'heartbeat arterial spurt riding the toppling body';
+    const a = new Demon(300, 220, { dummy: true, hp: 30 }); this.enemies.push(a);
     this.scriptTick = t => {
-      aimAt(a.x, a.y - 8);
+      aimAt(a.x, a.y - 12);
       at(0.3, 'a1', () => press('attack')); at(0.55, 'a2', () => press('attack'));
       at(0.8, 'a3', () => { press('attack'); a.hp = 1; srand(4); });
-      if (t > 1.6 && t < 2.3) S.move = { x: -1, y: 0.2 }; else S.move = { x: 0, y: 0 };
+      if (t > 1.8 && t < 2.5) S.move = { x: -1, y: 0.2 }; else S.move = { x: 0, y: 0 };
     };
-    // force the finisher into a decapitation for this test
     const die = a.die.bind(a); a.die = (G, A, cut, away) => die(G, Object.assign({}, A, { style: 'decap' }), cut, away);
   },
-  // kills next to the wall: spatter on the wall face, drips crawl down and feed the pool
+  // kills against the cliff: spatter sticks to the face at the height it hit, drips crawl down into the pool
   wall({ S, press, aimAt, goTo, at }) {
-    this.setup({ px: 160, py: 110 }); this.label = 'TEST 3  wall spatter + drips'; this.sub = 'stick-slip drips run down the brick face into the floor pool';
-    const es = [new Hollow(160, 60, { dummy: true, hp: 30 }), new Hollow(240, 58, { dummy: true, hp: 30 }), new Hollow(320, 62, { dummy: true, hp: 30 })];
+    this.setup({ arena: testArena({ trees: [], torches: [[120, 200], [520, 200]] }), px: 220, py: 170 }); this.label = 'TEST 3  cliff spatter + drips'; this.sub = 'blood sticks to the cliff face and runs down into the pool at its foot';
+    const es = [new Demon(220, 92, { dummy: true, hp: 30 }), new Demon(320, 90, { dummy: true, hp: 30 }), new Demon(420, 94, { dummy: true, hp: 30 })];
     this.enemies.push(...es);
+    let next = 0;
     this.scriptTick = t => {
       const tg = es.find(e => !e.dead);
-      if (tg) { goTo(tg.x, tg.y + 26, 4); aimAt(tg.x, tg.y - 14); }
+      if (tg) { goTo(tg.x, tg.y + 30, 4); aimAt(tg.x, tg.y - 16); }
       else S.move = { x: 0, y: 0.4 };
-      if (tg && Math.hypot(this.player.x - tg.x, this.player.y - (tg.y + 26)) < 8 && Math.floor(t / 0.22) !== Math.floor((t - DT) / 0.22)) press('attack');
-      if (t > 4) S.move = { x: 0, y: 0 };
+      if (tg && Math.hypot(this.player.x - tg.x, this.player.y - (tg.y + 30)) < 8 && t > next) { press('attack'); next = t + 0.22; }
+      if (t > 4.2) S.move = { x: 0, y: 0 };
     };
   },
-  // wading through a pool: bloody footprints, smears, kicking gibs around
+  // wading through a pool: bloody footprints, smears, kicking the remains about
   footprints({ S, press, aimAt, goTo, at }) {
-    this.setup({ px: 90, py: 200, seed: 3 }); this.label = 'TEST 4  footprints + kicked gibs'; this.sub = 'pick up blood, print it out, scatter the remains';
-    for (let k = 0; k < 140; k++) Blood.stamp(220 + rr(-22, 22), 196 + rr(-12, 12), 0, 0, rr(0.6, 1.4));
-    for (let k = 0; k < 7; k++) { const g = new Gib(k < 2 ? PART.headCut : rpick(PART.chunks), 220 + rr(-18, 18), 196 + rr(-8, 8), 0, 0, 0, 0, { bleed: 0.6, r: 3, ang: rr(0, 6) }); g.rest = true; Blood.gibs.push(g); }
-    const path = [[300, 196], [330, 150], [250, 140], [200, 200], [120, 210]];
+    this.setup({ arena: testArena(), px: 120, py: 240, seed: 3 }); this.label = 'TEST 4  footprints + kicked gibs'; this.sub = 'pick up blood, print it out, scatter the remains';
+    for (let k = 0; k < 160; k++) Blood.stamp(300 + rr(-26, 26), 236 + rr(-14, 14), 0, 0, rr(0.6, 1.4));
+    const fr = Pack.demon.sheet.frame(0, 0), [hd, body] = Gore.slice(fr, 32, 34, 0.2);
+    const dummy = { x: 300, y: 236, r: 7, mass: 1 };
+    for (const p of [hd, body]) if (p) { const g = Gore.gib(dummy, p, 32, 60, 0, 0, 0, { ang: rr(-1.5, 1.5), bleed: 0.6 }); g.z = 0; g.rest = true; g.x += rr(-10, 10); }
+    for (let k = 0; k < 7; k++) { const g = Gore.chunk(300 + rr(-20, 20), 236 + rr(-8, 8), 0, 0, 0, { bleed: 0.6, ang: rr(0, 6) }); g.z = 0; g.rest = true; }
+    const path = [[400, 236], [430, 180], [330, 170], [280, 240], [160, 250]];
     let i = 0;
     this.scriptTick = t => {
       if (t < 0.6) { S.move = { x: 0, y: 0 }; return; }
       if (i < path.length && goTo(path[i][0], path[i][1], 6)) i++;
       if (i >= path.length) S.move = { x: 0, y: 0 };
-      at(2.6, 'r', () => { press('roll'); });
+      at(2.9, 'r', () => { press('roll'); });
     };
   },
   // a real fight: bot-driven knight vs a pack (combos, heavies, rolls)
   carnage({ S, press, aimAt, goTo, at }) {
-    this.setup({ w: 480, h: 300, px: 240, py: 170, seed: 21 }); this.label = 'TEST 5  carnage'; this.sub = 'bot playtest: combo / heavy / roll vs a pack';
-    for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; const e = new Hollow(240 + Math.cos(a) * 120, 170 + Math.sin(a) * 80, { hp: 34 }); e.cd = 0.6 + k * 0.25; this.enemies.push(e); }
+    this.setup({ arena: testArena(), px: 320, py: 230, seed: 21 }); this.label = 'TEST 5  carnage'; this.sub = 'bot playtest: combo / heavy / roll vs a pack';
+    for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; const e = new Demon(320 + Math.cos(a) * 150, 230 + Math.sin(a) * 90, { hp: 34 }); e.cd = 0.6 + k * 0.25; this.enemies.push(e); }
+    TESTS.bot.call(this, S, press, aimAt, goTo);
+  },
+  bot(S, press, aimAt, goTo, o = {}) {
     let next = 0, heavyT = -1;
     this.scriptTick = t => {
-      const P = this.player; const es = this.enemies.filter(e => !e.dead);
+      const P = this.player; const es = this.enemies.filter(e => !e.dead && !e.untargetable);
       if (!es.length) { S.move = { x: 0, y: 0 }; return; }
       es.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
-      const e = es[0], d = Math.hypot(e.x - P.x, e.y - P.y);
-      aimAt(e.x, e.y - 8);
-      const threat = es.find(o => o.state === 'windup' && o.t > 0.18 && Math.hypot(o.x - P.x, o.y - P.y) < 34);
-      if (threat && P.state !== 'roll') { const a = Math.atan2(P.y - threat.y, P.x - threat.x) + 0.9; S.move = { x: Math.cos(a), y: Math.sin(a) }; press('roll'); return; }
-      if (d > 24) goTo(e.x, e.y); else S.move = { x: 0, y: 0 };
+      const e = es[0], d = Math.hypot(e.x - P.x, e.y - P.y) - e.r;
+      aimAt(e.x, e.y - 10);
+      const threat = this.enemies.find(o => ((o.state === 'attack' && o.t > 0.15 && o.t < 0.4) || (o instanceof Bloater && o.state === 'swell')) && Math.hypot(o.x - P.x, o.y - P.y) < 46);
+      if (threat && P.state !== 'roll') { const a = Math.atan2(P.y - threat.y, P.x - threat.x) + 0.5; S.move = { x: Math.cos(a), y: Math.sin(a) }; press('roll'); return; }
+      const want = o.range || 22;
+      if (d > want) goTo(e.x, e.y); else S.move = { x: 0, y: 0 };
       if (heavyT > 0 && t - heavyT > 0.6) { S.held.delete('heavy'); heavyT = -1; }
-      if (d < 30 && t > next) {
+      if (d < want + 10 && t > next) {
         if (es.length >= 3 && rnd() < 0.18 && heavyT < 0) { press('heavy'); S.held.add('heavy'); heavyT = t; next = t + 1.2; }
         else { press('attack'); next = t + 0.2; }
       }
@@ -244,23 +327,55 @@ const TESTS = {
   },
   // time-lapse of a stain drying (dryTime shortened for the demo)
   drying({ S, press, aimAt, at }) {
-    this.setup({ px: 180, py: 170, seed: 5 }); this.label = 'TEST 6  flow + drying (time-lapse)'; this.sub = 'fresh gloss -> tacky -> dried crust';
+    this.setup({ arena: testArena(), px: 260, py: 220, seed: 5 }); this.label = 'TEST 6  flow + drying (time-lapse)'; this.sub = 'fresh gloss -> tacky -> dried crust';
     TUNE.dryTime = 6;
-    const a = new Hollow(214, 168, { dummy: true, hp: 20 }); this.enemies.push(a);
+    const a = new Demon(296, 218, { dummy: true, hp: 20 }); this.enemies.push(a);
     this.scriptTick = t => {
-      aimAt(a.x, a.y - 8); at(0.3, 'a', () => press('attack')); at(0.55, 'b', () => press('attack')); at(0.8, 'c', () => press('attack'));
-      if (t > 1.5 && t < 2.4) S.move = { x: -1, y: 0 }; else S.move = { x: 0, y: 0 };
-      at(3.2, 'stop', () => { for (const g of Blood.gibs) g.bleed = 0; Blood.spurts.length = 0; });   // let it dry
+      aimAt(a.x, a.y - 12); at(0.3, 'a', () => press('attack')); at(0.55, 'b', () => press('attack')); at(0.8, 'c', () => press('attack'));
+      if (t > 1.6 && t < 2.5) S.move = { x: -1, y: 0 }; else S.move = { x: 0, y: 0 };
+      at(3.2, 'stop', () => { for (const g of Blood.gibs) g.bleed = 0; Blood.spurts.length = 0; });
     };
   },
-  // pure movement: runs, snap turns, rolls
+  // pure movement: runs, snap turns, rolls in all directions
   movement({ S, press, at }) {
-    this.setup({ px: 100, py: 160 }); this.label = 'TEST 7  movement'; this.sub = 'accel, skid turns, lean, squash, roll + afterimages';
-    const seq = [[0, 1, 0], [0.7, -1, 0], [1.2, 0, -1], [1.6, 0.7, 0.7], [2.3, 1, 0], [3.2, -1, 0.3], [4.0, 0, 0]];
+    this.setup({ arena: testArena(), px: 160, py: 220 }); this.label = 'TEST 7  movement'; this.sub = 'accel, skid turns, 8-way run cycle, roll + afterimages';
+    const seq = [[0, 1, 0], [0.7, -1, 0], [1.2, 0, -1], [1.6, 0.7, 0.7], [2.3, 1, 0], [3.2, -1, 0.3], [4.0, 0, 1], [4.6, 0, 0]];
     this.scriptTick = t => {
       for (const [t0, x, y] of seq) if (t >= t0) S.move = { x, y };
-      at(2.5, 'r1', () => press('roll')); at(2.9, 'r2', () => press('roll')); at(3.5, 'r3', () => press('roll'));
+      at(2.5, 'r1', () => press('roll')); at(2.95, 'r2', () => press('roll')); at(3.5, 'r3', () => press('roll')); at(4.2, 'r4', () => press('roll'));
       S.aim = null;
     };
+  },
+  // the other three weapons: flail crush, halberd split top-to-bottom, javelin impale
+  weapons({ S, press, aimAt, goTo, at }) {
+    this.setup({ arena: testArena(), px: 120, py: 230, weapon: 'flail' }); this.label = 'TEST 8  flail / halberd / javelin'; this.sub = 'crushed, split in two, pinned back';
+    const a = new Demon(160, 230, { dummy: true, hp: 20 }), b = new Demon(330, 230, { dummy: true, hp: 18 }), c = new Demon(500, 244, { dummy: true, hp: 18 });
+    this.enemies.push(a, b, c);
+    this.scriptTick = t => {
+      if (t < 1.5) { aimAt(a.x, a.y - 10); at(0.2, 'f', () => press('attack')); S.move = { x: 0, y: 0 }; }
+      else if (t < 4.3) { at(1.5, 'w2', () => { Input.weapon = 'halberd'; }); if (t < 3.2) goTo(294, 230); else S.move = { x: 0, y: 0 }; aimAt(b.x, b.y - 10); at(3.25, 'h', () => press('attack')); }
+      else { at(4.3, 'w3', () => { Input.weapon = 'spear'; }); S.move = { x: 0, y: 0 }; aimAt(c.x, c.y - 10); at(4.45, 's', () => press('attack')); }
+    };
+  },
+  // bloaters: one swells and pops, setting off the next in a chain
+  bloater({ S, press, aimAt, goTo, at }) {
+    this.setup({ arena: testArena(), px: 200, py: 230, seed: 8 }); this.label = 'TEST 9  bloater chain'; this.sub = 'swell, fuse, pop: the blast sets off its neighbour';
+    const b1 = new Bloater(236, 230), b2 = new Bloater(268, 208), d = new Demon(250, 256, { dummy: true, hp: 30 });
+    this.enemies.push(b1, b2, d);
+    b2.dummy = true;
+    let lit = -1;
+    this.scriptTick = t => {
+      if (lit < 0 && b1.state === 'swell') lit = t;
+      S.move = lit >= 0 && t - lit > 0.15 && t - lit < 0.9 ? { x: -1, y: 0.15 } : { x: 0, y: 0 };
+      aimAt(b1.x, b1.y);
+    };
+  },
+  // the two bosses
+  bosses({ S, press, aimAt, goTo, at }) {
+    this.setup({ cols: 24, rows: 14, arena: testArena({ raise: (vx, vy) => vy <= 1 || vx <= 0 || vx >= 24 || vy >= 14, trees: [], torches: [[150, 160], [620, 160]] }), px: 380, py: 330, seed: 31 });
+    this.label = 'TEST 10  bosses'; this.sub = 'ram smash + roar, monolith lash + sludge spit';
+    const r = new Ram(250, 250, { hp: 120 }), m = new MonolithBoss(560, 220, { hp: 140 });
+    this.enemies.push(r, m);
+    TESTS.bot.call(this, S, press, aimAt, goTo, { range: 26 });
   },
 };

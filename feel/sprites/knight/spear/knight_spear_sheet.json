@@ -1,0 +1,1640 @@
+{
+ "weapon": "spear",
+ "throw": {
+  "release_column": 31,
+  "note": "On attack 3 (column 31) the javelin has just left his hand and is drawn in the frame. Spawn the projectile as that frame ends, at x, y (native frame pixels from the frame's top left: the javelin's grip point; multiply by 4 for the 4x sheet), heading along angle (degrees on screen, 0 = up, clockwise). In flight, show the projectile frame nearest the way it travels on screen. Attack 4 and 5 show an empty hand; attack 6 brings a fresh javelin up to the poise.",
+  "per_direction": {
+   "S": {
+    "x": 54,
+    "y": 45,
+    "height": 37.3,
+    "angle": 63.4,
+    "projectile_frame": 3
+   },
+   "SE": {
+    "x": 65,
+    "y": 45,
+    "height": 37.3,
+    "angle": 63.4,
+    "projectile_frame": 3
+   },
+   "E": {
+    "x": 73,
+    "y": 38,
+    "height": 37.3,
+    "angle": 63.4,
+    "projectile_frame": 3
+   },
+   "NE": {
+    "x": 69,
+    "y": 26,
+    "height": 37.3,
+    "angle": 26.6,
+    "projectile_frame": 1
+   },
+   "N": {
+    "x": 51,
+    "y": 21,
+    "height": 37.3,
+    "angle": -0.0,
+    "projectile_frame": 0
+   },
+   "NW": {
+    "x": 31,
+    "y": 24,
+    "height": 37.3,
+    "angle": -26.6,
+    "projectile_frame": 15
+   },
+   "W": {
+    "x": 22,
+    "y": 35,
+    "height": 36.0,
+    "angle": -63.4,
+    "projectile_frame": 13
+   },
+   "SW": {
+    "x": 28,
+    "y": 45,
+    "height": 35.9,
+    "angle": -63.4,
+    "projectile_frame": 13
+   }
+  },
+  "flight": {
+   "speed": 230,
+   "up_speed": 140,
+   "gravity": 330,
+   "units": "native pixels and seconds",
+   "note": "it flies in an arc, as a thrown javelin does: rising first, then dropping. Each tick: move its ground point the way he faced at speed; height starts at the direction's height and changes by up_speed, which loses gravity per second; it lands when height reaches 0. Draw the shadow (spear_projectile_shadow.png) at the ground point and the javelin height pixels above it, using the frame nearest its on-screen direction of travel (ground motion plus the change in height), so it tilts up as it climbs, levels at the top and points down as it falls."
+  },
+  "projectile": {
+   "image": "spear_projectile.png",
+   "image_4x": "spear_projectile_4x.png",
+   "frame": {
+    "w": 52,
+    "h": 52
+   },
+   "angles": 16,
+   "angle_step": 22.5,
+   "pivot": {
+    "x": 26,
+    "y": 26
+   },
+   "note": "frame k shows the javelin pointing at k * 22.5 degrees (0 = up, clockwise), its grip at the frame centre; the 4x image is the same, four times larger"
+  }
+ },
+ "sheet": {
+  "image": "knight_spear_sheet.png",
+  "frame": {
+   "w": 96,
+   "h": 96
+  },
+  "feet": {
+   "x": 48,
+   "y": 72
+  },
+  "shadow": "../knight_shadow.png"
+ },
+ "sheet_4x": {
+  "image": "knight_spear_sheet_4x.png",
+  "frame": {
+   "w": 384,
+   "h": 384
+  },
+  "feet": {
+   "x": 192,
+   "y": 288
+  },
+  "shadow": "../knight_shadow_4x.png"
+ },
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "idle 1",
+  "idle 2",
+  "idle 3",
+  "idle 4",
+  "idle 5",
+  "idle 6",
+  "walk 1",
+  "walk 2",
+  "walk 3",
+  "walk 4",
+  "walk 5",
+  "walk 6",
+  "walk 7",
+  "walk 8",
+  "run 1",
+  "run 2",
+  "run 3",
+  "run 4",
+  "run 5",
+  "run 6",
+  "run 7",
+  "run 8",
+  "roll 1",
+  "roll 2",
+  "roll 3",
+  "roll 4",
+  "roll 5",
+  "roll 6",
+  "roll 7",
+  "attack 1",
+  "attack 2",
+  "attack 3",
+  "attack 4",
+  "attack 5",
+  "attack 6"
+ ],
+ "animations": {
+  "idle": {
+   "from": 0,
+   "frames": 6,
+   "ms": 180,
+   "loop": true
+  },
+  "walk": {
+   "from": 6,
+   "frames": 8,
+   "ms": 100,
+   "loop": true
+  },
+  "run": {
+   "from": 14,
+   "frames": 8,
+   "ms": 70,
+   "loop": true
+  },
+  "roll": {
+   "from": 22,
+   "frames": 7,
+   "ms": [
+    70,
+    55,
+    50,
+    50,
+    50,
+    60,
+    100
+   ],
+   "loop": false
+  },
+  "attack": {
+   "from": 29,
+   "frames": 6,
+   "ms": [
+    150,
+    60,
+    60,
+    90,
+    110,
+    140
+   ],
+   "loop": false
+  }
+ },
+ "strike": {
+  "animation": "attack",
+  "frame": 2,
+  "column": 31,
+  "note": "the javelin leaves his hand (see throw)"
+ },
+ "weapon_per_frame": {
+  "note": "where the main hand grips the weapon (native frame pixels) and the angle it points on screen (0 = up, clockwise); hidden: no weapon in hand; released: the javelin has just left the hand",
+  "frames": {
+   "S/idle0": {
+    "grip_x": 42,
+    "grip_y": 44,
+    "angle": 63.4
+   },
+   "S/idle1": {
+    "grip_x": 42,
+    "grip_y": 44,
+    "angle": 63.4
+   },
+   "S/idle2": {
+    "grip_x": 42,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/idle3": {
+    "grip_x": 42,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/idle4": {
+    "grip_x": 42,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/idle5": {
+    "grip_x": 42,
+    "grip_y": 44,
+    "angle": 63.4
+   },
+   "S/walk0": {
+    "grip_x": 39,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "S/walk1": {
+    "grip_x": 39,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "S/walk2": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk3": {
+    "grip_x": 40,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/walk4": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk5": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk6": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk7": {
+    "grip_x": 39,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/run0": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "S/run1": {
+    "grip_x": 40,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "S/run2": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run3": {
+    "grip_x": 40,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "S/run4": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "S/run5": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run6": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run7": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/roll0": {
+    "grip_x": 39,
+    "grip_y": 62,
+    "angle": -0.0
+   },
+   "S/roll1": {
+    "grip_x": 40,
+    "grip_y": 69,
+    "angle": -0.0
+   },
+   "S/roll2": {
+    "grip_x": 40,
+    "grip_y": 58,
+    "angle": -26.6
+   },
+   "S/roll3": {
+    "grip_x": 40,
+    "grip_y": 61,
+    "angle": 180.0
+   },
+   "S/roll4": {
+    "grip_x": 40,
+    "grip_y": 66,
+    "angle": 180.0
+   },
+   "S/roll5": {
+    "grip_x": 39,
+    "grip_y": 63,
+    "angle": -90.0
+   },
+   "S/roll6": {
+    "grip_x": 36,
+    "grip_y": 46,
+    "angle": -0.0
+   },
+   "S/attack0": {
+    "grip_x": 41,
+    "grip_y": 43,
+    "angle": 63.4
+   },
+   "S/attack1": {
+    "grip_x": 37,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "S/attack2": {
+    "grip_x": 54,
+    "grip_y": 45,
+    "angle": 63.4,
+    "released": true
+   },
+   "S/attack3": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/attack4": {
+    "grip_x": 40,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/attack5": {
+    "grip_x": 37,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "SE/idle0": {
+    "grip_x": 39,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "SE/idle1": {
+    "grip_x": 39,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "SE/idle2": {
+    "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle3": {
+    "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle4": {
+    "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle5": {
+    "grip_x": 39,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "SE/walk0": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "SE/walk1": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "SE/walk2": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk3": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk4": {
+    "grip_x": 39,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk5": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "SE/walk6": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk7": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "SE/run0": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "SE/run1": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "SE/run2": {
+    "grip_x": 42,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "SE/run3": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "SE/run4": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "SE/run5": {
+    "grip_x": 41,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "SE/run6": {
+    "grip_x": 42,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "SE/run7": {
+    "grip_x": 43,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "SE/roll0": {
+    "grip_x": 47,
+    "grip_y": 63,
+    "angle": -63.4
+   },
+   "SE/roll1": {
+    "grip_x": 45,
+    "grip_y": 69,
+    "angle": -26.6
+   },
+   "SE/roll2": {
+    "grip_x": 46,
+    "grip_y": 60,
+    "angle": 45.0
+   },
+   "SE/roll3": {
+    "grip_x": 48,
+    "grip_y": 64,
+    "angle": 153.4
+   },
+   "SE/roll4": {
+    "grip_x": 49,
+    "grip_y": 68,
+    "angle": 180.0
+   },
+   "SE/roll5": {
+    "grip_x": 46,
+    "grip_y": 66,
+    "angle": -116.6
+   },
+   "SE/roll6": {
+    "grip_x": 38,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/attack0": {
+    "grip_x": 40,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "SE/attack1": {
+    "grip_x": 43,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/attack2": {
+    "grip_x": 65,
+    "grip_y": 45,
+    "angle": 63.4,
+    "released": true
+   },
+   "SE/attack3": {
+    "grip_x": 53,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/attack4": {
+    "grip_x": 49,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/attack5": {
+    "grip_x": 39,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "E/idle0": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "E/idle1": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "E/idle2": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/idle3": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/idle4": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/idle5": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "E/walk0": {
+    "grip_x": 43,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk1": {
+    "grip_x": 43,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "E/walk2": {
+    "grip_x": 42,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/walk3": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/walk4": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk5": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk6": {
+    "grip_x": 42,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/walk7": {
+    "grip_x": 43,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/run0": {
+    "grip_x": 46,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run1": {
+    "grip_x": 46,
+    "grip_y": 54,
+    "angle": 63.4
+   },
+   "E/run2": {
+    "grip_x": 44,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run3": {
+    "grip_x": 43,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "E/run4": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run5": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run6": {
+    "grip_x": 44,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run7": {
+    "grip_x": 46,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "E/roll0": {
+    "grip_x": 53,
+    "grip_y": 62,
+    "angle": -90.0
+   },
+   "E/roll1": {
+    "grip_x": 49,
+    "grip_y": 70,
+    "angle": -26.6
+   },
+   "E/roll2": {
+    "grip_x": 50,
+    "grip_y": 60,
+    "angle": 45.0
+   },
+   "E/roll3": {
+    "grip_x": 53,
+    "grip_y": 62,
+    "angle": 116.6
+   },
+   "E/roll4": {
+    "grip_x": 55,
+    "grip_y": 67,
+    "angle": 180.0
+   },
+   "E/roll5": {
+    "grip_x": 51,
+    "grip_y": 65,
+    "angle": -116.6
+   },
+   "E/roll6": {
+    "grip_x": 42,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "E/attack0": {
+    "grip_x": 38,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "E/attack1": {
+    "grip_x": 45,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/attack2": {
+    "grip_x": 73,
+    "grip_y": 38,
+    "angle": 63.4,
+    "released": true
+   },
+   "E/attack3": {
+    "grip_x": 54,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/attack4": {
+    "grip_x": 51,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/attack5": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "NE/idle0": {
+    "grip_x": 48,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/idle1": {
+    "grip_x": 48,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/idle2": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/idle3": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/idle4": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/idle5": {
+    "grip_x": 48,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk0": {
+    "grip_x": 53,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/walk1": {
+    "grip_x": 53,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk2": {
+    "grip_x": 52,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/walk3": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk4": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk5": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk6": {
+    "grip_x": 52,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/walk7": {
+    "grip_x": 53,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/run0": {
+    "grip_x": 54,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run1": {
+    "grip_x": 54,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/run2": {
+    "grip_x": 53,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run3": {
+    "grip_x": 52,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run4": {
+    "grip_x": 52,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/run5": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": 45.0
+   },
+   "NE/run6": {
+    "grip_x": 53,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run7": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/roll0": {
+    "grip_x": 56,
+    "grip_y": 59,
+    "angle": -116.6
+   },
+   "NE/roll1": {
+    "grip_x": 49,
+    "grip_y": 67,
+    "angle": -26.6
+   },
+   "NE/roll2": {
+    "grip_x": 50,
+    "grip_y": 56,
+    "angle": 26.6
+   },
+   "NE/roll3": {
+    "grip_x": 53,
+    "grip_y": 58,
+    "angle": 116.6
+   },
+   "NE/roll4": {
+    "grip_x": 54,
+    "grip_y": 63,
+    "angle": 180.0
+   },
+   "NE/roll5": {
+    "grip_x": 53,
+    "grip_y": 62,
+    "angle": -153.4
+   },
+   "NE/roll6": {
+    "grip_x": 48,
+    "grip_y": 50,
+    "angle": 45.0
+   },
+   "NE/attack0": {
+    "grip_x": 43,
+    "grip_y": 52,
+    "angle": 26.6
+   },
+   "NE/attack1": {
+    "grip_x": 53,
+    "grip_y": 49,
+    "angle": 45.0
+   },
+   "NE/attack2": {
+    "grip_x": 69,
+    "grip_y": 26,
+    "angle": 26.6,
+    "released": true
+   },
+   "NE/attack3": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/attack4": {
+    "grip_x": 54,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/attack5": {
+    "grip_x": 49,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "N/idle0": {
+    "grip_x": 54,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/idle1": {
+    "grip_x": 54,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/idle2": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle3": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle4": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle5": {
+    "grip_x": 54,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/walk0": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "N/walk1": {
+    "grip_x": 57,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/walk2": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/walk3": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/walk4": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/walk5": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/walk6": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/walk7": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "N/run0": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/run1": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/run2": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/run3": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/run4": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/run5": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/run6": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/run7": {
+    "grip_x": 56,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "N/roll0": {
+    "grip_x": 57,
+    "grip_y": 55,
+    "angle": 153.4
+   },
+   "N/roll1": {
+    "grip_x": 56,
+    "grip_y": 68,
+    "angle": -0.0
+   },
+   "N/roll2": {
+    "grip_x": 56,
+    "grip_y": 58,
+    "angle": -0.0
+   },
+   "N/roll3": {
+    "grip_x": 56,
+    "grip_y": 57,
+    "angle": 116.6
+   },
+   "N/roll4": {
+    "grip_x": 56,
+    "grip_y": 59,
+    "angle": 180.0
+   },
+   "N/roll5": {
+    "grip_x": 57,
+    "grip_y": 58,
+    "angle": 180.0
+   },
+   "N/roll6": {
+    "grip_x": 60,
+    "grip_y": 48,
+    "angle": -0.0
+   },
+   "N/attack0": {
+    "grip_x": 50,
+    "grip_y": 52,
+    "angle": -26.6
+   },
+   "N/attack1": {
+    "grip_x": 55,
+    "grip_y": 46,
+    "angle": -0.0
+   },
+   "N/attack2": {
+    "grip_x": 51,
+    "grip_y": 21,
+    "angle": -0.0,
+    "released": true
+   },
+   "N/attack3": {
+    "grip_x": 47,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/attack4": {
+    "grip_x": 52,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/attack5": {
+    "grip_x": 55,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "NW/idle0": {
+    "grip_x": 57,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/idle1": {
+    "grip_x": 57,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/idle2": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle3": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle4": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle5": {
+    "grip_x": 57,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/walk0": {
+    "grip_x": 55,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/walk1": {
+    "grip_x": 55,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk2": {
+    "grip_x": 56,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/walk3": {
+    "grip_x": 56,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk4": {
+    "grip_x": 57,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk5": {
+    "grip_x": 56,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/walk6": {
+    "grip_x": 56,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/walk7": {
+    "grip_x": 55,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/run0": {
+    "grip_x": 53,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/run1": {
+    "grip_x": 53,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run2": {
+    "grip_x": 54,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run3": {
+    "grip_x": 55,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/run4": {
+    "grip_x": 55,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/run5": {
+    "grip_x": 55,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/run6": {
+    "grip_x": 54,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run7": {
+    "grip_x": 53,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/roll0": {
+    "grip_x": 51,
+    "grip_y": 54,
+    "angle": 116.6
+   },
+   "NW/roll1": {
+    "grip_x": 52,
+    "grip_y": 63,
+    "angle": 26.6
+   },
+   "NW/roll2": {
+    "grip_x": 50,
+    "grip_y": 53,
+    "angle": -26.6
+   },
+   "NW/roll3": {
+    "grip_x": 48,
+    "grip_y": 56,
+    "angle": -90.0
+   },
+   "NW/roll4": {
+    "grip_x": 48,
+    "grip_y": 61,
+    "angle": 180.0
+   },
+   "NW/roll5": {
+    "grip_x": 52,
+    "grip_y": 58,
+    "angle": 135.0
+   },
+   "NW/roll6": {
+    "grip_x": 58,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/attack0": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "NW/attack1": {
+    "grip_x": 53,
+    "grip_y": 44,
+    "angle": -45.0
+   },
+   "NW/attack2": {
+    "grip_x": 31,
+    "grip_y": 24,
+    "angle": -26.6,
+    "released": true
+   },
+   "NW/attack3": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/attack4": {
+    "grip_x": 47,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/attack5": {
+    "grip_x": 57,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "W/idle0": {
+    "grip_x": 54,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "W/idle1": {
+    "grip_x": 54,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "W/idle2": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle3": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle4": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle5": {
+    "grip_x": 54,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "W/walk0": {
+    "grip_x": 50,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk1": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk2": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk3": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk4": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk5": {
+    "grip_x": 52,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "W/walk6": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk7": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/run0": {
+    "grip_x": 48,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run1": {
+    "grip_x": 49,
+    "grip_y": 47,
+    "angle": -63.4
+   },
+   "W/run2": {
+    "grip_x": 50,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run3": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/run4": {
+    "grip_x": 52,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run5": {
+    "grip_x": 51,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run6": {
+    "grip_x": 50,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run7": {
+    "grip_x": 49,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "W/roll0": {
+    "grip_x": 43,
+    "grip_y": 56,
+    "angle": 90.0
+   },
+   "W/roll1": {
+    "grip_x": 49,
+    "grip_y": 66,
+    "angle": 26.6
+   },
+   "W/roll2": {
+    "grip_x": 47,
+    "grip_y": 55,
+    "angle": -45.0
+   },
+   "W/roll3": {
+    "grip_x": 42,
+    "grip_y": 58,
+    "angle": -116.6
+   },
+   "W/roll4": {
+    "grip_x": 40,
+    "grip_y": 64,
+    "angle": 180.0
+   },
+   "W/roll5": {
+    "grip_x": 44,
+    "grip_y": 61,
+    "angle": 116.6
+   },
+   "W/roll6": {
+    "grip_x": 51,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "W/attack0": {
+    "grip_x": 57,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/attack1": {
+    "grip_x": 50,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "W/attack2": {
+    "grip_x": 22,
+    "grip_y": 35,
+    "angle": -63.4,
+    "released": true
+   },
+   "W/attack3": {
+    "grip_x": 47,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/attack4": {
+    "grip_x": 45,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/attack5": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle0": {
+    "grip_x": 52,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/idle1": {
+    "grip_x": 52,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/idle2": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle3": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle4": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle5": {
+    "grip_x": 52,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/walk0": {
+    "grip_x": 48,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk1": {
+    "grip_x": 48,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk2": {
+    "grip_x": 48,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/walk3": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk4": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk5": {
+    "grip_x": 49,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "SW/walk6": {
+    "grip_x": 48,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/walk7": {
+    "grip_x": 48,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/run0": {
+    "grip_x": 46,
+    "grip_y": 47,
+    "angle": -63.4
+   },
+   "SW/run1": {
+    "grip_x": 46,
+    "grip_y": 48,
+    "angle": -63.4
+   },
+   "SW/run2": {
+    "grip_x": 47,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run3": {
+    "grip_x": 48,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "SW/run4": {
+    "grip_x": 49,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run5": {
+    "grip_x": 48,
+    "grip_y": 47,
+    "angle": -63.4
+   },
+   "SW/run6": {
+    "grip_x": 47,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run7": {
+    "grip_x": 46,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/roll0": {
+    "grip_x": 40,
+    "grip_y": 60,
+    "angle": 45.0
+   },
+   "SW/roll1": {
+    "grip_x": 47,
+    "grip_y": 66,
+    "angle": -0.0
+   },
+   "SW/roll2": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": -45.0
+   },
+   "SW/roll3": {
+    "grip_x": 43,
+    "grip_y": 62,
+    "angle": -135.0
+   },
+   "SW/roll4": {
+    "grip_x": 42,
+    "grip_y": 67,
+    "angle": 180.0
+   },
+   "SW/roll5": {
+    "grip_x": 43,
+    "grip_y": 62,
+    "angle": 90.0
+   },
+   "SW/roll6": {
+    "grip_x": 48,
+    "grip_y": 42,
+    "angle": -63.4
+   },
+   "SW/attack0": {
+    "grip_x": 55,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "SW/attack1": {
+    "grip_x": 47,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/attack2": {
+    "grip_x": 28,
+    "grip_y": 45,
+    "angle": -63.4,
+    "released": true
+   },
+   "SW/attack3": {
+    "grip_x": 48,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/attack4": {
+    "grip_x": 43,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/attack5": {
+    "grip_x": 51,
+    "grip_y": 43,
+    "angle": -63.4
+   }
+  }
+ }
+}

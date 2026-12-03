@@ -1,0 +1,235 @@
+{
+ "image": "boss_sheet.png",
+ "frame": {
+  "w": 128,
+  "h": 160
+ },
+ "feet": {
+  "x": 64,
+  "y": 122
+ },
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "idle 1",
+  "idle 2",
+  "idle 3",
+  "idle 4",
+  "idle 5",
+  "idle 6",
+  "walk 1",
+  "walk 2",
+  "walk 3",
+  "walk 4",
+  "walk 5",
+  "walk 6",
+  "walk 7",
+  "walk 8",
+  "attack 1",
+  "attack 2",
+  "attack 3",
+  "attack 4",
+  "attack 5",
+  "attack 6",
+  "attack 7",
+  "attack 8",
+  "roar 1",
+  "roar 2",
+  "roar 3",
+  "roar 4",
+  "roar 5",
+  "roar 6"
+ ],
+ "animations": {
+  "idle": {
+   "from": 0,
+   "frames": 6,
+   "ms": 200
+  },
+  "walk": {
+   "from": 6,
+   "frames": 8,
+   "ms": 130
+  },
+  "attack": {
+   "from": 14,
+   "frames": 8,
+   "ms": [
+    160,
+    150,
+    130,
+    50,
+    70,
+    160,
+    140,
+    160
+   ]
+  },
+  "roar": {
+   "from": 22,
+   "frames": 6,
+   "ms": [
+    160,
+    140,
+    120,
+    220,
+    220,
+    180
+   ]
+  }
+ },
+ "shadow": "boss_shadow.png",
+ "layers": {
+  "body": "boss_body.png",
+  "fx": "boss_fx.png",
+  "fx_order": {
+   "S/attack3": {
+    "smear": "front"
+   },
+   "S/attack4": {
+    "smear": "front",
+    "burst": "front"
+   },
+   "S/attack5": {
+    "burst": "front"
+   },
+   "S/attack6": {
+    "burst": "front"
+   },
+   "S/attack7": {
+    "burst": "front"
+   },
+   "SE/attack3": {
+    "smear": "front"
+   },
+   "SE/attack4": {
+    "smear": "front",
+    "burst": "front"
+   },
+   "SE/attack5": {
+    "burst": "front"
+   },
+   "SE/attack6": {
+    "burst": "front"
+   },
+   "SE/attack7": {
+    "burst": "front"
+   },
+   "E/attack3": {
+    "smear": "front"
+   },
+   "E/attack4": {
+    "smear": "front",
+    "burst": "front"
+   },
+   "E/attack5": {
+    "burst": "front"
+   },
+   "E/attack6": {
+    "burst": "front"
+   },
+   "E/attack7": {
+    "burst": "front"
+   },
+   "NE/attack3": {
+    "smear": "behind"
+   },
+   "NE/attack4": {
+    "smear": "behind",
+    "burst": "behind"
+   },
+   "NE/attack5": {
+    "burst": "behind"
+   },
+   "NE/attack6": {
+    "burst": "behind"
+   },
+   "NE/attack7": {
+    "burst": "behind"
+   },
+   "N/attack3": {
+    "smear": "behind"
+   },
+   "N/attack4": {
+    "smear": "behind",
+    "burst": "behind"
+   },
+   "N/attack5": {
+    "burst": "behind"
+   },
+   "N/attack6": {
+    "burst": "behind"
+   },
+   "N/attack7": {
+    "burst": "behind"
+   },
+   "NW/attack3": {
+    "smear": "behind"
+   },
+   "NW/attack4": {
+    "smear": "behind",
+    "burst": "behind"
+   },
+   "NW/attack5": {
+    "burst": "behind"
+   },
+   "NW/attack6": {
+    "burst": "behind"
+   },
+   "NW/attack7": {
+    "burst": "behind"
+   },
+   "W/attack3": {
+    "smear": "front"
+   },
+   "W/attack4": {
+    "smear": "front",
+    "burst": "front"
+   },
+   "W/attack5": {
+    "burst": "front"
+   },
+   "W/attack6": {
+    "burst": "front"
+   },
+   "W/attack7": {
+    "burst": "front"
+   },
+   "SW/attack3": {
+    "smear": "front"
+   },
+   "SW/attack4": {
+    "smear": "front",
+    "burst": "front"
+   },
+   "SW/attack5": {
+    "burst": "front"
+   },
+   "SW/attack6": {
+    "burst": "front"
+   },
+   "SW/attack7": {
+    "burst": "front"
+   }
+  },
+  "note": "boss_sheet.png has the body and its effects put together already. The layers are there for an engine that wants to draw the swing (smear) and the ground burst itself; fx_order says, frame by frame, whether each goes in front of the body or behind it."
+ },
+ "strike": {
+  "animation": "attack",
+  "frame": 4,
+  "column": 18
+ },
+ "notes": [
+  "every direction is the figure turned, not mirrored",
+  "boss_shadow.png goes under every frame",
+  "the claws strike the ground on attack 5 (index 4): time the hit to it"
+ ]
+}

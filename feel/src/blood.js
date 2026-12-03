@@ -156,7 +156,7 @@ class Gib {
     this.flipX = o.flipX || false; this.t = 0; this.rest = false; this.big = !!o.big;
     this.stump = o.stump || null;  // local offset of the bleeding cut (for arterial attachment)
     this.topple = o.topple;        // falling bodies: tip over to this angle like a dead weight
-    this.av = 0;
+    this.av = 0; this.toppleDelay = o.toppleDelay || 0; this.foot = !!o.foot;
   }
 }
 
@@ -165,8 +165,8 @@ const Blood = {
   init(arena) {
     this.arena = arena;
     this.floor = new FluidLayer(arena.w, arena.h, arena, true);
-    this.wall = new FluidLayer(arena.w, arena.wallTop + 1, arena, false);
-    this.wall.tone = 0.78;
+    this.wall = new FluidLayer(arena.w, arena.h, arena, false);   // cliff faces + tops (no flow; drips do the running)
+    this.wall.tone = 0.85;
     this.drops = []; this.drips = []; this.mist = []; this.gibs = []; this.spurts = []; this.time = 0;
   },
   get count() { return this.drops.length; },
@@ -205,9 +205,9 @@ const Blood = {
     const s = Math.hypot(vx, vy);
     const dx = s > 1 ? vx / s : 1, dy = s > 1 ? vy / s : 0;
     const elong = clamp(s / 60, 0, 3.2);                       // fast drops become long streaks
-    const r = 0.85 + Math.sqrt(vol) * 1.6;
+    const r = (0.85 + Math.sqrt(vol) * 1.6) * TUNE.dropSize;
     const len = r * (1 + elong * 0.9), wid = r / (1 + elong * 0.25);
-    const total = vol * 1.6;
+    const total = vol * 1.6 * TUNE.dropSize * TUNE.dropSize;
     const cells = [];
     const R = Math.ceil(len) + 1;
     for (let oy = -R; oy <= R; oy++) for (let ox = -R; ox <= R; ox++) {
@@ -260,19 +260,15 @@ const Blood = {
       p.vz -= 540 * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       let dead = false;
-      if (p.y < A.wallTop && p.y > A.faceTop - 30 && p.x > A.side && p.x < A.w - A.side) {
-        // hit the top wall face at the drop's height
-        const wy = A.wallTop - Math.max(0, p.z) * 0.9;
-        if (wy > A.faceTop) {
-          const wx = Math.round(p.x);
-          this.wall.deposit(wx, Math.round(wy), p.vol * 1.4, T);
-          if (p.vol > 0.25) { this.wall.deposit(wx + (rnd() < 0.5 ? 1 : -1), Math.round(wy), p.vol * 0.5, T); }
-          if (p.vol > 0.3 && rnd() < 0.75) this.drips.push({ x: wx, y: wy, vol: p.vol * 1.2, v: 0, stick: rr(0, 0.4) });
-        } else this.stamp(p.x, A.wallTop + 1, 0, 0, p.vol);
-        dead = true;
-      } else if (A.solid(p.x, p.y) && p.z < 30) {
-        // side walls / pillars: splash at the base
-        this.stamp(p.x - p.vx * dt * 2, p.y - p.vy * dt * 2, -p.vx * 0.2, -p.vy * 0.2, p.vol);
+      if (A.solid(p.x, p.y)) {
+        const f = A.faceHit(p.x, p.y, Math.max(0, p.z));
+        if (f && !f.over) {
+          // a cliff face: stick at the drop's height, and heavy drops start a drip
+          this.wall.deposit(f.x, f.y, p.vol * 2, T); this.wall.deposit(f.x, f.y + 1, p.vol * 0.6, T);
+          if (p.vol > 0.25) this.wall.deposit(f.x + (rnd() < 0.5 ? 1 : -1), f.y, p.vol * 0.5, T);
+          if (p.vol > 0.3 && rnd() < 0.75) this.drips.push({ x: f.x, y: f.y, foot: f.foot, vol: p.vol * 1.2, v: 0, stick: rr(0, 0.4) });
+        } else if (f) this.wall.deposit(f.x, f.y, p.vol, T);       // flew over the lip onto the plateau
+        else this.stamp(p.x - p.vx * dt * 2, p.y - p.vy * dt * 2, -p.vx * 0.2, -p.vy * 0.2, p.vol);   // side walls, trunks, rocks: splash at the base
         dead = true;
       } else if (p.z <= 0) {
         const spd = Math.hypot(p.vx, p.vy);
@@ -297,7 +293,7 @@ const Blood = {
         if (rnd() < dt * 1.2) d.stick = rr(0.1, 0.6);     // catches on mortar
         if (rnd() < dt * 0.4) d.x += rnd() < 0.5 ? -1 : 1;
       }
-      if (d.y >= A.wallTop) { this.stamp(d.x, A.wallTop + 1, 0, 6, Math.max(0.1, d.vol)); this.drips.splice(k, 1); continue; }
+      if (d.y >= d.foot) { this.stamp(d.x, d.foot + 1, 0, 6, Math.max(0.1, d.vol)); this.drips.splice(k, 1); continue; }
       if (d.vol <= 0.03) this.drips.splice(k, 1);
     }
     // arterial spurts: heartbeat pulses (strong-weak), decaying
@@ -305,8 +301,8 @@ const Blood = {
       const s = this.spurts[k]; s.t += dt;
       let x = s.x, y = s.y, z = s.z, dir = s.dir;
       if (s.host) {
-        const g = s.host, c = Math.cos(g.ang), si = Math.sin(g.ang), so = g.stump || { x: 0, y: 0, a: 0 };
-        x = g.x + so.x * c - so.y * si; y = g.y; z = Math.max(1, g.z + g.spr.height / 2 - (so.x * si + so.y * c)); dir = g.ang + so.a;
+        const g = s.host, so = g.stump || { x: 0, y: 0, a: 0 }, q = this.gibPoint(g, so.x, so.y);
+        x = q.x; y = g.y; z = Math.max(1, q.z); dir = g.ang + so.a;
         s.dir = dir;
       }
       const life = 1 - s.t / s.dur;
@@ -341,14 +337,17 @@ const Blood = {
     if (col.hitY) { g.vy *= -0.45; if (g.z > 2) this.stamp(g.x, g.y, 0, 0, 0.3 * g.bleed); }
     g.z += g.vz * dt;
     if (g.topple !== undefined) {
-      if (Math.abs(g.ang - g.topple) > 0.01) {
+      if (g.toppleDelay > 0) { g.toppleDelay -= dt; if (g.z <= 0) { g.vx *= Math.pow(0.02, dt); g.vy *= Math.pow(0.02, dt); } }
+      else if (Math.abs(g.ang - g.topple) > 0.01) {
         g.av += 13 * dt * Math.sign(g.topple - g.ang);
         g.ang += g.av * dt;
         if ((g.av > 0 && g.ang >= g.topple) || (g.av < 0 && g.ang <= g.topple)) {
           g.ang = g.topple; g.av = 0;
-          this.stamp(g.x + Math.sign(g.topple) * 8, g.y, Math.sign(g.topple) * 40, 0, 1.4 * g.bleed + 0.4);
-          FX.puff(g.x + Math.sign(g.topple) * 8, g.y, 5, 25); Cam.shake(0.12); Audio2.play('splat'); Audio2.play('step', 0.5);
-          for (let j = 0; j < 8; j++) this.drop(g.x + Math.sign(g.topple) * 8, g.y, 2, rr(-60, 60), rr(-40, 40), rr(40, 90), rr(0.2, 0.5));
+          // the body slaps down: splat where its top lands, dust, a thud
+          const reach = g.foot ? g.spr.height * 0.7 : 8, lx = g.x + Math.sign(g.topple) * reach;
+          this.stamp(lx, g.y, Math.sign(g.topple) * 40, 0, 1.4 * g.bleed + 0.4);
+          FX.puff(lx, g.y, 6, 28); Cam.shake(g.foot ? 0.16 : 0.12); Audio2.play('splat'); Audio2.play('step', 0.5);
+          for (let j = 0; j < 10; j++) this.drop(lx, g.y, 2, rr(-60, 60), rr(-40, 40), rr(40, 90), rr(0.2, 0.5));
         }
       }
     } else g.ang += g.spin * dt;
@@ -367,9 +366,14 @@ const Blood = {
         const sp = Math.hypot(g.vx, g.vy);
         if (sp > 4 && g.bleed > 0.02) {
           const steps = Math.ceil(Math.hypot(g.x - ox, g.y - oy));
-          for (let s = 0; s < steps; s++) this.floor.deposit(Math.round(lerp(ox, g.x, s / steps)), Math.round(lerp(oy, g.y, s / steps)), 0.12 * g.bleed + 0.05, this.time);
+          const wide = g.r > 4 ? 1 : 0, nx = -(g.y - oy) / (steps || 1), ny = (g.x - ox) / (steps || 1);
+          for (let s = 0; s < steps; s++) {
+            const sx = lerp(ox, g.x, s / steps), sy = lerp(oy, g.y, s / steps);
+            this.floor.deposit(Math.round(sx), Math.round(sy), 0.12 * g.bleed + 0.05, this.time);
+            if (wide) this.floor.deposit(Math.round(sx + nx), Math.round(sy + ny), 0.08 * g.bleed + 0.03, this.time);
+          }
         }
-        const f = Math.pow(0.02, dt); g.vx *= f; g.vy *= f; g.spin *= Math.pow(0.01, dt);
+        const f = Math.pow(0.004, dt); g.vx *= f; g.vy *= f; g.spin *= Math.pow(0.01, dt);
         if (sp < 3 && (g.topple === undefined || g.ang === g.topple)) { g.rest = true; g.vx = g.vy = 0; }
       }
     }
@@ -405,13 +409,24 @@ const Blood = {
     for (const p of this.drops) if (p.z > 4) ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
     for (const g of this.gibs) if (g.z > 1) { ctx.fillRect(Math.round(g.x - g.r * 0.8), Math.round(g.y), Math.round(g.r * 1.6), 2); }
   },
+  // a point on a gib (offset from its sprite's centre, unrotated) -> world x and height
+  gibPoint(g, lx, ly) {
+    const c = Math.cos(g.ang), s = Math.sin(g.ang), h = g.spr.height;
+    if (g.foot) { const py = ly - h / 2; return { x: g.x + lx * c - py * s, z: g.z - (lx * s + py * c) }; }
+    return { x: g.x + lx * c - ly * s, z: g.z + h / 2 - 1 - (lx * s + ly * c) };
+  },
   drawGib(ctx, g) {
     const s = g.spr;
     ctx.save();
-    ctx.translate(Math.round(g.x), Math.round(g.y - g.z - s.height / 2 + 1));
-    ctx.rotate(g.ang);
-    if (g.flipX) ctx.scale(-1, 1);
-    ctx.drawImage(s, -Math.floor(s.width / 2), -Math.floor(s.height / 2));
+    if (g.foot) {      // pivots on its base (legs, standing torsos), so it topples like a dead weight
+      ctx.translate(Math.round(g.x), Math.round(g.y - g.z)); ctx.rotate(g.ang);
+      if (g.flipX) ctx.scale(-1, 1);
+      ctx.drawImage(s, -Math.floor(s.width / 2), -s.height);
+    } else {
+      ctx.translate(Math.round(g.x), Math.round(g.y - g.z - s.height / 2 + 1)); ctx.rotate(g.ang);
+      if (g.flipX) ctx.scale(-1, 1);
+      ctx.drawImage(s, -Math.floor(s.width / 2), -Math.floor(s.height / 2));
+    }
     ctx.restore();
   },
   drawAir(ctx) {

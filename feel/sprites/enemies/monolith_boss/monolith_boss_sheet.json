@@ -1,0 +1,135 @@
+{
+ "image": "monolith_boss_sheet.png",
+ "frame": {
+  "w": 192,
+  "h": 224
+ },
+ "base": {
+  "x": 96,
+  "y": 180
+ },
+ "animations": {
+  "idle": {
+   "row": 0,
+   "frames": 24,
+   "ms": 66,
+   "loop": true,
+   "notes": "the eye looks about and blinks (frames 16-17); the four tentacles sway and writhe, the heads on them nodding, jaws shut"
+  },
+  "lash": {
+   "row": 1,
+   "frames": 32,
+   "ms": 66,
+   "loop": false,
+   "hits": [
+    {
+     "frame": 13,
+     "cable": "upper left",
+     "x": 54,
+     "y": 88,
+     "ground": {
+      "x": 54,
+      "y": 198
+     },
+     "height": 109
+    },
+    {
+     "frame": 15,
+     "cable": "lower left",
+     "x": 45,
+     "y": 194,
+     "ground": {
+      "x": 45,
+      "y": 207
+     },
+     "height": 13
+    },
+    {
+     "frame": 16,
+     "cable": "lower right",
+     "x": 117,
+     "y": 167,
+     "ground": {
+      "x": 117,
+      "y": 209
+     },
+     "height": 41
+    },
+    {
+     "frame": 17,
+     "cable": "upper right",
+     "x": 138,
+     "y": 95,
+     "ground": {
+      "x": 138,
+      "y": 197
+     },
+     "height": 101
+    }
+   ],
+   "notes": "all four rear back, heads thrown back and jaws dropping (frames 1-8), then lash in turn, screaming: the lower two sweep across the ground in front, the upper two out to the sides. hits: the frame each head reaches furthest out, where the middle of the head is then (x, y: frame pixels; ground: the point under it; height above the ground); cable: which tentacle. The last frame matches idle frame 23, so go on with idle frame 0."
+  },
+  "spit": {
+   "row": 2,
+   "frames": 32,
+   "ms": 66,
+   "loop": false,
+   "spits": [
+    {
+     "frame": 11,
+     "cable": "lower left",
+     "x": 45,
+     "y": 171,
+     "ground": {
+      "x": 45,
+      "y": 209
+     },
+     "height": 38,
+     "facing": {
+      "x": -0.96,
+      "y": 0.27
+     }
+    },
+    {
+     "frame": 15,
+     "cable": "upper right",
+     "x": 136,
+     "y": 78,
+     "ground": {
+      "x": 136,
+      "y": 197
+     },
+     "height": 118,
+     "facing": {
+      "x": 0.99,
+      "y": 0.16
+     }
+    },
+    {
+     "frame": 19,
+     "cable": "upper left",
+     "x": 48,
+     "y": 78,
+     "ground": {
+      "x": 48,
+      "y": 202
+     },
+     "height": 124,
+     "facing": {
+      "x": -0.94,
+      "y": 0.34
+     }
+    }
+   ],
+   "projectile": "sludge_sheet.json",
+   "notes": "three spits, one tentacle after another (cable: which). Over the 8 frames before its spit frame the head is thrown back, the jaw drops and a glob wells up in the mouth; on the spit frame the head lunges forward, the mouth wide open with a spray at the lips: spawn the projectile as that frame begins, at x, y (frame pixels from the top left, the middle of the open mouth), that is height pixels above the ground point ground. facing: the way the face points, on screen (y down). The jaw closes over the next 6 frames, drooling. The last frame matches idle frame 23, so go on with idle frame 0."
+  }
+ },
+ "cables": [
+  "upper left",
+  "upper right",
+  "lower left",
+  "lower right"
+ ],
+ "notes": "frame pixels are counted from the top left of a frame; to place something in the world, add (x - base.x, y - base.y) to the monolith's position"
+}

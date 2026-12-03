@@ -1,7 +1,7 @@
 // FEEL — core: constants, math, input (with buffering), camera, tuning.
 'use strict';
 
-const W = 480, H = 270;          // internal resolution (integer-scaled to the window)
+const W = 640, H = 360;          // internal resolution (integer-scaled to the window)
 const DT = 1 / 60;               // fixed simulation step
 const TAU = Math.PI * 2;
 
@@ -28,20 +28,20 @@ const Settings = { volume: 0.7, music: 0.0, shake: true };
 // Every number that shapes the feel lives here (F1 shows a live panel).
 const TUNE = {
   // movement
-  runSpeed: 92,          // px/s
+  runSpeed: 104,         // px/s
   accelTime: 0.075,      // seconds 0 -> full speed
   decelTime: 0.06,       // seconds full -> 0
   turnBoost: 2.2,        // extra accel when reversing direction (snappy turnarounds)
-  leanMax: 0.16,         // radians of body lean into motion
-  // dodge roll
-  rollDist: 58, rollTime: 0.30, rollIFrom: 0.02, rollITo: 0.24, rollCooldown: 0.08, rollSteer: 5,
+  // dodge roll: the sheet's dive + tumble carry him rollDist over rollTime; its landing frame is rollRecover
+  rollDist: 56, rollTime: 0.335, rollRecover: 0.10, rollAnim: 1, rollIFrom: 0.03, rollITo: 0.275, rollCooldown: 0.06, rollSteer: 5,
   // combat
   bufferTime: 0.22,      // input buffer window
   hitstopBase: 3, hitstopPerDmg: 0.18, hitstopKill: 6, hitstopMax: 12,
   shakeHit: 0.22, shakeKill: 0.5,
   magnetRange: 46, magnetAngle: 0.9,   // soft aim assist toward enemies
   // gore
-  gore: 1.0,             // global multiplier for particle counts
+  gore: 1.2,             // global multiplier for particle counts
+  dropSize: 1.25,        // splat size per drop (scaled to the pack's ~40 px characters)
   flow: 1.0,             // fluid flow rate
   dryTime: 28,           // seconds until a stain is fully dried
   slope: 0.55,           // how strongly the floor's micro-slope steers flowing blood
@@ -50,10 +50,12 @@ const TUNE = {
 // ------------------------------------------------------------------ INPUT (with buffering)
 const Input = {
   keys: new Set(), pressed: new Set(), mouse: { x: W / 2, y: H / 2, down: [0, 0, 0], pressed: [0, 0, 0], moved: false },
-  buf: {},                 // action -> seconds left in buffer
+  buf: {}, weapon: null,   // action -> seconds left in buffer; a weapon switch request
   scripted: null,          // tests drive input through this: {move:{x,y}, aim:{x,y}, hit:Set}
   init(canvas) {
     addEventListener('keydown', e => {
+      const wk = { Digit1: 'sword', Digit2: 'flail', Digit3: 'halberd', Digit4: 'spear' }[e.code]; if (wk) this.weapon = wk;
+      if (e.code === 'KeyQ') this.weapon = WEAPON_ORDER[(WEAPON_ORDER.indexOf(Game.player.weapon) + 1) % 4];
       if (['Space', 'Tab', 'F1', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code); Audio2.unlock();

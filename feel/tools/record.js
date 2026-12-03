@@ -5,11 +5,11 @@ const fs = require('fs'), path = require('path');
   const [, , test, secs = '6', out, fps = '30'] = process.argv;
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [];
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
   await p.goto('file://' + path.resolve(__dirname, '..', 'index.html') + '?test=' + test);
-  await p.waitForTimeout(300);
+  await p.waitForFunction(() => typeof Game !== 'undefined' && Game.ready, null, { timeout: 20000 });
   const per = Math.round(60 / +fps), n = Math.round(+secs * +fps);
   let worst = 0;
   for (let i = 0; i < n; i++) {
