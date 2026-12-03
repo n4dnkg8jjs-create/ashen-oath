@@ -943,7 +943,10 @@ def rest_dir(E, H, yaw, theta):
     """the sword at rest: his arm hangs by his side and the sword hangs from his fist, point down and angled in toward his legs. Its
     line is the forearm's, carried on through the fist and turned in a little, so it goes wherever his fist goes."""
     fa = nrm(sub(H, E)); inward = roty([1, 0, 0], yaw); fw = roty([0, 0, 1], yaw)
-    d = nrm(add(add(fa, scl(inward, REST_COCK[1])), scl(fw, REST_COCK[0])))
+    # seen from behind (NE, N, NW), a blade turned in toward his legs crosses his back on screen whenever the arm swings back
+    # toward the camera, and reads as cutting through him: there it hangs straight down by the outside of his leg instead
+    cin = REST_COCK[1] if theta is None or math.cos(theta) > -0.35 else REST_BACK_IN if math.cos(theta) < -0.85 else 0.05
+    d = nrm(add(add(fa, scl(inward, cin)), scl(fw, REST_COCK[0])))
     if d[1] > -0.75: d = nrm(add(d, [0, -0.75 - d[1], 0]))                     # (always down)
     return d
 
@@ -1562,6 +1565,7 @@ WSPEC = {
 SWORD_REACH = WSPEC['sword']['reach']
 LOWER = ('legL', 'legR', 'tabard', 'belt')
 SWORD_REST_LEN = 0.8                                   # its length on screen (pixels a unit) in the idle, walk and run
+REST_BACK_IN = -0.18                                   # the same, seen from behind: a touch out from his leg (see rest_dir)
 REST_COCK = (0.15, 0.45)                               # the wrist: the hanging blade's point a touch forward, and in toward his legs
 
 

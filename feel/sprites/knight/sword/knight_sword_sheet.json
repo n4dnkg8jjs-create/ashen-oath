@@ -655,112 +655,112 @@
    "NE/idle0": {
     "grip_x": 54,
     "grip_y": 60,
-    "angle": -135.0
+    "angle": -161.6
    },
    "NE/idle1": {
     "grip_x": 54,
     "grip_y": 60,
-    "angle": -135.0
+    "angle": -161.6
    },
    "NE/idle2": {
     "grip_x": 54,
     "grip_y": 61,
-    "angle": -135.0
+    "angle": 180.0
    },
    "NE/idle3": {
     "grip_x": 54,
     "grip_y": 61,
-    "angle": -135.0
+    "angle": -161.6
    },
    "NE/idle4": {
     "grip_x": 54,
     "grip_y": 61,
-    "angle": -135.0
+    "angle": -161.6
    },
    "NE/idle5": {
     "grip_x": 54,
     "grip_y": 60,
-    "angle": -135.0
+    "angle": -161.6
    },
    "NE/walk0": {
     "grip_x": 55,
     "grip_y": 60,
-    "angle": -161.6
+    "angle": 146.3
    },
    "NE/walk1": {
     "grip_x": 55,
     "grip_y": 61,
-    "angle": -161.6
+    "angle": 153.4
    },
    "NE/walk2": {
     "grip_x": 53,
     "grip_y": 61,
-    "angle": -153.4
+    "angle": 180.0
    },
    "NE/walk3": {
     "grip_x": 52,
     "grip_y": 62,
-    "angle": -135.0
+    "angle": -161.6
    },
    "NE/walk4": {
     "grip_x": 51,
     "grip_y": 62,
-    "angle": -135.0
+    "angle": -146.3
    },
    "NE/walk5": {
     "grip_x": 52,
     "grip_y": 63,
-    "angle": -135.0
+    "angle": -161.6
    },
    "NE/walk6": {
     "grip_x": 53,
     "grip_y": 61,
-    "angle": -153.4
+    "angle": 180.0
    },
    "NE/walk7": {
     "grip_x": 55,
     "grip_y": 60,
-    "angle": -161.6
+    "angle": 153.4
    },
    "NE/run0": {
     "grip_x": 56,
     "grip_y": 58,
-    "angle": -153.4
+    "angle": 161.6
    },
    "NE/run1": {
     "grip_x": 56,
     "grip_y": 60,
-    "angle": -153.4
+    "angle": 161.6
    },
    "NE/run2": {
     "grip_x": 54,
     "grip_y": 61,
-    "angle": -153.4
+    "angle": 180.0
    },
    "NE/run3": {
     "grip_x": 53,
     "grip_y": 62,
-    "angle": -146.3
+    "angle": -161.6
    },
    "NE/run4": {
     "grip_x": 52,
     "grip_y": 64,
-    "angle": -146.3
+    "angle": -161.6
    },
    "NE/run5": {
     "grip_x": 53,
     "grip_y": 64,
-    "angle": -146.3
+    "angle": -161.6
    },
    "NE/run6": {
     "grip_x": 54,
     "grip_y": 61,
-    "angle": -153.4
+    "angle": 180.0
    },
    "NE/run7": {
     "grip_x": 56,
     "grip_y": 58,
-    "angle": -153.4
+    "angle": 161.6
    },
    "NE/roll0": {
     "grip_x": 59,
@@ -795,7 +795,7 @@
    "NE/roll6": {
     "grip_x": 56,
     "grip_y": 59,
-    "angle": 153.4
+    "angle": 135.0
    },
    "NE/attack0": {
     "grip_x": 55,
@@ -830,72 +830,72 @@
    "N/idle0": {
     "grip_x": 54,
     "grip_y": 58,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/idle1": {
     "grip_x": 54,
     "grip_y": 57,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/idle2": {
     "grip_x": 54,
     "grip_y": 58,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/idle3": {
     "grip_x": 54,
     "grip_y": 58,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/idle4": {
     "grip_x": 54,
     "grip_y": 59,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/idle5": {
     "grip_x": 54,
     "grip_y": 58,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/walk0": {
     "grip_x": 54,
     "grip_y": 57,
-    "angle": -123.7
+    "angle": -146.3
    },
    "N/walk1": {
     "grip_x": 54,
     "grip_y": 58,
-    "angle": -123.7
+    "angle": -146.3
    },
    "N/walk2": {
     "grip_x": 54,
     "grip_y": 59,
-    "angle": -123.7
+    "angle": -146.3
    },
    "N/walk3": {
     "grip_x": 54,
     "grip_y": 60,
-    "angle": -123.7
+    "angle": -146.3
    },
    "N/walk4": {
     "grip_x": 54,
     "grip_y": 60,
-    "angle": -135.0
+    "angle": -146.3
    },
    "N/walk5": {
     "grip_x": 54,
     "grip_y": 60,
-    "angle": -123.7
+    "angle": -146.3
    },
    "N/walk6": {
     "grip_x": 54,
     "grip_y": 59,
-    "angle": -123.7
+    "angle": -146.3
    },
    "N/walk7": {
     "grip_x": 54,
     "grip_y": 57,
-    "angle": -123.7
+    "angle": -146.3
    },
    "N/run0": {
     "grip_x": 53,
@@ -910,27 +910,27 @@
    "N/run2": {
     "grip_x": 54,
     "grip_y": 58,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/run3": {
     "grip_x": 55,
     "grip_y": 60,
-    "angle": -135.0
+    "angle": -161.6
    },
    "N/run4": {
     "grip_x": 54,
     "grip_y": 62,
-    "angle": -135.0
+    "angle": -161.6
    },
    "N/run5": {
     "grip_x": 55,
     "grip_y": 61,
-    "angle": -135.0
+    "angle": -161.6
    },
    "N/run6": {
     "grip_x": 54,
     "grip_y": 58,
-    "angle": -123.7
+    "angle": -135.0
    },
    "N/run7": {
     "grip_x": 53,
@@ -970,7 +970,7 @@
    "N/roll6": {
     "grip_x": 59,
     "grip_y": 57,
-    "angle": 180.0
+    "angle": 135.0
    },
    "N/attack0": {
     "grip_x": 58,
@@ -1035,7 +1035,7 @@
    "NW/walk0": {
     "grip_x": 49,
     "grip_y": 56,
-    "angle": -135.0
+    "angle": -123.7
    },
    "NW/walk1": {
     "grip_x": 50,
@@ -1075,12 +1075,12 @@
    "NW/run0": {
     "grip_x": 47,
     "grip_y": 54,
-    "angle": -135.0
+    "angle": -123.7
    },
    "NW/run1": {
     "grip_x": 48,
     "grip_y": 56,
-    "angle": -135.0
+    "angle": -123.7
    },
    "NW/run2": {
     "grip_x": 50,
@@ -1095,7 +1095,7 @@
    "NW/run4": {
     "grip_x": 53,
     "grip_y": 59,
-    "angle": -146.3
+    "angle": -161.6
    },
    "NW/run5": {
     "grip_x": 53,
@@ -1110,7 +1110,7 @@
    "NW/run7": {
     "grip_x": 48,
     "grip_y": 54,
-    "angle": -135.0
+    "angle": -123.7
    },
    "NW/roll0": {
     "grip_x": 51,
@@ -1145,7 +1145,7 @@
    "NW/roll6": {
     "grip_x": 56,
     "grip_y": 55,
-    "angle": -161.6
+    "angle": 180.0
    },
    "NW/attack0": {
     "grip_x": 59,

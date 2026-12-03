@@ -52,7 +52,7 @@ const Game = {
     this.setup({ cols, rows, arena: this.sandboxArena(cols, rows), px: 420, py: 300, weapon: this.player ? this.player.weapon : 'sword' });
     this.wave = 0; this.spawnWave();
   },
-  spawnAround(make, n, dmin = 110, dmax = 200) {
+  spawnAround(make, n, dmin = 90, dmax = 150) {
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 30; k++) {
         const a = rr(0, TAU), d = rr(dmin, dmax);
@@ -215,8 +215,8 @@ const Game = {
       c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
     } else if (!this.manual) {
       c.fillStyle = '#6a6272';
-      c.fillText('WASD move  MOUSE aim  LMB attack  RMB hold: heavy  SPACE roll  1-4 / Q weapon  E chest', 6, H - 15);
-      c.fillText('spawn: Z demons  X bloaters  C monolith  V ram  B monolith boss     L light  R reset  F1 tuning', 6, H - 6);
+      c.fillText('WASD move  mouse aim  LMB attack  RMB heavy  SPACE roll  1-4 weapon', 6, H - 15);
+      c.fillText('spawn Z X C V B    L light   R reset   F1 tune', 6, H - 6);
       c.fillStyle = '#3a0a0c'; c.fillRect(6, 6, 80, 4); c.fillStyle = '#a3302a'; c.fillRect(6, 6, 80 * Math.max(0, this.player.hp) / 100, 4);
       c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
     }

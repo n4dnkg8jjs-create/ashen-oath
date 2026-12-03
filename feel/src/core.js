@@ -1,7 +1,7 @@
 // FEEL — core: constants, math, input (with buffering), camera, tuning.
 'use strict';
 
-const W = 640, H = 360;          // internal resolution (integer-scaled to the window)
+const W = 480, H = 270;          // internal resolution (integer-scaled to the window): closer in on the knight
 const DT = 1 / 60;               // fixed simulation step
 const TAU = Math.PI * 2;
 
