@@ -12,12 +12,12 @@
 
 // ---------------------------------------------------------------- palette
 const BL = {
-  // fresh, by thickness (thin -> thick)
-  film: [74, 12, 16, 150], thin: [112, 18, 22, 235], wet: [132, 22, 26, 255], thick: [110, 15, 19, 255], deep: [86, 10, 14, 255],
-  rim: [70, 9, 13, 255], gloss: [198, 70, 60, 255], glint: [226, 132, 112, 255], sheen: [156, 34, 34, 255],
+  // fresh, by thickness (thin -> thick) — deep crimson
+  film: [56, 8, 12, 150], thin: [84, 12, 16, 235], wet: [98, 14, 18, 255], thick: [80, 10, 14, 255], deep: [60, 6, 10, 255],
+  rim: [50, 6, 9, 255], gloss: [150, 46, 42, 255], glint: [180, 92, 80, 255], sheen: [116, 22, 24, 255],
   // drying / dried
-  tack: [92, 16, 18, 255], dryFilm: [54, 16, 16, 140], dry: [62, 17, 17, 235], dryThick: [46, 12, 13, 255],
-  airHead: '#b42c28', air: '#861a1c', airTail: '#5a1013', mist: '#701519',
+  tack: [68, 11, 13, 255], dryFilm: [40, 12, 12, 140], dry: [46, 12, 12, 235], dryThick: [34, 9, 10, 255],
+  airHead: '#8c1e1c', air: '#661214', airTail: '#440b0e', mist: '#55100f',
 };
 
 // ---------------------------------------------------------------- fluid layer
@@ -34,6 +34,7 @@ class FluidLayer {
     this.canvas = makeCanvas(w, h); this.ctx = this.canvas.getContext('2d');
     this.img = this.ctx.createImageData(w, h);
     this.refreshCursor = 0;
+    this.tone = 1;   // brightness multiplier for this layer
   }
   idx(x, y) { x |= 0; y |= 0; return (x < 0 || y < 0 || x >= this.w || y >= this.h) ? -1 : y * this.w + x; }
   canHold(i) {
@@ -135,7 +136,7 @@ class FluidLayer {
       const c = this.shade(i, time);
       const o = i * 4;
       if (!c) { d[o + 3] = 0; return; }
-      d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = c[3];
+      const k = this.tone; d[o] = c[0] * k; d[o + 1] = c[1] * k; d[o + 2] = c[2] * k; d[o + 3] = c[3];
     };
     for (const i of this.dirty) { this.dirtyMark[i] = 0; put(i); }
     this.dirty.length = 0;
@@ -165,6 +166,7 @@ const Blood = {
     this.arena = arena;
     this.floor = new FluidLayer(arena.w, arena.h, arena, true);
     this.wall = new FluidLayer(arena.w, arena.wallTop + 1, arena, false);
+    this.wall.tone = 0.78;
     this.drops = []; this.drips = []; this.mist = []; this.gibs = []; this.spurts = []; this.time = 0;
   },
   get count() { return this.drops.length; },
