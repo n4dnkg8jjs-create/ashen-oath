@@ -116,19 +116,21 @@ class Demon extends Enemy {
         this.state = 'chase';
         if (d > 30) { const a = this.chase(G, dt), clear = a === ang; this.face = a; this.steer(dt, a + (clear ? Math.sin(this.animT * 2 + this.walkDist) * 0.3 : 0), this.speed); }
         else { this.face = ang; this.fric(dt, 0.001); }
-        if (d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; Audio2.play('growl', 1.3); }
+        if (d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; this.fxPh = undefined; this.rake = null; Audio2.play('growl', 1.3); }
         break;
       case 'attack': {
         const an = A.attack, s = this.P.json.strike.frame, i = an.index(this.t);
         anim = 'attack';
         if (i < 2) { this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 4); this.fric(dt, 0.0005); }
-        this.face = this.lock;
+        this.face = this.lock; this.row = rowOf(this.face);
+        this.attackFX(G, dt);
         if (i >= 2 && !this.lunged) { this.lunged = true; this.vx = Math.cos(this.lock) * 190; this.vy = Math.sin(this.lock) * 190; Audio2.play('swing', 0.7); }
         if (i >= 2) this.fric(dt, 0.004);
         if (i === s && !this.hitDone) {
           this.hitDone = true;
           const hx = this.x + Math.cos(this.lock) * 14, hy = this.y + Math.sin(this.lock) * 12;
-          if (Math.hypot(P.x - hx, P.y - hy) < 20 + P.r) P.hurt(G, 14, this.lock);
+          const hit = Math.hypot(P.x - hx, P.y - hy) < 20 + P.r && P.hurt(G, 14, this.lock);
+          this.slashFX(G, hit);
         }
         if (this.t >= an.total) { this.state = 'recover'; this.t = 0; }
         break;
@@ -136,6 +138,7 @@ class Demon extends Enemy {
       case 'recover': this.fric(dt, 0.01); if (this.t > 0.3) { this.state = 'chase'; this.cd = rr(0.5, 1.2); } break;
       case 'stun': this.fric(dt, 0.004); if (this.t > this.stunT) { this.state = this.dummy ? 'idle' : 'chase'; this.cd = Math.max(this.cd, 0.25); } break;
     }
+    if (this.state !== 'attack') { if (this.rake) { this.rake.emitting = false; this.rake = null; } this.ghostN = 0; }
     this.physics(dt, G);
     // frame
     const sp = Math.hypot(this.vx, this.vy);
@@ -144,6 +147,103 @@ class Demon extends Enemy {
     else if (sp > 12) { this.walkDist += sp * dt; const cyc = 46 * A.walk.total; this.col = A.walk.from + Math.floor((this.walkDist / cyc % 1) * A.walk.n); }
     else this.col = A.idle.col(this.animT);
     this.row = rowOf(this.face);
+  }
+}
+
+// ---- the demon's attack, as effects. The sheet's frames carry the body; the game draws the rest from the claw's own
+// path (claw_path in the JSON: the talon tip every quarter phase, per direction):
+//   the tell:   its eyes flare as it rears, then a glint on the raised talons (the moment to roll)
+//   the pounce: dust kicked back from the feet, dark afterimages trailing the lunge
+//   the slash:  a three-talon rake swept along the claw's path, white-hot at the head cooling to ember red, with embers
+//               thrown off; hitting, three claw marks flash across the knight; missing, the talons gouge the ground
+Object.assign(Demon.prototype, {
+  attackPhase() { const an = this.P.anim.attack, i = an.index(this.t); return Math.min(5, i + clamp((this.t - an.start(i)) / (an.end(i) - an.start(i)), 0, 1)); },
+  // the talon tip at phase ph: its ground point, height and whether it's in front of the body
+  clawAt(ph) {
+    const C = this.P.json.claw_path; if (!C) return null;
+    const pts = C.rows[ROWS[this.row]], f = clamp(ph / C.step, 0, pts.length - 1), i = Math.min(Math.floor(f), pts.length - 2), u = f - i;
+    const g = k => pts[clamp(k, 0, pts.length - 1)], a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2);
+    const cr = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u);
+    return { x: this.x + cr(0), y: this.y + cr(1), h: cr(2) + this.z, front: (u < 0.5 ? b : c)[3] };
+  },
+  attackFX(G, dt) {
+    const ph = this.attackPhase(), was = this.fxPh === undefined ? -1 : this.fxPh; this.fxPh = ph;
+    if (was < 0) {                                                       // the eyes flare as it gathers itself
+      const hp = this.headPoint();
+      if (hp) { FX.glint(hp.x, hp.y, 4, 0.3, 'eye'); Light.flash(hp.x, hp.y, 26, '200,80,30', 0.3); }
+    }
+    if (was < 1.35 && ph >= 1.35) {                                      // the tell: a glint on the raised talons
+      const c = this.clawAt(1.35);
+      if (c) { FX.glint(c.x, c.y - c.h, 7, 0.2, 'steel'); Light.flash(c.x, c.y - c.h, 26, '255,200,150', 0.15); Audio2.play('glint'); }
+    }
+    if (was < 2 && ph >= 2) {                                            // the pounce
+      FX.puff(this.x, this.y, 7, 46, this.lock + Math.PI, '#5a4a40');
+      this.ghostN = 3;
+    }
+    if (this.ghostN > 0 && (G.frame % 2 === 0)) {                        // afterimages trailing the lunge
+      this.ghostN--; const col = this.col, row = this.row, x = this.x, y = this.y - this.z, S = this.P.sheet;
+      FX.ghost(c => S.draw(c, col, row, x, y, { tint: '#3a0810', alpha: c.globalAlpha }), 0.16);
+    }
+    // the rake: emitted along the claw's path through the slash, sub-sampled so the curve is smooth at any speed
+    const p0 = 2.05, p1 = 4.4;
+    if (ph > p0 && was < p1) {
+      if (!this.rake) { this.rake = FX.rake(this); this.rakeAt = Math.max(p0, was); }
+      const to = Math.min(ph, p1), n = Math.max(1, Math.ceil((to - this.rakeAt) / 0.06));
+      for (let k = 1; k <= n; k++) {
+        const q = this.rakeAt + (to - this.rakeAt) * k / n, c = this.clawAt(q);
+        if (c) this.rake.pts.push({ x: c.x, y: c.y, h: c.h, front: c.front, age: dt * (1 - k / n) });
+      }
+      this.rakeAt = to;
+      if (ph >= p1) { this.rake.emitting = false; this.rake = null; }
+    }
+  },
+  slashFX(G, hit) {
+    const a = this.clawAt(3.0), b = this.clawAt(3.6);
+    if (!a || !b) return;
+    const sx = b.x - a.x, sy = (b.y - b.h) - (a.y - a.h), sw = Math.atan2(sy, sx);
+    Audio2.play('rake');
+    Light.flash(b.x, b.y - b.h, 40, '170,70,30', 0.16);
+    FX.spark(b.x, b.y - b.h, sw, 5, 190, '#ffc070'); FX.spark(b.x, b.y - b.h, sw, 4, 140, '#ff7a2a');
+    if (hit) {
+      const P = G.player;
+      FX.scratch(P.x, P.y - 15, sw);
+      FX.spark(P.x, P.y - 15, this.lock, 5, 200, '#ffb060');
+    } else {
+      // the talons gouge the ground where the claw comes down
+      // (out at the claw's reach, in front of where it lands, raked across the way it faced)
+      const e = this.clawAt(4.1), g0 = this.clawAt(3.0);
+      if (e && g0) {
+        let ga = Math.atan2(e.y - g0.y, e.x - g0.x);
+        if (Math.hypot(e.x - g0.x, e.y - g0.y) < 3) ga = this.lock + Math.PI / 2;
+        const k = 1 / Math.log(1 / 0.004), sx_ = this.x + this.vx * k, sy_ = this.y + this.vy * k;   // where the lunge will carry it
+        const gx = sx_ + Math.cos(this.lock) * 14, gy = sy_ + Math.sin(this.lock) * 10;
+        G.decals.push(new ClawGouge(gx, gy, ga));
+        FX.puff(gx, gy, 6, 30, ga, '#6a5644'); FX.spark(gx, gy - 1, ga, 4, 110, '#ffa050'); Audio2.play('gouge'); Cam.shake(0.06);
+      }
+    }
+  },
+});
+
+// three claw gouges torn in the ground, smouldering for a moment, fading with the blood
+class ClawGouge {
+  constructor(x, y, ang) { this.x = x; this.y = y; this.ang = ang; this.t = 0; }
+  update(dt) { this.t += dt; return this.t < TUNE.bloodLife + TUNE.bloodFade; }
+  draw(c) {
+    const f = clamp(1 - (this.t - TUNE.bloodLife) / TUNE.bloodFade, 0, 1), ca = Math.cos(this.ang), sa = Math.sin(this.ang) * 0.7;
+    const L = Math.hypot(ca, sa) || 1, ux = ca / L, uy = sa / L, nx = -uy, ny = ux, hot = clamp(1 - this.t / 1.4, 0, 1);
+    for (const [k, len] of [[-1, 10], [0, 13], [1, 9]]) {
+      const ox = this.x + nx * k * 3, oy = this.y + ny * k * 3;
+      for (let j = -len / 2; j <= len / 2; j++) {
+        const x = Math.round(ox + ux * j), y = Math.round(oy + uy * j), taper = Math.abs(j) > len / 2 - 2;
+        // scraped pale on the lit lip (it reads on dark stone as well as dirt), the furrow dark, earth thrown up below
+        c.globalAlpha = f * 0.7; c.fillStyle = '#b8a080'; c.fillRect(x, y - 1, 1, 1);
+        c.globalAlpha = f * 0.45; c.fillStyle = '#4a3a2e'; c.fillRect(x, y + 1, 1, 1);
+        c.globalAlpha = f * (taper ? 0.55 : 0.9); c.fillStyle = '#120a08'; c.fillRect(x, y, 1, 1);
+        // the talons were hot: the furrow glows, then only embers here and there, then nothing
+        if (hot > 0 && !taper && (hot > 0.75 || (j + k * 3 + 30) % 3 === 0)) { c.globalAlpha = Math.min(1, hot * 1.4); c.fillStyle = hot > 0.6 ? '#ffb050' : hot > 0.3 ? '#e8602a' : '#a02a14'; c.fillRect(x, y, 1, 1); }
+      }
+    }
+    c.globalAlpha = 1;
   }
 }
 

@@ -100,6 +100,17 @@ const Audio2 = {
         this.tone({ dur: 0.25, f0: v(2450), f1: 2300, type: 'sine', vol: 0.1, verb: 0.4 });
         this.noiseBurst({ dur: 0.05, f0: 4000, f1: 2000, q: 1, vol: 0.3 });
         break;
+      case 'rake': // three talons tearing through the air, one after another
+        for (let i = 0; i < 3; i++) this.noiseBurst({ dur: 0.07, f0: v(3400 - i * 300), f1: 900, q: 2.2, vol: 0.26, a: 0.004, delay: i * 0.024, verb: 0.2 });
+        this.noiseBurst({ dur: 0.16, f0: 700, f1: 240, q: 0.8, type: 'lowpass', vol: 0.22, a: 0.01, verb: 0.1 });
+        break;
+      case 'glint': // the tell: a thin ring off the raised talons
+        this.tone({ dur: 0.16, f0: v(2600), f1: 2450, type: 'triangle', vol: 0.045, verb: 0.5 });
+        this.tone({ dur: 0.1, f0: 3900, f1: 3800, type: 'sine', vol: 0.025, verb: 0.5 });
+        break;
+      case 'gouge': // talons dragged through dirt
+        this.noiseBurst({ dur: 0.14, f0: v(1100), f1: 260, q: 1.2, vol: 0.24, a: 0.004, verb: 0.08, rate: 0.6 });
+        break;
       case 'step':
         this.noiseBurst({ dur: 0.05, f0: v(500), f1: 200, q: 1.5, type: 'lowpass', vol: 0.12 * p, verb: 0.08 });
         this.tone({ dur: 0.05, f0: 1900 + Math.random() * 400, f1: 1700, type: 'triangle', vol: 0.012 * p, verb: 0.1 }); // armor jingle

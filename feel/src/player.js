@@ -68,9 +68,9 @@ class Knight {
     const aw = Input.aimWorld();
     if (aw) this.aim = aw.dir !== undefined ? aw.dir : Math.atan2(aw.y - (this.y - 14), aw.x - this.x);
     else if (moving) this.aim = this.moveDir;
-    if (Input.weapon) {
-      if (Input.weapon !== this.weapon && (this.state === 'move' || this.state === 'hurt')) { this.setWeapon(Input.weapon); FX.puff(this.x, this.y, 3, 14); Audio2.play('pickup'); }
-      Input.weapon = null;
+    if (Input.weapon) {                     // a switch asked for mid-swing or mid-roll waits for it to finish (it used to be dropped)
+      if (Input.weapon === this.weapon) Input.weapon = null;
+      else if (this.state === 'move' || this.state === 'hurt') { this.setWeapon(Input.weapon); FX.puff(this.x, this.y, 3, 14); Audio2.play('pickup'); Input.weapon = null; }
     }
     switch (this.state) {
       case 'move': this.updateMove(dt, mv, moving, G); break;
@@ -406,9 +406,11 @@ class Knight {
     // charging: a one-pixel tremble, and a pulsing white-hot flash once charged
     let jx = 0;
     if (this.state === 'heavy' && this.phase === 'charge' && this.charge > 0.25) jx = Game.frame % 2 ? 1 : -1;
-    const white = this.flash > 0 || (this.charged && this.state === 'heavy' && this.phase === 'charge' && Math.floor(this.charge * 10) % 3 === 0);
-    const o = white ? { tint: '#ffffff' } : blink ? { alpha: 0.5 } : null;
+    const white = this.charged && this.state === 'heavy' && this.phase === 'charge' && Math.floor(this.charge * 10) % 3 === 0;
+    const o = white ? { tint: '#ffffff' } : blink && !(this.flash > 0) ? { alpha: 0.5 } : null;
     this.S.sheet.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, o);
+    // hurt: a pale, warm flash over him (not pure white, which the shader would bloom into a blot hiding the claw marks)
+    if (this.flash > 0) this.S.sheet.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, { tint: '#ecc0b4', alpha: 0.8 });
   }
   drawShadow(ctx) { Pack.knightShadow.draw(ctx, 0, 0, this.x, this.y); }
 }
@@ -419,6 +421,54 @@ class Javelin {
     this.x = p.x; this.y = p.y; this.h = p.h; this.dir = p.dir; this.A = A;
     this.vx = p.vx; this.vy = p.vy; this.vh = p.vh; this.g = p.g;
     this.pierce = A.pierce || 1; this.hit = new Set(); this.stuck = false; this.t = 0; this.frame = 0;
+    this.ang = Math.atan2(this.vy - this.vh, this.vx); this.trail = [];
+  }
+  // The pack draws the javelin in 16 directions. In flight it turns smoothly through its arc, so it's drawn at its
+  // exact angle instead (64 steps): built from the pack's own east-facing frame, one pixel-perfect line for the shaft
+  // with its head and butt cap three wide and a 1 px outline, lit from the upper left like the pack's frames.
+  static profile() {
+    if (Javelin._prof) return Javelin._prof;
+    const sh = Pack.javelin.sheet, fr = sh.frame(4, 0), d = fr.getContext('2d').getImageData(0, 0, sh.fw, sh.fh).data, fw = sh.fw, cy = sh.ay;
+    const px = (x, y) => { const i = (y * fw + x) * 4; return d[i + 3] ? [d[i], d[i + 1], d[i + 2]] : null; };
+    const ink = px(4, cy - 2) || [16, 12, 22], same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+    const side = (x, y) => { const c = px(x, y); return c && !same(c, ink) ? c : null; };
+    const prof = []; let u0 = -1;
+    for (let x = 0; x < fw; x++) {
+      const c = side(x, cy); if (!c) continue;
+      if (u0 < 0) u0 = x;
+      const a = side(x, cy - 1), b = side(x, cy + 1);
+      prof.push({ c, hi: a, lo: b });                                       // hi: the lit side (top in the east frame), lo: the shade
+    }
+    const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+    for (const q of prof) { q.c = rgb(q.c); q.hi = q.hi && rgb(q.hi); q.lo = q.lo && rgb(q.lo); }
+    return (Javelin._prof = { prof, uc: sh.ax - u0, ink: rgb(ink), cache: {} });
+  }
+  // a canvas (56 x 56, the javelin's middle at 28,28) of the javelin pointing along screen angle a. shadow: drawn flat in the
+  // shadow colour, k: shortened to k of its length (a shadow foreshortens as the javelin tips up)
+  static sprite(a, shadow = false, k = 1) {
+    const P = Javelin.profile(), n = 64, q = ((Math.round(a / TAU * n) % n) + n) % n, kq = Math.round(k * 4) / 4, key = q + (shadow ? 's' + kq : '');
+    if (P.cache[key]) return P.cache[key];
+    const A = q / n * TAU, dx = Math.cos(A) * kq, dy = Math.sin(A) * kq, S = 56, C = 28, cv = makeCanvas(S, S), c = cv.getContext('2d');
+    const grid = new Map(), put = (x, y, col) => { if (x >= 1 && y >= 1 && x < S - 1 && y < S - 1) grid.set(y * S + x, col); };
+    const majX = Math.abs(dx) >= Math.abs(dy), N = P.prof.length;
+    // the lit side: the perpendicular facing up-left, snapped to the minor axis so the three-wide parts stay crisp
+    const nx = dy, ny = -dx, lit = (nx + ny) < 0 ? 1 : -1, ox = majX ? 0 : Math.sign(nx) * lit || 1, oy = majX ? Math.sign(ny) * lit || 1 : 0;
+    const t0 = -P.uc, t1 = N - 1 - P.uc, m0 = majX ? dx : dy;
+    const a0 = Math.round(t0 * m0), a1 = Math.round(t1 * m0), st = a1 >= a0 ? 1 : -1;
+    for (let M = a0; M !== a1 + st; M += st) {
+      const t = M / (m0 || 1e-6), u = clamp(Math.round(t + P.uc), 0, N - 1), pr = P.prof[u];
+      const x = C + (majX ? M : Math.round(t * dx)), y = C + (majX ? Math.round(t * dy) : M);
+      put(x, y, pr.c);
+      if (pr.hi) put(x + ox, y + oy, pr.hi);
+      if (pr.lo) put(x - ox, y - oy, pr.lo);
+    }
+    if (shadow) { c.fillStyle = 'rgba(20,18,32,0.38)'; for (const k_ of grid.keys()) c.fillRect(k_ % S, (k_ / S) | 0, 1, 1); }
+    else {
+      c.fillStyle = P.ink;
+      for (const k_ of grid.keys()) { const x = k_ % S, y = (k_ / S) | 0; for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!grid.has((y + ey) * S + x + ex)) c.fillRect(x + ex, y + ey, 1, 1); }
+      for (const [k_, col] of grid) { c.fillStyle = col; c.fillRect(k_ % S, (k_ / S) | 0, 1, 1); }
+    }
+    return (P.cache[key] = cv);
   }
   // what a javelin at ground (x,y), height h touches: the sprite's own pixels at that point on
   // screen, for bodies standing at about that depth. Horns are passed through.
@@ -446,9 +496,10 @@ class Javelin {
       const hit = Javelin.probe(G, this.x, this.y, this.h, this.hit);
       if (hit && this.strike(G, hit.e, hit.part === 2)) return false;
     }
-    // the frame nearest its on-screen direction of travel (ground motion plus the change in height)
-    const sx = this.x - px, sy = (this.y - this.h) - py;
-    this.frame = ((Math.round((Math.atan2(sy, sx) / DEG + 90) / 22.5) % 16) + 16) % 16;
+    // pointing along its on-screen direction of travel (ground motion plus the change in height), at its exact angle
+    this.ang = Math.atan2(this.vy - this.vh, this.vx);
+    this.frame = ((Math.round((this.ang / DEG + 90) / 22.5) % 16) + 16) % 16;
+    this.trail.unshift([px, py]); if (this.trail.length > 4) this.trail.pop();
     if (G.arena.solid(this.x, this.y) && this.h < 30) { FX.spark(this.x, this.y - this.h, this.dir + Math.PI, 5, 120); Audio2.play('clang', 1.2); return false; }
     if (this.h <= 0) {
       this.h = 0; this.stuck = true; this.life = 5;
@@ -457,9 +508,10 @@ class Javelin {
       const hs = Math.hypot(this.vx, this.vy) || 1, ux = this.vx / hs, uy = this.vy / hs;
       const th = clamp(Math.atan2(-this.vh, hs), 0.6, 1.15);
       const dx = ux * Math.cos(th), dy = uy * Math.cos(th) + Math.sin(th);          // on screen, toward the buried point
-      let k = ((Math.round((Math.atan2(dy, dx) / DEG + 90) / 22.5) % 16) + 16) % 16;
-      if (k === 8 || k === 0) k = ux >= 0 ? 7 : 9;                                   // never dead vertical
-      this.frame = k; this.ux = ux; this.uy = uy; this.th = th;
+      let sa = Math.atan2(dy, dx);
+      const lim = 14 * DEG, cx = Math.cos(sa);                                        // never dead vertical: at least 14 degrees off
+      if (Math.abs(cx) < Math.sin(lim)) sa = Math.atan2((Math.sin(sa) < 0 ? -1 : 1) * Math.cos(lim), (cx === 0 ? (ux >= 0 ? 1 : -1) : Math.sign(cx)) * Math.sin(lim));
+      this.sang = sa; this.ux = ux; this.uy = uy; this.th = th;
       FX.puff(this.x, this.y, 4, 20); Audio2.play('step', 1.6);
     }
     return true;
@@ -478,12 +530,30 @@ class Javelin {
     G.hitEnemy(G.player, e, A, this.dir, this.dir);
     return --this.pierce <= 0;
   }
-  drawShadow(c) { if (!this.stuck) Pack.javelin.shadow.draw(c, this.frame, 0, this.x, this.y); }
+  // the shadow lies along its path on the ground, shorter as the javelin tips up or down
+  drawShadow(c) {
+    if (this.stuck) return;
+    const hs = Math.hypot(this.vx, this.vy), k = Math.max(0.5, hs / (Math.hypot(hs, this.vh) || 1));
+    c.drawImage(Javelin.sprite(Math.atan2(this.vy, this.vx), true, k), Math.round(this.x) - 28, Math.round(this.y) - 28);
+  }
   draw(c) {
-    if (!this.stuck) { Pack.javelin.sheet.draw(c, this.frame, 0, this.x, this.y - this.h); return; }
+    if (!this.stuck) {
+      const x = Math.round(this.x), y = Math.round(this.y - this.h), P = Javelin.profile();
+      // a faint streak of disturbed air off the butt, along the way it came
+      const ca = Math.cos(this.ang), sa = Math.sin(this.ang), bx = this.x - ca * P.uc, by = this.y - this.h - sa * P.uc;
+      const pts = [[bx, by]].concat(this.trail.map(([tx, ty]) => [tx - ca * P.uc, ty - sa * P.uc]));
+      c.fillStyle = '#d6ccb8';
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+        for (let j = 0; j < L; j++) { const f = (i + j / L) / (pts.length - 1); c.globalAlpha = 0.3 * (1 - f); c.fillRect(Math.round(lerp(x0, x1, j / L)), Math.round(lerp(y0, y1, j / L)), 1, 1); }
+      }
+      c.globalAlpha = 1;
+      c.drawImage(Javelin.sprite(this.ang), x - 28, y - 28);
+      return;
+    }
     // stuck: point and head well into the ground (clipped away), a stub of shaft standing out behind it, its shadow
     // laid along the ground back toward the thrower, and a scuff of dirt where it went in
-    const a = (this.frame * 22.5 - 90) * DEG, fx = Math.cos(a), fy = Math.sin(a), gx = Math.round(this.x), gy = Math.round(this.y), bury = 21;
+    const a = this.sang, fx = Math.cos(a), fy = Math.sin(a), gx = Math.round(this.x), gy = Math.round(this.y), bury = 19;
     const al = this.life < 1 ? this.life : 1, Lv = 26 * Math.cos(this.th);
     c.globalAlpha = al * 0.32; c.fillStyle = '#0c0608';
     for (let k = 0; k <= Lv; k++) { const sx = Math.round(gx - this.ux * k), sy = Math.round(gy - this.uy * k); c.fillRect(sx, sy, 1, 2); }
@@ -494,7 +564,10 @@ class Javelin {
     const px = -fy, py = fx, R = 80;                                               // the half of the screen behind the entry point
     c.beginPath(); c.moveTo(gx + px * R, gy + py * R); c.lineTo(gx - px * R, gy - py * R);
     c.lineTo(gx - px * R - fx * R, gy - py * R - fy * R); c.lineTo(gx + px * R - fx * R, gy + py * R - fy * R); c.closePath(); c.clip();
-    Pack.javelin.sheet.draw(c, this.frame, 0, gx + fx * (bury - 25), gy + fy * (bury - 25), al < 1 ? { alpha: al } : null);
+    const tip = Javelin.profile().prof.length - 1 - Javelin.profile().uc;            // middle to point
+    if (al < 1) c.globalAlpha = al;
+    c.drawImage(Javelin.sprite(a), Math.round(gx + fx * (bury - tip)) - 28, Math.round(gy + fy * (bury - tip)) - 28);
+    c.globalAlpha = 1;
     c.restore();
   }
 }

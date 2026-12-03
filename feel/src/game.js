@@ -118,7 +118,16 @@ const Game = {
   },
 
   // ---------------------------------------------------------------- update
+  // where everything stood before this step: the render draws between that and now, so motion is smooth
+  // whatever the display's rate (the sim steps at a fixed 60 a second; frames don't line up with steps)
+  snap() {
+    const P = this.player; if (P) { P._px = P.x; P._py = P.y; }
+    for (const e of this.enemies) { e._px = e.x; e._py = e.y; e._pz = e.z; }
+    for (const j of this.javelins) { j._px = j.x; j._py = j.y; j._ph = j.h; }
+    Cam._fx = Cam.fx; Cam._fy = Cam.fy;
+  },
   update(dt) {
+    this.snap();
     if (this.paused) return;
     this.frame++;
     for (const e of this.enemies) if (e.flashF > 0) e.flashF--;
@@ -177,11 +186,23 @@ const Game = {
   camBounds() { return { x0: 0, y0: 0, x1: Math.max(W, this.arena.w), y1: Math.max(H, this.arena.h) }; },
 
   // ---------------------------------------------------------------- render
-  render() {
+  // alpha: how far the display is between the last two steps (0..1)
+  render(alpha = 1) {
+    const saved = [];
+    if (alpha < 1) {
+      const L = (o, k, pk) => { if (o && typeof o[pk] === 'number' && typeof o[k] === 'number') { saved.push([o, k, o[k]]); o[k] = o[pk] + (o[k] - o[pk]) * alpha; } };
+      L(this.player, 'x', '_px'); L(this.player, 'y', '_py');
+      for (const e of this.enemies) { L(e, 'x', '_px'); L(e, 'y', '_py'); L(e, 'z', '_pz'); }
+      for (const j of this.javelins) if (!j.stuck) { L(j, 'x', '_px'); L(j, 'y', '_py'); L(j, 'h', '_ph'); }
+      L(Cam, 'fx', '_fx'); L(Cam, 'fy', '_fy');
+    }
+    try { this.renderNow(); } finally { for (const [o, k, v] of saved) o[k] = v; }
+  },
+  renderNow() {
     const gl = Post.ok, A = this.arena;
     const c = gl ? Post.sctx : this.ctx;
     // with the shader: draw at the camera's whole pixel, with a 1 px margin, and let the shader slide by the fraction
-    const ix = gl ? Math.floor(Cam.fx) : Cam.ox, iy = gl ? Math.floor(Cam.fy) : Cam.oy;
+    const ix = gl ? Math.floor(Cam.fx) : Math.round(Cam.fx), iy = gl ? Math.floor(Cam.fy) : Math.round(Cam.fy);
     const cx = ix - (gl ? 1 : 0), cy = iy - (gl ? 1 : 0), SW = gl ? W + 2 : W, SH = gl ? H + 2 : H;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#0a090c'; c.fillRect(0, 0, SW, SH);
@@ -203,6 +224,7 @@ const Game = {
     for (const e of this.enemies) list.push([e.y, () => e.draw(c)]);
     for (const j of this.javelins) list.push([j.y, () => j.draw(c)]);
     for (const h of this.hazards) if (!h.ground) list.push([h.y, () => h.draw(c)]);
+    for (const r of FX.rakes) { list.push([r.y - 0.5, () => FX.drawRake(c, r, false)]); list.push([r.y + 0.5, () => FX.drawRake(c, r, true)]); }
     list.push([this.player.y, () => this.player.draw(c)]);
     list.sort((a, b) => a[0] - b[0]);
     for (const [, d] of list) d(c);
@@ -277,7 +299,7 @@ const Game = {
     const f = now => {
       acc += Math.min(0.25, (now - last) / 1000); last = now;
       while (acc >= DT) { this.update(DT); Input.endFrame(); acc -= DT; }
-      this.render(); requestAnimationFrame(f);
+      this.render(acc / DT); requestAnimationFrame(f);
     };
     requestAnimationFrame(f);
   },
@@ -444,6 +466,21 @@ const TESTS = {
       else if (t < 4.2) { aimAt(b.x, b.y - 6); at(1.9, 't2', () => press('attack')); at(3.4, 't3', () => press('attack')); }
       else { const h = horn(c); aimAt(h.x, h.y); at(4.4, 't4', () => press('attack')); }
     };
+  },
+  // demon claw attacks from four sides: the eye flare and talon glint (the tell), the pounce, the rake; three land,
+  // then the knight rolls away at the tell of the last and its talons gouge the ground
+  claws({ S, press, aimAt, goTo, at }) {
+    this.setup({ arena: testArena({ trees: [], torches: [[250, 130], [430, 300]] }), px: 320, py: 205, seed: 23 }); this.label = 'TEST 14  demon attacks'; this.sub = 'eye flare + talon glint, pounce, three-talon rake; a roll at the tell makes it gouge the ground';
+    const mk = (x, y, at) => { const e = new Demon(x, y, { hp: 999, dummy: true }); e.go = at; e.face = Math.atan2(205 - y, 320 - x); this.enemies.push(e); return e; };
+    const a = mk(320, 160, 0.1), b = mk(374, 210, 1.5), c = mk(318, 252, 2.9), d = mk(190, 300, 4.6);
+    this.scriptTick = t => {
+      S.move = { x: 0, y: 0 }; aimAt(320, 260);
+      if (t > 3.6 && t < 4.6) { goTo(236, 302); aimAt(190, 300); }                     // out onto open ground for the last one
+      for (const e of this.enemies) { if (e.dummy && t >= e.go && !e.hitDone) { e.dummy = false; e.cd = 0; } if (e.hitDone && e.state === 'chase') { e.cd = 99; e.dummy = true; } }   // one attack each, in turn
+      if (d.state === 'attack' && d.attackPhase() > 1.4 && !this.rolled) { this.rolled = true; S.move = { x: 1, y: 0.25 }; press('roll'); }
+      if (this.rolled && t < (this.rollT = this.rollT || t) + 0.3) S.move = { x: 1, y: 0.25 };
+    };
+    this.rolled = false; this.rollT = 0;
   },
   // javelins stuck in the ground after throws in all eight directions
   jstuck({ S, press, aimAt, at }) {

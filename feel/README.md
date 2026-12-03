@@ -1,12 +1,12 @@
 # Feel lab: movement, combat, gore, on your sprite pack
 
 Open `index.html` (straight from disk; no server needed) to play the sandbox.
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement.
-Recorded runs of every test are in `tests/*.mp4` (3x, 60 fps sim captured at 30 fps).
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws.
+Recorded runs of every test are in `tests/*.mp4` (3x, the 60 fps sim captured at 30 fps; `claws` and `spear` at the full 60).
 
 Controls:
 - WASD move, mouse aim, LMB attack/combo, hold RMB for a charged heavy, SPACE roll.
-- 1-4 or Q to switch weapon (sword, flail, halberd, javelin), E to open the chest.
+- 1-4 or Q to switch weapon (sword, flail, halberd, javelin; pressed mid-swing or mid-roll, it switches as that ends), E to open the chest.
 - Spawn: Z demons, X bloaters, C monolith, V ram boss, B monolith boss.
 - L toggles lighting, R resets, F1 opens the live tuning panel (`[` `]` select, `-` `=` adjust).
 
@@ -30,7 +30,9 @@ Controls:
 - **Javelin.**
   - Spawns at the per-direction release point as the release frame ends.
   - Flies with the pack's speed and gravity. Its lift is solved so it arrives at chest height on the target (the sludge spit's formula).
-  - The projectile frame follows its on-screen direction. It sticks in the ground where it lands.
+  - It points along its on-screen direction at its exact angle, so it turns smoothly through the arc. The pack's 16 frames would snap 22.5 degrees at a time, so the game builds every angle (64 steps) from the pack's own east-facing frame: a pixel-perfect shaft, the head and butt cap three wide, a 1 px outline, lit from the upper left.
+  - Its shadow lies along its path on the ground and shortens as it tips up or down. A faint streak of disturbed air trails off the butt.
+  - It sticks in the ground where it lands.
 - **Javelin aim** (forgiving):
   - The demon nearest the cursor (within a magnet radius) is the target. Near or above its head means a headshot aim, otherwise its chest.
   - The throw leads a walking target. The flight is 1.35x the pack's speed, so the arc is flatter. The hit cylinder is generous.
@@ -38,6 +40,12 @@ Controls:
   - With the spear equipped, dots show the throw's arc. Point at a demon to aim at that height on it: the end mark turns red over the head.
   - A head hit one-shots anything but a boss (bosses take 2.5x); a body hit does 30, more than any other weapon's single hit.
   - Hits use each frame's own height bands (head found from the eyes, or under the horn roots from behind). Horns and wing tips above the head are flown over, never block.
+- **Demon attack effects** (`attackFX` / `slashFX` in `src/enemy.js`, drawn in `src/fx.js`). The sheet has no baked slash; the game draws it from `claw_path` in the demon's JSON (the talon tip every quarter phase, per direction).
+  - The tell: its eyes flare as it gathers itself, then a glint rings off the raised talons. That's the moment to roll.
+  - The pounce: dust kicked back from its feet, dark afterimages trailing the lunge.
+  - The slash: a three-talon rake swept along the claw's real path, white-hot at the head cooling through gold and orange to ember red, a translucent smear between the talons. It's drawn behind or in front of the body as the claw passes. Embers fly off.
+  - A hit: three claw marks flash across the knight, sparks, and a pale warm hurt flash. A pure white flash would bloom into a blot in the shader and hide the marks.
+  - A miss: the talons gouge the ground ahead of where the lunge stops. Three furrows glow, cool to pale scratches, and fade with the blood.
 - **Pathfinding.** One flow field per body size over the walkable map, rebuilt toward the knight a few times a second. Bodies walk straight at him when the way is clear, round rocks and cliffs when it isn't, and sidestep if they stall. Pushing into round obstacles glides round them instead of sticking.
 - **Enemies.**
   - Demon: chase/attack on its sheet, hit on column 13.
@@ -52,6 +60,7 @@ Controls:
   - Hot pixels (flames, eyes, cracks, spores, slash cores) light themselves and bloom.
   - Grades the image (S-curve, cool shadows, warm light), adds a vignette and per-pixel grain.
   - Scrolls by fractions of a pixel, so the camera glides instead of stepping.
+- **Smooth motion.** The sim steps at a fixed 60 a second. Frames are drawn between the last two steps (camera, knight, demons, javelins), so motion is even on any display, 60, 120 or 144 Hz.
 - **Strike meter.** A bar under the knight fills while a strike recovers (gold while a heavy charges) and blinks when the next one is ready. The same bar sits under the health bar.
 - **Clean-up.** Stains fade `bloodLife` (20 s) after they were last freshened, over `bloodFade` (6 s). Bodies and chunks fade `bodyLife` (9 s) after they come to rest. Bloater stains go too.
 - **Stuck javelins.** The point is buried, a short stub slants back toward the thrower, and its shadow lies on the ground. Seen in 3/4, one that flew up the screen no longer stands upright like a staff.
@@ -64,6 +73,8 @@ Controls:
 - `make_bloater.py`: orange spores, veins, eyes, burst flash, slime and cloud.
 - `make_knight.py`: the sword at rest (idle, walk, run) is carried low at about 45 degrees instead of hanging straight down from the hip (where its point reached his feet and read as a walking cane). It slants out to his side from the front, forward from the side, out and away from behind, so it never crosses his back.
 - `make_bloater.py`: chubby at rest on longer legs with thick arms hanging at its sides (the belly more than doubles through the swell, so the blast size is unchanged), darker hide and belly.
+- `make_demon.py`: the arms hang naturally at its sides, nearly straight from the shoulder and a little away from the body, the elbow soft and bending back. They used to go out from the shoulder and down in an L. They're thinner, and the shoulders smaller.
+- `make_demon.py`: the claw crescent is no longer baked into the attack frames (`BAKE_SWIPE = False`); the JSON gets `claw_path` for the game to draw the slash from instead.
 Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow and JSON into `sprites/enemies/<name>/`, then `python3 tools/bake.py`.
 
 ## Gore (src/gore.js, src/blood.js)
@@ -83,7 +94,7 @@ Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow an
 ## Files
 | file | what it holds |
 |---|---|
-| `src/core.js` | resolution (640x360), `TUNE` (every feel number), buffered input, spring/shake camera |
+| `src/core.js` | resolution (480x270), `TUNE` (every feel number), buffered input, spring/shake camera |
 | `src/pack.js` | sheet loader, `Sheet` (draw / tint / frame), `Anim` (per-frame ms), 8-direction rows |
 | `src/world.js` | the arena from the environment pack (corner materials, cliffs per the rules, props), collision and cliff faces from tile alpha, the light layer |
 | `src/player.js` | the knight and the four weapons, the javelin |

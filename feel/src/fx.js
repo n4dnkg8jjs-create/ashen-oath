@@ -2,8 +2,14 @@
 'use strict';
 
 const FX = {
-  dust: [], sparks: [], impacts: [], arcs: [], ghosts: [], rings: [], marks: [],
-  reset() { for (const k of ['dust', 'sparks', 'impacts', 'arcs', 'ghosts', 'rings', 'marks']) this[k].length = 0; },
+  dust: [], sparks: [], impacts: [], arcs: [], ghosts: [], rings: [], marks: [], rakes: [], glints: [], scratches: [],
+  reset() { for (const k of ['dust', 'sparks', 'impacts', 'arcs', 'ghosts', 'rings', 'marks', 'rakes', 'glints', 'scratches']) this[k].length = 0; },
+  // a claw rake: points along the talon tip's path (world ground point + height), emitted by its owner, each cooling as it ages
+  rake(owner) { const r = { owner, y: owner.y, pts: [], emitting: true }; this.rakes.push(r); return r; },
+  // a star glint: 'eye' (a hot orange flare) or 'steel' (a white glint on the talons)
+  glint(x, y, size, life, kind) { this.glints.push({ x, y, size, life, kind, t: 0 }); },
+  // three claw marks flashing across a body
+  scratch(x, y, ang) { this.scratches.push({ x, y, ang, t: 0 }); },
   puff(x, y, n, spd = 30, dir = null, col = '#6e6670') {
     for (let k = 0; k < n; k++) {
       const a = dir === null ? rr(0, TAU) : dir + rr(-0.8, 0.8), s = rr(spd * 0.3, spd);
@@ -23,7 +29,10 @@ const FX = {
   update(dt) {
     for (const p of this.dust) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= Math.pow(0.02, dt); p.vy *= Math.pow(0.02, dt); p.vz *= Math.pow(0.1, dt); }
     for (const p of this.sparks) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.86; p.vy *= 0.86; }
-    for (const a of [this.impacts, this.marks, this.arcs, this.ghosts, this.rings]) for (const p of a) p.t += dt;
+    for (const a of [this.impacts, this.marks, this.arcs, this.ghosts, this.rings, this.glints, this.scratches]) for (const p of a) p.t += dt;
+    for (const r of this.rakes) { for (const p of r.pts) p.age += dt; r.pts = r.pts.filter(p => p.age < FX.RAKE_LIFE); if (!r.owner.dead) r.y = r.owner.y; }
+    this.rakes = this.rakes.filter(r => r.emitting || r.pts.length);
+    this.glints = this.glints.filter(g => g.t < g.life); this.scratches = this.scratches.filter(s => s.t < 0.16);
     this.dust = this.dust.filter(p => p.life > 0); this.sparks = this.sparks.filter(p => p.life > 0);
     this.impacts = this.impacts.filter(p => p.t < 0.12); this.marks = this.marks.filter(p => p.t < 0.07);
     this.arcs = this.arcs.filter(p => p.t < p.life); this.ghosts = this.ghosts.filter(p => p.t < p.life); this.rings = this.rings.filter(p => p.t < p.life);
@@ -55,6 +64,25 @@ const FX = {
       const c = Math.cos(m.ang), s = Math.sin(m.ang), L = m.len * (0.6 + m.t / 0.07 * 0.6);
       for (let j = -L; j <= L; j++) { const w = Math.abs(j) < L * 0.4 ? 2 : 1; ctx.fillRect(Math.round(m.x + c * j), Math.round(m.y + s * j), w, w > 1 ? 1 : 1); }
     }
+    for (const g of this.glints) {
+      // a four-point star that snaps open, holds, then pulls in; diagonals shorter
+      const k = g.t / g.life, R = g.size * (k < 0.25 ? 0.5 + k / 0.25 * 0.5 : 1 - (k - 0.25) / 0.75 * 0.85), x = Math.round(g.x), y = Math.round(g.y);
+      const core = g.kind === 'eye' ? '#fff0c0' : '#ffffff', ray = g.kind === 'eye' ? (k < 0.5 ? '#ffb040' : '#e0602a') : (k < 0.5 ? '#fff4dc' : '#ffc890');
+      ctx.fillStyle = ray;
+      for (let j = 1; j <= R; j++) { ctx.fillRect(x + j, y, 1, 1); ctx.fillRect(x - j, y, 1, 1); ctx.fillRect(x, y + j, 1, 1); ctx.fillRect(x, y - j, 1, 1); }
+      for (let j = 1; j <= R * 0.4; j++) { ctx.fillRect(x + j, y + j, 1, 1); ctx.fillRect(x - j, y - j, 1, 1); ctx.fillRect(x + j, y - j, 1, 1); ctx.fillRect(x - j, y + j, 1, 1); }
+      ctx.fillStyle = core; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3);
+    }
+    for (const s of this.scratches) {
+      // three parallel claw marks raked across the body: white, then hot gold, then a red that fades
+      const k = s.t / 0.16, c = Math.cos(s.ang), sn = Math.sin(s.ang), nx = -sn, ny = c;
+      ctx.fillStyle = k < 0.12 ? '#fff4e0' : k < 0.5 ? '#ff9a40' : '#c8301c'; ctx.globalAlpha = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5;
+      for (const o of [-3, 0, 3]) {
+        const len = (o ? 5 : 6) * Math.min(1, k / 0.2 + 0.4);
+        for (let j = -len; j <= len; j++) ctx.fillRect(Math.round(s.x + nx * o + c * j + o * 0.3), Math.round(s.y + ny * o + sn * j), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
     for (const im of this.impacts) {
       // 4-point star burst that snaps open then shrinks
       const k = im.t / 0.12, R = (im.big ? 13 : 9) * (k < 0.3 ? k / 0.3 : 1 - (k - 0.3) * 0.9);
@@ -62,6 +90,33 @@ const FX = {
       for (let q = 0; q < 4; q++) {
         const a = im.ang + q * Math.PI / 2 + Math.PI / 4 * (q % 2 ? 0.0 : 0), len = q % 2 ? R * 0.55 : R;
         for (let j = 0; j < len; j++) { const w = j < len * 0.35 ? 2 : 1; ctx.fillRect(Math.round(im.x + Math.cos(a) * j), Math.round(im.y + Math.sin(a) * j), w, w); }
+      }
+    }
+  },
+  RAKE_LIFE: 0.2,
+  // one side of a rake (the points behind the body, or in front of it): three talon lines, fanned across the path,
+  // coloured by age: white-hot at the head, then gold, orange, ember red, a dark red tail
+  drawRake(ctx, r, front) {
+    const P = r.pts, n = P.length; if (n < 2) return;
+    const col = a => a < 0.03 ? '#fffbe8' : a < 0.065 ? '#ffd27a' : a < 0.105 ? '#ff8a2a' : a < 0.15 ? '#d0401c' : '#6e1a12';
+    for (let i = 0; i < n - 1; i++) {
+      const p = P[i], q = P[i + 1];
+      if (!!p.front !== front) continue;
+      const x0 = p.x, y0 = p.y - p.h, x1 = q.x, y1 = q.y - q.h, L = Math.hypot(x1 - x0, y1 - y0); if (L < 0.01) continue;
+      const nx = -(y1 - y0) / L, ny = (x1 - x0) / L, a = (p.age + q.age) / 2, c = col(a), head = a < 0.05;
+      const life = 1 - a / FX.RAKE_LIFE;
+      // the smear between the talons: a translucent band, so it reads as one swipe
+      ctx.globalAlpha = 0.32 * life; ctx.fillStyle = col(a + 0.04);
+      for (const k of [-0.5, 0.5]) {
+        const sp = 2.1 + 0.6 * life, ox = nx * k * sp, oy = ny * k * sp;
+        for (let j = 0, m = Math.ceil(L * 1.5); j <= m; j++) { const t = j / m; ctx.fillRect(Math.round(x0 + (x1 - x0) * t + ox), Math.round(y0 + (y1 - y0) * t + oy), 1, 1); }
+      }
+      ctx.globalAlpha = 1;
+      for (const k of [-1, 0, 1]) {
+        if (k && a > FX.RAKE_LIFE * 0.8) continue;                      // the outer talons' tails go first, so the end tapers
+        const sp = 2.1 + 0.6 * life, ox = nx * k * sp, oy = ny * k * sp, w = head && k === 0 ? 2 : 1;
+        ctx.fillStyle = c;
+        for (let j = 0, m = Math.ceil(L * 1.5); j <= m; j++) { const t = j / m; ctx.fillRect(Math.round(x0 + (x1 - x0) * t + ox - (w - 1) / 2), Math.round(y0 + (y1 - y0) * t + oy - (w - 1) / 2), w, w); }
       }
     }
   },

@@ -57,6 +57,7 @@ FIRE, FIRE2, EMBER = (255, 112, 30), (255, 210, 110), (120, 34, 24)
 CRACK, CRACK2 = (214, 70, 24), (255, 150, 44)                   # the cracks: smouldering, hotter at the core
 MAW = (36, 8, 12)
 TOOTH = (214, 200, 164)
+BAKE_SWIPE = False      # the game draws the slash itself (from 'claw_path' in the JSON), so the sheet's attack frames are left clean
 SWIPE = [(150, 30, 26), (255, 118, 30), (255, 240, 196)]          # the claw crescent: dark red tail, orange body, white-hot head
 
 
@@ -171,10 +172,12 @@ def pose(phase, kind):
         elif D['claw'] is not None:                                                    # the free hand in the attack: held out, talons spread
             hand = U(v(7.0, HIP + up + 0.6, 5.6 + l_ * 1.4))
             cl = nrm(roty([0.25, -0.45, 0.85], yaw))
-        else:                                                                          # both arms hang by its sides, swinging with the stride
-            hand = U(v(o * 8.9 + D['sway'] * 0.5, HIP + up + 2.2 - cr * 0.5 + 1.0 * max(a, 0.0), 1.2 + 2.6 * a + l_ * 1.2))
-            cl = nrm(roty([o * 0.3, -0.85, 0.4 + 0.3 * a], yaw))
-        el, hd = ik(J['sh' + side], hand, UPPER, FORE, roty([o * 2.0, -0.2, -0.7], yaw))
+        else:                                                                          # both arms hang straight down by its sides, swinging with the stride
+            sh = J['sh' + side]                                                        # the hand under the shoulder, a little out and forward: the arm
+            hand = U(v(o * 8.1 + D['sway'] * 0.4, sh[1] - 9.4 + 1.2 * max(a, 0.0) + 0.3 * cr, sh[2] - 0.2 + 2.8 * a))   # nearly straight and a little
+            cl = nrm(roty([o * 0.2, -0.92, 0.3 + 0.35 * a], yaw))                     # away from the body, the elbow soft and bending back (not out in an L)
+        pole = roty([o * 0.45, -0.1, -1.0], yaw) if D['claw'] is None else roty([o * 2.0, -0.2, -0.7], yaw)
+        el, hd = ik(J['sh' + side], hand, UPPER, FORE, pole)
         J['el' + side], J['hand' + side], J['claw' + side] = el, hd, cl
     J['D'] = D; J['up'] = up
     ax = lambda d_: roty(rotz(rotx(d_, lean), roll), yaw)
@@ -316,13 +319,13 @@ def sculpt(theta, fi, kind):
     for side in 'LR':
         o = 1 if side == 'L' else -1
         s3, e3, h3, cl = J['sh' + side], J['el' + side], J['hand' + side], J['claw' + side]
-        a_sh = S.ell(add(s3, scl(up, 0.5)), (2.3, 2.2, 2.3), SKIN, axes=ax)
-        a_up = S.cap(s3, e3, 1.45, 1.0, ARM)
+        a_sh = S.ell(add(s3, scl(up, 0.5)), (2.0, 2.0, 2.1), SKIN, axes=ax)
+        a_up = S.cap(s3, e3, 1.2, 0.85, ARM)                                           # thin, sinewy: a limb, not a sleeve
         mid = lerp(e3, h3, 0.38)
-        a_fo = S.cap(e3, mid, 1.05, 1.3, ARM)
+        a_fo = S.cap(e3, mid, 0.9, 1.1, ARM)
         S.limbs.append((a_up, 1 if side == 'L' else -1, 0.0)); S.limbs.append((a_fo, 1 if side == 'L' else -1, 1.3))
-        a_wr = S.cap(mid, h3, 1.3, 0.8, ARM)
-        S.join(a_sh, t_chs, 1.8); S.join(a_sh, t_hmp, 1.6); S.join(a_sh, a_up, 1.4); S.join(a_up, a_fo, 1.0); S.join(a_fo, a_wr, 1.0)
+        a_wr = S.cap(mid, h3, 1.1, 0.7, ARM)
+        S.join(a_sh, t_chs, 1.8); S.join(a_sh, t_hmp, 1.6); S.join(a_sh, a_up, 1.1); S.join(a_up, a_fo, 0.8); S.join(a_fo, a_wr, 0.8)
         sp0 = add(s3, add(scl(up, 1.4), scl(sx, o * 0.9)))                        # the shoulder spur, up, out and back: a jag in the outline
         spd = nrm(add(add(scl(up, 1.0), scl(fw, -0.6)), scl(sx, o * 0.75)))
         ids = _path(S, [sp0, add(sp0, scl(spd, 2.6)), add(add(sp0, scl(spd, 3.8)), add(scl(fw, -0.5), scl(up, 0.4)))], [0.95, 0.55, 0.3], SPUR, 0.3)
@@ -334,7 +337,7 @@ def sculpt(theta, fi, kind):
         if dot(across, sx) < 0: across = scl(across, -1)
         dn = nrm(cross(cl, across))
         hc = add(h3, scl(cl, 0.8))
-        a_hd = S.ell(hc, (1.6, 1.0, 1.5), ARM, axes=(across, dn, cl))
+        a_hd = S.ell(hc, (1.35, 0.9, 1.3), ARM, axes=(across, dn, cl))
         S.join(a_hd, a_wr, 1.0)
         for fo in (-1.0, 0.0, 1.0):                                                     # splayed like a rake, so each talon reads
             b0 = add(hc, add(scl(across, fo * 1.0), scl(cl, 1.1)))
@@ -634,7 +637,7 @@ def paint(theta, phase, kind):
     S, J, V = sculpt(theta, phase, kind)
     F = render(S, W, H, FX, FY)
     body = seal(finish(F, edge=2.4, minbit=4, slits=2))
-    if kind != 'attack': return body
+    if kind != 'attack' or not BAKE_SWIPE: return body
     sw, front = swipe(J, V, phase)
     if sw is None: return body
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
@@ -648,6 +651,22 @@ DIRS = {'S': 0, 'SE': 45, 'E': 90, 'NE': 135, 'N': 180, 'NW': -135, 'W': -90, 'S
 ROWS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW']
 COLS = [('idle', i) for i in range(8)] + [('walk', i) for i in range(12)] + [('attack', i) for i in range(6)]
 ANIMS = {'idle': {'from': 0, 'frames': 8, 'ms': 130}, 'walk': {'from': 8, 'frames': 12, 'ms': 70}, 'attack': {'from': 20, 'frames': 6, 'ms': [110, 180, 70, 60, 110, 160]}}
+
+
+def claw_path():
+    """the striking claw's talon tip through the attack, for the game to draw the slash from: per direction, every quarter
+    phase from 0 to 5, [x, g, h, front] in pixels from the feet: x across the screen, g down the screen on the ground (toward
+    the viewer), h the height above the ground (so on screen the tip is at x, g - h), front 1 when it is nearer the viewer
+    than the chest (draw the slash over the body) else 0"""
+    out = {}
+    for d in ROWS:
+        V = View(math.radians(DIRS[d]), SCALE); pts = []
+        for i in range(21):
+            J = pose(i * 0.25, 'attack')
+            tip = add(J['handR'], scl(J['clawR'], 5.6)); a = V.w(tip)
+            pts.append([round(a[0], 1), round(0.5 * a[2], 1), round(a[1], 1), 1 if V.depth(tip) > V.depth(J['chest']) else 0])
+        out[d] = pts
+    return out
 
 
 def shadow_img():
@@ -679,8 +698,10 @@ if __name__ == '__main__':
     json.dump({'image': 'demon_sheet.png', 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS,
                'columns': ['idle %d' % (i + 1) for i in range(8)] + ['walk %d' % (i + 1) for i in range(12)] + ['attack %d' % (i + 1) for i in range(6)],
                'animations': ANIMS, 'shadow': 'demon_shadow.png', 'strike': {'animation': 'attack', 'frame': 3, 'column': ANIMS['attack']['from'] + 3},
+               'claw_path': {'step': 0.25, 'rows': claw_path(), 'fields': ['x', 'g', 'h', 'front']},
                'notes': ['every direction is the figure turned, not mirrored', 'demon_shadow.png goes under every frame',
-                         'the claw swipe crescent is baked into attack 4 and 5 (indices 3 and 4); the slash lands on attack 4']},
+                         'the slash lands on attack 4 (index 3)' + ('; its claw crescent is baked into attack 4 and 5' if BAKE_SWIPE else
+                         '; the sheet has no baked slash: the game draws it along claw_path (the talon tip every quarter phase)')]},
               open(os.path.join(HERE, 'demon_sheet.json'), 'w'), indent=1)
     Z = 3
     G = ground(8 * 60 + 8, 70, 9, dark=False).resize(((8 * 60 + 8) * Z, 70 * Z), Image.NEAREST)
