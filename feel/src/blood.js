@@ -131,18 +131,26 @@ class FluidLayer {
     return BL.wet;
   }
   render(time) {
-    const d = this.img.data;
+    const d = this.img.data, life = TUNE.bloodLife, fade = TUNE.bloodFade;
     const put = i => {
-      const c = this.shade(i, time);
       const o = i * 4;
+      // old stains fade out and are wiped (bloodLife seconds after they were last freshened)
+      const age = time - this.birth[i];
+      if (age > life + fade && this.amt[i] > 0) { this.amt[i] = 0; this.birth[i] = -1e9; }
+      const c = this.shade(i, time);
       if (!c) { d[o + 3] = 0; return; }
-      const k = this.tone; d[o] = c[0] * k; d[o + 1] = c[1] * k; d[o + 2] = c[2] * k; d[o + 3] = c[3];
+      const k = this.tone, f = age > life ? clamp(1 - (age - life) / fade, 0, 1) : 1;
+      d[o] = c[0] * k; d[o + 1] = c[1] * k; d[o + 2] = c[2] * k; d[o + 3] = c[3] * f;
     };
     for (const i of this.dirty) { this.dirtyMark[i] = 0; put(i); }
     this.dirty.length = 0;
-    // re-shade a slice of all stains every frame so drying progresses smoothly
-    const P = this.painted, n = Math.min(P.length, 2500);
-    for (let k = 0; k < n; k++) { this.refreshCursor = (this.refreshCursor + 1) % P.length; put(P[this.refreshCursor]); }
+    // re-shade a slice of all stains every frame so drying and fading progress smoothly; wiped cells leave the list
+    const P = this.painted, n = Math.min(P.length, 3000);
+    for (let k = 0; k < n && P.length; k++) {
+      this.refreshCursor = (this.refreshCursor + 1) % P.length;
+      const i = P[this.refreshCursor]; put(i);
+      if (this.amt[i] <= 0) { this.isPainted[i] = 0; P[this.refreshCursor] = P[P.length - 1]; P.pop(); }
+    }
     this.ctx.putImageData(this.img, 0, 0);
   }
 }
@@ -324,12 +332,18 @@ const Blood = {
     }
     // gibs
     for (const g of this.gibs) this.updateGib(g, dt);
+    if (this.gibs.some(g => g.fade === 0)) { const gone = new Set(this.gibs.filter(g => g.fade === 0)); this.gibs = this.gibs.filter(g => !gone.has(g)); this.spurts = this.spurts.filter(s => !gone.has(s.host)); }
     // fluid
     this.floor.step(dt, T);
   },
   updateGib(g, dt) {
     const A = this.arena; g.t += dt;
-    if (g.rest && Math.hypot(g.vx, g.vy) < 1) { this.bleedResting(g, dt); return; }
+    if (g.rest && Math.hypot(g.vx, g.vy) < 1) {
+      this.bleedResting(g, dt);
+      g.restT = (g.restT || 0) + dt;
+      if (g.restT > TUNE.bodyLife) g.fade = Math.max(0, 1 - (g.restT - TUNE.bodyLife) / 1.5);
+      return;
+    }
     g.vz -= 520 * dt;
     const ox = g.x, oy = g.y;
     const col = A.move(g, g.vx * dt, g.vy * dt, g.r * 0.6);
@@ -418,6 +432,7 @@ const Blood = {
   drawGib(ctx, g) {
     const s = g.spr;
     ctx.save();
+    if (g.fade !== undefined) ctx.globalAlpha = g.fade;
     if (g.foot) {      // pivots on its base (legs, standing torsos), so it topples like a dead weight
       ctx.translate(Math.round(g.x), Math.round(g.y - g.z)); ctx.rotate(g.ang);
       if (g.flipX) ctx.scale(-1, 1);
@@ -441,14 +456,15 @@ const Blood = {
       }
       if (p.vol > 0.55) { ctx.fillStyle = BL.air; ctx.fillRect(x1, y1 + 1, 1, 1); ctx.fillRect(x1 - 1, y1, 1, 1); }
     }
-    // mist: dithered, thins out as it fades
+    // mist: soft, see-through puffs of spray that swell and thin out (a solid core, a fainter rim)
+    ctx.fillStyle = BL.mist;
     for (const m of this.mist) {
-      const a = m.life / m.max, R = m.r * (1.6 - a * 0.6), cx = Math.round(m.x), cy = Math.round(m.y - m.z);
-      ctx.fillStyle = BL.mist;
-      for (let y = -Math.ceil(R); y <= R; y++) for (let x = -Math.ceil(R); x <= R; x++) {
-        if (x * x + y * y > R * R) continue;
-        if (((cx + x) * 3 + (cy + y) * 5) % 4 < a * 3.2) ctx.fillRect(cx + x, cy + y, 1, 1);
+      const a = m.life / m.max, R = m.r * (1.5 - a * 0.5), cx = Math.round(m.x), cy = Math.round(m.y - m.z);
+      for (const [rr_, al] of [[R, 0.22], [R * 0.6, 0.3]]) {
+        ctx.globalAlpha = al * a;
+        for (let y = -Math.floor(rr_); y <= rr_; y++) { const hw = Math.floor(Math.sqrt(Math.max(0, rr_ * rr_ - y * y))); ctx.fillRect(cx - hw, cy + y, hw * 2 + 1, 1); }
       }
     }
+    ctx.globalAlpha = 1;
   },
 };

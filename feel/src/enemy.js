@@ -170,7 +170,7 @@ class Bloater extends Enemy {
         const an = A.swell, hold = this.beh.fuse_hold_ms / 1000;
         if (this.t < an.total) this.col = an.col(this.t);
         else this.col = A.swell_hold.col(this.t - an.total);
-        if (rnd() < dt * 10) FX.spark(this.x + rr(-8, 8), this.y - rr(10, 26), -Math.PI / 2, 1, 30, '#c8f06a');
+        if (rnd() < dt * 10) FX.spark(this.x + rr(-8, 8), this.y - rr(10, 26), -Math.PI / 2, 1, 30, '#ffb050');
         if (this.t >= an.total + hold) this.pop(G);
         break;
       }
@@ -194,7 +194,7 @@ class Bloater extends Enemy {
   blast(G) {
     this.blasted = true;
     const R = this.popJ.damage_radius_px, x = this.x, y = this.y;
-    Cam.shake(0.55); G.hitstop = Math.max(G.hitstop, 5); Light.flash(x, y - 14, 140, '200,255,110', 0.35); G.killFlash = 0.08;
+    Cam.shake(0.55); G.hitstop = Math.max(G.hitstop, 5); Light.flash(x, y - 14, 140, '255,160,80', 0.35); G.killFlash = 0.08;
     Audio2.play('slam'); Audio2.play('splat');
     const P = G.player;
     if (Math.hypot(P.x - x, P.y - y) < R + P.r) P.hurt(G, 18, Math.atan2(P.y - y, P.x - x));
@@ -229,8 +229,8 @@ class Bloater extends Enemy {
 }
 class Stain {
   constructor(x, y) { this.x = x; this.y = y; this.t = 0; this.fresh = Pack.bloater.json.stain.fresh_ms / 1000; }
-  update(dt) { this.t += dt; return true; }
-  draw(c) { Pack.bloater.stain.draw(c, this.t < this.fresh ? 0 : 1, 0, this.x, this.y); }
+  update(dt) { this.t += dt; return this.t < TUNE.bloodLife + TUNE.bloodFade; }
+  draw(c) { const f = clamp(1 - (this.t - TUNE.bloodLife) / TUNE.bloodFade, 0, 1); Pack.bloater.stain.draw(c, this.t < this.fresh ? 0 : 1, 0, this.x, this.y, f < 1 ? { alpha: f } : null); }
 }
 class SporeCloud {
   constructor(x, y) { this.x = x; this.y = y; this.t = 0; const j = Pack.bloater.json.cloud; this.linger = j.linger_ms / 1000; this.R = j.radius_px; this.tick = 0; }

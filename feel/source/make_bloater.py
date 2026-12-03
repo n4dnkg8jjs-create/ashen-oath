@@ -112,10 +112,10 @@ BELLIES = [_ramp(BELLY_REST, BELLY_TAUT, i, (0.1, 0.46 - 0.03 * i, 0.86 - 0.04 *
 HIDE = HIDES[0]
 MEAT = Mat(0x40161c, 0x702a2e, 0x9c4c48, line=0x260c12, cuts=(0.0, 0.45, 9), ao=0.3)          # torn flesh, the inside of the hide
 # the spores: lit from inside (by facing, not by the lamp), four levels of glow from dim to white-hot
-SPORE_T = [[(52, 84, 26), (110, 160, 34), (166, 212, 52), (214, 240, 120)],
-           [(60, 98, 26), (136, 192, 38), (196, 238, 70), (238, 252, 160)],
-           [(74, 118, 28), (164, 222, 46), (222, 250, 100), (250, 255, 204)],
-           [(112, 166, 36), (204, 244, 76), (244, 255, 164), (255, 255, 236)]]
+SPORE_T = [[(96, 40, 16), (176, 78, 22), (226, 128, 36), (248, 186, 96)],      # an ember orange
+           [(112, 46, 16), (204, 96, 26), (244, 150, 46), (255, 210, 130)],
+           [(130, 54, 18), (226, 112, 30), (255, 172, 64), (255, 228, 170)],
+           [(160, 70, 20), (246, 140, 40), (255, 204, 110), (255, 246, 222)]]
 
 
 def _spore_tex(d):
@@ -128,12 +128,12 @@ for tn in SPORE_T:
     m = Mat(hx(tn[0]), hx(tn[1]), hx(tn[2]), hi=hx(tn[3]), line=hx(mix(tn[0], (16, 24, 10), 0.4)), cuts=(0.42, 0.78, 1.08), ao=0.25)
     m.tex = _spore_tex
     SPORES.append(m)
-EYE, EYEW = (226, 244, 84), (252, 255, 206)                        # the sick glow, in the eyes and the mouth as in the spores
+EYE, EYEW = (250, 150, 44), (255, 226, 160)                        # the sick glow, in the eyes and the mouth as in the spores
 MAW = (34, 10, 22)
 GUM, TOOTH = (92, 34, 40), (198, 186, 146)                       # the lipless mouth: raw gums, yellowed teeth
-BILE, BILE2 = (150, 210, 42), (214, 248, 88)
+BILE, BILE2 = (214, 104, 28), (250, 168, 64)
 VEIN = [SPORE_T[0][0], SPORE_T[1][1], SPORE_T[2][1], SPORE_T[3][2]]   # the veins brighten as he swells
-HALO = [(84, 96, 60), (120, 136, 78), (166, 184, 102)]              # hide lit by a flaring pustule, by how stretched it is
+HALO = [(98, 64, 46), (136, 90, 60), (182, 124, 80)]               # hide lit by a flaring pustule, by how stretched it is
 
 # ---------------------------------------------------------------- timing
 FRAME_MS = {'idle': [200, 190, 190, 230, 110, 150], 'walk': [120] * 8,
@@ -682,11 +682,11 @@ def paint_body(theta, phase, kind):
 
 # ================================================================ the burst (the same in every direction: a burst has no facing)
 GORE = [(36, 16, 22), (62, 28, 34), (90, 46, 48)]                  # the dark of the splatter: edge, body, wet light
-SLIME = [(58, 92, 26), (116, 170, 36), (182, 228, 64)]             # the spore slime in it
-CLOUD = [(88, 104, 46), (136, 158, 66), (190, 208, 108)]           # the spore cloud: shadow, body, light (a sick mustard-green)
-CLOUD_EDGE = (46, 56, 30)
-CLOUD_HOT = [(116, 164, 42), (182, 228, 74), (238, 252, 156)]      # the cloud while it is still lit by the burst
-FLASH = [(74, 118, 28), (164, 222, 46), (238, 255, 150), (255, 255, 236)]   # dark rim, acid, pale, white core
+SLIME = [(110, 46, 16), (196, 96, 28), (244, 158, 56)]            # the spore slime in it
+CLOUD = [(104, 64, 40), (156, 98, 56), (206, 144, 88)]            # the spore cloud: shadow, body, light (a smoky rust-orange)
+CLOUD_EDGE = (56, 34, 24)
+CLOUD_HOT = [(180, 88, 30), (236, 140, 50), (255, 206, 130)]       # the cloud while it is still lit by the burst
+FLASH = [(130, 54, 18), (232, 120, 34), (255, 196, 110), (255, 246, 226)]   # dark rim, ember, pale, white core
 G_ = 230.0                                                         # gravity of the pieces (rig units per second squared)
 BURST_C = [0.0, 14.0 + 1.8, 3.4]                                         # the belly's centre at the burst (rig units, world)
 CLOUD_A = 176                                                      # the cloud is a gas: drawn a little see-through, in flat tones

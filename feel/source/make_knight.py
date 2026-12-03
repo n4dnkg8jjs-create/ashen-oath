@@ -450,8 +450,19 @@ ROLL_TUCK = ((-3.4, 11.6, 5.8), (3.4, 11.6, 5.8))                               
 ROLL_HANDS = [((-4.6, 15.6, 6.6), (4.6, 15.6, 6.6)), ROLL_TUCK, ROLL_TUCK, ROLL_TUCK, ROLL_TUCK, ((-5.6, 9.8, 5.8), (5.6, 9.8, 5.8)), None]
 ROLL_DIR = {'sword': (-0.25, -0.3, -0.92), 'flail': (-0.3, 0.2, -0.93), 'halberd': (-0.1, -0.25, -0.96), 'spear': (-0.1, -0.2, -0.97)}
 ROLL_MS = [70, 55, 50, 50, 50, 60, 100]
-NFRAMES = {'idle': 6, 'walk': 8, 'run': 8, 'roll': 7, 'attack': 6}
-KIND_MS = {'idle': [180] * 6, 'walk': [100] * 8, 'run': [70] * 8, 'roll': ROLL_MS}
+# The looping moves are keyed on their original frames (idle 6, walk 8, run 8) and drawn with an in-between after each key (SUB),
+# so they play twice as smoothly at the same speed. A frame index i shows phase i / SUB of the keys.
+SUB = {'idle': 2, 'walk': 2, 'run': 2}
+NFRAMES = {'idle': 6 * 2, 'walk': 8 * 2, 'run': 8 * 2, 'roll': 7, 'attack': 6}
+KIND_MS = {'idle': [90] * 12, 'walk': [50] * 16, 'run': [35] * 16, 'roll': ROLL_MS}
+
+
+def tab(T, p, n):
+    """a keyed table read at a fractional phase p (looping over n keys): the in-between of the keys either side"""
+    i0 = int(math.floor(p)) % n; i1 = (i0 + 1) % n; f = p - math.floor(p)
+    a, b = T[i0], T[i1]
+    if isinstance(a, (tuple, list)): return tuple(x + (y - x) * f for x, y in zip(a, b))
+    return a + (b - a) * f
 
 
 def lerp3(a, b, t): return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
@@ -471,7 +482,7 @@ def sword_sway(kind, phase):
         w = 2 * math.pi * phase / 8; s, l = math.cos(w), math.cos(w - 2 * math.pi / 8)
         return (0.4 * s, 1.2 * s, 3.2 * s), 0.4 + 0.4 * l
     if kind == 'idle':                                       # breathing: it tips a step as he lets his breath out, a beat behind
-        return (0.0, 0.0, (0.0, 0.3, 0.5, 0.3, 0.0, -0.2)[phase]), (0.0, 0.0, 0.15, 0.55, 0.55, 0.15)[phase]
+        return (0.0, 0.0, tab((0.0, 0.3, 0.5, 0.3, 0.0, -0.2), phase, 6)), tab((0.0, 0.0, 0.15, 0.55, 0.55, 0.15), phase, 6)
     return (0.0, 0.0, 0.0), 0.0
 
 
@@ -607,13 +618,13 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
     swing = 0.0; bob = hbob = 0
     lean = air = drag = flut = 0.0; roll = 0.0
     if kind == 'walk':
-        (aL, bL), (aR, bR) = WALK_L[phase], WALK_L[(phase + 4) % 8]
+        (aL, bL), (aR, bR) = tab(WALK_L, phase, 8), tab(WALK_L, phase + 4, 8)
         swing = math.cos(2 * math.pi * phase / 8); yaw = math.radians(5 * swing); lag = 0
-        bob = hbob = WALK_BOB[phase]; lean = 0.5; drag = -0.7; flut = 0.3 * bob
+        bob = hbob = tab(WALK_BOB, phase, 8); lean = 0.5; drag = -0.7; flut = 0.3 * bob
     elif kind == 'run':
-        (aL, bL), (aR, bR) = RUN_L[phase], RUN_L[(phase + 4) % 8]
+        (aL, bL), (aR, bR) = tab(RUN_L, phase, 8), tab(RUN_L, phase + 4, 8)
         swing = math.cos(2 * math.pi * phase / 8); yaw = math.radians(8 * swing); lag = 0
-        bob = hbob = RUN_BOB[phase]; air = RUN_AIR[phase]; lean = 2.2; drag = -1.9; flut = RUN_FLUT[phase]
+        bob = hbob = tab(RUN_BOB, phase, 8); air = tab(RUN_AIR, phase, 8); lean = 2.2; drag = -1.9; flut = tab(RUN_FLUT, phase, 8)
     elif kind == 'roll':
         (aL, bL), (aR, bR) = ROLL_LEGS[phase]; yaw = 0.0; lag = 0
         roll = math.radians(ROLL_PHI[phase]) % (2 * math.pi); lean = ROLL_LEAN[phase]; hbob = ROLL_HEAD[phase]
@@ -624,7 +635,7 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
         # whole pixels: the body sinks one pixel, then the head follows a frame later.
         aL, aR, bL, bR = WK.get('stance', (-7, 9, 13, 15))
         yaw = math.radians(WK.get('stance_yaw', 9)); lag = 0
-        bob, hbob = IDLE_BOB[phase], IDLE_HBOB[phase]
+        bob, hbob = tab(IDLE_BOB, phase, 6), tab(IDLE_HBOB, phase, 6)
         swing = 0.12 * math.sin(2 * math.pi * phase / 6)          # the weapon and the free hand drift a little with each breath
     yaw += cheat
     for side, a, b in (('L', aL, bL), ('R', aR, bR)):
@@ -831,7 +842,7 @@ def flail_sim(kind, cheat, theta=None):
     if key in _FSIM: return _FSIM[key]
     nf = NFRAMES[kind]
     ms = WEAPON_KEYS['flail']['sim_ms'] if kind == 'attack' else KIND_MS[kind]
-    poses = [pose(i, kind, cheat, 'flail', theta) for i in range(nf)]
+    poses = [pose(i / SUB[kind] if kind in SUB else i, kind, cheat, 'flail', theta) for i in range(nf)]
     anc = [add(p_['grip'], scl(p_['wdir'], FLAIL_TIP)) for p_ in poses]
     anc = [rotx(a_, p_['roll'], p_['rollc']) if p_.get('roll') else a_ for a_, p_ in zip(anc, poses)]   # rolling: the handle turns with him
     tgt = [p_['ballkey'] for p_ in poses]
@@ -963,7 +974,8 @@ def low_dir(hd_, pt, yaw, swing=0.0):
     return nrm(roty([-math.sin(h) * math.cos(p_), -math.sin(p_) + 0.06 * swing, math.cos(h) * math.cos(p_) + 0.12 * swing], yaw))
 
 
-def paint(theta, phase, kind, weapon='sword', _nudge=None):
+def paint(theta, fi, kind, weapon='sword', _nudge=None):
+    phase = fi / SUB[kind] if kind in SUB else fi                 # (fi: the frame; phase: where it falls among the keys)
     V = View(theta)
     # seen from the side, the chest is turned a little toward us (the legs stay in profile), so both shoulders show, as sprite
     # artists draw a side view; otherwise helm, pauldron and arm stack up into a post
@@ -1192,7 +1204,7 @@ def paint(theta, phase, kind, weapon='sword', _nudge=None):
 
     # the flail's chain and ball are painted with the body, link by link, each sorted by how near it is
     if weapon == 'flail':
-        fs = flail_sim(kind, cheat, theta)[phase]; fp_ = fs['pts']
+        fs = flail_sim(kind, cheat, theta)[fi]; fp_ = fs['pts']
         gH, dH = J['grip'], J['wdir']
         def handle(gH=gH, dH=dH):                                                   # a slim wooden haft, an iron ferrule and ring at its head
             a2, b2, c2 = P(sub(gH, scl(dH, 2.6))), P(add(gH, scl(dH, FLAIL_TIP - 1.6))), P(add(gH, scl(dH, FLAIL_TIP - 0.4)))
@@ -1288,7 +1300,7 @@ def paint(theta, phase, kind, weapon='sword', _nudge=None):
         if age >= 1: puffs.append(([g[0] - side * r * 0.3, 0.6 + r * 1.1, g[2] - 0.8], r * 0.6, int(al * 0.85)))   # and one lifts off it
     if kind == 'run':
         for born, toe in ((2, 'toeL'), (6, 'toeR')):
-            age = (phase - born) % 8
+            age = int((phase - born) % 8)                              # (the dust moves on with the keys)
             if age <= 3:
                 Jb = pose(born, 'run', cheat, weapon) if age else J
                 kick(Jb[toe], age, 2.0, 3.2, 1 if toe == 'toeL' else -1)
@@ -1365,7 +1377,7 @@ def paint(theta, phase, kind, weapon='sword', _nudge=None):
     # decided for the whole animation in this direction, never frame by frame, so the hand never jumps between one frame and the next
     if _nudge is None and weapon != 'flail':
         amt, sgn = anim_nudge(theta, kind, weapon)
-        if amt: return paint(theta, phase, kind, weapon, scl([V.c, 0.0, V.s], amt * sgn))
+        if amt: return paint(theta, fi, kind, weapon, scl([V.c, 0.0, V.s], amt * sgn))
     res['held_ok'] = all(vis.get(f, 0) >= 5 for f in (['fistR'] + (['fistL'] if J['gl'] is not None else [])))
     res['side'] = 1 if P(J['handR'])[0] >= P(J['pelvis'])[0] else -1
     res['holding'] = not (weapon == 'flail' or akey.get('released') or akey.get('gone'))
@@ -1572,7 +1584,7 @@ WSPEC = {
 SWORD_REACH = WSPEC['sword']['reach']
 LOWER = ('legL', 'legR', 'tabard', 'belt')
 SWORD_REST_LEN = 0.8                                   # its length on screen (pixels a unit) in the idle, walk and run
-REST_SLANT = {'front': (-0.62, -0.72, -0.1), 'side': (-0.12, -0.7, 0.7), 'back': (-0.5, -0.7, 0.5)}   # (his left, up, forward): see rest_dir
+REST_SLANT = {'front': (-0.42, -0.82, -0.28), 'side': (-0.12, -0.7, 0.7), 'back': (-0.5, -0.7, 0.5)}   # (his left, up, forward): see rest_dir
 REST_BACK_IN = -0.18                                   # the same, seen from behind: a touch out from his leg (see rest_dir)
 REST_COCK = (0.15, 0.45)                               # the wrist: the hanging blade's point a touch forward, and in toward his legs
 

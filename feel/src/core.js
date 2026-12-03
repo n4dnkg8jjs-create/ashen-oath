@@ -39,11 +39,15 @@ const TUNE = {
   hitstopBase: 3, hitstopPerDmg: 0.18, hitstopKill: 6, hitstopMax: 12,
   shakeHit: 0.22, shakeKill: 0.5,
   magnetRange: 46, magnetAngle: 0.9,   // soft aim assist toward enemies
+  javSpeed: 1.35,        // javelin flight speed x the pack's (faster = flatter = easier to aim)
   // gore
   gore: 1.2,             // global multiplier for particle counts
   dropSize: 1.25,        // splat size per drop (scaled to the pack's ~40 px characters)
   flow: 1.0,             // fluid flow rate
-  dryTime: 28,           // seconds until a stain is fully dried
+  dryTime: 12,           // seconds until a stain is fully dried
+  bloodLife: 20,         // seconds after a stain was last freshened before it fades away
+  bloodFade: 6,          //   ...over this long
+  bodyLife: 9,           // seconds a body or chunk lies at rest before it fades away
   slope: 0.55,           // how strongly the floor's micro-slope steers flowing blood
 };
 
@@ -119,7 +123,7 @@ const Input = {
 // ------------------------------------------------------------------ CAMERA
 const Cam = {
   x: 0, y: 0, trauma: 0, kx: 0, ky: 0, kvx: 0, kvy: 0, ox: 0, oy: 0, t: 0,
-  snap(x, y) { this.x = x - W / 2; this.y = y - H / 2; },
+  snap(x, y) { this.x = x - W / 2; this.y = y - H / 2; this.fx = this.x; this.fy = this.y; this.ox = Math.round(this.x); this.oy = Math.round(this.y); },
   shake(a) { this.trauma = Math.min(1, this.trauma + a); },
   kick(ang, amt) { this.kvx += Math.cos(ang) * amt * 70; this.kvy += Math.sin(ang) * amt * 70; },
   update(dt, tx, ty, bounds) {
@@ -133,7 +137,8 @@ const Cam = {
     const s = Settings.shake ? this.trauma * this.trauma * 6 : 0, t = this.t;
     const sx = s * (Math.sin(t * 61.7) * 0.6 + Math.sin(t * 97.3 + 1) * 0.4);
     const sy = s * (Math.sin(t * 73.1 + 2) * 0.6 + Math.sin(t * 119.9) * 0.4);
-    this.ox = Math.round(this.x + this.kx + sx); this.oy = Math.round(this.y + this.ky + sy);
+    this.fx = this.x + this.kx + sx; this.fy = this.y + this.ky + sy;          // exact (the post shader scrolls by fractions of a pixel)
+    this.ox = Math.round(this.fx); this.oy = Math.round(this.fy);
   },
 };
 

@@ -295,6 +295,28 @@ const Light = {
     for (const f of this.flashes) blob(f.x, f.y, f.r, f.col, 0.8 * f.life / f.max);
     c.globalCompositeOperation = 'multiply'; c.drawImage(this.cv, 0, 0); c.globalCompositeOperation = 'source-over';
   },
+  // the light map for the post shader: values stored at half (128 = full), so light can go over 1
+  map(L, A, cx, cy, t, w, h, P) {
+    L.globalCompositeOperation = 'source-over';
+    L.fillStyle = this.on ? 'rgb(76,70,86)' : 'rgb(128,128,128)'; L.fillRect(0, 0, w, h);
+    if (!this.on) return;
+    L.globalCompositeOperation = 'lighter';
+    const blob = (x, y, r, col, k) => {
+      const g = L.createRadialGradient(x - cx, y - cy, 0, x - cx, y - cy, r);
+      g.addColorStop(0, `rgba(${col},${k})`); g.addColorStop(0.5, `rgba(${col},${k * 0.42})`); g.addColorStop(1, `rgba(${col},0)`);
+      L.fillStyle = g; L.fillRect(x - cx - r, y - cy - r, r * 2, r * 2);
+    };
+    if (P) blob(P.x, P.y - 12, 78, '70,64,78', 0.7);                            // a faint light on the knight, so he always reads
+    for (const l of A.lights) {
+      const fl = 0.86 + Math.sin(t * 9.3 + l.ph * 3) * 0.06 + Math.sin(t * 23.1 + l.ph) * 0.04;
+      blob(l.x, l.y + 30, l.r * 1.1 * fl, '150,98,50', 0.95);
+    }
+    for (const f of this.flashes) { const c = f.col.split(',').map(v => Math.round(v * 0.55)).join(','); blob(f.x, f.y, f.r, c, f.life / f.max); }
+    L.setTransform(1, 0, 0, 1, -cx, -cy); L.globalAlpha = 0.5;
+    const torch = Pack.propsJson.torch_stand;
+    for (const l of A.lights) if (l.torch) Pack.torchGlow.draw(L, Math.floor(t / (torch.ms / 1000) + l.ph) % 8, 0, l.gx, l.gy);
+    L.globalAlpha = 1; L.setTransform(1, 0, 0, 1, 0, 0); L.globalCompositeOperation = 'source-over';
+  },
   // glow sprites, additive, over everything
   glows(c, A, t) {
     c.globalCompositeOperation = 'lighter';

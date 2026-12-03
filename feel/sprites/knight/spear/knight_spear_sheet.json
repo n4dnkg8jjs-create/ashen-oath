@@ -1,8 +1,8 @@
 {
  "weapon": "spear",
  "throw": {
-  "release_column": 31,
-  "note": "On attack 3 (column 31) the javelin has just left his hand and is drawn in the frame. Spawn the projectile as that frame ends, at x, y (native frame pixels from the frame's top left: the javelin's grip point; multiply by 4 for the 4x sheet), heading along angle (degrees on screen, 0 = up, clockwise). In flight, show the projectile frame nearest the way it travels on screen. Attack 4 and 5 show an empty hand; attack 6 brings a fresh javelin up to the poise.",
+  "release_column": 53,
+  "note": "On attack 3 (column 53) the javelin has just left his hand and is drawn in the frame. Spawn the projectile as that frame ends, at x, y (native frame pixels from the frame's top left: the javelin's grip point; multiply by 4 for the 4x sheet), heading along angle (degrees on screen, 0 = up, clockwise). In flight, show the projectile frame nearest the way it travels on screen. Attack 4 and 5 show an empty hand; attack 6 brings a fresh javelin up to the poise.",
   "per_direction": {
    "S": {
     "x": 54,
@@ -125,6 +125,12 @@
   "idle 4",
   "idle 5",
   "idle 6",
+  "idle 7",
+  "idle 8",
+  "idle 9",
+  "idle 10",
+  "idle 11",
+  "idle 12",
   "walk 1",
   "walk 2",
   "walk 3",
@@ -133,6 +139,14 @@
   "walk 6",
   "walk 7",
   "walk 8",
+  "walk 9",
+  "walk 10",
+  "walk 11",
+  "walk 12",
+  "walk 13",
+  "walk 14",
+  "walk 15",
+  "walk 16",
   "run 1",
   "run 2",
   "run 3",
@@ -141,6 +155,14 @@
   "run 6",
   "run 7",
   "run 8",
+  "run 9",
+  "run 10",
+  "run 11",
+  "run 12",
+  "run 13",
+  "run 14",
+  "run 15",
+  "run 16",
   "roll 1",
   "roll 2",
   "roll 3",
@@ -158,24 +180,24 @@
  "animations": {
   "idle": {
    "from": 0,
-   "frames": 6,
-   "ms": 180,
+   "frames": 12,
+   "ms": 90,
    "loop": true
   },
   "walk": {
-   "from": 6,
-   "frames": 8,
-   "ms": 100,
+   "from": 12,
+   "frames": 16,
+   "ms": 50,
    "loop": true
   },
   "run": {
-   "from": 14,
-   "frames": 8,
-   "ms": 70,
+   "from": 28,
+   "frames": 16,
+   "ms": 35,
    "loop": true
   },
   "roll": {
-   "from": 22,
+   "from": 44,
    "frames": 7,
    "ms": [
     70,
@@ -189,7 +211,7 @@
    "loop": false
   },
   "attack": {
-   "from": 29,
+   "from": 51,
    "frames": 6,
    "ms": [
     150,
@@ -205,7 +227,7 @@
  "strike": {
   "animation": "attack",
   "frame": 2,
-  "column": 31,
+  "column": 53,
   "note": "the javelin leaves his hand (see throw)"
  },
  "weapon_per_frame": {
@@ -223,12 +245,12 @@
    },
    "S/idle2": {
     "grip_x": 42,
-    "grip_y": 45,
+    "grip_y": 44,
     "angle": 63.4
    },
    "S/idle3": {
     "grip_x": 42,
-    "grip_y": 45,
+    "grip_y": 44,
     "angle": 63.4
    },
    "S/idle4": {
@@ -237,6 +259,36 @@
     "angle": 63.4
    },
    "S/idle5": {
+    "grip_x": 42,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/idle6": {
+    "grip_x": 42,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/idle7": {
+    "grip_x": 42,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/idle8": {
+    "grip_x": 42,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/idle9": {
+    "grip_x": 42,
+    "grip_y": 44,
+    "angle": 63.4
+   },
+   "S/idle10": {
+    "grip_x": 42,
+    "grip_y": 44,
+    "angle": 63.4
+   },
+   "S/idle11": {
     "grip_x": 42,
     "grip_y": 44,
     "angle": 63.4
@@ -252,13 +304,13 @@
     "angle": 63.4
    },
    "S/walk2": {
-    "grip_x": 40,
-    "grip_y": 46,
+    "grip_x": 39,
+    "grip_y": 47,
     "angle": 63.4
    },
    "S/walk3": {
     "grip_x": 40,
-    "grip_y": 45,
+    "grip_y": 46,
     "angle": 63.4
    },
    "S/walk4": {
@@ -273,12 +325,52 @@
    },
    "S/walk6": {
     "grip_x": 40,
-    "grip_y": 46,
+    "grip_y": 45,
     "angle": 63.4
    },
    "S/walk7": {
+    "grip_x": 40,
+    "grip_y": 45,
+    "angle": 63.4
+   },
+   "S/walk8": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk9": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk10": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk11": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk12": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk13": {
+    "grip_x": 40,
+    "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk14": {
     "grip_x": 39,
     "grip_y": 46,
+    "angle": 63.4
+   },
+   "S/walk15": {
+    "grip_x": 39,
+    "grip_y": 47,
     "angle": 63.4
    },
    "S/run0": {
@@ -288,35 +380,75 @@
    },
    "S/run1": {
     "grip_x": 40,
-    "grip_y": 51,
+    "grip_y": 50,
     "angle": 63.4
    },
    "S/run2": {
     "grip_x": 40,
-    "grip_y": 49,
+    "grip_y": 51,
     "angle": 63.4
    },
    "S/run3": {
     "grip_x": 40,
-    "grip_y": 47,
+    "grip_y": 50,
     "angle": 63.4
    },
    "S/run4": {
     "grip_x": 40,
-    "grip_y": 48,
+    "grip_y": 49,
     "angle": 63.4
    },
    "S/run5": {
     "grip_x": 40,
-    "grip_y": 49,
+    "grip_y": 48,
     "angle": 63.4
    },
    "S/run6": {
     "grip_x": 40,
-    "grip_y": 49,
+    "grip_y": 47,
     "angle": 63.4
    },
    "S/run7": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "S/run8": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "S/run9": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "S/run10": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run11": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run12": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run13": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run14": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "S/run15": {
     "grip_x": 40,
     "grip_y": 49,
     "angle": 63.4
@@ -401,7 +533,7 @@
    },
    "SE/idle2": {
     "grip_x": 39,
-    "grip_y": 48,
+    "grip_y": 47,
     "angle": 63.4
    },
    "SE/idle3": {
@@ -416,6 +548,36 @@
    },
    "SE/idle5": {
     "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle6": {
+    "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle7": {
+    "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle8": {
+    "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle9": {
+    "grip_x": 39,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "SE/idle10": {
+    "grip_x": 39,
+    "grip_y": 47,
+    "angle": 63.4
+   },
+   "SE/idle11": {
+    "grip_x": 39,
     "grip_y": 47,
     "angle": 63.4
    },
@@ -426,27 +588,27 @@
    },
    "SE/walk1": {
     "grip_x": 41,
-    "grip_y": 51,
+    "grip_y": 50,
     "angle": 63.4
    },
    "SE/walk2": {
-    "grip_x": 40,
-    "grip_y": 49,
+    "grip_x": 41,
+    "grip_y": 51,
     "angle": 63.4
    },
    "SE/walk3": {
     "grip_x": 40,
-    "grip_y": 49,
+    "grip_y": 50,
     "angle": 63.4
    },
    "SE/walk4": {
-    "grip_x": 39,
+    "grip_x": 40,
     "grip_y": 49,
     "angle": 63.4
    },
    "SE/walk5": {
     "grip_x": 40,
-    "grip_y": 50,
+    "grip_y": 49,
     "angle": 63.4
    },
    "SE/walk6": {
@@ -455,6 +617,46 @@
     "angle": 63.4
    },
    "SE/walk7": {
+    "grip_x": 39,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk8": {
+    "grip_x": 39,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk9": {
+    "grip_x": 39,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk10": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "SE/walk11": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk12": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk13": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "SE/walk14": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "SE/walk15": {
     "grip_x": 41,
     "grip_y": 50,
     "angle": 63.4
@@ -470,33 +672,73 @@
     "angle": 63.4
    },
    "SE/run2": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "SE/run3": {
     "grip_x": 42,
     "grip_y": 52,
     "angle": 63.4
    },
-   "SE/run3": {
-    "grip_x": 41,
-    "grip_y": 50,
-    "angle": 63.4
-   },
    "SE/run4": {
-    "grip_x": 41,
-    "grip_y": 51,
+    "grip_x": 42,
+    "grip_y": 52,
     "angle": 63.4
    },
    "SE/run5": {
     "grip_x": 41,
-    "grip_y": 52,
+    "grip_y": 51,
     "angle": 63.4
    },
    "SE/run6": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "SE/run7": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "SE/run8": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "SE/run9": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "SE/run10": {
+    "grip_x": 41,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "SE/run11": {
+    "grip_x": 41,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "SE/run12": {
     "grip_x": 42,
     "grip_y": 52,
     "angle": 63.4
    },
-   "SE/run7": {
+   "SE/run13": {
+    "grip_x": 42,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "SE/run14": {
     "grip_x": 43,
     "grip_y": 51,
+    "angle": 63.4
+   },
+   "SE/run15": {
+    "grip_x": 43,
+    "grip_y": 52,
     "angle": 63.4
    },
    "SE/roll0": {
@@ -579,12 +821,12 @@
    },
    "E/idle2": {
     "grip_x": 40,
-    "grip_y": 50,
+    "grip_y": 49,
     "angle": 63.4
    },
    "E/idle3": {
     "grip_x": 40,
-    "grip_y": 50,
+    "grip_y": 49,
     "angle": 63.4
    },
    "E/idle4": {
@@ -593,6 +835,36 @@
     "angle": 63.4
    },
    "E/idle5": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/idle6": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/idle7": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/idle8": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/idle9": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "E/idle10": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "E/idle11": {
     "grip_x": 40,
     "grip_y": 49,
     "angle": 63.4
@@ -604,35 +876,75 @@
    },
    "E/walk1": {
     "grip_x": 43,
-    "grip_y": 52,
+    "grip_y": 51,
     "angle": 63.4
    },
    "E/walk2": {
-    "grip_x": 42,
-    "grip_y": 50,
+    "grip_x": 43,
+    "grip_y": 52,
     "angle": 63.4
    },
    "E/walk3": {
-    "grip_x": 41,
-    "grip_y": 50,
+    "grip_x": 43,
+    "grip_y": 51,
     "angle": 63.4
    },
    "E/walk4": {
-    "grip_x": 41,
-    "grip_y": 51,
+    "grip_x": 42,
+    "grip_y": 50,
     "angle": 63.4
    },
    "E/walk5": {
-    "grip_x": 41,
-    "grip_y": 51,
+    "grip_x": 42,
+    "grip_y": 50,
     "angle": 63.4
    },
    "E/walk6": {
-    "grip_x": 42,
+    "grip_x": 41,
     "grip_y": 50,
     "angle": 63.4
    },
    "E/walk7": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/walk8": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk9": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk10": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk11": {
+    "grip_x": 42,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk12": {
+    "grip_x": 42,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "E/walk13": {
+    "grip_x": 43,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk14": {
+    "grip_x": 43,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "E/walk15": {
     "grip_x": 43,
     "grip_y": 51,
     "angle": 63.4
@@ -644,37 +956,77 @@
    },
    "E/run1": {
     "grip_x": 46,
-    "grip_y": 54,
-    "angle": 63.4
-   },
-   "E/run2": {
-    "grip_x": 44,
     "grip_y": 53,
     "angle": 63.4
    },
+   "E/run2": {
+    "grip_x": 46,
+    "grip_y": 54,
+    "angle": 63.4
+   },
    "E/run3": {
-    "grip_x": 43,
-    "grip_y": 52,
+    "grip_x": 45,
+    "grip_y": 53,
     "angle": 63.4
    },
    "E/run4": {
-    "grip_x": 43,
+    "grip_x": 44,
     "grip_y": 53,
     "angle": 63.4
    },
    "E/run5": {
+    "grip_x": 44,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "E/run6": {
+    "grip_x": 43,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "E/run7": {
+    "grip_x": 43,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "E/run8": {
     "grip_x": 43,
     "grip_y": 53,
     "angle": 63.4
    },
-   "E/run6": {
+   "E/run9": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run10": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run11": {
     "grip_x": 44,
     "grip_y": 53,
     "angle": 63.4
    },
-   "E/run7": {
+   "E/run12": {
+    "grip_x": 44,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run13": {
+    "grip_x": 45,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "E/run14": {
     "grip_x": 46,
     "grip_y": 52,
+    "angle": 63.4
+   },
+   "E/run15": {
+    "grip_x": 46,
+    "grip_y": 53,
     "angle": 63.4
    },
    "E/roll0": {
@@ -757,12 +1109,12 @@
    },
    "NE/idle2": {
     "grip_x": 48,
-    "grip_y": 53,
+    "grip_y": 52,
     "angle": 45.0
    },
    "NE/idle3": {
     "grip_x": 48,
-    "grip_y": 53,
+    "grip_y": 52,
     "angle": 45.0
    },
    "NE/idle4": {
@@ -771,6 +1123,36 @@
     "angle": 45.0
    },
    "NE/idle5": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/idle6": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/idle7": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/idle8": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/idle9": {
+    "grip_x": 48,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/idle10": {
+    "grip_x": 48,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/idle11": {
     "grip_x": 48,
     "grip_y": 52,
     "angle": 45.0
@@ -782,35 +1164,75 @@
    },
    "NE/walk1": {
     "grip_x": 53,
-    "grip_y": 52,
+    "grip_y": 51,
     "angle": 45.0
    },
    "NE/walk2": {
+    "grip_x": 53,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk3": {
     "grip_x": 52,
     "grip_y": 51,
     "angle": 45.0
    },
-   "NE/walk3": {
-    "grip_x": 51,
-    "grip_y": 52,
-    "angle": 45.0
-   },
    "NE/walk4": {
-    "grip_x": 51,
-    "grip_y": 52,
+    "grip_x": 52,
+    "grip_y": 51,
     "angle": 45.0
    },
    "NE/walk5": {
     "grip_x": 51,
-    "grip_y": 52,
+    "grip_y": 51,
     "angle": 45.0
    },
    "NE/walk6": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk7": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk8": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk9": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk10": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk11": {
+    "grip_x": 51,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/walk12": {
     "grip_x": 52,
     "grip_y": 51,
     "angle": 45.0
    },
-   "NE/walk7": {
+   "NE/walk13": {
+    "grip_x": 52,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/walk14": {
+    "grip_x": 53,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/walk15": {
     "grip_x": 53,
     "grip_y": 51,
     "angle": 45.0
@@ -822,35 +1244,75 @@
    },
    "NE/run1": {
     "grip_x": 54,
-    "grip_y": 53,
-    "angle": 45.0
-   },
-   "NE/run2": {
-    "grip_x": 53,
     "grip_y": 52,
     "angle": 45.0
    },
+   "NE/run2": {
+    "grip_x": 54,
+    "grip_y": 53,
+    "angle": 45.0
+   },
    "NE/run3": {
-    "grip_x": 52,
+    "grip_x": 54,
     "grip_y": 52,
     "angle": 45.0
    },
    "NE/run4": {
-    "grip_x": 52,
-    "grip_y": 53,
-    "angle": 45.0
-   },
-   "NE/run5": {
-    "grip_x": 52,
-    "grip_y": 54,
-    "angle": 45.0
-   },
-   "NE/run6": {
     "grip_x": 53,
     "grip_y": 52,
     "angle": 45.0
    },
+   "NE/run5": {
+    "grip_x": 53,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run6": {
+    "grip_x": 52,
+    "grip_y": 52,
+    "angle": 45.0
+   },
    "NE/run7": {
+    "grip_x": 52,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run8": {
+    "grip_x": 52,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/run9": {
+    "grip_x": 52,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/run10": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": 45.0
+   },
+   "NE/run11": {
+    "grip_x": 53,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/run12": {
+    "grip_x": 53,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run13": {
+    "grip_x": 54,
+    "grip_y": 52,
+    "angle": 45.0
+   },
+   "NE/run14": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NE/run15": {
     "grip_x": 54,
     "grip_y": 51,
     "angle": 45.0
@@ -935,7 +1397,7 @@
    },
    "N/idle2": {
     "grip_x": 54,
-    "grip_y": 51,
+    "grip_y": 50,
     "angle": -26.6
    },
    "N/idle3": {
@@ -949,6 +1411,36 @@
     "angle": -26.6
    },
    "N/idle5": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle6": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle7": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle8": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle9": {
+    "grip_x": 54,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/idle10": {
+    "grip_x": 54,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/idle11": {
     "grip_x": 54,
     "grip_y": 50,
     "angle": -26.6
@@ -964,7 +1456,7 @@
     "angle": -26.6
    },
    "N/walk2": {
-    "grip_x": 56,
+    "grip_x": 57,
     "grip_y": 49,
     "angle": -26.6
    },
@@ -975,12 +1467,12 @@
    },
    "N/walk4": {
     "grip_x": 56,
-    "grip_y": 50,
+    "grip_y": 49,
     "angle": -26.6
    },
    "N/walk5": {
     "grip_x": 56,
-    "grip_y": 50,
+    "grip_y": 49,
     "angle": -26.6
    },
    "N/walk6": {
@@ -989,6 +1481,46 @@
     "angle": -26.6
    },
    "N/walk7": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/walk8": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/walk9": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/walk10": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/walk11": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/walk12": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/walk13": {
+    "grip_x": 56,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "N/walk14": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "N/walk15": {
     "grip_x": 57,
     "grip_y": 48,
     "angle": -26.6
@@ -1000,7 +1532,7 @@
    },
    "N/run1": {
     "grip_x": 56,
-    "grip_y": 50,
+    "grip_y": 49,
     "angle": -26.6
    },
    "N/run2": {
@@ -1015,20 +1547,60 @@
    },
    "N/run4": {
     "grip_x": 56,
-    "grip_y": 51,
+    "grip_y": 50,
     "angle": -26.6
    },
    "N/run5": {
     "grip_x": 56,
-    "grip_y": 51,
+    "grip_y": 50,
     "angle": -26.6
    },
    "N/run6": {
     "grip_x": 56,
-    "grip_y": 50,
+    "grip_y": 49,
     "angle": -26.6
    },
    "N/run7": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/run8": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/run9": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/run10": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "N/run11": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/run12": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "N/run13": {
+    "grip_x": 56,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "N/run14": {
+    "grip_x": 56,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "N/run15": {
     "grip_x": 56,
     "grip_y": 48,
     "angle": -26.6
@@ -1113,7 +1685,7 @@
    },
    "NW/idle2": {
     "grip_x": 57,
-    "grip_y": 48,
+    "grip_y": 47,
     "angle": -45.0
    },
    "NW/idle3": {
@@ -1128,6 +1700,36 @@
    },
    "NW/idle5": {
     "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle6": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle7": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle8": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle9": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/idle10": {
+    "grip_x": 57,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/idle11": {
+    "grip_x": 57,
     "grip_y": 47,
     "angle": -45.0
    },
@@ -1138,35 +1740,75 @@
    },
    "NW/walk1": {
     "grip_x": 55,
-    "grip_y": 46,
+    "grip_y": 45,
     "angle": -45.0
    },
    "NW/walk2": {
-    "grip_x": 56,
-    "grip_y": 45,
+    "grip_x": 55,
+    "grip_y": 46,
     "angle": -45.0
    },
    "NW/walk3": {
     "grip_x": 56,
-    "grip_y": 46,
+    "grip_y": 45,
     "angle": -45.0
    },
    "NW/walk4": {
-    "grip_x": 57,
-    "grip_y": 46,
-    "angle": -45.0
-   },
-   "NW/walk5": {
-    "grip_x": 56,
-    "grip_y": 47,
-    "angle": -45.0
-   },
-   "NW/walk6": {
     "grip_x": 56,
     "grip_y": 45,
     "angle": -45.0
    },
+   "NW/walk5": {
+    "grip_x": 56,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk6": {
+    "grip_x": 56,
+    "grip_y": 46,
+    "angle": -45.0
+   },
    "NW/walk7": {
+    "grip_x": 57,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk8": {
+    "grip_x": 57,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk9": {
+    "grip_x": 57,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk10": {
+    "grip_x": 56,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/walk11": {
+    "grip_x": 56,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/walk12": {
+    "grip_x": 56,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/walk13": {
+    "grip_x": 56,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/walk14": {
+    "grip_x": 55,
+    "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/walk15": {
     "grip_x": 55,
     "grip_y": 45,
     "angle": -45.0
@@ -1178,37 +1820,77 @@
    },
    "NW/run1": {
     "grip_x": 53,
-    "grip_y": 47,
+    "grip_y": 46,
     "angle": -45.0
    },
    "NW/run2": {
-    "grip_x": 54,
+    "grip_x": 53,
     "grip_y": 47,
     "angle": -45.0
    },
    "NW/run3": {
-    "grip_x": 55,
-    "grip_y": 46,
-    "angle": -45.0
-   },
-   "NW/run4": {
-    "grip_x": 55,
-    "grip_y": 48,
-    "angle": -45.0
-   },
-   "NW/run5": {
-    "grip_x": 55,
-    "grip_y": 48,
-    "angle": -45.0
-   },
-   "NW/run6": {
     "grip_x": 54,
     "grip_y": 47,
     "angle": -45.0
    },
+   "NW/run4": {
+    "grip_x": 54,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run5": {
+    "grip_x": 55,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run6": {
+    "grip_x": 55,
+    "grip_y": 46,
+    "angle": -45.0
+   },
    "NW/run7": {
+    "grip_x": 55,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run8": {
+    "grip_x": 55,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/run9": {
+    "grip_x": 55,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/run10": {
+    "grip_x": 55,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "NW/run11": {
+    "grip_x": 55,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run12": {
+    "grip_x": 54,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NW/run13": {
+    "grip_x": 54,
+    "grip_y": 46,
+    "angle": -45.0
+   },
+   "NW/run14": {
     "grip_x": 53,
     "grip_y": 45,
+    "angle": -45.0
+   },
+   "NW/run15": {
+    "grip_x": 53,
+    "grip_y": 46,
     "angle": -45.0
    },
    "NW/roll0": {
@@ -1291,7 +1973,7 @@
    },
    "W/idle2": {
     "grip_x": 54,
-    "grip_y": 44,
+    "grip_y": 43,
     "angle": -63.4
    },
    "W/idle3": {
@@ -1305,6 +1987,36 @@
     "angle": -63.4
    },
    "W/idle5": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle6": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle7": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle8": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle9": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/idle10": {
+    "grip_x": 54,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "W/idle11": {
     "grip_x": 54,
     "grip_y": 43,
     "angle": -63.4
@@ -1325,26 +2037,66 @@
     "angle": -63.4
    },
    "W/walk3": {
-    "grip_x": 52,
+    "grip_x": 51,
     "grip_y": 44,
     "angle": -63.4
    },
    "W/walk4": {
-    "grip_x": 52,
+    "grip_x": 51,
     "grip_y": 44,
     "angle": -63.4
    },
    "W/walk5": {
     "grip_x": 52,
-    "grip_y": 45,
+    "grip_y": 44,
     "angle": -63.4
    },
    "W/walk6": {
-    "grip_x": 51,
+    "grip_x": 52,
     "grip_y": 44,
     "angle": -63.4
    },
    "W/walk7": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk8": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk9": {
+    "grip_x": 52,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "W/walk10": {
+    "grip_x": 52,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "W/walk11": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk12": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk13": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk14": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/walk15": {
     "grip_x": 51,
     "grip_y": 44,
     "angle": -63.4
@@ -1356,35 +2108,75 @@
    },
    "W/run1": {
     "grip_x": 49,
-    "grip_y": 47,
-    "angle": -63.4
-   },
-   "W/run2": {
-    "grip_x": 50,
     "grip_y": 46,
     "angle": -63.4
    },
+   "W/run2": {
+    "grip_x": 49,
+    "grip_y": 47,
+    "angle": -63.4
+   },
    "W/run3": {
-    "grip_x": 51,
-    "grip_y": 44,
+    "grip_x": 49,
+    "grip_y": 46,
     "angle": -63.4
    },
    "W/run4": {
-    "grip_x": 52,
+    "grip_x": 50,
     "grip_y": 46,
     "angle": -63.4
    },
    "W/run5": {
     "grip_x": 51,
-    "grip_y": 46,
+    "grip_y": 45,
     "angle": -63.4
    },
    "W/run6": {
+    "grip_x": 51,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "W/run7": {
+    "grip_x": 52,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "W/run8": {
+    "grip_x": 52,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run9": {
+    "grip_x": 52,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run10": {
+    "grip_x": 51,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run11": {
+    "grip_x": 51,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "W/run12": {
     "grip_x": 50,
     "grip_y": 46,
     "angle": -63.4
    },
-   "W/run7": {
+   "W/run13": {
+    "grip_x": 49,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "W/run14": {
+    "grip_x": 49,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "W/run15": {
     "grip_x": 49,
     "grip_y": 45,
     "angle": -63.4
@@ -1469,7 +2261,7 @@
    },
    "SW/idle2": {
     "grip_x": 52,
-    "grip_y": 44,
+    "grip_y": 43,
     "angle": -63.4
    },
    "SW/idle3": {
@@ -1483,6 +2275,36 @@
     "angle": -63.4
    },
    "SW/idle5": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle6": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle7": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle8": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle9": {
+    "grip_x": 52,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/idle10": {
+    "grip_x": 52,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/idle11": {
     "grip_x": 52,
     "grip_y": 43,
     "angle": -63.4
@@ -1499,30 +2321,70 @@
    },
    "SW/walk2": {
     "grip_x": 48,
-    "grip_y": 43,
+    "grip_y": 44,
     "angle": -63.4
    },
    "SW/walk3": {
-    "grip_x": 49,
+    "grip_x": 48,
     "grip_y": 44,
     "angle": -63.4
    },
    "SW/walk4": {
-    "grip_x": 49,
-    "grip_y": 44,
-    "angle": -63.4
-   },
-   "SW/walk5": {
-    "grip_x": 49,
-    "grip_y": 45,
-    "angle": -63.4
-   },
-   "SW/walk6": {
     "grip_x": 48,
     "grip_y": 43,
     "angle": -63.4
    },
+   "SW/walk5": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk6": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
    "SW/walk7": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk8": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk9": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk10": {
+    "grip_x": 49,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "SW/walk11": {
+    "grip_x": 49,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk12": {
+    "grip_x": 48,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/walk13": {
+    "grip_x": 48,
+    "grip_y": 43,
+    "angle": -63.4
+   },
+   "SW/walk14": {
+    "grip_x": 48,
+    "grip_y": 44,
+    "angle": -63.4
+   },
+   "SW/walk15": {
     "grip_x": 48,
     "grip_y": 44,
     "angle": -63.4
@@ -1534,35 +2396,75 @@
    },
    "SW/run1": {
     "grip_x": 46,
-    "grip_y": 48,
+    "grip_y": 47,
     "angle": -63.4
    },
    "SW/run2": {
-    "grip_x": 47,
-    "grip_y": 46,
+    "grip_x": 46,
+    "grip_y": 48,
     "angle": -63.4
    },
    "SW/run3": {
-    "grip_x": 48,
-    "grip_y": 45,
+    "grip_x": 47,
+    "grip_y": 47,
     "angle": -63.4
    },
    "SW/run4": {
-    "grip_x": 49,
+    "grip_x": 47,
     "grip_y": 46,
     "angle": -63.4
    },
    "SW/run5": {
     "grip_x": 48,
-    "grip_y": 47,
+    "grip_y": 46,
     "angle": -63.4
    },
    "SW/run6": {
+    "grip_x": 48,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "SW/run7": {
+    "grip_x": 49,
+    "grip_y": 45,
+    "angle": -63.4
+   },
+   "SW/run8": {
+    "grip_x": 49,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run9": {
+    "grip_x": 49,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run10": {
+    "grip_x": 48,
+    "grip_y": 47,
+    "angle": -63.4
+   },
+   "SW/run11": {
+    "grip_x": 48,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run12": {
     "grip_x": 47,
     "grip_y": 46,
     "angle": -63.4
    },
-   "SW/run7": {
+   "SW/run13": {
+    "grip_x": 47,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run14": {
+    "grip_x": 46,
+    "grip_y": 46,
+    "angle": -63.4
+   },
+   "SW/run15": {
     "grip_x": 46,
     "grip_y": 46,
     "angle": -63.4

@@ -23,12 +23,22 @@
   "idle 2",
   "idle 3",
   "idle 4",
+  "idle 5",
+  "idle 6",
+  "idle 7",
+  "idle 8",
   "walk 1",
   "walk 2",
   "walk 3",
   "walk 4",
   "walk 5",
   "walk 6",
+  "walk 7",
+  "walk 8",
+  "walk 9",
+  "walk 10",
+  "walk 11",
+  "walk 12",
   "attack 1",
   "attack 2",
   "attack 3",
@@ -39,16 +49,16 @@
  "animations": {
   "idle": {
    "from": 0,
-   "frames": 4,
-   "ms": 260
+   "frames": 8,
+   "ms": 130
   },
   "walk": {
-   "from": 4,
-   "frames": 6,
-   "ms": 140
+   "from": 8,
+   "frames": 12,
+   "ms": 70
   },
   "attack": {
-   "from": 10,
+   "from": 20,
    "frames": 6,
    "ms": [
     110,
@@ -64,7 +74,7 @@
  "strike": {
   "animation": "attack",
   "frame": 3,
-  "column": 13
+  "column": 23
  },
  "notes": [
   "every direction is the figure turned, not mirrored",

@@ -36,12 +36,12 @@ const FX = {
       ctx.fillStyle = r.col; const n = Math.ceil(R * 6);
       for (let i = 0; i < n; i++) { if (k > 0.6 && i % 2) continue; const a = i / n * TAU; ctx.fillRect(Math.round(r.x + Math.cos(a) * R), Math.round(r.y + Math.sin(a) * R * 0.6), 1, 1); }
     }
-    for (const p of this.dust) {
+    for (const p of this.dust) {              // soft see-through puffs (no dither pattern)
       const a = p.life / p.max, R = p.r * (1.5 - a * 0.5), cx = Math.round(p.x), cy = Math.round(p.y - p.z);
-      ctx.fillStyle = p.col;
-      for (let y = -Math.ceil(R); y <= R; y++) for (let x = -Math.ceil(R); x <= R; x++)
-        if (x * x + y * y <= R * R && ((cx + x) + (cy + y) * 2) % 3 < a * 3) ctx.fillRect(cx + x, cy + y, 1, 1);
+      ctx.fillStyle = p.col; ctx.globalAlpha = 0.55 * a;
+      for (let y = -Math.floor(R); y <= R; y++) { const hw = Math.floor(Math.sqrt(Math.max(0, R * R - y * y))); ctx.fillRect(cx - hw, cy + y, hw * 2 + 1, 1); }
     }
+    ctx.globalAlpha = 1;
   },
   drawOver(ctx) {
     // slash arcs: crisp pixel crescents, brightest at the blade edge, eaten from the tail as they fade

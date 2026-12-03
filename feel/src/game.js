@@ -5,7 +5,9 @@ const Game = {
   frame: 0, time: 0, hitstop: 0, slow: 0, slowScale: 0.3, hurtFlash: 0, killFlash: 0, manual: false, debug: false, sel: 0,
   init() {
     this.cv = document.getElementById('screen'); this.cv.width = W; this.cv.height = H;
-    this.ctx = this.cv.getContext('2d'); this.ctx.imageSmoothingEnabled = false;
+    // the post shader if WebGL is there (?post=0 turns it off), else plain 2D
+    if (new URLSearchParams(location.search).get('post') !== '0' && Post.init(this.cv)) this.ctx = Post.sctx;
+    else { this.ctx = this.cv.getContext('2d'); this.ctx.imageSmoothingEnabled = false; }
     Input.init(this.cv);
     addEventListener('resize', () => this.resize()); this.resize();
     Pack.load(() => {
@@ -20,6 +22,10 @@ const Game = {
     // crisp whole-number scale when there's room; otherwise fill the pane (phones, narrow panes)
     const f = Math.min(innerWidth / W, innerHeight / H), s = f >= 2 ? Math.floor(f) : f;
     this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px';
+    if (Post.ok) {                    // the shader draws at the real screen resolution, so the sub-pixel scroll shows
+      const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(s * dpr));
+      this.cv.width = W * k; this.cv.height = H * k;
+    }
   },
   // o: { cols, rows, seed, arena: {...Arena options}, px, py, weapon }
   setup(o = {}) {
@@ -89,16 +95,20 @@ const Game = {
     if (!this.navs[k]) { this.navs[k] = new Nav(this.arena, k); this.navs[k].update(1, this.player.x, this.player.y); }
     return this.navs[k];
   },
-  // the enemy whose sprite is under a point on screen (front-most first); horns count as the head under them
-  enemyAt(wx, wy) {
-    let best = null;
+  // Javelin aim, made forgiving: the enemy nearest the cursor within a magnet radius (measured to a
+  // capsule standing over its feet), and whether you're pointing at its head (near the head, or
+  // above its middle) or its body. Returns { e, head } or null.
+  aimTarget(wx, wy) {
+    let best = null, bd = 18;
     for (const e of this.enemies) {
       if (e.dead || e.untargetable) continue;
-      const S = e.P.sheet, part = S.partAt(e.col, e.row, e.x, e.y - e.z, wx, wy);
-      if (!part || (best && e.y < best.e.y)) continue;
-      let px = wx, py = wy;
-      if (part === 3) { const hp = e.headPoint(); if (hp) { px = hp.x; py = hp.y; } }     // on a horn: aim at the head under it
-      best = { e, part, px, py };
+      const B = e.P.sheet.bands(e.col, e.row), top = Math.max(B.top, e.hitZ + 6), fx = e.x, fy = e.y - e.z;
+      const cy = clamp(wy, fy - top, fy), dx = Math.max(0, Math.abs(wx - fx) - 9), d = Math.hypot(dx, wy - cy);
+      if (d < bd || (d === bd && best && e.y > best.e.y)) {
+        const hp = e.headPoint();
+        const head = !!hp && (Math.hypot(wx - hp.x, wy - hp.y) < 8 || wy < hp.y + 2);
+        bd = d; best = { e, head, hp };
+      }
     }
     return best;
   },
@@ -168,9 +178,13 @@ const Game = {
 
   // ---------------------------------------------------------------- render
   render() {
-    const c = this.ctx, cx = Cam.ox, cy = Cam.oy, A = this.arena;
+    const gl = Post.ok, A = this.arena;
+    const c = gl ? Post.sctx : this.ctx;
+    // with the shader: draw at the camera's whole pixel, with a 1 px margin, and let the shader slide by the fraction
+    const ix = gl ? Math.floor(Cam.fx) : Cam.ox, iy = gl ? Math.floor(Cam.fy) : Cam.oy;
+    const cx = ix - (gl ? 1 : 0), cy = iy - (gl ? 1 : 0), SW = gl ? W + 2 : W, SH = gl ? H + 2 : H;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#0a090c'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#0a090c'; c.fillRect(0, 0, SW, SH);
     c.drawImage(A.floorC, -cx, -cy);
     Blood.drawFloor(c, cx, cy, Blood.time);
     c.setTransform(1, 0, 0, 1, -cx, -cy);
@@ -194,13 +208,26 @@ const Game = {
     for (const [, d] of list) d(c);
     Blood.drawAir(c);
     FX.drawOver(c);
-    // light: darkness multiplied over the scene, then the torches' glows added on top
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    Light.render(c, A, cx, cy, this.time);
+    // light: with the shader, a light map it multiplies in; without, darkness multiplied over the scene and glows added
+    if (gl) Light.map(Post.lctx, A, cx, cy, this.time, SW, SH, this.player);
+    else {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      Light.render(c, A, cx, cy, this.time);
+      c.setTransform(1, 0, 0, 1, -cx, -cy);
+      if (Light.on) Light.glows(c, A, this.time);
+    }
     c.setTransform(1, 0, 0, 1, -cx, -cy);
-    if (Light.on) Light.glows(c, A, this.time);
     this.player.drawAim(c, this);
+    this.player.drawCooldown(c);
     c.setTransform(1, 0, 0, 1, 0, 0);
+    if (gl) {
+      const h = Post.hctx; h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, W, H);
+      if (this.hurtFlash > 0) { h.fillStyle = `rgba(150,10,14,${this.hurtFlash})`; h.fillRect(0, 0, W, H); }
+      if (this.killFlash > 0) { h.fillStyle = 'rgba(255,240,220,0.06)'; h.fillRect(0, 0, W, H); }
+      this.hud(h);
+      Post.draw(Cam.fx - Math.floor(Cam.fx), Cam.fy - Math.floor(Cam.fy), this.time);
+      return;
+    }
     if (!this.vig) { this.vig = makeCanvas(W, H); const v = this.vig.getContext('2d'), g = v.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.9); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,2,6,0.55)'); v.fillStyle = g; v.fillRect(0, 0, W, H); }
     c.drawImage(this.vig, 0, 0);
     if (this.hurtFlash > 0) { c.fillStyle = `rgba(150,10,14,${this.hurtFlash})`; c.fillRect(0, 0, W, H); }
@@ -213,12 +240,14 @@ const Game = {
     if (!this.manual && Touch.on) {
       c.fillStyle = '#3a0a0c'; c.fillRect(6, 6, 80, 4); c.fillStyle = '#a3302a'; c.fillRect(6, 6, 80 * Math.max(0, this.player.hp) / 100, 4);
       c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
+      this.hudCooldown(c);
     } else if (!this.manual) {
       c.fillStyle = '#6a6272';
       c.fillText('WASD move  mouse aim  LMB attack  RMB heavy  SPACE roll  1-4 weapon', 6, H - 15);
       c.fillText('spawn Z X C V B    L light   R reset   F1 tune', 6, H - 6);
       c.fillStyle = '#3a0a0c'; c.fillRect(6, 6, 80, 4); c.fillStyle = '#a3302a'; c.fillRect(6, 6, 80 * Math.max(0, this.player.hp) / 100, 4);
       c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
+      this.hudCooldown(c);
     }
     const boss = this.enemies.find(e => e.boss && !e.dead);
     if (boss) { const w = 220; c.fillStyle = '#1a0a0e'; c.fillRect(W / 2 - w / 2, H - 22, w, 5); c.fillStyle = '#8a1c1c'; c.fillRect(W / 2 - w / 2, H - 22, w * Math.max(0, boss.hp) / boss.maxHp, 5); }
@@ -228,6 +257,12 @@ const Game = {
       c.fillStyle = '#a0a0a0'; c.fillText('[ ] select   - = adjust', W - 146, 12);
       keys.forEach((k, i) => { c.fillStyle = i === this.sel ? '#ffd28a' : '#8a8090'; c.fillText(k + ': ' + (+TUNE[k].toFixed(3)), W - 146, 22 + i * 9); });
     }
+  },
+  // the strike meter in the corner, under the health bar
+  hudCooldown(c) {
+    const cd = this.player.cooldown();
+    c.fillStyle = '#1a1216'; c.fillRect(6, 12, 80, 2);
+    c.fillStyle = cd.charge ? '#ffd28a' : cd.f < 1 ? '#8a8070' : '#e9dfc4'; c.fillRect(6, 12, Math.round(80 * cd.f), 2);
   },
   debugKeys() {
     const keys = Object.keys(TUNE), P = Input.pressed;
@@ -408,6 +443,16 @@ const TESTS = {
       if (t < 1.4) { const h = head(a); aimAt(h.x, h.y); at(0.9, 't1', () => press('attack')); }
       else if (t < 4.2) { aimAt(b.x, b.y - 6); at(1.9, 't2', () => press('attack')); at(3.4, 't3', () => press('attack')); }
       else { const h = horn(c); aimAt(h.x, h.y); at(4.4, 't4', () => press('attack')); }
+    };
+  },
+  // javelins stuck in the ground after throws in all eight directions
+  jstuck({ S, press, aimAt, at }) {
+    this.setup({ arena: testArena({ trees: [], torches: [[150, 120]] }), px: 320, py: 200, weapon: 'spear', seed: 5 }); this.label = 'TEST 13  stuck javelins'; this.sub = 'point buried, shaft slanting back, in every direction';
+    const dirs = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+    this.scriptTick = t => {
+      S.move = { x: 0, y: 0 };
+      const i = Math.floor(t / 0.75);
+      if (i < 8) { const [dx, dy] = dirs[i], d = Math.hypot(dx, dy); aimAt(320 + dx / d * 95, 200 + dy / d * 70); at(i * 0.75 + 0.1, 'j' + i, () => press('attack')); }
     };
   },
   // pathing: the knight waits behind the outcrop and a rock; demons spawned on the far side find their way round

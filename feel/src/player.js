@@ -254,27 +254,38 @@ class Knight {
   // Touch: the assisted target's chest.
   javelinPlan(G, rowLock) {
     const A = this.charged ? this.W.heavy : this.W.combo[0], F = Pack.javelin.json.flight;
-    const sp = F.speed * (A.speed || 1) * (this.charged ? 1.25 : 1);
+    const sp = F.speed * TUNE.javSpeed * (A.speed || 1) * (this.charged ? 1.25 : 1);
     const aw = Input.aimWorld();
-    let tx, ty, hz = 0, tg = null;
+    let tg = null, head = false, gx, gy;
     if (aw && aw.x !== undefined) {
-      const hov = G.enemyAt(aw.x, aw.y);
-      // at the height you're pointing at on that body (point at the head for a headshot)
-      if (hov) { tg = hov.e; tx = tg.x; ty = tg.y; hz = clamp(tg.y - tg.z - hov.py, 3, tg.height + 8); }
-      else { tx = aw.x; ty = aw.y; }
+      const t = G.aimTarget(aw.x, aw.y);                  // magnet: the demon nearest the cursor, head or body
+      if (t) { tg = t.e; head = t.head; } else { gx = aw.x; gy = aw.y; }
     } else {
       const d0 = aw && aw.dir !== undefined ? aw.dir : this.aim;
       tg = this.pickTarget(G, d0);
-      if (tg) { const B = tg.P.sheet.bands(tg.col, tg.row); tx = tg.x; ty = tg.y; hz = B.head ? Math.max(4, B.head[0] - 3) : tg.hitZ; }   // assisted: the body
-      else { tx = this.x + Math.cos(d0) * 170; ty = this.y + Math.sin(d0) * 170; }
+      if (!tg) { gx = this.x + Math.cos(d0) * 170; gy = this.y + Math.sin(d0) * 170; }
     }
-    const row = rowLock !== undefined ? rowLock : rowOf(Math.atan2(ty - this.y, tx - this.x));
-    const pd = Pack.javelin.json.per_direction[ROWS[row]];
+    const row0 = rowLock !== undefined ? rowLock : rowOf(Math.atan2((tg ? tg.y : gy) - this.y, (tg ? tg.x : gx) - this.x));
+    const pd = Pack.javelin.json.per_direction[ROWS[row0]];
     const sx = this.x + pd.x - 48, sy = this.y + pd.y - 72 + pd.height;
-    // time to reach the body's edge (where the hit is decided), or the ground point
-    const dir = Math.atan2(ty - sy, tx - sx), T = Math.max(14, Math.hypot(tx - sx, ty - sy) - (tg ? tg.r + 2 : 0)) / sp;
+    let tx = gx, ty = gy, hz = 0, T = 0;
+    if (tg) {
+      // head: the middle of the head; body: the chest. Lead a moving target by the flight time.
+      const B = tg.P.sheet.bands(tg.col, tg.row);
+      // (a body throw aims high on the body: running a little high still hits, the head)
+      hz = head && B.head ? (B.head[0] + B.head[1]) / 2 : B.head ? Math.max(5, B.head[0] - 1.5) : tg.hitZ;
+      tx = tg.x; ty = tg.y;
+      // lead only a body that's walking (not one sliding from a hit, which is about to stop)
+      const walking = tg.state === 'chase', vs = Math.hypot(tg.vx, tg.vy), cap = Math.min(vs, (tg.speed || 50) * 1.1) / (vs || 1);
+      const lvx = walking ? tg.vx * cap : 0, lvy = walking ? tg.vy * cap : 0;
+      for (let k = 0; k < 3; k++) {
+        T = Math.max(14, Math.hypot(tx - sx, ty - sy) - (tg.r + 4)) / sp;
+        tx = tg.x + lvx * T; ty = tg.y + lvy * T;
+      }
+    } else T = Math.max(14, Math.hypot(tx - sx, ty - sy)) / sp;
+    const dir = Math.atan2(ty - sy, tx - sx);
     const vh = Math.min(F.up_speed * 1.4, (hz - pd.height + F.gravity * T * T / 2) / T);   // long throws may lob a little higher than the sheet's
-    return { x: sx, y: sy, h: pd.height, dir, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, vh, g: F.gravity, row, tg };
+    return { x: sx, y: sy, h: pd.height, dir, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, vh, g: F.gravity, row: row0, tg, head };
   }
   throwJavelin(G, A, power) { G.javelins.push(new Javelin(this.javelinPlan(G, this.row), A)); }
   // aiming dots: the throw's arc, stopping on whatever it would hit first (red on a head)
@@ -369,6 +380,26 @@ class Knight {
     return true;
   }
 
+  // how ready the next strike is: 0 just swung .. 1 ready (the chain frame); a heavy shows its charge
+  cooldown() {
+    if (this.state === 'heavy' && this.phase === 'charge') return { f: Math.min(1, this.charge / 0.5), charge: true };
+    if ((this.state === 'attack' || this.state === 'heavy') && this.cur) {
+      const an = this.cur.anim, t0 = this.state === 'heavy' ? an.start(this.W.charge) : 0, tc = an.start(this.W.chain);
+      return { f: clamp(this.t / Math.max(0.01, tc - t0), 0, 1) };
+    }
+    return { f: 1 };
+  }
+  // the meter under his feet: shown while a strike recovers or a heavy charges, a blink when it's ready
+  drawCooldown(c) {
+    const cd = this.cooldown(), x = Math.round(this.x) - 8, y = Math.round(this.y) + 6;
+    if (cd.f < 1 || cd.charge) { this.cdShow = 0.12; this.cdWas = true; }
+    else if (this.cdWas) { this.cdWas = false; this.cdBlink = 0.1; }
+    if (this.cdBlink > 0) { this.cdBlink -= 1 / 60; c.fillStyle = '#fff6e0'; c.fillRect(x - 1, y - 1, 18, 4); return; }
+    if (!(cd.f < 1 || cd.charge)) return;
+    c.fillStyle = '#120a0e'; c.fillRect(x - 1, y - 1, 18, 4);
+    c.fillStyle = cd.charge ? (this.charged ? '#ffd28a' : '#c08a3a') : '#e9dfc4';
+    c.fillRect(x, y, Math.round(16 * cd.f), 2);
+  }
   // ---------------------------------------------------------------- draw
   draw(ctx) {
     const blink = this.iframes > 0 && Math.floor(this.iframes * 24) % 2 === 0;
@@ -397,10 +428,10 @@ class Javelin {
     let best = null;
     for (const e of G.enemies) {
       if (e.dead || e.untargetable || (skip && skip.has(e))) continue;
-      if (Math.hypot(e.x - x, (e.y - y) * 1.2) > e.r + 3) continue;
+      if (Math.hypot(e.x - x, (e.y - y) * 1.2) > e.r + 5) continue;       // a forgiving cylinder
       const B = e.P.sheet.bands(e.col, e.row), hh = h - e.z;
-      if (hh > B.top || hh < -2) continue;
-      const part = B.head && hh >= B.head[0] && hh <= B.head[1] ? 2 : 1;
+      if (hh > B.top + 1 || hh < -2) continue;
+      const part = B.head && hh >= B.head[0] - 1 && hh <= B.head[1] + 1 ? 2 : 1;
       if (!best || e.y > best.e.y) best = { e, part };
     }
     return best;
@@ -421,6 +452,14 @@ class Javelin {
     if (G.arena.solid(this.x, this.y) && this.h < 30) { FX.spark(this.x, this.y - this.h, this.dir + Math.PI, 5, 120); Audio2.play('clang', 1.2); return false; }
     if (this.h <= 0) {
       this.h = 0; this.stuck = true; this.life = 5;
+      // stuck in the ground: slanting steeply back along the way it came, point buried. Seen in 3/4 a javelin
+      // that flew straight up the screen would otherwise stand bolt upright like a staff, point in the air.
+      const hs = Math.hypot(this.vx, this.vy) || 1, ux = this.vx / hs, uy = this.vy / hs;
+      const th = clamp(Math.atan2(-this.vh, hs), 0.6, 1.15);
+      const dx = ux * Math.cos(th), dy = uy * Math.cos(th) + Math.sin(th);          // on screen, toward the buried point
+      let k = ((Math.round((Math.atan2(dy, dx) / DEG + 90) / 22.5) % 16) + 16) % 16;
+      if (k === 8 || k === 0) k = ux >= 0 ? 7 : 9;                                   // never dead vertical
+      this.frame = k; this.ux = ux; this.uy = uy; this.th = th;
       FX.puff(this.x, this.y, 4, 20); Audio2.play('step', 1.6);
     }
     return true;
@@ -441,9 +480,21 @@ class Javelin {
   }
   drawShadow(c) { if (!this.stuck) Pack.javelin.shadow.draw(c, this.frame, 0, this.x, this.y); }
   draw(c) {
-    // stuck in the ground: tip buried, the shaft standing out behind it
-    let x = this.x, y = this.y - this.h;
-    if (this.stuck) { const a = (this.frame * 22.5 - 90) * DEG; x -= Math.cos(a) * 9; y -= Math.sin(a) * 9; }
-    Pack.javelin.sheet.draw(c, this.frame, 0, x, y, this.stuck && this.life < 1 ? { alpha: this.life } : null);
+    if (!this.stuck) { Pack.javelin.sheet.draw(c, this.frame, 0, this.x, this.y - this.h); return; }
+    // stuck: point and head well into the ground (clipped away), a stub of shaft standing out behind it, its shadow
+    // laid along the ground back toward the thrower, and a scuff of dirt where it went in
+    const a = (this.frame * 22.5 - 90) * DEG, fx = Math.cos(a), fy = Math.sin(a), gx = Math.round(this.x), gy = Math.round(this.y), bury = 21;
+    const al = this.life < 1 ? this.life : 1, Lv = 26 * Math.cos(this.th);
+    c.globalAlpha = al * 0.32; c.fillStyle = '#0c0608';
+    for (let k = 0; k <= Lv; k++) { const sx = Math.round(gx - this.ux * k), sy = Math.round(gy - this.uy * k); c.fillRect(sx, sy, 1, 2); }
+    c.globalAlpha = al * 0.75; c.fillStyle = '#1c130f'; c.fillRect(gx - 2, gy, 5, 1); c.fillRect(gx - 1, gy - 1, 3, 1);
+    c.fillStyle = '#5a4434'; c.fillRect(gx + 2, gy - 1, 1, 1); c.fillRect(gx - 3, gy + 1, 1, 1);
+    c.globalAlpha = 1;
+    c.save();
+    const px = -fy, py = fx, R = 80;                                               // the half of the screen behind the entry point
+    c.beginPath(); c.moveTo(gx + px * R, gy + py * R); c.lineTo(gx - px * R, gy - py * R);
+    c.lineTo(gx - px * R - fx * R, gy - py * R - fy * R); c.lineTo(gx + px * R - fx * R, gy + py * R - fy * R); c.closePath(); c.clip();
+    Pack.javelin.sheet.draw(c, this.frame, 0, gx + fx * (bury - 25), gy + fy * (bury - 25), al < 1 ? { alpha: al } : null);
+    c.restore();
   }
 }

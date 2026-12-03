@@ -1,7 +1,7 @@
 # Feel lab: movement, combat, gore, on your sprite pack
 
 Open `index.html` (straight from disk; no server needed) to play the sandbox.
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, pathing, bloater, bosses, carnage, footprints, drying, movement.
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement.
 Recorded runs of every test are in `tests/*.mp4` (3x, 60 fps sim captured at 30 fps).
 
 Controls:
@@ -31,7 +31,10 @@ Controls:
   - Spawns at the per-direction release point as the release frame ends.
   - Flies with the pack's speed and gravity. Its lift is solved so it arrives at chest height on the target (the sludge spit's formula).
   - The projectile frame follows its on-screen direction. It sticks in the ground where it lands.
-- **Javelin aim.**
+- **Javelin aim** (forgiving):
+  - The demon nearest the cursor (within a magnet radius) is the target. Near or above its head means a headshot aim, otherwise its chest.
+  - The throw leads a walking target. The flight is 1.35x the pack's speed, so the arc is flatter. The hit cylinder is generous.
+- **Javelin aim, details.**
   - With the spear equipped, dots show the throw's arc. Point at a demon to aim at that height on it: the end mark turns red over the head.
   - A head hit one-shots anything but a boss (bosses take 2.5x); a body hit does 30, more than any other weapon's single hit.
   - Hits use each frame's own height bands (head found from the eyes, or under the horn roots from behind). Horns and wing tips above the head are flown over, never block.
@@ -43,9 +46,22 @@ Controls:
   - Ram boss: smash on column 18, roar.
   - Monolith boss: lash hits and sludge spits from the JSON. Globs splat, then a puddle hurts while it bubbles.
 
+## Look and feel
+- **Post shader** (`src/post.js`, WebGL; `?post=0` for plain 2D).
+  - Lights the scene with a light map: dark ambient, torch pools, hit flashes and a faint light on the knight.
+  - Hot pixels (flames, eyes, cracks, spores, slash cores) light themselves and bloom.
+  - Grades the image (S-curve, cool shadows, warm light), adds a vignette and per-pixel grain.
+  - Scrolls by fractions of a pixel, so the camera glides instead of stepping.
+- **Strike meter.** A bar under the knight fills while a strike recovers (gold while a heavy charges) and blinks when the next one is ready. The same bar sits under the health bar.
+- **Clean-up.** Stains fade `bloodLife` (20 s) after they were last freshened, over `bloodFade` (6 s). Bodies and chunks fade `bodyLife` (9 s) after they come to rest. Bloater stains go too.
+- **Stuck javelins.** The point is buried, a short stub slants back toward the thrower, and its shadow lies on the ground. Seen in 3/4, one that flew up the screen no longer stands upright like a staff.
+
 ## Regenerated sprites (source/)
-`source/` holds the pack's generator scripts. Three were changed and re-rendered, then copied into `sprites/` and baked:
+`source/` holds the pack's generator scripts. Three were changed (several times) and re-rendered, then copied into `sprites/` and baked:
 - `make_demon.py`: a lighter charcoal hide with a brighter violet rim light, so the demon reads on dark ground.
+- `make_knight.py`: idle, walk and run are drawn with an in-between after each key frame (12, 16 and 16 frames at the same speed), the tables read at fractional phases (`tab`). Attacks and the roll are unchanged.
+- `make_demon.py`: upright (head carried over the shoulders, not thrust out), arms of a natural length hanging clear of a slimmer torso in their own lighter ash tone, idle and walk with in-betweens (8 and 12 frames).
+- `make_bloater.py`: orange spores, veins, eyes, burst flash, slime and cloud.
 - `make_knight.py`: the sword at rest (idle, walk, run) is carried low at about 45 degrees instead of hanging straight down from the hip (where its point reached his feet and read as a walking cane). It slants out to his side from the front, forward from the side, out and away from behind, so it never crosses his back.
 - `make_bloater.py`: chubby at rest on longer legs with thick arms hanging at its sides (the belly more than doubles through the swell, so the blast size is unchanged), darker hide and belly.
 Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow and JSON into `sprites/enemies/<name>/`, then `python3 tools/bake.py`.
