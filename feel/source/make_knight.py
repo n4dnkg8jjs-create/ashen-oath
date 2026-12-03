@@ -1,0 +1,1863 @@
+"""A knight for a top-down pixel-art game, in eight directions, with a sword, a flail, a halberd or a throwing javelin.
+
+Run:  python3 make_knight.py [weapon ...]   (writes the sheets, the layered exports, the JSON and the previews next to this file)
+
+The look follows the reference: a short stocky build with a big great helm and a bold dark visor slit, a near-black outline round the
+whole figure only (inside it, parts are told apart by a darker tone of the part in front), three flat tones a material with a strong
+lit side, chunky clusters. The figure is a 3D skeleton posed every frame and turned to each facing (never mirrored), painted with
+MetroDefense's figure painter (hue-shifted ramps, shaded capsules and ellipses, a part-ID buffer that works out the lines between parts
+from what is finally visible). Each weapon is one pixel-art sprite turned whole about the hand, at 4x, so its pixels tilt as squares;
+its direction is chosen per view so it always reads the way it really points. Frames 96 x 96, feet at (48, 72).
+"""
+import math, os
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+W = H = 96
+FX, FY = 48, 72                                  # where the feet stand in the frame
+BW, BH, OX, OY = 96, 96, 48, 72                  # the scratch buffer, and where the feet are in it
+
+# ---------------------------------------------------------------- colour (ported from pixhi.js)
+def clamp(v, a, b): return a if v < a else b if v > b else v
+
+
+def rgb2hsl(r, g, b):
+    r, g, b = r / 255, g / 255, b / 255
+    mx, mn = max(r, g, b), min(r, g, b); l = (mx + mn) / 2; h = s = 0
+    if mx != mn:
+        d = mx - mn; s = d / (2 - mx - mn) if l > 0.5 else d / (mx + mn)
+        h = ((g - b) / d + (6 if g < b else 0)) if mx == r else ((b - r) / d + 2) if mx == g else ((r - g) / d + 4)
+        h *= 60
+    return h, s, l
+
+
+def hsl2rgb(h, s, l):
+    h = ((h % 360) + 360) % 360 / 360
+    q = l * (1 + s) if l < 0.5 else l + s - l * s; p = 2 * l - q
+    def f(t):
+        t = (t + 1) % 1
+        return p + (q - p) * 6 * t if t < 1 / 6 else q if t < 0.5 else p + (q - p) * (2 / 3 - t) * 6 if t < 2 / 3 else p
+    return (round(f(h + 1 / 3) * 255), round(f(h) * 255), round(f(h - 1 / 3) * 255))
+
+
+_RC = {}
+def ramp(hexv, n=6):
+    """six tones from one colour, darkest first, the base at index 3"""
+    key = (hexv, n)
+    if key in _RC: return _RC[key]
+    h, s, l = rgb2hsl(hexv >> 16, (hexv >> 8) & 255, hexv & 255); out = []
+    for i in range(n):
+        k = i / (n - 1) - 0.6
+        L = clamp(l * (1 + k * 1.3) if k < 0 else l + k * (0.2 + 0.5 * min(l, 1 - l)), 0.035, 0.92)
+        to = 245 if k < 0 else 48
+        dh = ((to - h + 540) % 360) - 180
+        Hh = h + dh * abs(k) * (0.14 if k < 0 else 0.16)
+        S = clamp(s * (1 + (-k * 0.12 if k < 0 else -k * 0.5)), 0, 1)
+        out.append(hsl2rgb(Hh, S, L))
+    _RC[key] = out
+    return out
+
+
+def tone(T, lam):
+    return T[5 if lam > 0.8 else 4 if lam > 0.52 else 3 if lam > 0.12 else 2 if lam > -0.22 else 1 if lam > -0.6 else 0]
+
+
+def mul(c, k): return (min(255, int(c[0] * k)), min(255, int(c[1] * k)), min(255, int(c[2] * k)))
+
+
+INK = (16, 12, 22)                                  # the outline and the lines between parts
+def q3(T):
+    """three flat tones out of six (shadow, base, light) and a rare highlight, so the shading falls in chunky clusters"""
+    return [T[1], T[1], T[3], T[3], T[4], T[5]]
+def q3c(T, hi):
+    """as q3, with the light a full step up and a near-white highlight: the light side of each form reads at a glance"""
+    return [T[1], T[1], T[3], T[3], T[5], hi]
+STEEL = q3c(ramp(0x8a98b2), (222, 228, 234)); BLADE = ramp(0xb4c2d4); DSTEEL = q3(ramp(0x5c6680)); RED = q3c(ramp(0xc22a3e), (232, 140, 140)); CREAM = q3(ramp(0xf0e2bc))
+LEATHER = q3(ramp(0x6e4430)); WOOD = q3(ramp(0x7a4e2c)); GOLD = q3(ramp(0xdaa441)); IRON = q3(ramp(0x3a3f55))
+IRON6 = ramp(0x3a3f55)
+SEL = {}                                            # every tone of a material -> its darkest tone: the colour of that part's edge where it
+for _T in (ramp(0x8a98b2), ramp(0xb4c2d4), ramp(0x5c6680), ramp(0xc22a3e), ramp(0xf0e2bc), ramp(0x6e4430), ramp(0x7a4e2c), ramp(0xdaa441), ramp(0x3a3f55)):
+    for _c in _T: SEL.setdefault(_c, _T[0])         # passes in front of another part (inside the figure only tone separates shapes)
+def selc(c):
+    if c is None or c == INK: return INK
+    return SEL.get(c) or (int(c[0] * 0.35 + INK[0] * 0.65), int(c[1] * 0.35 + INK[1] * 0.65), int(c[2] * 0.35 + INK[2] * 0.65))
+HL = {'x': -0.45, 'y': -0.7, 'z': 0.5}
+LIMB, HELM, FLAT = 1.05, 1.45, 0.3
+HELM_W, HELM_H = 1.55, 1.2                # the helm's width and height against the old build's        # the knight's chunkiness: limb thickness, helm size, how flat the shading is
+
+
+# ---------------------------------------------------------------- the scratch buffer and the shaded shapes
+class Buf:
+    def __init__(self, ids=False):
+        self.d = [[None] * BW for _ in range(BH)]
+        self.ids = ids                                  # with ids, each pixel remembers the part that painted it, and the lines
+        if ids: self.g = [[None] * BW for _ in range(BH)]; self.cur = None   # between parts are drawn afterwards (seplines)
+        self.lines = set()
+
+    def set(self, x, y, c):
+        x, y = int(round(x)) + OX, int(round(y)) + OY
+        if 0 <= x < BW and 0 <= y < BH:
+            self.d[y][x] = c
+            if self.ids: self.g[y][x] = self.cur
+
+    def get(self, x, y):
+        x, y = int(round(x)) + OX, int(round(y)) + OY
+        return self.d[y][x] if 0 <= x < BW and 0 <= y < BH else None
+
+    def darken(self, x, y):
+        """where a part passes in front of another, the edge of the one behind becomes an ink line"""
+        if self.ids: return
+        x, y = int(x) + OX, int(y) + OY
+        if 0 <= x < BW and 0 <= y < BH and self.d[y][x] is not None:
+            self.d[y][x] = INK
+
+
+def cap(B, x0, y0, r0, x1, y1, r1, T, sep=False, shade=0.0, flat=None, tex=None, clip=None):
+    """a tapered capsule shaded as a rounded form (pixhi.js hCap)"""
+    if flat is None: flat = FLAT
+    dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy or 1e-6; L = math.sqrt(L2); R = max(r0, r1) + 1.5
+    for y in range(math.floor(min(y0, y1) - R), math.ceil(max(y0, y1) + R) + 1):
+        for x in range(math.floor(min(x0, x1) - R), math.ceil(max(x0, x1) + R) + 1):
+            t = ((x - x0) * dx + (y - y0) * dy) / L2; t = clamp(t, 0, 1)
+            cx, cy = x0 + dx * t, y0 + dy * t; r = r0 + (r1 - r0) * t; ox, oy = x - cx, y - cy; d = math.sqrt(ox * ox + oy * oy)
+            if d > r:
+                if sep and d <= r + 1.05: B.darken(x, y)
+                continue
+            if clip and not clip(x, y): continue
+            nx, ny = ox / (r + 0.5), oy / (r + 0.5); nz = math.sqrt(max(0, 1 - nx * nx - ny * ny))
+            lam = (nx * HL['x'] + ny * HL['y']) * (1 - flat) + nz * HL['z'] + shade; c = None
+            if tex:
+                s = (ox * -dy + oy * dx) / L / (r + 0.5); q = tex(t, s, x, y)
+                if isinstance(q, tuple): c = q
+                elif q: lam += q * 0.34
+            B.set(x, y, c or tone(T, lam))
+
+
+def blob(B, cx, cy, rx, ry, T, sep=False, shade=0.0, flat=None, tex=None, clip=None):
+    """an ellipse shaded as a ball (pixhi.js hBlob)"""
+    if flat is None: flat = FLAT
+    R = max(rx, ry) + 1.5; k = 1 + 1.3 / min(rx, ry)
+    for y in range(math.floor(cy - R), math.ceil(cy + R) + 1):
+        for x in range(math.floor(cx - R), math.ceil(cx + R) + 1):
+            u, v = (x - cx) / (rx + 0.3), (y - cy) / (ry + 0.3); d = u * u + v * v
+            if d > 1:
+                if sep and d < k * k: B.darken(x, y)
+                continue
+            if clip and not clip(x, y): continue
+            nz = math.sqrt(max(0, 1 - d)); lam = (u * HL['x'] + v * HL['y']) * (1 - flat) + nz * HL['z'] + shade; c = None
+            if tex:
+                q = tex(u, v, x, y)
+                if isinstance(q, tuple): c = q
+                elif q: lam += q * 0.34
+            B.set(x, y, c or tone(T, lam))
+
+
+def fillpoly(B, pts, colf):
+    """a filled polygon in buffer coordinates (pixel centres on integers); colf(x, y) gives the colour (or None to skip)"""
+    ys = [p[1] for p in pts]
+    for y in range(math.ceil(min(ys) - 0.5), math.floor(max(ys) + 0.5) + 1):
+        xs = []
+        for i in range(len(pts)):
+            (ax, ay), (bx, by) = pts[i], pts[(i + 1) % len(pts)]
+            if (ay <= y < by) or (by <= y < ay): xs.append(ax + (y - ay) * (bx - ax) / (by - ay))
+        xs.sort()
+        for a, b in zip(xs[0::2], xs[1::2]):
+            for x in range(math.ceil(a - 0.5), math.ceil(b - 0.5)):
+                c = colf(x, y)
+                if c: B.set(x, y, c)
+
+
+def clean(B, passes=2):
+    """a lone pixel whose neighbours mostly agree on another colour takes theirs: the shading settles into clean clusters"""
+    for _ in range(passes):
+        ch = []
+        for y in range(1, BH - 1):
+            for x in range(1, BW - 1):
+                c = B.d[y][x]
+                if c is None or c == INK or (x, y) in getattr(B, 'lines', ()): continue
+                nb = [B.d[y][x - 1], B.d[y][x + 1], B.d[y - 1][x], B.d[y + 1][x]]
+                if nb.count(c) >= 1: continue
+                for d in nb:
+                    if d is not None and d != INK and nb.count(d) >= 2: ch.append((x, y, d)); break
+        for x, y, d in ch: B.d[y][x] = d
+
+
+def plug(B):
+    """a pixel showing through a seam in a part (where two of its pieces meet, or between rounded shapes) takes that part's colour:
+    otherwise the part behind peeps through as a speck, and the line pass would turn it to ink. Repeated, so a seam two pixels
+    wide closes too."""
+    for _ in range(3):
+        if not _plug_once(B): break
+
+
+def _plug_once(B):
+    ch = []
+    for y in range(1, BH - 1):
+        for x in range(1, BW - 1):
+            g = B.g[y][x]
+            nb = ((B.g[y][x - 1], B.d[y][x - 1]), (B.g[y][x + 1], B.d[y][x + 1]), (B.g[y - 1][x], B.d[y - 1][x]), (B.g[y + 1][x], B.d[y + 1][x]))
+            for k, (h, c) in enumerate(nb):
+                if h is None or (g is not None and (h[0] == g[0] or h[1] <= g[1])): continue
+                opp = nb[k ^ 1][0]                                                   # the neighbour on the far side (left-right, up-down)
+                if sum(1 for h2, _ in nb if h2 is not None and h2[0] == h[0]) >= 3 or (opp is not None and opp[0] == h[0]):
+                    ch.append((x, y, h, c)); break
+    for x, y, h, c in ch: B.d[y][x] = c; B.g[y][x] = h
+    return bool(ch)
+
+
+def line(B, a, b, c):
+    n = max(1, int(math.ceil(max(abs(b[0] - a[0]), abs(b[1] - a[1])))))
+    for i in range(n + 1):
+        t = i / n; B.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, c)
+
+
+def seplines(B, joined=(), ink=False):
+    """the line where one part passes in front of another, worked out from what is finally visible: a pixel of the part behind,
+    touching a part in front, turns to ink. A part that is covered later leaves no stray piece of line behind it. Parts in the same
+    group never get a line between them; parts joined at a joint (elbow, hip) only when one is well in front of the other."""
+    ch = []
+    for y in range(1, BH - 1):
+        for x in range(1, BW - 1):
+            g = B.g[y][x]
+            if g is None: continue
+            for X, Y in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                h = B.g[Y][X]
+                if h is None or h[0] == g[0] or h[1] <= g[1]: continue
+                k = frozenset((g[0], h[0]))
+                if k in joined and h[1] - g[1] < joined[k]: continue
+                ch.append((x, y, h, B.d[Y][X])); break
+    for x, y, h, c in ch:                                        # the line belongs to the part in front: it is that part's edge, in its
+        B.d[y][x] = INK if ink else selc(c); B.g[y][x] = h; B.lines.add((x, y))    # darkest tone (black only round the outside)
+
+
+def outline(B):
+    """the outline: one pixel of ink round everything"""
+    add = []
+    for y in range(1, BH - 1):
+        for x in range(1, BW - 1):
+            if B.d[y][x] is not None: continue
+            for X, Y in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                c = B.d[Y][X]
+                if c is not None and c != INK:
+                    add.append((x, y, INK)); break
+    for x, y, c in add: B.d[y][x] = c
+
+
+def pinholes(B, most=2):
+    """a pinhole of background shut in between parts (an arm hanging close to the hip) is a speck, not a gap: ink it in"""
+    from collections import deque
+    seen = [[False] * BW for _ in range(BH)]
+    for y0 in range(BH):
+        for x0 in range(BW):
+            if seen[y0][x0] or B.d[y0][x0] is not None: continue
+            q = deque([(x0, y0)]); seen[y0][x0] = True; reg = []; edge = False
+            while q:
+                x, y = q.popleft(); reg.append((x, y))
+                for X, Y in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if not (0 <= X < BW and 0 <= Y < BH): edge = True; continue
+                    if not seen[Y][X] and B.d[Y][X] is None: seen[Y][X] = True; q.append((X, Y))
+            if not edge and len(reg) <= most:
+                for x, y in reg: B.d[y][x] = INK
+
+
+# ---------------------------------------------------------------- 3D: the skeleton, posed and turned
+def v(x, y, z): return [x, y, z]
+def add(a, b): return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+def sub(a, b): return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+def scl(a, k): return [a[0] * k, a[1] * k, a[2] * k]
+def dot(a, b): return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+def nrm(a):
+    l = math.sqrt(dot(a, a)) or 1.0
+    return [a[0] / l, a[1] / l, a[2] / l]
+def cross(a, b): return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+def norm(a): return math.sqrt(dot(a, a))
+def roty(p, ang, about=(0, 0, 0)):
+    c, s = math.cos(ang), math.sin(ang); x, z = p[0] - about[0], p[2] - about[2]
+    return [about[0] + x * c + z * s, p[1], about[2] - x * s + z * c]
+
+
+def rotx(p, a, c):
+    """p turned by a about the left-right axis through c: the top goes forward (a roll)"""
+    y, z = p[1] - c[1], p[2] - c[2]; ca, sa = math.cos(a), math.sin(a)
+    return [p[0], c[1] + y * ca - z * sa, c[2] + y * sa + z * ca]
+
+
+class View:
+    """turns local coordinates (x: his left, y: up, z: forward) by the facing angle and projects them (oblique, depth halved)"""
+    def __init__(self, theta):
+        self.c, self.s = math.cos(theta), math.sin(theta)
+
+    def w(self, p):
+        return [p[0] * self.c + p[2] * self.s, p[1], -p[0] * self.s + p[2] * self.c]
+
+    def p(self, q):
+        a = self.w(q); return (a[0], -a[1] + 0.5 * a[2])
+
+    def depth(self, q):
+        a = self.w(q); return a[2] + 0.05 * a[1]
+
+    def n(self, d):
+        return self.w(d)
+
+
+View.dn = lambda self, d: (lambda a: a[2] + 0.05 * a[1])(self.n(d))     # how much nearer a direction leads
+
+
+class RView(View):
+    """a body rolling forward: points turned by a about his left-right axis through c, then seen as View sees them"""
+    def __init__(self, theta, a, c):
+        View.__init__(self, theta); self.a, self.c3 = a, c
+
+    def w(self, q):
+        return View.w(self, rotx(q, self.a, self.c3))
+
+    def n(self, d):
+        return View.w(self, rotx(d, self.a, (0, 0, 0)))
+
+
+def ik(S, Hd, upper, fore, pole):
+    """two-bone reach: the elbow between shoulder S and hand Hd, bent toward the pole"""
+    d = sub(Hd, S); L = math.sqrt(dot(d, d)) or 1e-6
+    if L > upper + fore - 0.05:
+        Hd = add(S, scl(d, (upper + fore - 0.05) / L)); d = sub(Hd, S); L = upper + fore - 0.05
+    u = scl(d, 1 / L); a = (upper * upper - fore * fore + L * L) / (2 * L); h = math.sqrt(max(0, upper * upper - a * a))
+    pp = sub(pole, scl(u, dot(pole, u))); pp = nrm(pp)
+    return add(add(S, scl(u, a)), scl(pp, h)), Hd
+
+
+# ---------------------------------------------------------------- the weapons' keys
+# A key is in the body's own frame, before the stance lifts him: the main (right) hand 'h', the weapon's axis 'd' (from the main hand toward
+# its head), the upper body's twist 'yaw' (degrees), the legs (hip, hip, knee bend, knee bend). Two-handed keys put the left hand on the
+# shaft 'gl' units from the right hand toward the head; one-handed keys may place the free left hand 'hl'. The flail's keys add where its
+# ball is pulled toward 'ball'.
+# proportions: short and stocky with a big helm, after the reference. The keys below were written for a taller build; ck() moves a hand
+# to the same place relative to its shoulder at this build's reach
+LEG_T, LEG_S, HIP_Y = 5.0, 4.7, 11.7
+CHEST_Y, SH_Y, NECK_Y, HEAD_Y, SH_X = 16.4, 19.2, 21.0, 25.4, 5.5
+UPPER, FORE = 4.3, 4.0
+ARMK = (UPPER + FORE) / 10.8
+OLD_SH = {'R': (-5.9, 26.4, -0.4), 'L': (5.9, 26.4, -0.4)}
+NEW_SH = {'R': (-SH_X, SH_Y, -0.3), 'L': (SH_X, SH_Y, -0.3)}
+def ck(p, side='R'):
+    o, n = OLD_SH[side], NEW_SH[side]
+    return tuple(n[i] + (p[i] - o[i]) * ARMK for i in range(3))
+def ty(y):
+    """a height on the old, taller body (the surcoat's measurements) on this one"""
+    return HIP_Y + (y - 17.0) * ((SH_Y - HIP_Y) / 9.4 if y >= 17.0 else 4.3 / 6.6)
+GRIP = math.radians(72)          # the standard grip: the weapon leaves the fist on the thumb side at this angle to the forearm, in every frame
+
+ARC_C, ARC_R = (-1.5, 22.6, 2.2), 6.0                                # far enough out that the fist passes in front of his chest
+def arc_key(al, tilt=None):
+    """a point on the sword's cut: it runs round in front of him and down, from high on his right to low on his left"""
+    r = math.radians(al)
+    y = ARC_C[1] + 2.6 * (-al / 75.0)                                   # higher while the blade is on his right
+    tl = -0.12 - 0.35 * (al + 75) / 135 + 0.3 * max(0, -al - 40) / 35 if tilt is None else tilt
+    return ((ARC_C[0] + ARC_R * math.sin(r), y, ARC_C[2] + ARC_R * math.cos(r)), (math.sin(r), tl, math.cos(r)), al)
+ATTACK = [
+    ((-7.0, 29.4, 0.2), (-0.22, 0.8, -0.56), None, -28, (4, -8, 10, 8)),              # raised: the sword up and back over the right shoulder
+    arc_key(-75)[:3] + (-15, (10, -10, 12, 8)),                                       # the sweep begins on his right
+    arc_key(-5)[:3] + (8, (18, -14, 12, 6)),                                          # the strike, straight ahead, a step in
+    ((-1.0, 20.6, 7.0), (0.75, -0.45, 0.48), None, 40, (18, -14, 12, 6)),             # follow-through: the body turns, the blade sweeps to his left
+    ((-1.4, 19.6, 6.8), (0.45, -0.72, 0.5), None, 22, (12, -10, 10, 6)),              # settling, the blade still out in front
+    ((-5.4, 16.6, 3.4), (-0.2, -0.85, 0.48), None, 6, (-2, 6, 12, 13)),               # back down toward the hanging hold
+]
+# the free hand in a one-handed attack: thrown forward for balance as he winds up, drawn in to his side as he strikes; never behind him
+FREE = [(5.4, 22.6, 5.4), (6.0, 21.6, 4.8), (6.8, 20.0, 3.4), (7.4, 19.2, 2.2), (7.2, 18.6, 2.8), (7.0, 18.0, 3.4)]
+JAV_POISE = (0.0, 0.5, 0.87)        # the poised javelin: forward and well up (in the facing's frame, not turned with the body)
+LOW = (-0.3, -0.85, 0.43)           # the sword at rest: point down (pose then lays it along the forearm)
+
+def K_(h, d, yaw, legs, **kw):
+    if kw.pop('raw', False):                                                  # already in this build's measurements
+        k = {'h': h, 'd': d, 'yaw': yaw, 'legs': legs}; k.update(kw); return k
+    h2 = ck(h)
+    if kw.get('hl'): kw['hl'] = ck(kw['hl'], 'L')
+    if kw.get('ball'):                                                        # the ball where it was meant to fly, relative to the hand
+        b = kw['ball']; kb = kw.pop('bk', 0.8)
+        kw['ball'] = (h2[0] + (b[0] - h[0]) * kb, b[1] if b[1] < 5 else h2[1] + (b[1] - h[1]) * kb, h2[2] + (b[2] - h[2]) * kb)
+    k = {'h': h2, 'd': d, 'yaw': yaw, 'legs': legs}; k.update(kw); return k
+
+def K2(hr, hl, yaw, legs, **kw):
+    """a two-handed key from where the hands go: the right high on the shaft, the left lower toward the butt"""
+    hr2, hl2 = ck(hr), ck(hl, 'L'); dd = sub(list(hr2), list(hl2)); L = norm(dd)
+    return K_(hr, tuple(scl(dd, 1 / L)), yaw, legs, gl=-L, **kw)
+
+WEAPON_KEYS = {
+    'sword': {
+        'attack': [K_(a[0], a[1], a[3], a[4], arc=a[2], hl=FREE[i]) for i, a in enumerate(ATTACK)],
+        'ms': [110, 45, 55, 70, 90, 110],
+        'smear': (1, 2, 3), 'hit': 2},
+    # the flail: the handle held out and up, the chain hanging from it. The attack is a great vertical swing on his right side, as his arms
+    # are too short to whirl it over that helm: wound back low behind him, the ball flung up behind, over the top and down into the ground
+    # in front of him, then drawn back
+    'flail': {
+        'attack': [K_((-6.6, 22.2, -2.0), (-0.2, 0.6, -0.77), -25, (4, -8, 10, 8), ball=(-9.0, 8.0, -12.0), hl=ck(FREE[0], 'L'), raw=True),
+                   K_((-7.0, 26.0, -1.0), (-0.1, 0.95, -0.3), -15, (6, -10, 12, 8), ball=(-9.5, 31.0, -11.0), hl=ck(FREE[1], 'L'), raw=True),
+                   K_((-6.6, 27.0, 1.6), (0.0, 0.9, 0.44), -5, (10, -10, 12, 8), ball=(-8.5, 41.0, 3.0), hl=ck(FREE[1], 'L'), raw=True),
+                   K_((-5.4, 23.6, 5.2), (0.0, 0.3, 0.95), 5, (14, -12, 12, 8), ball=(-6.5, 29.0, 16.0), hl=ck(FREE[2], 'L'), raw=True),
+                   K_((-2.0, 17.5, 7.5), (0.0, -0.5, 0.87), 12, (20, -16, 16, 8), ball=(-1, 2.4, 16), hl=FREE[3]),
+                   K_((-5.0, 16.8, 5.0), (-0.2, -0.1, 0.97), 8, (12, -8, 14, 10), ball=(-5, 2.4, 13), hl=FREE[5])],
+        'ms': [140, 70, 70, 70, 60, 160],
+        'sim_ms': [170, 120, 120, 120, 170, 240],          # the simulation's own time per key: the ball gets there
+        'smear': (1, 2, 3, 4), 'hit': 4},
+    # the halberd: two hands, the right high on the shaft, the left low toward the butt ('gl' negative). An overhead chop: raised up and
+    # back over the right shoulder, over the top, down through the front into the ground
+    'halberd': {
+        'attack': [K2((-2.8, 26.6, 5.6), (0.0, 22.2, 6.6), -18, (4, -8, 10, 8)),             # raised across him, the head up over his right
+                   K2((-4.6, 30.6, 2.6), (-2.0, 26.0, 6.6), -26, (6, -10, 12, 8)),            # cocked back over the right shoulder
+                   K2((-1.5, 27.6, 10.6), (-0.5, 23.4, 6.9), 2, (14, -12, 12, 6)),            # coming over, the head high in front
+                   K2((-1.2, 21.0, 10.2), (-0.6, 23.8, 6.4), 8, (20, -16, 16, 8)),            # down into the ground in front of him
+                   K2((-1.4, 21.6, 9.8), (-0.6, 24.0, 6.4), 6, (14, -10, 12, 8)),             # held there
+                   K_((-3.8, 22.0, 5.2), (-0.25, 0.75, -0.6), 6, (-2, 6, 12, 13), hl=FREE[5])],
+        'ms': [160, 90, 50, 80, 110, 150],
+        'smear': (1, 2, 3), 'hit': 3},
+    # the spear is a javelin, for throwing. At rest it is poised: held overhand above the right shoulder, the point forward and a little up,
+    # the left arm out toward the mark, the left foot forward. The attack is the throw: drawn back, hurled past his head, let go (it leaves
+    # the hand on attack 3), the arm following through across him, then a fresh javelin brought up to the poise
+    'spear': {
+        'stance': (12, -10, 12, 14), 'stance_yaw': -25,
+        'attack': [K_((-8.0, 24.6, -6.0), (0.0, 0.42, 0.91), -40, (14, -12, 10, 16), hl=(7.8, 21.0, 6.4), dworld=True, raw=True),     # drawn back
+                   K_((-7.4, 26.0, 0.5), (0.0, 0.3, 0.95), -5, (16, -14, 12, 8), hl=(6.4, 18.4, 2.6), dworld=True, raw=True),       # hurled past the helm
+                   K_((-5.0, 24.4, 5.6), (0.0, 0.55, 0.83), 15, (20, -16, 14, 6), hl=(7.0, 16.6, 1.6), dworld=True, released=24.0, raw=True),
+                   K_((-1.6, 18.0, 5.6), (0.25, -0.6, 0.76), 30, (18, -18, 12, 12), hl=(7.2, 15.6, 1.4), gone=True, raw=True),     # follow-through
+                   K_((-4.2, 17.0, 4.0), (-0.3, -0.7, 0.65), 10, (10, -6, 12, 10), hl=(6.4, 14.6, 2.4), gone=True, raw=True),
+                   K_((-8.4, 25.0, -3.2), (0.0, 0.5, 0.87), -20, (12, -10, 12, 14), hl=(7.6, 21.4, 6.6), dworld=True, raw=True)],  # a fresh one, poised
+        'ms': [150, 60, 60, 90, 110, 140],
+        'smear': (1, 2), 'hit': 2,
+        'release': 2},
+}
+
+
+# ---------------------------------------------------------------- moving: idle, walk, run, roll
+# Legs as (hip angle forward, knee bend) per frame for the left leg; the right leg does the same half a cycle later.
+# The walk: contact, down (the weight taken, lowest), passing (highest), up, and the same on the other foot.
+WALK_L = [(24, 6), (14, 20), (0, 12), (-14, 8), (-24, 14), (-12, 34), (6, 46), (20, 22)]
+WALK_BOB = [0, -1, 0, 0, 0, -1, 0, 0]
+# The run: contact, down, push-off, flight (both feet off the ground), and again; leaning into it, the knee driven high in front and the
+# heel kicked up behind, the surcoat's hem lifting as he leaves the ground and slapping down as he lands.
+RUN_L = [(30, 16), (12, 38), (-26, 10), (-18, 70), (-4, 95), (28, 92), (50, 75), (44, 30)]
+RUN_BOB = [0, -1, 0, 0, 0, -1, 0, 0]
+RUN_AIR = [0, 0, 0.6, 1.8, 0, 0, 0.6, 1.8]
+RUN_FLUT = [0, 0.3, 0, -0.9, 0, 0.3, 0, -0.9]
+# The idle: he breathes, sinking a pixel and rising, the helm a frame behind.
+IDLE_BOB, IDLE_HBOB = [0, 0, -1, -1, -1, 0], [0, 0, 0, -1, -1, -1]
+# The dodge roll: a dive, tucked into a ball and tumbling once forward about his own left-right axis, landing in a crouch and rising.
+ROLL_PHI = [16, 80, 150, 220, 290, 345, 360]
+ROLL_LEGS = [((40, 90), (28, 78)), ((95, 150), (95, 150)), ((95, 150), (95, 150)), ((95, 150), (95, 150)), ((95, 150), (95, 150)),
+             ((55, 112), (34, 86)), ((14, 42), (4, 30))]
+ROLL_LEAN = [3.0, 4.0, 4.0, 4.0, 4.0, 2.4, 0.8]
+ROLL_HEAD = [-0.5, -2.0, -2.0, -2.0, -2.0, -1.0, 0]
+ROLL_TUCK = ((-3.4, 11.6, 5.8), (3.4, 11.6, 5.8))                               # arms hugging the knees
+ROLL_HANDS = [((-4.6, 15.6, 6.6), (4.6, 15.6, 6.6)), ROLL_TUCK, ROLL_TUCK, ROLL_TUCK, ROLL_TUCK, ((-5.6, 9.8, 5.8), (5.6, 9.8, 5.8)), None]
+ROLL_DIR = {'sword': (-0.25, -0.3, -0.92), 'flail': (-0.3, 0.2, -0.93), 'halberd': (-0.1, -0.25, -0.96), 'spear': (-0.1, -0.2, -0.97)}
+ROLL_MS = [70, 55, 50, 50, 50, 60, 100]
+NFRAMES = {'idle': 6, 'walk': 8, 'run': 8, 'roll': 7, 'attack': 6}
+KIND_MS = {'idle': [180] * 6, 'walk': [100] * 8, 'run': [70] * 8, 'roll': ROLL_MS}
+
+
+def lerp3(a, b, t): return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
+# The sword at rest and on the move is never held rigid: the hand goes with the arm, and the blade, hanging loose in the grip, follows the
+# hand a frame late, like a pendulum. Per frame: (out, up, forward) for the hand in his measurements, and (heading, pitch) in degrees added
+# to the guard of the direction he faces (heading: more out to his right; pitch: point further down).
+def sword_sway(kind, phase):
+    """the sword at rest is held upright, the hand going with the arm. Per frame: (out, up, forward) for the hand, and how far the blade
+    leans from upright toward his middle (or forward, seen side on), in steps of about 18 degrees on screen: 0 upright, 1 one step.
+    It never leans out to his side."""
+    if kind == 'walk':                                       # the arm swings with the stride; the blade dips forward a frame behind
+        w = 2 * math.pi * phase / 8; s, l = math.cos(w), math.cos(w - 2 * math.pi / 8)
+        return (0.0, 0.5 * s * s, 2.6 * s), 0.3 + 0.3 * l
+    if kind == 'run':                                        # pumped: the blade tips forward as the arm drives forward, back upright
+        w = 2 * math.pi * phase / 8; s, l = math.cos(w), math.cos(w - 2 * math.pi / 8)
+        return (0.4 * s, 1.2 * s, 3.2 * s), 0.4 + 0.4 * l
+    if kind == 'idle':                                       # breathing: it tips a step as he lets his breath out, a beat behind
+        return (0.0, 0.0, (0.0, 0.3, 0.5, 0.3, 0.0, -0.2)[phase]), (0.0, 0.0, 0.15, 0.55, 0.55, 0.15)[phase]
+    return (0.0, 0.0, 0.0), 0.0
+
+
+def carry(weapon, up, bob, swing, mode='walk'):
+    """the idle, walking and running hold of each weapon: main hand, axis (local, before the body's twist), and the free hand"""
+    lift = lambda p: (p[0], p[1] + up + bob, p[2])
+    if mode == 'run':                                       # arms pumping: the free arm swings hard and bent, the weapon arm against it
+        t = (1 - swing) / 2                                 # 0: the free arm back, 1: forward
+        hl = lift(lerp3((6.8, 13.6, -2.4), (4.8, 17.8, 5.4), t))
+        if weapon == 'sword': return lift((-6.2, 13.0, 1.6)), LOW, hl                                                    # arm down by his side (swayed in pose)
+        if weapon == 'flail': return lift(lerp3((-6.4, 16.2, 5.0), (-7.0, 14.8, 1.2), t)), (-0.82, 0.48, 0.32), hl
+        if weapon == 'spear': return lift((-8.0, 23.4, -2.0 + 0.8 * swing)), (0.0, 0.3, 0.95), hl                       # carried up, ready
+        h = lift(ck((-3.6, 21.6, 4.2))); aim = lift(ck((-6.0, 29.6, -1.0)))                                             # the halberd shouldered
+        return h, nrm(sub(list(aim), list(h))), hl
+    hl = lift(ck((7.0, 17.8, 3.6 - 2.6 * swing), 'L'))                                 # the free hand by his hip, a little forward, ready
+    if weapon == 'sword':
+        h_ = lift((-6.2, 13.4, 1.2))                                                                         # arm down, the fist at his hip
+        return ((h_[0], h_[1] - 0.6, h_[2]) if mode == 'walk' else h_), LOW, hl                 # (a touch lower as he walks)
+    if weapon == 'flail':                                       # the handle forward and up, the chain and ball hanging from it
+        return lift(ck((-7.0, 19.6, 5.4 + 1.2 * swing))), (-0.82, 0.48 + 0.05 * swing, 0.32), hl
+    if weapon == 'halberd':                                     # resting on the right shoulder: the hand in front of his chest, the head
+        h = lift(ck((-3.6, 21.6, 4.2 + 0.8 * swing)))           # up and back over the shoulder
+        aim = lift(ck((-6.0, 29.6, -1.0)))
+        return h, nrm(sub(list(aim), list(h))), hl
+    if weapon == 'spear':                                       # poised to throw: turned side-on to the mark, the arm cocked back with the
+        aim = lift((7.6, 21.4, 6.6)) if mode == 'idle' else hl  # fist up behind the helm, the javelin pointing forward and well up, the left
+        return lift((-8.4, 25.0, -3.2 + 0.6 * swing)), JAV_POISE, aim   # arm out at the mark (swinging free as he walks)
+
+
+_CARRY = {}
+def carry_turn(weapon, theta, cheat):
+    """how far to turn a shouldered polearm about the vertical, from this side, so it shows at a good length instead of pointing at us:
+    the smallest turn that keeps 62% of its length on screen (as a sprite artist angles it per direction)"""
+    key = (weapon, round(theta, 4))
+    if key in _CARRY: return _CARRY[key]
+    V = View(theta); d = pose(0, 'idle', cheat, weapon)['wdir']; res = 0.0
+    for k in range(0, 91, 3):
+        done = False
+        for sg in (1, -1):
+            a = V.w(roty(d, math.radians(k * sg))); sx, sy = a[0], -a[1] + 0.5 * a[2]
+            if math.hypot(sx, sy) >= 0.62: res = math.radians(k * sg); done = True; break
+        if done: break
+    _CARRY[key] = res
+    return res
+
+
+
+
+def read_ok(c, theta, want, keep_long=0.6, diag=False, fwd=None, side=0, vis=None):
+    a = View(theta).w(c); sx, sy = a[0], -a[1] + 0.5 * a[2]; L = math.hypot(sx, sy)
+    if L < keep_long: return False
+    if vis is not None and vis(c) < 0.6: return False                   # most of it hidden behind him: it would read as no weapon at all
+    if diag and abs(sx) / L < 0.45: return False                       # not upright, not hanging: a diagonal
+    if fwd is not None and (sx * fwd[0] + sy * fwd[1]) / L < 0.3: return False   # pointing the way he faces, as he sees it on screen
+    if side and sx * side < 0.2 * L: return False                       # toward the side of the screen he faces
+    return want == 0 or (-sy / L) * want >= 0.25
+
+
+def facing_screen(theta, yaw=0.0):
+    """the way he faces, as a unit direction on screen"""
+    a = View(theta).w(roty([0, 0, 1], yaw)); x, y = a[0], -a[1] + 0.5 * a[2]; L = math.hypot(x, y) or 1.0
+    return (x / L, y / L)
+
+
+def readable(d, theta, keep_long=0.6, level=0.15, diag=False, fwd=None, side=0, want=None, vis=None):
+    """the weapon as a sprite artist would angle it for this view. This view's projection can draw a blade that points down and away
+    from us as pointing up (and the other way round), or shrink one that points at us to a stub. Then it is turned about the vertical
+    the least it takes, and failing that steepened, until it reads the way it really points and shows most of its length."""
+    if want is None: want = 0 if fwd is not None else -1 if d[1] < -level else 1 if d[1] > level else 0   # (pointing forward comes first)
+    ok = lambda c: read_ok(c, theta, want, keep_long, diag, fwd, side, vis)
+    if ok(d): return d
+    hz = math.hypot(d[0], d[2]) or 1e-6; pitch = math.atan2(d[1], hz); head = math.atan2(d[0], d[2])
+    best = None
+    steps = [(dp, (want or 0)) for dp in (0, 8, 16, 24, 32)] if want else [(0, 0)] + [(dp, sg_) for dp in (8, 16, 24, 32, 40) for sg_ in (-1, 1)]
+    for dp, sgp in steps:                                                    # steeper toward where it points; a level one, either way
+        p2 = pitch + math.radians(dp) * sgp
+        for k in range(0, 121, 3):
+            for sg in ((1, -1) if k else (1,)):
+                h2 = head + math.radians(k * sg)
+                c = [math.sin(h2) * math.cos(p2), math.sin(p2), math.cos(h2) * math.cos(p2)]
+                if ok(c):
+                    cost = k + 2.0 * dp
+                    if best is None or cost < best[0]: best = (cost, c)
+                    break
+            if best is not None and best[0] <= k: break
+    return best[1] if best else d
+
+
+def _pen(body, pts, m):
+    """how deep points sink into the body (0 when all are clear)"""
+    return sum(max(0.0, 1.0 - body(q, m)) ** 2 for q in pts) if body else 0.0
+
+
+def grip_arm(S, Hd, d, upper, fore, pole, body=None, back=None):
+    """the arm for a weapon held in the standard grip: the forearm leaves the weapon's axis at GRIP, turned about the axis to where the
+    elbow reaches the shoulder, stays out of his body and sits nearest its natural side; the hand gives way a little if it must, the
+    grip never"""
+    a = [1, 0, 0] if abs(d[0]) < 0.9 else [0, 1, 0]
+    u = nrm(cross(d, a)); w = cross(d, u)
+    mid = scl(add(S, Hd), 0.5); best = None
+    for i in range(144):
+        ps = i / 144 * 2 * math.pi
+        n = add(scl(u, math.cos(ps)), scl(w, math.sin(ps)))
+        f = add(scl(d, math.cos(GRIP)), scl(n, math.sin(GRIP)))                     # elbow to hand
+        E = sub(Hd, scl(f, fore))
+        E2 = add(S, scl(nrm(sub(E, S)), upper)); H2 = add(E2, scl(f, fore))           # where the arm really puts the hand
+        cost = 8 * dot(sub(H2, Hd), sub(H2, Hd)) - 1.5 * dot(nrm(sub(E, mid)), pole)
+        cost += 60 * (_pen(body, [E2, add(E2, scl(f, fore * 0.5)), add(S, scl(sub(E2, S), 0.7))], 1.1) + _pen(body, [H2], 0.8))
+        if back: cost += back(E2)
+        if best is None or cost < best[0]: best = (cost, f, E)
+    _, f, E = best
+    E = add(S, scl(nrm(sub(E, S)), upper))
+    return E, add(E, scl(f, fore))
+
+
+def ik_clear(S, Hd, upper, fore, pole, body, back=None):
+    """two-bone reach as ik(), the elbow turned about the shoulder-hand line, if it must, until the arm stays out of his body"""
+    ax = nrm(sub(Hd, S)); best = None
+    for k in range(12):
+        an = (k if k <= 6 else k - 12) * math.radians(30)
+        pr = add(add(scl(pole, math.cos(an)), scl(cross(ax, pole), math.sin(an))), scl(ax, dot(ax, pole) * (1 - math.cos(an))))
+        E, H = ik(S, Hd, upper, fore, pr)
+        cost = 60 * _pen(body, [E, scl(add(E, H), 0.5), add(S, scl(sub(E, S), 0.7))], 1.1) + 0.3 * abs(an) + (back(E) if back else 0)
+        if best is None or cost < best[0]: best = (cost, E, H)
+    return best[1], best[2]
+
+
+def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
+    """joints and the weapon in local coordinates for one frame. kind: 'idle' (6 frames), 'walk' (8), 'run' (8), 'roll' (7), 'attack' (6)"""
+    WK = WEAPON_KEYS[weapon]
+    J = {}
+    hipy = HIP_Y
+    swing = 0.0; bob = hbob = 0
+    lean = air = drag = flut = 0.0; roll = 0.0
+    if kind == 'walk':
+        (aL, bL), (aR, bR) = WALK_L[phase], WALK_L[(phase + 4) % 8]
+        swing = math.cos(2 * math.pi * phase / 8); yaw = math.radians(5 * swing); lag = 0
+        bob = hbob = WALK_BOB[phase]; lean = 0.5; drag = -0.7; flut = 0.3 * bob
+    elif kind == 'run':
+        (aL, bL), (aR, bR) = RUN_L[phase], RUN_L[(phase + 4) % 8]
+        swing = math.cos(2 * math.pi * phase / 8); yaw = math.radians(8 * swing); lag = 0
+        bob = hbob = RUN_BOB[phase]; air = RUN_AIR[phase]; lean = 2.2; drag = -1.9; flut = RUN_FLUT[phase]
+    elif kind == 'roll':
+        (aL, bL), (aR, bR) = ROLL_LEGS[phase]; yaw = 0.0; lag = 0
+        roll = math.radians(ROLL_PHI[phase]) % (2 * math.pi); lean = ROLL_LEAN[phase]; hbob = ROLL_HEAD[phase]
+    elif kind == 'attack':
+        key = WK['attack'][phase]; aL, aR, bL, bR = key['legs']; yaw = math.radians(key['yaw']); lag = (0.3, -0.6, 0.4, 1.0, 0.6, 0.2)[phase]
+    else:
+        # the idle most action games use: a ready stance, feet apart and staggered (the weapon side forward), knees soft. It breathes in
+        # whole pixels: the body sinks one pixel, then the head follows a frame later.
+        aL, aR, bL, bR = WK.get('stance', (-7, 9, 13, 15))
+        yaw = math.radians(WK.get('stance_yaw', 9)); lag = 0
+        bob, hbob = IDLE_BOB[phase], IDLE_HBOB[phase]
+        swing = 0.12 * math.sin(2 * math.pi * phase / 6)          # the weapon and the free hand drift a little with each breath
+    yaw += cheat
+    for side, a, b in (('L', aL, bL), ('R', aR, bR)):
+        sx = 2.7 if side == 'L' else -2.7
+        hip = v(sx, hipy, 0)
+        ar, br = math.radians(a), math.radians(a - b)
+        out = (0.85 if kind == 'idle' else 1.0 if kind == 'roll' else 0.45) * (1 if side == 'L' else -1)
+        knee = add(hip, [out, -LEG_T * math.cos(ar), LEG_T * math.sin(ar)])
+        ank = add(knee, [out, -LEG_S * math.cos(br), LEG_S * math.sin(br)])
+        toe = add(ank, [1.1 * (1 if side == 'L' else -1), -1.0 + 0.8 * math.sin(math.radians(max(0, -a + b * 0.3))), 2.8])
+        J['hip' + side], J['knee' + side], J['ank' + side], J['toe' + side] = hip, knee, ank, toe
+    low = min(J['ankL'][1], J['ankR'][1]) - 2.0
+    for k in list(J): J[k] = add(J[k], [0, -low + air, 0])
+    up = -low + air
+    pel = v(0, hipy + up, 0)
+    J['pelvis'] = pel
+    U = lambda p, wgt=1.0: roty(p, yaw * wgt, pel)
+    J['chest'] = U(v(0, CHEST_Y + up + bob - 0.2 * lean, 0.4 + 0.6 * lean), 0.8)     # leaning into a run (or a roll) carries the upper
+    J['neck'] = U(v(0, NECK_Y + up + hbob - 0.3 * lean, 0.6 + 1.0 * lean))         # body forward, the head most
+    J['head'] = U(v(0, HEAD_Y + up + hbob - 0.4 * lean, 0.8 + 1.2 * lean))
+    shR, shL = U(v(-SH_X, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean)), U(v(SH_X, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean))
+    J['shR'], J['shL'] = shR, shL
+    gl = None; ball = None
+    if kind == 'attack':
+        key = WK['attack'][phase]
+        hr = U(v(key['h'][0], key['h'][1] + up, key['h'][2])); d = nrm(list(key['d']) if key.get('dworld') else roty(list(key['d']), yaw))
+        gl = key.get('gl'); hlk = key.get('hl')
+        hl = U(v(hlk[0], hlk[1] + up, hlk[2])) if hlk else None
+        if 'ball' in key: ball = U(v(key['ball'][0], key['ball'][1] + up, key['ball'][2]))
+        if weapon == 'sword' and phase == 5 and theta is not None:              # the recovery settles toward the guard of this direction
+            d = nrm(add(scl(d, 0.6), scl(roty([0.3, -0.92, 0.2], yaw), 0.4)))               # (point down, turning in)
+        if weapon == 'halberd' and phase in (0, 5) and theta is not None:   # ...and the polearms toward their shouldered angle
+            d = roty(d, carry_turn(weapon, theta, cheat) * (0.5 if phase == 0 else 0.8))
+    elif kind == 'roll' and ROLL_HANDS[phase] is not None:                          # tucked: arms round the knees, the weapon held close
+        a_, b_ = ROLL_HANDS[phase]
+        hr = U(v(a_[0], a_[1] + up, a_[2])); hl = U(v(b_[0], b_[1] + up, b_[2])); d = nrm(list(ROLL_DIR[weapon]))
+    else:
+        h, dl, hlk = carry(weapon, up, bob, swing, 'idle' if kind in ('idle', 'roll') else kind)
+        lz = 0.6 * lean
+        hr = U(v(h[0], h[1], h[2] + lz)); d = nrm(list(dl) if weapon == 'spear' else roty(list(dl), yaw)); hl = U(v(hlk[0], hlk[1], hlk[2] + lz))
+        if weapon == 'sword':                                            # the sword at rest hangs from his fist (see rest_dir)
+            (ox, oy, oz), u = sword_sway(kind, phase)
+            hr = U(v(h[0] + ox, h[1] + oy, h[2] + lz + oz))                   # his arm down by his side
+            d = roty([-0.3, -0.85, 0.43], yaw); J['rest'] = True
+        if weapon == 'halberd' and theta is not None: d = roty(d, carry_turn(weapon, theta, cheat))
+    # his body, as two ellipsoids (the barrel chest with its surcoat, the hips): hands, arms and weapons are kept out of it
+    VOL = [(J['chest'], (5.1, 4.6, 4.8)), (v(0, HIP_Y + 0.2 + up, 0.0), (4.6, 3.0, 4.4)), (J['head'], (3.8 * HELM_W, 3.2 * HELM_H, 4.1 * HELM_W))]
+    def body(p, m):
+        best = 9.0
+        for c, r in VOL:
+            q = roty(sub(p, c), -yaw)
+            best = min(best, math.sqrt((q[0] / (r[0] + m)) ** 2 + (q[1] / (r[1] + m)) ** 2 + (q[2] / (r[2] + m)) ** 2))
+        return best
+    def pushout(p, m):
+        for c, r in VOL:
+            q = roty(sub(p, c), -yaw); n = math.sqrt((q[0] / (r[0] + m)) ** 2 + (q[1] / (r[1] + m)) ** 2 + (q[2] / (r[2] + m)) ** 2)
+            if n < 1: p = add(c, roty(scl(q, 1.0 / max(n, 1e-3)), yaw))
+        return p
+    def clear(h, dd, t0, t1):                                   # turn a weapon the least it takes to keep it out of his body
+        ts_ = [t0 + (t1 - t0) * i / 8 for i in range(9)]
+        hits = lambda x: _pen(body, [add(h, scl(x, t)) for t in ts_], 0.4)
+        if hits(dd) == 0: return dd
+        a = [1, 0, 0] if abs(dd[0]) < 0.9 else [0, 1, 0]; u = nrm(cross(dd, a)); w = cross(dd, u)
+        outw = nrm(sub(h, J['chest'])); best = (hits(dd), dd)
+        for ang in range(5, 80, 5):
+            cands = []
+            for k in range(16):
+                n = add(scl(u, math.cos(k * math.pi / 8)), scl(w, math.sin(k * math.pi / 8)))
+                c = nrm(add(scl(dd, math.cos(math.radians(ang))), scl(n, math.sin(math.radians(ang)))))
+                hc = hits(c)
+                if hc < best[0] and rok(c): best = (hc, c)
+                if hc == 0 and rok(c): cands.append((-dot(n, outw), c))
+            if cands: return min(cands)[1]
+        return best[1]
+    if nudge is not None: hr = add(hr, nudge); hl = add(hl, nudge) if (hl is not None and kind == 'attack' and 'gl' in WK['attack'][phase]) else hl
+    rdo = theta is not None and kind != 'roll' and not (kind in ('idle', 'walk', 'run') and weapon == 'sword')   # (the sword's rest hold: rest_hold)
+    lev = 0.32 if weapon == 'spear' else 0.15
+    poised = weapon == 'spear' and (kind != 'attack' or phase in (0, 5))
+    want0 = -1 if d[1] < -lev else 1 if d[1] > lev else 0
+    # a javelin in hand (or just thrown) shows its point raised, up on screen, and out toward the side he faces: pointed at the camera it
+    # would hide its head behind his fist and read as held backwards
+    side = 0
+    if weapon == 'spear' and theta is not None:
+        want0 = 1; fx_ = facing_screen(theta)[0]; side = (1 if fx_ > 0 else -1) if abs(fx_) > 0.3 else 0
+    # in a swing the blade must show: seen from behind, a blade swept round in front of him is lost behind his back, leaving only the smear
+    vis = None
+    if theta is not None and kind == 'attack' and weapon in ('sword', 'halberd'):
+        cam = [-math.sin(theta), 0.5, math.cos(theta)]                 # toward the camera, along which the screen point stays put
+        reach0 = {'sword': SWORD_REACH, 'halberd': WSPEC['halberd']['reach']}[weapon]
+        J['body'] = body; solid = solid_of(J)
+        vis = lambda c, h0=hr: shown(solid, theta, h0, c, reach0)
+    rok = (lambda c: read_ok(c, theta, want0, 0.6, poised, None, side, vis)) if rdo else (lambda c: True)
+    if rdo: d = readable(d, theta, 0.6, lev, poised, None, side, want0, vis)
+    hr = pushout(hr, 1.0)
+    if hl is not None: hl = pushout(hl, 1.0)
+    reach_ = {'sword': SWORD_REACH, 'flail': FLAIL_TIP, 'halberd': WSPEC['halberd']['reach'], 'spear': WSPEC['spear']['reach']}[weapon]
+    if weapon in ('sword', 'flail') and not J.get('rest'):
+        d = clear(hr, d, 3.0, reach_)
+    elif kind == 'attack':
+        d = clear(hr, d, (gl or 4.0) + 2.0, reach_)
+    poleR, poleL = roty([-1, -0.45, -0.35], yaw), roty([1, -0.45, -0.35], yaw)
+    zback = {'run': -3.6, 'roll': -9.0}.get(kind, -1.2)          # (an arm pumping back in a run may go further)
+    def back(E):                                                # an elbow folding round behind his back looks broken: avoid it
+        z = roty(sub(E, pel), -yaw)[2]
+        return 4.0 * max(0.0, zback - z) ** 2
+    if weapon in ('sword', 'flail'):
+        # one hand, the standard grip: the arm fits the weapon. If no arm fits without passing through him, the weapon tilts a little
+        # (the least that works), never the grip.
+        def armpen(E, H):
+            return _pen(body, [E, scl(add(E, H), 0.5), add(shR, scl(sub(E, shR), 0.7))], 1.1) + _pen(body, [H], 0.8)
+        if J.get('rest'):                                                  # at rest: the arm first, the blade hung from its fist
+            E, H = ik(shR, hr, UPPER, FORE, poleR); d = rest_dir(E, H, yaw, theta)
+        else: E, H = ik_clear(shR, hr, UPPER, FORE, poleR, body, back)     # a natural elbow, always: the weapon sits in the fist as it is
+        best = (armpen(E, H), 0, E, H, d)
+        if best[0] > 0.004 and not J.get('rest'):
+            a = [1, 0, 0] if abs(d[0]) < 0.9 else [0, 1, 0]; u = nrm(cross(d, a)); w = cross(d, u)
+            for ang in (8, 16, 24):
+                for k in range(8):
+                    n = add(scl(u, math.cos(k * math.pi / 4)), scl(w, math.sin(k * math.pi / 4)))
+                    dd = nrm(add(scl(d, math.cos(math.radians(ang))), scl(n, math.sin(math.radians(ang)))))
+                    if _pen(body, [add(hr, scl(dd, t)) for t in (4, 8, 12, 16)], 0.4) > 0 or not rok(dd): continue
+                    E2, H2 = ik_clear(shR, hr, UPPER, FORE, poleR, body, back); pp = armpen(E2, H2)
+                    if pp + 0.002 * ang < best[0] + 0.002 * best[1]: best = (pp, ang, E2, H2, dd)
+                if best[0] <= 0.004: break
+        _, _, J['elR'], J['handR'], d = best
+    else:
+        J['elR'], J['handR'] = ik_clear(shR, hr, UPPER, FORE, poleR, body, back)
+    if gl is not None:                                                             # the other hand on the shaft, as near 'gl' as it reaches
+        for gg in sorted([gl + k * 0.5 for k in range(-16, 17)], key=lambda g: abs(g - gl)):
+            tL = add(J['handR'], scl(d, gg))
+            if norm(sub(tL, shL)) <= UPPER + FORE - 0.15: break
+        J['elL'], J['handL'] = ik_clear(shL, tL, UPPER, FORE, poleL, body, back); J['gl'] = gg
+    else:
+        J['elL'], J['handL'] = ik_clear(shL, hl, UPPER, FORE, poleL, body, back); J['gl'] = None
+    J['grip'], J['wdir'] = J['handR'], d
+    J['sword'] = d                                                                 # (the old name)
+    J['wedge'] = nrm(scl(cross(d, roty([1, 0, 0], yaw)), -1))                      # the side a blade's edge faces (the halberd's axe)
+    J['ballkey'] = ball
+    J['body'] = body
+    J['yaw'] = yaw; J['cheat'] = cheat; J['bob'] = bob; J['swing'] = swing; J['up'] = up; J['lag'] = lag; J['U'] = U; J['weapon'] = weapon
+    J['lean'] = lean; J['drag'] = drag; J['flut'] = flut; J['roll'] = roll
+    J['fine'] = bool(J.get('rest'))                                # (the rest hold: fine angles, one length)
+    if kind == 'roll':
+        # the ball he makes turns about its middle; it rests on the ground: everything is lifted so its lowest point just touches
+        pts = ('hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR', 'pelvis', 'chest', 'neck', 'head', 'shR', 'shL', 'elR', 'elL', 'handR', 'handL')
+        c = [0.0, sum(J[k][1] for k in ('pelvis', 'chest', 'kneeL', 'kneeR', 'head')) / 5, sum(J[k][2] for k in ('pelvis', 'chest', 'kneeL', 'kneeR', 'head')) / 5]
+        rad = {'head': 4.6, 'chest': 4.4, 'pelvis': 3.4}
+        lowy = min(rotx(J[k], roll, c)[1] - rad.get(k, 2.0) for k in pts)
+        sh = 0.6 - lowy
+        for k in pts + ('grip',): J[k] = add(J[k], [0, sh, 0])
+        if J.get('ballkey') is not None: J['ballkey'] = add(J['ballkey'], [0, sh, 0])
+        J['up'] = up + sh; J['rollc'] = add(c, [0, sh, 0])
+    return J
+
+
+# ---------------------------------------------------------------- the flail's chain, simulated
+FLAIL_N, FLAIL_LEN, FLAIL_R, FLAIL_TIP = 6, 8.4, 2.2, 6.0
+# the morningstar's head: an iron ball lit from the upper left, eight spikes with bright points, in two turns (spikes square, and turned
+# half a step) swapped while it spins. H shine, A lit iron, a iron, s shade, d deep shade, T a spike's point, t a spike.
+def _mace_art(turn):
+    g = [['.'] * 11 for _ in range(11)]
+    for y in range(11):
+        for x in range(11):
+            u, w_ = (x - 5) / 3.1, (y - 5) / 3.1
+            if u * u + w_ * w_ <= 1.0:
+                lam = -0.55 * u - 0.65 * w_ + 0.35 * (1 - u * u - w_ * w_)
+                g[y][x] = 'H' if lam > 0.72 else 'A' if lam > 0.28 else 'a' if lam > -0.2 else 's' if lam > -0.55 else 'd'
+    for k in range(8):                                                      # short studs; the ones toward the light catch it
+        an = math.radians(k * 45 + turn)
+        lit = -math.cos(an) * 0.55 - math.sin(an) * 0.65 > 0.15
+        for rr, ch in ((3.9, 'T' if lit else 't'), (4.8, 'T' if lit else 's')):
+            x_, y_ = int(round(5 + math.cos(an) * rr)), int(round(5 + math.sin(an) * rr))
+            if g[y_][x_] == '.': g[y_][x_] = ch
+    return [''.join(r) for r in g]
+MACE_ART = [[                                                            # drawn by hand: a round iron head, studs all round
+    ".....T.....",
+    ".....t.....",
+    "..T.aAa.t..",
+    "...aAHAa...",
+    "..aAHAaas..",
+    "TtaAAaasstT",
+    "..aAaaass..",
+    "...aassd...",
+    "..s.sdd.s..",
+    ".....s.....",
+    ".....d....."]] * 2
+MACE_COL = None   # set once the colours exist          # links, chain length, ball radius, grip to the ring
+_FSIM = {}
+MACE_COL = {'H': BLADE[5], 'A': STEEL[3], 'a': IRON6[3], 's': IRON6[2], 'd': IRON6[1], 'T': STEEL[4], 't': STEEL[2]}
+
+
+def _cr(p0, p1, p2, p3, t):
+    """Catmull-Rom between p1 and p2"""
+    t2, t3 = t * t, t * t * t
+    return [0.5 * ((2 * p1[i]) + (-p0[i] + p2[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2 + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t3) for i in range(3)]
+
+
+def flail_sim(kind, cheat, theta=None):
+    """the chain and ball for every frame of an animation: Verlet points hanging from the ring at the head of the handle, which follows
+    the keyed hand through time; gravity, a heavy ball, the ground, his body in the way, and in the attack a pull toward where the ball is
+    meant to fly. Loops are run until they settle. Returns, per frame, the points (ring first, ball last) and the ball's path since the
+    last frame."""
+    key = (kind, round(cheat, 3), None if theta is None else round(theta, 4))
+    if key in _FSIM: return _FSIM[key]
+    nf = NFRAMES[kind]
+    ms = WEAPON_KEYS['flail']['sim_ms'] if kind == 'attack' else KIND_MS[kind]
+    poses = [pose(i, kind, cheat, 'flail', theta) for i in range(nf)]
+    anc = [add(p_['grip'], scl(p_['wdir'], FLAIL_TIP)) for p_ in poses]
+    anc = [rotx(a_, p_['roll'], p_['rollc']) if p_.get('roll') else a_ for a_, p_ in zip(anc, poses)]   # rolling: the handle turns with him
+    tgt = [p_['ballkey'] for p_ in poses]
+    if kind == 'attack':
+        rest = flail_sim('idle', cheat, theta)
+        i0 = pose(0, 'idle', cheat, 'flail', theta); a_1 = add(i0['grip'], scl(i0['wdir'], FLAIL_TIP))
+        seq = [a_1] + anc; tseq = [None] + tgt; times = [0]
+        for m in ms: times.append(times[-1] + m)
+        pts = [list(q) for q in rest[0]['pts']]
+        loops = 1
+    else:
+        seq = anc + [anc[0]]; tseq = tgt + [tgt[0]]; times = [0]
+        for m in ms: times.append(times[-1] + m)
+        pts = [add(anc[0], [0, -FLAIL_LEN * i / FLAIL_N, 0.4 * i]) for i in range(FLAIL_N + 1)]
+        loops = 6
+    prev = [list(q) for q in pts]
+    seg = FLAIL_LEN / FLAIL_N
+    inv = [0.0] + [1.0] * (FLAIL_N - 1) + [0.22]                                     # the ring is held; the ball is heavy
+    G = -218.0                                                                       # units/s^2 (a unit is about 4.5 cm)
+    dt = 0.001
+    out = [None] * nf
+    pel = poses[0]['pelvis']
+    def anchor_at(tm):
+        for j in range(len(times) - 1):
+            if times[j] <= tm <= times[j + 1]:
+                t = (tm - times[j]) / max(1e-6, times[j + 1] - times[j])
+                if kind == 'attack':
+                    p0 = seq[max(0, j - 1)]; p3 = seq[min(len(seq) - 1, j + 2)]
+                else:
+                    n = len(anc); p0 = anc[(j - 1) % n]; p3 = anc[(j + 2) % n]
+                tg = None
+                if tseq[j + 1] is not None:
+                    tg = tseq[j + 1] if tseq[j] is None else [tseq[j][k] + (tseq[j + 1][k] - tseq[j][k]) * t for k in range(3)]
+                return _cr(p0, seq[j], seq[j + 1], p3, t), tg
+        return seq[-1], tseq[-1]
+    path = []
+    for lp in range(loops):
+        tm = 0.0; fi = 1 if kind == 'attack' else 0
+        while tm <= times[-1] + 1e-9:
+            a, tg = anchor_at(tm)
+            pts[0] = a
+            for i in range(1, FLAIL_N + 1):                                          # Verlet: gravity, damping, the pull toward the target
+                vel = sub(pts[i], prev[i]); acc = [0, G, 0]
+                if i == FLAIL_N and tg is not None:
+                    acc = add(acc, scl(sub(tg, pts[i]), 1500.0)); vel = scl(vel, 0.985)
+                nxt = add(add(pts[i], scl(vel, 0.997)), scl(acc, dt * dt))
+                prev[i] = pts[i]; pts[i] = nxt
+            for _ in range(10):                                                      # the links keep their length
+                for i in range(FLAIL_N):
+                    a_, b_ = pts[i], pts[i + 1]; dd = sub(b_, a_); L = norm(dd) or 1e-6
+                    wa, wb = inv[i], inv[i + 1]; c = (L - seg) / L / max(1e-6, wa + wb)
+                    pts[i] = add(a_, scl(dd, wa * c)); pts[i + 1] = sub(b_, scl(dd, wb * c))
+                for i in range(1, FLAIL_N + 1):                                      # the ground and his body
+                    r = FLAIL_R if i == FLAIL_N else 0.5
+                    if pts[i][1] < r: pts[i][1] = r
+                    dx, dz = pts[i][0] - pel[0], pts[i][2] - pel[2]; rr = math.hypot(dx, dz); body = 5.0 + r
+                    if 4 < pts[i][1] < 23 and rr < body:
+                        k = body / max(rr, 1e-6); pts[i][0] = pel[0] + dx * k; pts[i][2] = pel[2] + dz * k
+            path.append([q for q in pts[FLAIL_N]])
+            tm += dt * 1000
+            # record at each key time
+            for j in range(len(times)):
+                if abs(tm - times[j]) < 0.5 and (lp == loops - 1):
+                    f = j - 1 if kind == 'attack' else j % nf
+                    if 0 <= f < nf and out[f] is None:
+                        trail = path[-int(ms[f] / (dt * 1000)) - 1:] if kind == 'attack' or j > 0 else path[-int(ms[-1] / (dt * 1000)) - 1:]
+                        out[f] = {'pts': [list(q) for q in pts], 'trail': [list(q) for q in trail[::4]]}
+            if len(path) > 4000: path = path[-2000:]
+    for f in range(nf):
+        if out[f] is None: out[f] = {'pts': [list(q) for q in pts], 'trail': []}
+    _FSIM[key] = out
+    return out
+
+
+# ---------------------------------------------------------------- the knight
+JOINED = {frozenset(('torso', 'tabard')): 99, frozenset(('tabard', 'belt')): 99, frozenset(('torso', 'belt')): 99, frozenset(('armL', 'foreL')): 2.0, frozenset(('armR', 'foreR')): 2.0,
+          frozenset(('foreL', 'fistL')): 99, frozenset(('foreR', 'fistR')): 99, frozenset(('chain', 'ball')): 99, frozenset(('handle', 'fistR')): 99, frozenset(('handle', 'chain')): 99,
+          frozenset(('torso', 'legL')): 1.5, frozenset(('torso', 'legR')): 1.5, frozenset(('helm', 'torso')): 0.0}
+
+def brass(s):
+    return tone(GOLD, 0.62 - 0.55 * s)
+
+
+
+def solid_of(J):
+    """his body as the camera sees it, for asking whether a point is hidden behind him: chest, hips and helm, and both legs"""
+    body = J['body']
+    legs = [(J['hip' + s_], J['knee' + s_]) for s_ in 'LR'] + [(J['knee' + s_], J['ank' + s_]) for s_ in 'LR']
+    def seg_d(p, a, b):
+        ab = sub(b, a); t = max(0.0, min(1.0, dot(sub(p, a), ab) / max(dot(ab, ab), 1e-9))); return norm(sub(p, add(a, scl(ab, t))))
+    return lambda p: body(p, 0.3) < 1 or any(seg_d(p, a, b) < 2.0 for a, b in legs)
+
+
+def shown(solid, theta, h0, c, reach, fs=(0.3, 0.42, 0.54, 0.66, 0.78, 0.9, 1.0)):
+    """the share of a weapon's length (from the hand along c) that nothing of him hides from the camera"""
+    cam = [-math.sin(theta), 0.5, math.cos(theta)]                     # toward the camera, along which the screen point stays put
+    pts = [add(h0, scl(c, reach * f)) for f in fs]
+    return sum(1 for q in pts if not any(solid(add(q, scl(cam, t))) for t in range(1, 15))) / len(pts)
+
+
+def overlaid(solid, theta, h0, c, reach, fs=(0.45, 0.6, 0.75, 0.9, 1.0)):
+    """the share of a weapon's length that lies over him on screen (in front of him or behind)"""
+    cam = [-math.sin(theta), 0.5, math.cos(theta)]
+    pts = [add(h0, scl(c, reach * f)) for f in fs]
+    return sum(1 for q in pts if any(solid(add(q, scl(cam, t))) for t in range(-14, 15, 2))) / len(pts)
+
+
+def rest_dir(E, H, yaw, theta):
+    """the sword at rest: his arm hangs by his side and the sword hangs from his fist, point down and angled in toward his legs. Its
+    line is the forearm's, carried on through the fist and turned in a little, so it goes wherever his fist goes."""
+    fa = nrm(sub(H, E)); inward = roty([1, 0, 0], yaw); fw = roty([0, 0, 1], yaw)
+    d = nrm(add(add(fa, scl(inward, REST_COCK[1])), scl(fw, REST_COCK[0])))
+    if d[1] > -0.75: d = nrm(add(d, [0, -0.75 - d[1], 0]))                     # (always down)
+    return d
+
+
+def low_dir(hd_, pt, yaw, swing=0.0):
+    h, p_ = math.radians(hd_), math.radians(pt)
+    return nrm(roty([-math.sin(h) * math.cos(p_), -math.sin(p_) + 0.06 * swing, math.cos(h) * math.cos(p_) + 0.12 * swing], yaw))
+
+
+def paint(theta, phase, kind, weapon='sword', _nudge=None):
+    V = View(theta)
+    # seen from the side, the chest is turned a little toward us (the legs stay in profile), so both shoulders show, as sprite
+    # artists draw a side view; otherwise helm, pauldron and arm stack up into a post
+    cheat = -math.radians(22) * math.copysign(1, math.sin(theta)) if abs(math.cos(theta)) < 0.3 else 0.0
+    J = pose(phase, kind, cheat, weapon, theta, _nudge)
+    V0 = V
+    if J.get('roll'): V = RView(theta, J['roll'], J['rollc'])          # tumbling: everything drawn turned with him
+    B = Buf(True)
+    P = V.p
+    U = J['U']; up = J['up']
+    parts = []
+    DFR = [0.0]
+    DS = V.depth(J['grip'])          # how near the sword's grip is: parts nearer than this are drawn over the sword, the rest under it
+
+    def legpart(side):
+        far = V.depth(J['hip' + side]) < 0 and abs(math.sin(theta)) > 0.3
+        sh = -0.3 if far else 0.0
+        h, k, a, t = (P(J[n + side]) for n in ('hip', 'knee', 'ank', 'toe'))
+        def draw():
+            cap(B, h[0], h[1], 2.9 * LIMB, k[0], k[1], 2.2 * LIMB, STEEL, shade=sh, sep=not far, tex=lambda t_, s_, x, y: -1 if t_ > 0.86 else 0)
+            cap(B, k[0], k[1], 2.2 * LIMB, a[0], a[1], 1.8 * LIMB, STEEL, shade=sh - 0.05, tex=lambda t_, s_, x, y: 0.6 if 0.1 < t_ < 0.22 and s_ < -0.1 else 0)
+            cap(B, a[0], a[1] - 0.7, 2.0 * LIMB, t[0], t[1] - 0.5, 1.5 * LIMB, DSTEEL, shade=sh + 0.1, tex=lambda t_, s_, x, y: -1 if int(t_ * 4) % 2 else 0)
+            fw = V.n([0, 0, 1])
+            blob(B, k[0] + fw[0] * 0.9, k[1] + 0.5 * fw[2] * 0.9 - 0.4, 2.0, 1.8, STEEL, shade=sh + 0.25,
+                 tex=lambda u, v_, x, y: (brass(u) if abs(u) < 0.3 and abs(v_) < 0.3 else 0))
+        parts.append((min(V.depth(J['knee' + side]), V.depth(J['hip' + side])) + 0.2, draw, 'leg' + side))
+
+    def gauntlet(h, e, sh, far):
+        """a mailed fist at the end of the forearm, laid along it: the cuff, the back of the hand, the knuckles catching the light"""
+        dx, dy = h[0] - e[0], h[1] - e[1]; L = math.hypot(dx, dy) or 1; dx, dy = dx / L, dy / L
+        cap(B, h[0] - dx * 0.6, h[1] - dy * 0.6, 2.25 * LIMB, h[0] + dx * 0.7, h[1] + dy * 0.7, 2.15 * LIMB, STEEL, shade=sh - 0.15,
+            tex=lambda t, s_, x, y: (0.9 if t > 0.55 and s_ < -0.2 else 0))
+
+    def armpart(side):
+        """three parts sorted each on its own: the upper arm, the pauldron over the shoulder, the forearm ending in the fist. The arms
+        hang outside the body and the tabard, so they sort a little forward of their centres; the pauldron sorts by its outer face."""
+        S3, E3, H3 = J['sh' + side], J['el' + side], J['hand' + side]
+        s, e, h = P(S3), P(E3), P(H3)
+        far = V.depth(S3) < -1.5
+        sh = -0.35 if far else 0.0
+        mid = lambda a, b: scl(add(a, b), 0.5)
+        def upper():
+            cap(B, s[0], s[1] + 0.6, 2.1 * LIMB, e[0], e[1], 1.9 * LIMB, STEEL, shade=sh)
+        def pauldron():                                                       # two lames, the lower edged in brass
+            blob(B, s[0], s[1] - 0.2, 3.0 * LIMB, 2.2 * LIMB, STEEL, shade=sh + 0.15, tex=lambda u, v_, x, y: (brass(u) if v_ > 0.55 else 0))
+        def fore():
+            cap(B, e[0], e[1], 1.85 * LIMB, h[0], h[1], 1.75 * LIMB, STEEL, shade=sh)
+        def fist():
+            gauntlet(h, e, sh, far)
+        dfore = V.depth(mid(E3, H3)) + 2.5
+        if roty(H3, -J['yaw'], J['pelvis'])[2] > 4.4:                         # the fist out in front of his chest: over the tabard
+            dfore = max(dfore, V.depth(v(0, 14.5 + up, 4.0)) + 0.08)
+        dup = V.depth(mid(S3, E3)) + 2.5
+        # (sort key, painter, group, true depth: what is tested against the sword's grip)
+        parts.append((dup, upper, 'arm' + side, V.depth(mid(S3, E3))))
+        parts.append((max(V.depth(S3) + 3.0, dup + 0.05), pauldron, 'paul' + side, V.depth(S3) + 1.0))      # always over its own arm
+        parts.append((dfore, fore, 'fore' + side, V.depth(mid(E3, H3))))
+        if side == 'R': DFR[0] = dfore
+        parts.append((dfore + 0.01, fist, 'fist' + side, V.depth(H3)))                        # (over its own grip: see the front layer)
+
+    def panel(pts3, colf, normal):
+        n = V.n(normal)
+        if n[2] < -0.05: return None
+        pts = [P(q) for q in pts3]
+        lam0 = n[0] * HL['x'] + n[2] * HL['z'] + 0.12
+        return lambda: fillpoly(B, pts, lambda x, y: colf(x, y, lam0))
+
+    # the torso: chest, waist and hips in plate, a mail collar at the throat
+    c, pv = J['chest'], J['pelvis']
+    def torso():
+        pc, pp = P(c), P(pv)
+        rw = lambda a, cz: math.sqrt((a * V.c) ** 2 + (cz * V.s) ** 2)
+        blob(B, pp[0], pp[1] + 0.2, rw(4.5, 4.1), 2.3, STEEL)
+        blob(B, pp[0], pp[1] - 1.7, rw(3.9, 3.8), 2.0, STEEL)
+        blob(B, pc[0], pc[1] - 0.3, rw(5.2, 4.8), 3.9, STEEL)                 # a barrel breastplate: deep from the side as well
+    parts.append((V.depth(c) - 0.01, torso, 'torso'))
+
+    # the tabard, front and back, wrapping round the sides; the flaps follow the thighs; a cream hem; the cross; the belt and its buckle
+    for zf, nz in ((4.0, 1), (-4.0, -1)):
+        sL = (J['kneeL'][2] - J['hipL'][2]) * 0.45; sR = (J['kneeR'][2] - J['hipR'][2]) * 0.45
+        T0 = lambda x, y: U(v(x, ty(y) + up + J['bob'] * clamp((y - 18.0) / 8.6, 0, 1), zf + J['lean'] * 0.7 * clamp((y - 17.0) / 9.4, 0, 1)))
+        dz_, fl_ = J['drag'] * (1.0 if nz < 0 else 0.3), J['flut']                 # the skirt streams back as he moves, its hem bounces
+        Tb = lambda x, y: U(v(x, ty(y) + up, zf * 1.02), 0.4)
+        TOP = 28.4                                                                 # up to the shoulders, under the pauldrons and the helm
+        body = [T0(-4.4, TOP), T0(4.4, TOP), Tb(3.2, 18.0), Tb(-3.2, 18.0)]
+        flapL = [Tb(-0.2, 18.0), Tb(3.3, 18.0), v(3.9, ty(10.4) + up + fl_, zf + sL + dz_), v(-0.1, ty(10.4) + up + fl_, zf + sL + dz_)]   # the front flaps
+        flapR = [Tb(0.2, 18.0), Tb(-3.3, 18.0), v(-3.9, ty(10.4) + up + fl_, zf + sR + dz_), v(0.1, ty(10.4) + up + fl_, zf + sR + dz_)]    # meet at a fold
+        ytop, ybot = P(T0(0, TOP))[1], P(v(0, ty(10.4) + up, zf))[1]
+        if nz < 0:                                                                 # behind: one skirt, hanging whole like a cape
+            flapL = [Tb(-3.3, 18.0), Tb(3.3, 18.0), v(3.9, ty(10.4) + up + fl_, zf + sL + dz_), v(-3.9, ty(10.4) + up + fl_, zf + sR + dz_)]; flapR = None
+        for sx in (-1, 1):                                                         # (down to the belt: the skirt below is one piece)
+            wing = [T0(sx * 4.2, TOP), U(v(sx * 4.9, ty(TOP - 1.2) + up, zf * 0.15)), U(v(sx * 4.3, ty(17.8) + up, zf * 0.15), 0.4), Tb(sx * 3.3, 17.8)]
+            d = panel(wing, lambda x, y, lam: tone(RED, lam - 0.05 - 0.4 * (y - ytop) / 18), [sx * 0.8, 0, nz * 0.6])
+            if d: parts.append((V.depth(v(sx * 4.2, ty(18) + up, zf * 0.5)) + 0.01, d, 'tabard'))
+        for quad, extra, fold in ((body, 0.08 if nz > 0 else -0.12, None),):
+            if quad is None: continue
+            fx = P(v(fold, ty(14) + up, zf))[0] if fold is not None else None
+            def col(x, y, lam, extra=extra, fx=fx):
+                g = 0.12 - 0.5 * (y - ytop) / max(1, ybot - ytop)
+                if fx is not None and abs(x - fx) < 0.6 and y > ytop + (ybot - ytop) * 0.62: g -= 0.28
+                return tone(RED, lam + extra + g)
+            d = panel(quad, col, [0, 0, nz])
+            if d: parts.append((V.depth(v(0, ty(20) + up, zf)) + 0.02, d, 'tabard'))
+        if nz > 0 and abs(math.cos(theta + J['yaw'])) > 0.85:                     # the cross, seen nearly flat on
+            for q in ([T0(-0.95, 25.9), T0(0.95, 25.9), T0(0.95, 19.2), T0(-0.95, 19.2)], [T0(-3.0, 24.2), T0(3.0, 24.2), T0(3.0, 22.4), T0(-3.0, 22.4)]):
+                d = panel(q, lambda x, y, lam: tone(CREAM, lam), [0, 0, 1])
+                if d: parts.append((V.depth(v(0, ty(21) + up, zf)) + 0.03, d, 'tabard'))
+        elif nz > 0 and V.n([0, 0, 1])[2] > 0.2:                                   # turned: one-pixel bars, so it stays a cross
+            n_ = V.n([0, 0, 1]); cc = tone(CREAM, n_[0] * HL['x'] + n_[2] * HL['z'] + 0.12)
+            ends = [P(T0(0, 25.9)), P(T0(0, 19.4)), P(T0(-2.6, 23.4)), P(T0(2.6, 23.4))]
+            parts.append((V.depth(v(0, ty(21) + up, zf)) + 0.03, lambda e=ends, c_=cc: (line(B, e[0], e[1], c_), line(B, e[2], e[3], c_)), 'tabard'))
+        belt = [Tb(-3.6, 18.9), Tb(3.6, 18.9), Tb(3.6, 17.7), Tb(-3.6, 17.7)]
+        d = panel(belt, lambda x, y, lam: tone(LEATHER, lam + 0.2), [0, 0, nz])
+        if d: parts.append((V.depth(v(0, ty(18) + up, zf)) + 0.04, d, 'tabard'))
+        if nz > 0:
+            bk = [Tb(-0.8, 19.1), Tb(0.8, 19.1), Tb(0.8, 17.5), Tb(-0.8, 17.5)]
+            d = panel(bk, lambda x, y, lam: tone(GOLD, lam + 0.2), [0, 0, 1])
+            if d: parts.append((V.depth(v(0, ty(18) + up, zf)) + 0.05, d, 'tabard'))
+    # the skirt: one piece of cloth hanging from the belt all the way round him. Its hem wraps his thighs (the outline round both, a
+    # little loose), so it goes wherever his legs go, stride, kick, crouch or tumble, and never cuts through them or comes away from
+    # them; behind, it streams back a little as he moves, and its hem bounces. Two folds down the front split it into flaps.
+    NS = 24; yb = ty(17.8) + up; yh = ty(10.4) + up + J['flut']; pv_ = J['pelvis']
+    def on_thigh(sd):
+        hp, kn = J['hip' + sd], J['knee' + sd]
+        t = (hp[1] - yh) / (hp[1] - kn[1]) if abs(hp[1] - kn[1]) > 1e-3 else 1.0
+        return add(hp, scl(sub(kn, hp), clamp(t, 0.0, 1.0)))
+    thg = [on_thigh('L'), on_thigh('R'), J['kneeL'], J['kneeR']]
+    tops, hems, nrms = [], [], []
+    for i in range(NS):
+        ph = 2 * math.pi * (i + 0.5) / NS; n = [math.sin(ph), 0.0, math.cos(ph)]
+        r = 1 / math.sqrt((n[0] / 4.1) ** 2 + (n[2] / 4.4) ** 2)
+        for k, q in enumerate(thg):                                                # wrap the thighs (and a knee raised past the hem)
+            if k >= 2 and q[1] < yh: continue
+            r = max(r, (q[0] - pv_[0]) * n[0] + (q[2] - pv_[2]) * n[2] + 2.1)
+        back = max(0.0, -n[2])
+        hems.append(v(pv_[0] + n[0] * r, yh + 0.6 * back * min(0.0, J['drag']) * 0.3, pv_[2] + n[2] * r + 0.55 * back * J['drag']))
+        rt = 1 / math.sqrt((n[0] / 3.7) ** 2 + (n[2] / 4.15) ** 2)
+        tops.append(U(v(n[0] * rt, yb, n[2] * rt), 0.4)); nrms.append(roty(n, J['yaw'] * 0.4))
+    skirt_y0, skirt_y1 = P(v(0, yb, 0))[1], P(v(0, yh, 0))[1]
+    for i in range(NS):
+        j = (i + 1) % NS
+        nn = nrm(add(nrms[i], nrms[j])); fold = i in (NS // 2 - 1, NS - 1) and False
+        quad = [tops[i], tops[j], hems[j], hems[i]]
+        hemq = [lerp3(tops[i], hems[i], 0.84), lerp3(tops[j], hems[j], 0.84), hems[j], hems[i]]
+        front_fold = abs(math.atan2(nn[0], nn[2]) - J['yaw'] * 0.4) < 0.17
+        def col(x, y, lam, ff=front_fold):
+            g = 0.1 - 0.45 * (y - skirt_y0) / max(1, skirt_y1 - skirt_y0)
+            return tone(RED, lam + g - (0.3 if ff else 0.0))
+        d = panel(quad, col, nn)
+        if d:
+            mid = scl(add(add(tops[i], tops[j]), add(hems[i], hems[j])), 0.25)
+            parts.append((V.depth(mid) + 0.35, d, 'tabard'))
+            dh = panel(hemq, lambda x, y, lam: tone(CREAM, lam - 0.25), nn)
+            if dh: parts.append((V.depth(mid) + 0.36, dh, 'tabard'))
+    for sx in (-1, 1):
+        q = [v(sx * 3.4, ty(18.9) + up, 3.95), v(sx * 4.0, ty(18.9) + up, 0), v(sx * 3.4, ty(18.9) + up, -3.95), v(sx * 3.4, ty(17.7) + up, -3.95), v(sx * 4.0, ty(17.7) + up, 0), v(sx * 3.4, ty(17.7) + up, 3.95)]
+        d = panel(q, lambda x, y, lam: tone(LEATHER, lam + 0.1), [sx, 0, 0])
+        if d: parts.append((V.depth(v(sx * 4, ty(18) + up, 0)) + 0.03, d, 'belt'))
+
+    legpart('L'); legpart('R'); armpart('L'); armpart('R')
+
+    # the great helm, as worn in the thirteenth century: a riveted cylinder narrowing a little toward a flat crown plate (seen from above),
+    # a medial ridge down the front, the eye slits split by a gilt cross-shaped reinforcement with a riveted brow band, breaths pierced
+    # in the right cheek, rivets round the crown seam, a rolled lower edge. It is drawn as a true cylinder turned with the body.
+    hd, nk = J['head'], J['neck']
+    face = theta + J['yaw'] - 0.8 * J['cheat']             # the helm keeps looking the way he goes
+    def helm_ball():
+        a = P(hd); cx, cy = round(a[0]), a[1]; r = 3.75 * HELM_W * 0.98
+        upv = V.n([0, 1, 0]); fwv = V.n(roty([0, 0, 1], J['yaw'])); rtv = cross(upv, fwv)
+        for y in range(int(cy - r * 1.2) - 1, int(cy + r * 1.2) + 2):
+            for x in range(int(cx - r) - 1, int(cx + r) + 2):
+                u = (x - cx) / r; w_ = -(y - cy) / (1.118 * r); q = 1 - u * u - w_ * w_
+                if q < 0: continue
+                s_ = math.sqrt(q); n = [u, w_ * 0.894 + s_ * 0.447, -w_ * 0.447 + s_ * 0.894]
+                ly, lz, lx = dot(n, upv), dot(n, fwv), dot(n, rtv)
+                lam = (-0.45 * n[0] + 0.7 * n[1]) * 0.7 + 0.5 * n[2] - 0.05
+                gilt = tone(GOLD, 0.6 + 0.5 * lam)
+                c = tone(STEEL, lam)
+                if ly > 0.8: c = tone(STEEL, lam + 0.25)                                     # the crown plate
+                elif ly < -0.78: c = tone(STEEL, lam - 0.4)                                  # the rolled lower edge
+                if lz > 0.2 and 0.0 <= ly < 0.3 and abs(lx) > 0.12: c = INK                  # the eye slit
+                elif lz > 0.35 and abs(lx) <= 0.12 and -0.62 < ly < 0.46: c = gilt            # the strap
+                elif 0.3 <= ly < 0.46: c = gilt                                               # the brow band, all round
+                B.set(x, y, c)
+
+    def helm():
+        if J.get('roll') and 0.35 < J['roll'] < 2 * math.pi - 0.35: return helm_ball()
+        a, b = P(hd), P(nk)
+        blob(B, b[0], b[1] - 0.2, 2.7, 1.7, DSTEEL, shade=-0.1)                  # the mail coif at the throat
+        cx, cy = round(a[0]), a[1]                         # on a whole pixel, so the face is drawn the same on both sides
+        hb, ht = -3.0 * HELM_H, 2.6 * HELM_H
+        r0 = HELM_W * math.hypot(3.75 * math.cos(face), 4.15 * math.sin(face)); r1 = r0 - 0.7     # oval: deeper front to back than across
+        rad = lambda f: r0 + (r1 - r0) * f
+        for y in range(int(cy - ht - 3), int(cy - hb + 4)):
+            for x in range(int(cx - r0 - 2), int(cx + r0 + 3)):
+                dx = x - cx; f = 0.5; ok = False
+                for _ in range(4):
+                    r = rad(clamp(f, 0, 1))
+                    if abs(dx) > r: break
+                    phi = math.asin(dx / r); h = cy - y + 0.5 * r * math.cos(phi); f = (h - hb) / (ht - hb); ok = True
+                if ok and 0 <= f <= 1 and abs(dx) <= rad(f):
+                    phi = math.asin(clamp(dx / rad(f), -1, 1))
+                    d = (phi - face + math.pi) % (2 * math.pi) - math.pi; ad = abs(d); dd = math.degrees(d)
+                    hy = cy - y + 0.5 * rad(0.55)          # height on the helm in pixels; the face's bands run in straight rows, as pixel art draws them
+                    lam = -0.45 * math.sin(phi) + 0.5 * math.cos(phi) + 0.12 - 0.22 * (1 - f)
+                    c = None
+                    if f < 0.13: lam -= 0.4                                                    # the rolled lower edge
+                    if ad < math.radians(4.5) and 0.05 < f < 0.97: lam += 0.35                 # the medial ridge
+                    if f > 0.93 and int(round(dd / 22)) % 2 == 0 and f < 0.985: c = STEEL[5]   # rivets at the crown seam
+                    gilt = tone(GOLD, 0.65 - 0.6 * math.sin(phi) - (0 if ad < math.radians(90) else 0.3))
+                    if 0.0 <= hy < 2.0 and math.radians(8) < ad < math.radians(68):           # the eye slit: a bold dark band either side of
+                        c = INK                                                                 # the strap, the helm's face as the hood's void
+                    elif ad < math.radians(8) and hb + 0.8 <= hy < ht - 0.4:                 # the gilt strap down the middle of the face
+                        c = gilt
+                    elif 2.0 <= hy < 3.0:                                                       # the gilt brow band over the slit, all round
+                        c = gilt
+                    elif hb + 1.2 <= hy < -1.2 and math.radians(20) < ad < math.radians(52) and (x + y) % 2 == 0:
+                        c = STEEL[0]                                                            # breaths pierced in both cheeks
+                    B.set(x, y, c or tone(STEEL, lam))
+                else:
+                    ex, ey = dx / (r1 + 0.25), (y - (cy - ht)) / (0.5 * r1 + 0.25)
+                    if ex * ex + ey * ey <= 1:                                                  # the crown plate, seen from above
+                        rim = ex * ex + ey * ey > 0.5
+                        B.set(x, y, STEEL[2] if rim and ey > -0.2 else STEEL[3] if rim else (STEEL[5] if ex < -0.15 and ey < 0.1 else STEEL[4]))
+    parts.append((V.depth(hd) + 3.0, helm, 'helm', V.depth(hd) + 0.5))                    # the head sits between the shoulders: over the pauldrons from any side
+
+    # the flail's chain and ball are painted with the body, link by link, each sorted by how near it is
+    if weapon == 'flail':
+        fs = flail_sim(kind, cheat, theta)[phase]; fp_ = fs['pts']
+        gH, dH = J['grip'], J['wdir']
+        def handle(gH=gH, dH=dH):                                                   # a slim wooden haft, an iron ferrule and ring at its head
+            a2, b2, c2 = P(sub(gH, scl(dH, 2.6))), P(add(gH, scl(dH, FLAIL_TIP - 1.6))), P(add(gH, scl(dH, FLAIL_TIP - 0.4)))
+            cap(B, a2[0], a2[1], 0.85, b2[0], b2[1], 0.8, WOOD, tex=lambda t_, s_, x, y: -1 if t_ < 0.12 else 0)
+            cap(B, b2[0], b2[1], 0.9, c2[0], c2[1], 0.9, DSTEEL, shade=0.2)
+            r2 = P(fp_[0]); blob(B, r2[0], r2[1], 1.0, 1.0, STEEL, shade=0.1)
+        hd_ = V.depth(add(gH, scl(dH, 2.0)))
+        parts.append((DFR[0] + 0.005 if V.depth(dH) > 0 else DFR[0] - 0.005, handle, 'handle', hd_))   # in front of the fist only where it points at us
+        # the chain, as pixel art draws one this small: a beaded line, a link seen flat (two pixels wide), a link edge on, a dark joint, over
+        # and over, each pixel sorted by how near that part of the chain is
+        sp = [V0.p(q) for q in fp_]
+        step = 0
+        for j in range(FLAIL_N):
+            a2, b2 = sp[j], sp[j + 1]; L_ = math.hypot(b2[0] - a2[0], b2[1] - a2[1]); n_ = max(1, int(round(L_)))
+            dl = ((b2[0] - a2[0]) / (L_ or 1), (b2[1] - a2[1]) / (L_ or 1)); nx_, ny_ = -dl[1], dl[0]
+            for i in range(n_):
+                t = i / n_
+                if j == FLAIL_N - 1 and t > 0.55: break                         # stop at the ball
+                c2 = (a2[0] + (b2[0] - a2[0]) * t, a2[1] + (b2[1] - a2[1]) * t)
+                z3 = V0.depth(add(fp_[j], scl(sub(fp_[j + 1], fp_[j]), t)))
+                ph_ = step % 3; step += 1
+                def bead(c2=c2, ph_=ph_, nx_=nx_, ny_=ny_):
+                    if ph_ == 0:
+                        B.set(c2[0], c2[1], STEEL[5]); B.set(c2[0] + nx_, c2[1] + ny_, STEEL[3])
+                    elif ph_ == 1: B.set(c2[0], c2[1], STEEL[4])
+                    else: B.set(c2[0], c2[1], IRON6[1])
+                parts.append((z3 + 0.5, bead, 'chain', z3))
+        bc = fp_[FLAIL_N]
+        def ball(bc=bc):                                                      # the morningstar's head: hand-drawn, stamped whole
+            c2 = V0.p(bc); art = MACE_ART[(phase + (1 if kind == 'attack' else 0)) % 2] if kind == 'attack' else MACE_ART[0]
+            cx_, cy_ = round(c2[0]) - 5, round(c2[1]) - 5
+            for y_, row in enumerate(art):
+                for x_, ch in enumerate(row):
+                    if ch in MACE_COL: B.set(cx_ + x_, cy_ + y_, MACE_COL[ch])
+        bd = V0.depth(bc)
+        parts.append((bd + 0.6, ball, 'ball', bd))
+
+    # the weapon is drawn after the body, as pixel art in the frame's own pixels (draw_weapon), then laid in by how near each of its pixels is
+    WS = WSPEC[weapon]
+    effect = None
+    g3, sd = J['grip'], J['wdir']
+    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else {}
+    if akey.get('released'): g3 = add(g3, scl(sd, akey['released']))               # thrown: it has left the hand
+    gs = P(g3)
+
+    # the swing effect: where the business end went since the last key, as a band that shines
+    effect = None
+    WKk = WEAPON_KEYS[weapon]
+    if kind == 'attack' and phase in WKk['smear']:
+        ks = WKk['attack']
+        k0, k1 = ks[phase - 1], ks[phase]
+        y0, y1 = math.radians(k0['yaw']) + cheat, math.radians(k1['yaw']) + cheat
+        Rs = WS['smear_r']
+        if weapon == 'flail':
+            tr = flail_sim(kind, cheat, theta)[phase]['trail']
+            effect = shine_trail([V0.p(q) for q in tr], FLAIL_R, [V0.depth(q) for q in tr])
+            if phase == 4:
+                gp = [fs['pts'][-1][0], 0.0, fs['pts'][-1][2]]; shine_impact(effect, P(gp), V.depth(gp))
+        elif weapon == 'spear':
+            effect = shine_thrust(P, g3, sd, WS['reach'], phase, V)
+        else:
+            # the keys say where the hand meant to be; the grip may have moved it a little. The band is shifted so it leaves from the
+            # weapon as it really is, in the last frame and in this one.
+            Jp = pose(phase - 1, kind, cheat, weapon, theta)
+            def keytip(Jx, k):
+                return add(roty(v(k['h'][0], k['h'][1] + Jx['up'], k['h'][2]), math.radians(k['yaw']) + cheat, Jx['pelvis']), scl(nrm(roty(list(k['d']), math.radians(k['yaw']) + cheat)), Rs + 0.5))
+            off0 = sub(add(Jp['grip'], scl(Jp['wdir'], Rs + 0.5)), keytip(Jp, k0)); off1 = sub(add(J['grip'], scl(J['wdir'], Rs + 0.5)), keytip(J, k1))
+            outer, inner, tv = [], [], []
+            for i in range(17):
+                t = i / 16
+                if k0.get('arc') is not None and k1.get('arc') is not None:
+                    hk, dk, _ = arc_key(k0['arc'] + (k1['arc'] - k0['arc']) * t); hk = ck(hk)
+                else:
+                    hk = [k0['h'][j] + (k1['h'][j] - k0['h'][j]) * t for j in range(3)]; dk = nrm([k0['d'][j] + (k1['d'][j] - k0['d'][j]) * t for j in range(3)])
+                yw = y0 + (y1 - y0) * t
+                hh = roty(v(hk[0], hk[1] + up, hk[2]), yw, J['pelvis']); dd = nrm(roty(list(dk), yw))
+                w = WS["smear_w"] * (t ** 0.7)
+                off = add(scl(off0, 1 - t), scl(off1, t))
+                outer.append(add(add(hh, scl(dd, Rs + 0.5)), off)); inner.append(add(add(hh, scl(dd, Rs + 0.5 - w)), off)); tv.append(t)
+            effect = shine_band([P(q) for q in outer], [P(q) for q in inner], tv, [V.depth(q) for q in outer], flash=phase == WKk['hit'])
+            if weapon == 'halberd' and phase == 3:
+                hp = add(J['grip'], scl(sd, Rs)); gp = [hp[0], 0.0, hp[2]]; shine_impact(effect, P(gp), V.depth(gp))
+
+    # dust from his feet. Each puff is kicked up where a foot pushes off (in the run) or where he dives, rolls over the ground and lands
+    # (in the roll); it swells and fades over the next frames and is left behind as he moves on (he is drawn in place, so it drifts back)
+    puffs = []                                                          # (ground point, radius, alpha)
+    def kick(p3, age, r0, drift, side=1.0):
+        g = [p3[0], 0.6, p3[2] - 1.0 - drift * age]
+        r = r0 * (1.0, 1.45, 1.7, 1.8)[age]; al = (255, 240, 200, 140)[age]
+        puffs.append((g, r, al))
+        puffs.append(([g[0] + side * (r * 1.1 + 1.2), 0.6, g[2] + 0.4], r * 0.75, al))     # it spreads out to the sides of his feet,
+        puffs.append(([g[0] - side * (r * 1.0 + 1.0), 0.6, g[2] + 0.8], r * 0.6, al))      # so it shows round him from any side
+        if age >= 1: puffs.append(([g[0] - side * r * 0.3, 0.6 + r * 1.1, g[2] - 0.8], r * 0.6, int(al * 0.85)))   # and one lifts off it
+    if kind == 'run':
+        for born, toe in ((2, 'toeL'), (6, 'toeR')):
+            age = (phase - born) % 8
+            if age <= 3:
+                Jb = pose(born, 'run', cheat, weapon) if age else J
+                kick(Jb[toe], age, 2.0, 3.2, 1 if toe == 'toeL' else -1)
+    if kind == 'roll':
+        for born, r0, where in ((0, 2.4, 'feet'), (2, 1.9, 'ball'), (4, 2.0, 'ball'), (5, 2.6, 'land')):
+            age = phase - born
+            if not 0 <= age <= 3: continue
+            Jb = J if age == 0 else pose(born, 'roll', cheat, weapon)
+            if where == 'feet': kick(scl(add(Jb['toeL'], Jb['toeR']), 0.5), age, r0, 6.5)
+            elif where == 'ball': kick([Jb['rollc'][0], 0, Jb['rollc'][2] - 2.0], age, r0, 6.5)
+            else:
+                for sx_ in (-1, 1): kick(add(Jb['pelvis'], [3.8 * sx_, 0, 0.8]), age, r0, 6.5, sx_)
+    if puffs:
+        if effect is None: effect = _Fx(Image.new('RGBA', (W, H), (0, 0, 0, 0)))
+        for g, r, al in sorted(puffs, key=lambda q: V0.depth(q[0])):
+            effect.cz = V0.depth(g); x_, y_ = V0.p(g); dust_puff(effect, x_, y_, r, al)
+
+    # paint every part, nearest last, each pixel remembering its part; then the lines between parts, the clean-up and the outline
+    parts.sort(key=lambda p: p[0])
+    B.__init__(True)
+    for pt in parts:
+        B.cur = (pt[2], pt[0], pt[3] if len(pt) > 3 else pt[0]); pt[1]()
+    plug(B)
+    seplines(B, JOINED)
+    clean(B)
+    outline(B)
+    pinholes(B)
+    def tdepth(X, Y):
+        g = B.g[Y][X]
+        if g is not None: return g[2]
+        ns = [B.g[Y + j][X + i][2] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)) if B.g[Y + j][X + i] is not None]
+        return max(ns) if ns else -1e9
+    # the weapon, and the frame put together pixel by pixel: where weapon and body meet, the nearer shows. A fist wraps the grip it holds,
+    # so there the fist always shows: the grip goes into the hand and comes out the other side, and never cuts across the fingers.
+    WP, winfo = ({}, None) if (weapon == 'flail' or akey.get('gone')) else draw_weapon(weapon, J, V, g3, sd)
+    hands = [] if (akey.get('released') or akey.get('gone') or weapon == 'flail') else [('fistR', 0.0)]
+    if J['gl'] is not None: hands.append(('fistL', J['gl']))
+    body = Image.new('RGBA', (W, H), (0, 0, 0, 0)); bp = body.load()
+    # the sword at rest, its fist on our side of him: it hangs over his legs and skirt, as a drawn sprite would lay it, never cut by them
+    rest_front = bool(J.get('rest')) and V.depth(J['handR']) > V.depth(J['pelvis']) - 0.5
+    for y in range(H):
+        for x in range(W):
+            X, Y = x - FX + OX, y - FY + OY
+            b = B.d[Y][X]; w = WP.get((X, Y))
+            c = b
+            if w is not None:
+                if b is None: c = w[0]
+                else:
+                    g = B.g[Y][X]; grp = g[0] if g else None
+                    if not any(grp == f and abs(w[3] - a0) <= 2.6 for f, a0 in hands) and (w[1] >= tdepth(X, Y) or (rest_front and grp in LOWER)): c = w[0]
+            if c is not None: bp[x, y] = c + (255,)
+    for y in range(1, H - 1):                                               # a pinhole shut in between weapon and body: ink it
+        for x in range(1, W - 1):
+            if bp[x, y][3] == 0 and all(bp[x + i, y + j][3] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))): bp[x, y] = INK + (255,)
+    ang = math.degrees(math.atan2(winfo['u'][0], -winfo['u'][1])) if winfo else 0.0
+    sw = {'weapon': weapon, 'x': FX + round(gs[0]), 'y': FY + round(gs[1]), 'angle': round(ang, 1), 'hide': bool(akey.get('gone')),
+          'released': bool(akey.get('released')), 'height': round(g3[1], 1)}
+    # the swing effect, pixel by pixel: behind the knight where his body is nearer, over him where it is not
+    sm_f = sm_b = None
+    if effect is not None:
+        sm_f = Image.new('RGBA', (W, H), (0, 0, 0, 0)); sm_b = Image.new('RGBA', (W, H), (0, 0, 0, 0)); pf, pb = sm_f.load(), sm_b.load()
+        for (x, y), z in effect.z.items():
+            c = effect.p[x, y]
+            if not c[3]: continue
+            X, Y = x - FX + OX, y - FY + OY
+            if bp[x, y][3] and (B.d[Y][X] is not None and tdepth(X, Y) > z or (X, Y) in WP and WP[(X, Y)][1] > z): pb[x, y] = c
+            else: pf[x, y] = c
+    vis = {}
+    for row in B.g:
+        for g in row:
+            if g is not None: vis[g[0]] = vis.get(g[0], 0) + 1
+    res = {'body': body, 'sword': sw, 'weapon': weapon, 'smear': sm_f, 'smear_back': sm_b, 'vis': vis, 'J': J, 'nudge': _nudge}
+    # a hand holding the weapon should show: if it is hidden behind him or his helm, it moves sideways on screen until it does. The move is
+    # decided for the whole animation in this direction, never frame by frame, so the hand never jumps between one frame and the next
+    if _nudge is None and weapon != 'flail':
+        amt, sgn = anim_nudge(theta, kind, weapon)
+        if amt: return paint(theta, phase, kind, weapon, scl([V.c, 0.0, V.s], amt * sgn))
+    res['held_ok'] = all(vis.get(f, 0) >= 5 for f in (['fistR'] + (['fistL'] if J['gl'] is not None else [])))
+    res['side'] = 1 if P(J['handR'])[0] >= P(J['pelvis'])[0] else -1
+    res['holding'] = not (weapon == 'flail' or akey.get('released') or akey.get('gone'))
+    return res
+
+
+_NUDGE = {}
+def anim_nudge(theta, kind, weapon):
+    """how far (0, 2.5 or 4.5) and which way to move the hands sideways on screen for a whole animation in one direction: the least that
+    shows every holding hand in every frame (or the most that helps)"""
+    key = (round(theta, 4), kind, weapon)
+    if key in _NUDGE: return _NUDGE[key]
+    if weapon == 'sword' and kind in ('idle', 'walk', 'run'):
+        _NUDGE[key] = (0.0, 1); return _NUDGE[key]                     # (the hold at rest is drawn as chosen: no nudging)
+    _NUDGE[key] = (0.0, 1)                                              # (while it is worked out)
+    V = View(theta); Z = [0.0, 0.0, 0.0]
+    frames = [paint(theta, ph, kind, weapon, Z) for ph in range(NFRAMES[kind])]
+    held = [f for f in frames if f['holding']]
+    if all(f['held_ok'] for f in held): return (0.0, 1)
+    sgn = paint(theta, 0, 'idle', weapon, Z)['side'] if kind != 'idle' else frames[0]['side']   # one way for every animation this way
+    res = (4.5, sgn)
+    for amt in (2.5, 4.5):
+        if all(paint(theta, ph, kind, weapon, scl([V.c, 0.0, V.s], amt * sgn))['held_ok'] for ph, f in enumerate(frames) if f['holding']):
+            res = (amt, sgn); break
+    _NUDGE[key] = res
+    return res
+
+
+# ---------------------------------------------------------------- the weapons, drawn as pixel art in the frame's own pixels
+# Each weapon is a model along its axis, in art pixels from the main hand's grip: pieces with a start and an end along the axis, a half-width
+# across the flat and a half-thickness, a material and a way of shading. In each frame the axis is projected, snapped to the nearest clean
+# pixel angle (straight, 2:1, 1:1, 1:2) and each piece drawn as wide as it shows from this side: a blade seen flat is three pixels, seen edge
+# on a single bright line. The weapon is re-drawn pixel by pixel as it turns; nothing is stretched. Pieces later in the list are drawn over
+# earlier ones; the small fittings (grip, guard, pommel, socket) last.
+WMODEL = {
+    'sword':   [('blade', 3.4, 15.4, 1.3, 1.2, 0.3, 'blade', 'blade'), ('blade', 15.4, 18.4, 1.2, 0.0, 0.3, 'blade', 'blade'),
+                ('grip', -2.3, 2.3, 0.5, 0.5, 0.5, 'leather', 'rod'), ('guard', 2.4, 3.4, 3.4, 3.4, 0.6, 'gold', 'bar'),
+                ('pommel', -3.8, -2.4, 0.95, 0.95, 0.95, 'gold', 'ball')],
+    'halberd': [('shaft', -11.0, 20.0, 0.5, 0.5, 0.5, 'wood', 'rod'), ('spike', 23.5, 33.0, 0.9, 0.0, 0.35, 'blade', 'blade'),
+                ('grip', -2.4, 2.4, 0.5, 0.5, 0.5, 'leather', 'rod'), ('langet', 19.6, 23.6, 0.75, 0.75, 0.75, 'iron', 'rod'),
+                ('butt', -12.4, -11.0, 0.75, 0.75, 0.75, 'iron', 'rod')],
+    'spear':   [('shaft', -19.4, 11.4, 0.5, 0.5, 0.5, 'wood', 'rod'), ('head', 13.2, 16.8, 0.9, 1.6, 0.3, 'blade', 'blade'),
+                ('head', 16.8, 24.4, 1.6, 0.0, 0.3, 'blade', 'blade'), ('grip', -2.4, 2.4, 0.5, 0.5, 0.5, 'leather', 'rod'),
+                ('socket', 11.2, 13.4, 0.85, 0.85, 0.85, 'iron', 'rod'), ('butt', -20.6, -19.4, 0.5, 0.1, 0.5, 'iron', 'rod')],
+}
+WMODEL_ACCENT = ('grip', 'guard', 'pommel', 'socket', 'butt', 'langet')
+# the halberd's axe and its back fluke: plates in the plane of the shaft and the side the edge faces, as (along, out from the shaft)
+AXE = [(20.4, 0.5), (19.0, 6.4), (20.4, 8.4), (24.0, 9.0), (27.6, 8.4), (29.0, 6.4), (27.6, 0.5)]
+FLUKE = [(22.6, -0.5), (25.0, -4.6), (26.4, -0.5)]
+LIGHT2 = (-0.55, -0.835)                                            # toward the light, on screen
+CLEAN = [q * 90 + o for q in range(4) for o in (0.0, 26.565, 45.0, 63.435)] + [360.0]
+MATS = None
+
+
+# a finer set for the sword swaying at rest and on the move: 1:3 and 2:3 slopes as well, so a few degrees of sway steps a pixel
+CLEAN_FINE = [q * 90 + o for q in range(4) for o in (0.0, 18.435, 26.565, 33.69, 45.0, 56.31, 63.435, 71.565)] + [360.0]
+
+
+def snap_dir(ux, uy, fine=False):
+    a = math.degrees(math.atan2(uy, ux)) % 360
+    b = math.radians(min(CLEAN_FINE if fine else CLEAN, key=lambda c: abs(c - a)))
+    return math.cos(b), math.sin(b)
+
+
+def _inpoly(x, y, pts):
+    c = False
+    for i in range(len(pts)):
+        (ax, ay), (bx, by) = pts[i], pts[(i + 1) % len(pts)]
+        if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay): c = not c
+    return c
+
+
+def raster_weapon(weapon, gx, gy, us, Ls, fs, ns, wv, zg, dzu, dzw):
+    """the weapon's pixels: {(x, y): (colour, depth, piece, along)} in screen pixels about the feet. Drawn as a pixel artist draws a blade
+    at an angle: a clean centre line stepped along its major axis, and parallel copies of it one pixel over for its width (the lit edge
+    toward the light, the shaded edge away). (gx, gy) is the grip on a pixel, us the snapped axis on screen, Ls its pixels per unit,
+    fs/ns/wv the flat, thickness and edge-side axes on screen."""
+    M = {'gold': GOLD, 'leather': LEATHER, 'wood': WOOD, 'iron': DSTEEL, 'blade': BLADE, 'steel': STEEL}
+    px_, py_ = -us[1], us[0]
+    sg = 1 if px_ * LIGHT2[0] + py_ * LIGHT2[1] > 0 else -1                 # the side of the axis toward the light
+    fp = abs(fs[0] * px_ + fs[1] * py_)
+    if abs(us[0]) > abs(us[1]) + 1e-6: o = (0, 1 if py_ > 0 else -1)      # one pixel over, across the line: up/down for a shallow line,
+    else: o = (1 if px_ > 0 else -1, 0)                                    # left/right for a steep one
+    lo = o if sg > 0 else (-o[0], -o[1]); so = (-lo[0], -lo[1])            # toward the light, and away from it
+    Lc = max(Ls, 0.2)
+    out = {}
+    def put(x, y, c, a, nm):
+        if (x, y) in out and out[(x, y)][2] in ('guard', 'pommel') and nm not in ('guard', 'pommel'): return   # the accents stay whole
+        out[(x, y)] = (c, zg + a * dzu, nm, a)
+    # one centre line for the whole weapon, a pixel per step along its major axis, so no piece ever breaks from the next; each step takes
+    # the piece found there (the accents over the rest)
+    mj = 0 if abs(us[0]) >= abs(us[1]) - 1e-6 else 1
+    um = abs(us[mj]); slope = us[1 - mj] / um; sx_ = 1 if us[mj] > 0 else -1
+    per = Lc * um                                                       # pixels along the major axis per unit
+    pieces = WMODEL.get(weapon, [])
+    amin, amax = min(p[1] for p in pieces), max(p[2] for p in pieces)
+    plain = [p for p in pieces if p[7] in ('blade', 'rod')]
+    order = sorted(plain, key=lambda p: 0 if p[0] in WMODEL_ACCENT else 1)
+    special = {}                                                        # a guard and a pommel each get one step of their own, the nearest
+    for p in pieces:                                                    # to their middle, however short the weapon is drawn
+        if p[7] in ('bar', 'ball'): special[int(round((p[1] + p[2]) / 2 * per))] = p
+    prev = None
+    def fill(X, Y, c, a, nm):                                           # a diagonal step in a thin line: the corner filled on the lit side,
+        if prev is None or X == prev[0] or Y == prev[1]: return         # so the outline never checkers it
+        mx, my = (X + prev[0]) / 2, (Y + prev[1]) / 2
+        c1, c2 = (X, prev[1]), (prev[0], Y)
+        cc = c1 if (c1[0] - mx) * lo[0] + (c1[1] - my) * lo[1] > (c2[0] - mx) * lo[0] + (c2[1] - my) * lo[1] else c2
+        if cc not in out: put(cc[0], cc[1], c, a, nm)
+    for i in range(int(math.floor(amin * per)) - 1, int(math.ceil(amax * per)) + 2):
+        a = i / per
+        pc = special.get(i) or next((p for p in order if p[1] - 1e-6 <= a <= p[2] + 1e-6), None)
+        if pc is None:                                                  # between pieces (where a guard is, on another step): the nearest
+            near = min(plain, key=lambda p: max(p[1] - a, a - p[2], 0))
+            if max(near[1] - a, a - near[2], 0) > 1.4: continue
+            pc = near
+        nm, a0, a1, wf0, wf1, wt, mat, sty = pc; T = M[mat]
+        t = (a - a0) / (a1 - a0) if a1 > a0 else 0.0; wf = wf0 + (wf1 - wf0) * t
+        m = i * sx_; n_ = int(math.floor(i * slope + 0.5))
+        X, Y = (gx + m, gy + n_) if mj == 0 else (gx + n_, gy + m)
+        if sty == 'blade':
+            if wf >= 0.62:                                              # full width: three pixels, every frame, flat or turned
+                if fp >= 0.45: c_lo, c_c, c_so = BLADE[4], BLADE[5], BLADE[2]     # flat: a lit edge, the bright ridge, a shaded edge
+                else: c_lo, c_c, c_so = BLADE[5], BLADE[3], BLADE[1]               # turned: the bright edge toward the light, darker flat
+                put(X + lo[0], Y + lo[1], c_lo, a, nm); put(X + so[0], Y + so[1], c_so, a, nm); put(X, Y, c_c, a, nm)
+            elif wf >= 0.3:                                             # narrowing to the point
+                put(X, Y, BLADE[5], a, nm); put(X + so[0], Y + so[1], BLADE[3], a, nm)
+            else:
+                put(X, Y, BLADE[5], a, nm); fill(X, Y, BLADE[4], a, nm)
+        elif sty == 'rod':
+            if wf <= 0.85:
+                c = T[1] if mat == 'leather' and i % 2 else T[3]
+                put(X, Y, c, a, nm); fill(X, Y, T[4] if mat != 'leather' else T[2], a, nm)
+            else: put(X + lo[0], Y + lo[1], T[4], a, nm); put(X + so[0], Y + so[1], T[1], a, nm); put(X, Y, T[3], a, nm)
+        elif sty == 'bar':                                              # the guard: a bar across the blade, two pixels deep on a diagonal
+            hw = int(round(wf * (0.6 + 0.4 * fp)))
+            pq = snap_dir(px_, py_)
+            for k in range(-hw, hw + 1):
+                c = T[5] if k == 0 else T[4] if k * sg > 0 else T[2]
+                bx, by = int(round(X + pq[0] * k)), int(round(Y + pq[1] * k))
+                put(bx, by, c, a, nm)
+                if abs(pq[0]) > 0.2 and abs(pq[1]) > 0.2:               # on a diagonal: a second pixel toward the grip joins it up
+                    put(bx - sx_, by, T[3], a, nm) if mj == 0 else put(bx, by - sx_, T[3], a, nm)
+        elif sty == 'ball':                                             # the pommel: a little knob
+            for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                put(X + dx - (1 if us[0] > 0 else 0), Y + dy - (1 if us[1] > 0 else 0), T[4] if dx + dy == 0 else T[2] if dx + dy == 2 else T[3], a, nm)
+        prev = (X, Y)
+    if weapon == 'halberd':                                                     # the axe and the fluke: plates beside the shaft
+        U = (us[0] * Lc, us[1] * Lc); Wv = list(wv)
+        det = U[0] * Wv[1] - U[1] * Wv[0]
+        if abs(det) < 0.35:                                                     # edge on: given a sliver of width so it never vanishes
+            k = 0.35 * (1 if (Wv[0] * px_ + Wv[1] * py_) >= 0 else -1); Wv = [Wv[0] + px_ * k, Wv[1] + py_ * k]; det = U[0] * Wv[1] - U[1] * Wv[0]
+        wl = math.hypot(*Wv) or 1.0
+        lit = (Wv[0] * LIGHT2[0] + Wv[1] * LIGHT2[1]) > 0
+        R_ = 12
+        for y in range(int(gy + U[1] * 25) - R_ - 8, int(gy + U[1] * 25) + R_ + 9):
+            for x in range(int(gx + U[0] * 25) - R_ - 8, int(gx + U[0] * 25) + R_ + 9):
+                qx, qy = x - gx, y - gy
+                aa = (qx * Wv[1] - qy * Wv[0]) / det; bb = (U[0] * qy - U[1] * qx) / det
+                if _inpoly(aa, bb, AXE):
+                    edge = not _inpoly(aa, bb + 1.1 / wl, AXE)
+                    c = (236, 244, 252) if edge else STEEL[1] if bb < 1.6 else STEEL[4] if lit else STEEL[3]
+                    out[(x, y)] = (c, zg + aa * dzu + bb * dzw, 'axe', aa)
+                elif _inpoly(aa, bb, FLUKE):
+                    out[(x, y)] = (BLADE[3] if lit else BLADE[2], zg + aa * dzu + bb * dzw, 'fluke', aa)
+    # the outline, black, as the reference draws its weapons: one pixel round the whole, as near as the piece it outlines
+    ring = {}
+    for (x, y), (c, z, nm, a) in out.items():
+        for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (x + i, y + j)
+            if q in out: continue
+            if q not in ring or z > ring[q][1]: ring[q] = (INK, z, 'outline', a)
+    out.update(ring)
+    return out
+
+
+def draw_weapon(weapon, J, V, g3, sd):
+    """the weapon for one frame, in buffer pixels: its axes from the pose, projected, the axis snapped to a clean pixel angle"""
+    P = V.p
+    gs = P(g3); t = V.n(sd); vx, vy = t[0], -t[1] + 0.5 * t[2]; Ls = math.hypot(vx, vy)
+    if J.get('fine'): Ls = SWORD_REST_LEN                      # at rest and on the move the sword keeps one length, as a drawn sprite does
+    us = snap_dir(vx, vy, J.get('fine', False)) if Ls > 1e-4 else (0.0, 1.0)
+    if weapon == 'sword':                                    # the blade's flat: its edges in line with the knuckles, as the grip holds it
+        fa = sub(J['handR'], J['elR']); f = sub(fa, scl(sd, dot(fa, sd)))
+    elif weapon == 'halberd':
+        f = J['wedge']
+    else:
+        f = cross(sd, [0, 1, 0])
+    if norm(f) < 1e-3: f = cross(sd, [1, 0, 0])
+    f = nrm(f); n = cross(sd, f)
+    sv = lambda q: (lambda a: (a[0], -a[1] + 0.5 * a[2]))(V.n(q))
+    wv = sv(J['wedge']) if weapon == 'halberd' else (0.0, 0.0)
+    gx, gy = round(gs[0]), round(gs[1])
+    pix = raster_weapon(weapon, gx, gy, us, Ls, sv(f), sv(n), wv, V.depth(g3), V.dn(sd), V.dn(J['wedge']))
+    return {(x + OX, y + OY): v_ for (x, y), v_ in pix.items() if 0 <= x + OX < BW and 0 <= y + OY < BH}, {'u': us, 'L': Ls}
+
+
+# per weapon: from the grip to the head (its reach), and its swing effect
+WSPEC = {
+    'sword':   {'reach': 18.4, 'smear_r': 18.0, 'smear_w': 9.0},
+    'flail':   {'reach': FLAIL_TIP, 'smear_r': 0, 'smear_w': 0},
+    'halberd': {'reach': 33.0, 'smear_r': 26.0, 'smear_w': 11.0},
+    'spear':   {'reach': 24.4, 'smear_r': 24.4, 'smear_w': 0},
+}
+SWORD_REACH = WSPEC['sword']['reach']
+LOWER = ('legL', 'legR', 'tabard', 'belt')
+SWORD_REST_LEN = 0.8                                   # its length on screen (pixels a unit) in the idle, walk and run
+REST_COCK = (0.15, 0.45)                               # the wrist: the hanging blade's point a touch forward, and in toward his legs
+
+
+# ---------------------------------------------------------------- swing effects that shine
+SH_EDGE, SH_CORE, SH_MID, SH_TAIL = (255, 255, 255), (246, 252, 255), (196, 236, 255), (112, 196, 255)
+SH_GLOW, SH_INNER = (150, 214, 255), (92, 164, 236)
+
+
+class _Fx:
+    """an effect layer that remembers how near each of its pixels is, so it can pass behind the knight in one place and in front in another"""
+    def __init__(self, im): self.im = im; self.p = im.load(); self.z = {}; self.cz = 0.0
+    def put(self, x, y, c, a):
+        X, Y = int(round(x)) + FX, int(round(y)) + FY
+        if 0 <= X < W and 0 <= Y < H and a > self.p[X, Y][3]: self.p[X, Y] = tuple(c) + (int(a),); self.z[(X, Y)] = self.cz
+    def set(self, x, y, c):
+        if c: self.put(x, y, c[:3], c[3])
+
+
+def _glint(fx, x, y, big):
+    fx.put(x, y, SH_EDGE, 255)
+    for k in ((1, 2) if big else (1,)):
+        for i, j in ((k, 0), (-k, 0), (0, k), (0, -k)): fx.put(x + i, y + j, (255, 252, 226), 235 if k == 1 else 170)
+    if big:
+        for i, j in ((1, 1), (-1, 1), (1, -1), (-1, -1)): fx.put(x + i, y + j, SH_MID, 110)
+
+
+def shine_band(outer, inner, tv, zs, flash=False):
+    """the smear where the edge passed, as pixel art draws one: a solid crescent in stepped tones (a white-hot leading half, a bright
+    sky-blue middle, a deeper blue tail), a white rim along its outer edge with a pale glow outside it, a blue line along its inner edge,
+    glints at its head; on the frame the blow lands, a flash at the head"""
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); fx = _Fx(im)
+    for i in range(len(outer) - 1):
+        t = tv[i + 1]; fx.cz = zs[i + 1]
+        col, al = (SH_CORE, 255) if t > 0.55 else (SH_MID, 255) if t > 0.28 else (SH_TAIL, 225)
+        fillpoly(fx, [outer[i], outer[i + 1], inner[i + 1], inner[i]], lambda x, y, col=col, al=al: col + (al,))
+    def edge(pts, col, al, t0, off=None):
+        for i in range(len(pts) - 1):
+            a_, b_ = pts[i], pts[i + 1]; t = tv[i + 1]; fx.cz = zs[i + 1]
+            if t < t0: continue
+            n = max(1, int(max(abs(b_[0] - a_[0]), abs(b_[1] - a_[1])) * 2))
+            for j in range(n + 1):
+                u = j / n
+                x_, y_ = a_[0] + (b_[0] - a_[0]) * u, a_[1] + (b_[1] - a_[1]) * u
+                if off is not None:                                         # pushed one pixel outward, away from the inner edge
+                    q = inner[i + 1]; dx, dy = x_ - q[0], y_ - q[1]; L = math.hypot(dx, dy) or 1; x_, y_ = x_ + dx / L * off, y_ + dy / L * off
+                X, Y = int(round(x_)) + FX, int(round(y_)) + FY
+                if 0 <= X < W and 0 <= Y < H and (off is None or fx.p[X, Y][3] == 0):
+                    fx.p[X, Y] = tuple(col) + (al,); fx.z[(X, Y)] = fx.cz
+    edge(outer, SH_GLOW, 150, 0.3, off=1.0)                                # the glow just outside it
+    edge(inner, SH_INNER, 235, 0.2)
+    edge(outer, SH_EDGE, 255, 0.15)
+    fx.cz = zs[-1]; _glint(fx, *outer[-1], True)
+    fx.cz = zs[len(outer) // 2]; _glint(fx, *outer[len(outer) // 2], False)
+    if flash:                                                               # the blow lands: a four-pointed flash at the head, sparks
+        hx, hy = outer[-1]; fx.cz = zs[-1] + 50
+        for (dx, dy), L in (((1, 0), 6), ((-1, 0), 6), ((0, 1), 4), ((0, -1), 4)):
+            for j in range(1, L + 1): fx.put(hx + dx * j, hy + dy * j, SH_EDGE if j < L - 1 else SH_MID, 255 if j < L else 200)
+        for (dx, dy) in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            for j in (1, 2): fx.put(hx + dx * j, hy + dy * j, (255, 244, 190), 255 if j == 1 else 200)
+        for k in range(5):
+            a = math.radians(30 + k * 72); fx.put(hx + math.cos(a) * 5, hy + math.sin(a) * 4, (255, 236, 150), 255)
+    return fx
+
+
+def dust_puff(fx, x0, y0, r, al=230):
+    """a puff of dust as pixel art: a round cluster lit on its upper left, mid in the body, shaded below"""
+    for y in range(int(math.floor(y0 - r)) - 1, int(math.ceil(y0 + r)) + 2):
+        for x in range(int(math.floor(x0 - r)) - 1, int(math.ceil(x0 + r)) + 2):
+            dx, dy = x - x0, (y - y0) * 1.25
+            if dx * dx + dy * dy > r * r: continue
+            k = -dx * 0.5 - dy * 0.8
+            c = (238, 228, 206) if k > r * 0.35 else (206, 190, 162) if k > -r * 0.45 else (160, 142, 118)
+            fx.put(x, y, c, al)
+
+
+def shine_trail(pts2, r, zs):
+    """the flail ball's path: a fat streak that thickens and brightens toward the ball, a hot core, a glint at its head"""
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); fx = _Fx(im)
+    k0 = len(pts2) // 3; pts2 = pts2[k0:]; zs = zs[k0:]
+    if pts2:                                                                 # it trails the ball: stop short of it, never over it
+        hx, hy = pts2[-1]
+        keep = [i for i, (x, y) in enumerate(pts2) if math.hypot(x - hx, y - hy) > r + 2.2]
+        if keep: pts2 = pts2[:keep[-1] + 1]; zs = zs[:keep[-1] + 1]
+    n = len(pts2)
+    for i, (x, y) in enumerate(pts2):
+        t = (i + 1) / max(1, n); fx.cz = zs[i]
+        rr = 0.3 + (r - 0.9) * t * t
+        col = SH_TAIL if t < 0.35 else SH_MID if t < 0.75 else SH_CORE
+        for yy in range(int(y - rr) - 1, int(y + rr) + 2):
+            for xx in range(int(x - rr) - 1, int(x + rr) + 2):
+                if (xx - x) ** 2 + (yy - y) ** 2 <= rr * rr: fx.put(xx, yy, col, 150 + 105 * t if t > 0.3 else 0)
+        if t > 0.5: fx.put(x, y, SH_EDGE, 200)
+    return fx
+
+
+def shine_thrust(P, g3, sd, reach, phase, V):
+    """the spear's thrust: speed lines streaming back from the point, and a glint at the point"""
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); fx = _Fx(im)
+    t3 = add(g3, scl(sd, reach)); b3 = add(g3, scl(sd, reach - (14 if phase == 1 else 18)))
+    tip = P(t3); back = P(b3); zt, zb = V.depth(t3), V.depth(b3)
+    dx, dy = tip[0] - back[0], tip[1] - back[1]; L = math.hypot(dx, dy) or 1
+    nx, ny = -dy / L, dx / L
+    for off, a0 in ((0, 1.0), (2.2, 0.75), (-2.2, 0.75)):
+        n = int(L * 2) + 1
+        for j in range(n + 1):
+            u = j / n; fx.cz = zb + (zt - zb) * u * a0
+            x, y = back[0] + dx * u * a0 + nx * off, back[1] + dy * u * a0 + ny * off
+            fx.put(x, y, SH_EDGE if (off == 0 and u > 0.5) else SH_MID, 60 + 170 * u)
+    fx.cz = zt; _glint(fx, *tip, True)
+    return fx
+
+
+def shine_impact(fx, p, z):
+    """where a heavy blow lands: a burst of chunky dust puffs thrown out round it, sparks streaking up and out, a flash"""
+    fx.cz = z; x0, y0 = p
+    for k in range(7):
+        a = math.radians(-20 + k * 40 + 180 * (k % 2))
+        dust_puff(fx, x0 + math.cos(a) * 6.5, y0 + math.sin(a) * 2.6, 1.9 if k % 2 else 1.5)
+    for a, L in ((-150, 4), (-118, 5), (-90, 6), (-62, 5), (-30, 4)):
+        r = math.radians(a)
+        for j in range(1, L + 1):
+            fx.put(x0 + math.cos(r) * (1 + j), y0 + math.sin(r) * (1 + j) * 0.9, (255, 255, 255) if j == L else (255, 236, 150), 255)
+    _glint(fx, x0, y0 - 1, True)
+
+
+def compose(fr, Z):
+    """a finished frame Z times the art's size: the swing effect where it passes behind him, the knight with his weapon, the effect over him"""
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    if fr.get('smear_back') is not None: im.alpha_composite(fr['smear_back'])
+    im.alpha_composite(fr['body'])
+    if fr.get('smear') is not None: im.alpha_composite(fr['smear'])
+    return im.resize((W * Z, H * Z), Image.NEAREST) if Z != 1 else im
+
+
+DIRS = {'S': 0, 'SE': 45, 'E': 90, 'NE': 135, 'N': 180, 'NW': -135, 'W': -90, 'SW': -45}
+ROWS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW']                       # rows of the sheet; S faces the camera
+KINDS = ['idle', 'walk', 'run', 'roll', 'attack']
+COLS = [(k, i) for k in KINDS for i in range(NFRAMES[k])]          # idle 1-6, walk 1-8, run 1-8, roll 1-7, attack 1-6
+KFROM = {k: sum(NFRAMES[q] for q in KINDS[:KINDS.index(k)]) for k in KINDS}
+
+
+def shadow_img():
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); p = im.load()
+    for y in range(H):
+        for x in range(W):
+            d = ((x + 0.5 - FX) / 8.6) ** 2 + ((y + 0.5 - FY - 0.5) / 2.4) ** 2
+            if d <= 1: p[x, y] = (20, 18, 32, 110 if d < 0.5 else 70)
+    return im
+
+
+def ground(w, h, seed=7):
+    """a patch of top-down grass with a few stones, for the previews"""
+    import random
+    rnd = random.Random(seed)
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 255)); p = im.load()
+    G = ramp(0x4f7a3a)
+    for y in range(h):
+        for x in range(w):
+            n = rnd.random(); p[x, y] = (G[3] if n < 0.8 else G[2] if n < 0.94 else G[4]) + (255,)
+    for _ in range(w * h // 80):
+        x, y = rnd.randrange(1, w - 1), rnd.randrange(1, h - 1)
+        p[x, y] = G[4] + (255,); p[x, y - 1] = G[4] + (255,); p[x - 1, y + 1] = G[2] + (255,); p[x + 1, y + 1] = G[2] + (255,)
+    S = ramp(0x8a8f96)
+    for _ in range(w * h // 900):
+        x, y = rnd.randrange(2, w - 5), rnd.randrange(2, h - 4)
+        for dx, dy, i in ((1, 0, 4), (2, 0, 4), (0, 1, 4), (1, 1, 5), (2, 1, 3), (3, 1, 3), (0, 2, 3), (1, 2, 3), (2, 2, 2), (3, 2, 2), (1, 3, 1), (2, 3, 1)):
+            p[x + dx, y + dy] = S[i] + (255,)
+    return im
+
+
+def gif(frames, path, ms):
+    pal = [f.convert('P', palette=Image.ADAPTIVE, colors=96) for f in frames]
+    pal[0].save(path, save_all=True, append_images=pal[1:], duration=ms, loop=0, disposal=2)
+
+
+def gif(frames, path, ms):
+    pal = [f.convert('P', palette=Image.ADAPTIVE, colors=128) for f in frames]
+    pal[0].save(path, save_all=True, append_images=pal[1:], duration=ms, loop=0, disposal=2)
+
+
+WEAPONS = ['sword', 'flail', 'halberd', 'spear']
+
+
+PROJ_F = 52
+def projectile_sheet(shadow=False):
+    """the javelin in flight at 16 angles (0 = up, clockwise), drawn as in the frames, its grip at each frame's centre (native size);
+    with shadow, its shadow on the ground: the same shape, flat and dark"""
+    im = Image.new('RGBA', (PROJ_F * 16, PROJ_F), (0, 0, 0, 0)); p = im.load()
+    for k in range(16):
+        a = math.radians(k * 22.5); us = snap_dir(math.sin(a), -math.cos(a))
+        pix = raster_weapon('spear', 0, 0, us, 1.0, (-us[1], us[0]), (0.0, 0.0), (0.0, 0.0), 0.0, 0.0, 0.0)
+        for (x, y), (c, *_r) in pix.items():
+            X, Y = k * PROJ_F + PROJ_F // 2 + x, PROJ_F // 2 + y
+            if k * PROJ_F <= X < (k + 1) * PROJ_F and 0 <= Y < PROJ_F:
+                if shadow:
+                    if _r[1] != 'outline': p[X, Y] = (20, 18, 32, 96)
+                else: p[X, Y] = c + (255,)
+    return im
+
+
+def anims(weapon):
+    A = {k: {'from': KFROM[k], 'frames': NFRAMES[k], 'ms': (KIND_MS[k][0] if len(set(KIND_MS[k])) == 1 else KIND_MS[k]), 'loop': k in ('idle', 'walk', 'run')}
+         for k in ('idle', 'walk', 'run', 'roll')}
+    A['attack'] = {'from': KFROM['attack'], 'frames': 6, 'ms': WEAPON_KEYS[weapon]['ms'], 'loop': False}
+    return A
+
+
+if __name__ == '__main__':
+    import json, sys
+    only = sys.argv[1:] or WEAPONS
+    Z = 4; Zp = 3
+    sh = shadow_img(); sh.save(os.path.join(HERE, 'knight_shadow.png')); sh.resize((W * Z, H * Z), Image.NEAREST).save(os.path.join(HERE, 'knight_shadow_4x.png'))
+    shp = sh.resize((W * Zp, H * Zp), Image.NEAREST)
+    allF = {}
+    for weapon in only:
+        F = {(d, k, i): paint(math.radians(DIRS[d]), i, k, weapon) for d in ROWS for k, i in COLS}
+        allF[weapon] = F
+        pre = 'knight_' if weapon == 'sword' else 'knight_%s_' % weapon
+        # the finished sheets: native size, and four times it
+        sheet = Image.new('RGBA', (W * len(COLS), H * len(ROWS)), (0, 0, 0, 0))
+        meta = {}
+        for r, d in enumerate(ROWS):
+            for c, (k, i) in enumerate(COLS):
+                fr = F[(d, k, i)]; sheet.alpha_composite(compose(fr, 1), (c * W, r * H))
+                sw = fr['sword']
+                m = meta['%s/%s%d' % (d, k, i)] = {'grip_x': sw['x'], 'grip_y': sw['y'], 'angle': sw['angle']}
+                if sw.get('hide'): m['hidden'] = True
+                if sw.get('released'): m['released'] = True
+        sheet.save(os.path.join(HERE, pre + 'sheet_1x.png'))
+        sheet.resize((sheet.width * Z, sheet.height * Z), Image.NEAREST).save(os.path.join(HERE, pre + 'sheet_4x.png'))
+        extra = {}
+        if weapon == 'spear':                                                      # the javelin in flight, and where it leaves his hand
+            proj = projectile_sheet(); proj.save(os.path.join(HERE, 'spear_projectile.png'))
+            proj.resize((proj.width * Z, proj.height * Z), Image.NEAREST).save(os.path.join(HERE, 'spear_projectile_4x.png'))
+            psh = projectile_sheet(shadow=True); psh.save(os.path.join(HERE, 'spear_projectile_shadow.png'))
+            psh.resize((psh.width * Z, psh.height * Z), Image.NEAREST).save(os.path.join(HERE, 'spear_projectile_shadow_4x.png'))
+            rel = WEAPON_KEYS['spear']['release']; col = KFROM['attack'] + rel
+            per = {}
+            for d in ROWS:
+                sw = F[(d, 'attack', rel)]['sword']
+                per[d] = {'x': sw['x'], 'y': sw['y'], 'height': sw['height'], 'angle': sw['angle'], 'projectile_frame': int(round(sw['angle'] / 22.5)) % 16}
+            extra['throw'] = {'release_column': col,
+                              'note': 'On attack 3 (column %d) the javelin has just left his hand and is drawn in the frame. Spawn the projectile as that frame ends, at x, y (native frame pixels from the frame\'s top left: the javelin\'s grip point; multiply by 4 for the 4x sheet), heading along angle (degrees on screen, 0 = up, clockwise). In flight, show the projectile frame nearest the way it travels on screen. Attack 4 and 5 show an empty hand; attack 6 brings a fresh javelin up to the poise.' % col,
+                              'per_direction': per,
+                              'flight': {'speed': 230, 'up_speed': 140, 'gravity': 330, 'units': 'native pixels and seconds',
+                                         'note': 'it flies in an arc, as a thrown javelin does: rising first, then dropping. Each tick: move its ground point the way he faced at speed; height starts at the direction\'s height and changes by up_speed, which loses gravity per second; it lands when height reaches 0. Draw the shadow (spear_projectile_shadow.png) at the ground point and the javelin height pixels above it, using the frame nearest its on-screen direction of travel (ground motion plus the change in height), so it tilts up as it climbs, levels at the top and points down as it falls.'},
+                              'projectile': {'image': 'spear_projectile.png', 'image_4x': 'spear_projectile_4x.png', 'frame': {'w': PROJ_F, 'h': PROJ_F}, 'angles': 16, 'angle_step': 22.5,
+                                             'pivot': {'x': PROJ_F // 2, 'y': PROJ_F // 2},
+                                             'note': 'frame k shows the javelin pointing at k * 22.5 degrees (0 = up, clockwise), its grip at the frame centre; the 4x image is the same, four times larger'}}
+        json.dump({'weapon': weapon, **extra,
+                   'sheet': {'image': pre + 'sheet_1x.png', 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'shadow': 'knight_shadow.png'},
+                   'sheet_4x': {'image': pre + 'sheet_4x.png', 'frame': {'w': W * Z, 'h': H * Z}, 'feet': {'x': FX * Z, 'y': FY * Z}, 'shadow': 'knight_shadow_4x.png'},
+                   'rows': ROWS, 'columns': ['%s %d' % (k, i + 1) for k, i in COLS],
+                   'animations': anims(weapon),
+                   'strike': {'animation': 'attack', 'frame': WEAPON_KEYS[weapon]['hit'], 'column': KFROM['attack'] + WEAPON_KEYS[weapon]['hit'],
+                              'note': {'sword': 'the cut passes in front of him', 'flail': 'the ball slams the ground in front of him',
+                                       'halberd': 'the axe bites the ground in front of him', 'spear': 'the javelin leaves his hand (see throw)'}[weapon]},
+                   'weapon_per_frame': {'note': 'where the main hand grips the weapon (native frame pixels) and the angle it points on screen (0 = up, clockwise); hidden: no weapon in hand; released: the javelin has just left the hand',
+                                        'frames': meta}},
+                  open(os.path.join(HERE, pre + 'sheet.json'), 'w'), indent=1)
+        print('built', weapon)
+
+    def cf(F, d, k, i): return compose(F[(d, k, i)], Zp)
+    if 'sword' in allF:
+        F = allF['sword']
+        # the eight directions standing in a ring
+        ring = ground(230, 190, 3).resize((230 * Zp, 190 * Zp), Image.NEAREST)
+        for d in ROWS:
+            ang = {'S': 90, 'SE': 45, 'E': 0, 'NE': -45, 'N': -90, 'NW': -135, 'W': 180, 'SW': 135}[d]
+            x = round(115 + math.cos(math.radians(ang)) * 76 - FX); y = round(100 + math.sin(math.radians(ang)) * 56 - FY + 12)
+            ring.alpha_composite(shp, (x * Zp, y * Zp)); ring.alpha_composite(cf(F, d, 'idle', 0), (x * Zp, y * Zp))
+        ring.save(os.path.join(HERE, 'preview_ring.png'))
+        # a walk round a loop on the grass
+        G0 = ground(190, 150, 11).resize((190 * Zp, 150 * Zp), Image.NEAREST); frames = []; N = 96
+        for t in range(N):
+            a = t / N * 2 * math.pi
+            x = 95 + math.cos(a) * 52; y = 84 + math.sin(a) * 36
+            deg = math.degrees(math.atan2(math.cos(a) * 36 / 52, -math.sin(a))) % 360
+            d = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][int((deg + 22.5) // 45) % 8]
+            f = G0.copy(); fx, fy = round(x - FX), round(y - FY)
+            f.alpha_composite(shp, (fx * Zp, fy * Zp)); f.alpha_composite(cf(F, d, 'walk', t % 8), (fx * Zp, fy * Zp))
+            frames.append(f)
+        gif(frames, os.path.join(HERE, 'preview_walk_loop.gif'), 100)
+    # every weapon in all eight directions: walking, striking twice, standing
+    for weapon, F in allF.items():
+        A = anims(weapon)
+        strip, ms = [], []
+        seq = ([('idle', t % 6, 180) for t in range(12)] + [('walk', t % 8, 100) for t in range(16)] + [('run', t % 8, 70) for t in range(16)]
+               + [('roll', i, ROLL_MS[i]) for i in range(7)] + [('run', t % 8, 70) for t in range(8)] + [('attack', i, A['attack']['ms'][i]) for i in range(6)] * 2)
+        gw, gh = 8 * 56 + 40, 104
+        G8 = ground(gw, gh, 5).resize((gw * Zp, gh * Zp), Image.NEAREST)
+        for k, i, d_ms in seq:
+            f = G8.copy()
+            for j, d in enumerate(ROWS):
+                x0, y0 = 20 + j * 56 + 28 - FX, 80 - FY
+                f.alpha_composite(shp, (x0 * Zp, y0 * Zp)); f.alpha_composite(cf(F, d, k, i), (x0 * Zp, y0 * Zp))
+            strip.append(f); ms.append(d_ms)
+        gif(strip, os.path.join(HERE, 'preview_8dir.gif' if weapon == 'sword' else 'preview_8dir_%s.gif' % weapon), ms)
+    print('written')
