@@ -44,8 +44,9 @@ Controls:
   - Monolith boss: lash hits and sludge spits from the JSON. Globs splat, then a puddle hurts while it bubbles.
 
 ## Regenerated sprites (source/)
-`source/` holds the pack's generator scripts. Two were changed and re-rendered, then copied into `sprites/` and baked:
+`source/` holds the pack's generator scripts. Three were changed and re-rendered, then copied into `sprites/` and baked:
 - `make_demon.py`: a lighter charcoal hide with a brighter violet rim light, so the demon reads on dark ground.
+- `make_knight.py`: the sword at rest (idle, walk, run) is carried low at about 45 degrees instead of hanging straight down from the hip (where its point reached his feet and read as a walking cane). It slants out to his side from the front, forward from the side, out and away from behind, so it never crosses his back.
 - `make_bloater.py`: chubby at rest on longer legs with thick arms hanging at its sides (the belly more than doubles through the swell, so the blast size is unchanged), darker hide and belly.
 Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow and JSON into `sprites/enemies/<name>/`, then `python3 tools/bake.py`.
 

@@ -481,14 +481,14 @@ def carry(weapon, up, bob, swing, mode='walk'):
     if mode == 'run':                                       # arms pumping: the free arm swings hard and bent, the weapon arm against it
         t = (1 - swing) / 2                                 # 0: the free arm back, 1: forward
         hl = lift(lerp3((6.8, 13.6, -2.4), (4.8, 17.8, 5.4), t))
-        if weapon == 'sword': return lift((-6.2, 13.0, 1.6)), LOW, hl                                                    # arm down by his side (swayed in pose)
+        if weapon == 'sword': return lift((-6.2, 15.2, 3.2)), LOW, hl                                                    # carried low by his side (swayed in pose)
         if weapon == 'flail': return lift(lerp3((-6.4, 16.2, 5.0), (-7.0, 14.8, 1.2), t)), (-0.82, 0.48, 0.32), hl
         if weapon == 'spear': return lift((-8.0, 23.4, -2.0 + 0.8 * swing)), (0.0, 0.3, 0.95), hl                       # carried up, ready
         h = lift(ck((-3.6, 21.6, 4.2))); aim = lift(ck((-6.0, 29.6, -1.0)))                                             # the halberd shouldered
         return h, nrm(sub(list(aim), list(h))), hl
     hl = lift(ck((7.0, 17.8, 3.6 - 2.6 * swing), 'L'))                                 # the free hand by his hip, a little forward, ready
     if weapon == 'sword':
-        h_ = lift((-6.2, 13.4, 1.2))                                                                         # arm down, the fist at his hip
+        h_ = lift((-6.2, 15.6, 3.0))                                                                         # the fist low at his side, the elbow a little bent
         return ((h_[0], h_[1] - 0.6, h_[2]) if mode == 'walk' else h_), LOW, hl                 # (a touch lower as he walks)
     if weapon == 'flail':                                       # the handle forward and up, the chain and ball hanging from it
         return lift(ck((-7.0, 19.6, 5.4 + 1.2 * swing))), (-0.82, 0.48 + 0.05 * swing, 0.32), hl
@@ -940,9 +940,16 @@ def overlaid(solid, theta, h0, c, reach, fs=(0.45, 0.6, 0.75, 0.9, 1.0)):
 
 
 def rest_dir(E, H, yaw, theta):
-    """the sword at rest: his arm hangs by his side and the sword hangs from his fist, point down and angled in toward his legs. Its
-    line is the forearm's, carried on through the fist and turned in a little, so it goes wherever his fist goes."""
-    fa = nrm(sub(H, E)); inward = roty([1, 0, 0], yaw); fw = roty([0, 0, 1], yaw)
+    """the sword at rest: carried low in his fist, slanting down at about 45 degrees so its point stays well clear of the ground (hung
+    straight down from the hip the blade reaches his feet, and with the arm swinging it reads as a walking cane). Which way it slants
+    is chosen by the view so it never crosses him: out to his side seen from the front, forward seen side on, out and away seen from
+    behind. It still follows the forearm a little, so it swings with his fist."""
+    fa = nrm(sub(H, E))
+    if theta is not None:
+        c = math.cos(theta)
+        dirb = REST_SLANT['front'] if c > 0.35 else REST_SLANT['back'] if c < -0.35 else REST_SLANT['side']
+        return nrm(add(scl(roty(nrm(list(dirb)), yaw), 0.8), scl(fa, 0.2)))
+    inward = roty([1, 0, 0], yaw); fw = roty([0, 0, 1], yaw)
     # seen from behind (NE, N, NW), a blade turned in toward his legs crosses his back on screen whenever the arm swings back
     # toward the camera, and reads as cutting through him: there it hangs straight down by the outside of his leg instead
     cin = REST_COCK[1] if theta is None or math.cos(theta) > -0.35 else REST_BACK_IN if math.cos(theta) < -0.85 else 0.05
@@ -1565,6 +1572,7 @@ WSPEC = {
 SWORD_REACH = WSPEC['sword']['reach']
 LOWER = ('legL', 'legR', 'tabard', 'belt')
 SWORD_REST_LEN = 0.8                                   # its length on screen (pixels a unit) in the idle, walk and run
+REST_SLANT = {'front': (-0.62, -0.72, -0.1), 'side': (-0.12, -0.7, 0.7), 'back': (-0.5, -0.7, 0.5)}   # (his left, up, forward): see rest_dir
 REST_BACK_IN = -0.18                                   # the same, seen from behind: a touch out from his leg (see rest_dir)
 REST_COCK = (0.15, 0.45)                               # the wrist: the hanging blade's point a touch forward, and in toward his legs
 
