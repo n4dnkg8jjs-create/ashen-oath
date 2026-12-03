@@ -32,6 +32,63 @@ class Sheet {
     if (!this._frames[k]) { const c = makeCanvas(this.fw, this.fh); c.getContext('2d').drawImage(this.img, col * this.fw, this.oy + row * this.fh, this.fw, this.fh, 0, 0, this.fw, this.fh); this._frames[k] = c; }
     return this._frames[k];
   }
+  // per-pixel body map of a frame (cached): 0 empty, 1 body, 2 head, 3 horn.
+  // Horns: the pale, warm pixels in the upper half. Head: an ellipse round the glowing eyes in
+  // front and side views, or just under the horn roots in back views (and for eyeless heads).
+  parts(col, row) {
+    const k = col + ',' + row; this._parts = this._parts || {};
+    if (this._parts[k]) return this._parts[k];
+    const fw = this.fw, fh = this.fh, d = this.frame(col, row).getContext('2d').getImageData(0, 0, fw, fh).data, m = new Uint8Array(fw * fh);
+    let top = fh; for (let i = 0; i < fw * fh; i++) if (d[i * 4 + 3] > 100) { top = Math.min(top, (i / fw) | 0); }
+    const mid = top + (this.ay - top) * 0.5, horns = [], eyes = [];
+    for (let i = 0; i < fw * fh; i++) {
+      if (d[i * 4 + 3] <= 100) continue;
+      const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], x = i % fw, y = (i / fw) | 0, lum = r * 0.3 + g * 0.6 + b * 0.1;
+      if (this.horns && y < mid && lum > 95 && g > 80 && r >= b + 12) { m[i] = 3; horns.push([x, y]); continue; }
+      m[i] = 1;
+      if (y < top + (this.ay - top) * 0.6 && r > 170 && g < 150 && b < 80) eyes.push([x, y]);
+    }
+    if (this.headR) {
+      const back = this.rows === 8 && row >= 3 && row <= 5, avg = a => [a.reduce((s, p) => s + p[0], 0) / a.length, a.reduce((s, p) => s + p[1], 0) / a.length];
+      let c;
+      if (!back && eyes.length >= 2) c = avg(eyes);
+      else if (horns.length) { const roots = horns.sort((p, q) => q[1] - p[1]).slice(0, 8), r = avg(roots); c = [r[0], r[1] + this.headR[1] * 0.5]; }
+      else c = [this.ax, top + (this.ay - top) * 0.2];
+      const [rx, ry] = this.headR;
+      for (let i = 0; i < fw * fh; i++) if (m[i] === 1 && ((i % fw - c[0]) / rx) ** 2 + (((i / fw) | 0) - c[1]) ** 2 / (ry * ry) <= 1) m[i] = 2;
+    }
+    return (this._parts[k] = m);
+  }
+  // centre of the head on this frame (frame pixels), or null
+  headC(col, row) {
+    const k = col + ',' + row; this._hc = this._hc || {};
+    if (this._hc[k] === undefined) {
+      const m = this.parts(col, row); let sx = 0, sy = 0, n = 0;
+      for (let i = 0; i < m.length; i++) if (m[i] === 2) { sx += i % this.fw; sy += (i / this.fw) | 0; n++; }
+      this._hc[k] = n ? [sx / n, sy / n] : null;
+    }
+    return this._hc[k];
+  }
+  // height bands of this frame above its feet: where the head is, and the top of the body
+  // (horns stick up above it and don't count)
+  bands(col, row) {
+    const k = col + ',' + row; this._bands = this._bands || {};
+    if (!this._bands[k]) {
+      const m = this.parts(col, row), fw = this.fw, hc = this.headC(col, row);
+      const cx = hc ? hc[0] : this.ax; let top = 0;
+      for (let i = 0; i < m.length; i++) if ((m[i] === 1 || m[i] === 2) && Math.abs(i % fw - cx) <= 8) top = Math.max(top, this.ay - ((i / fw) | 0));
+      const head = hc && this.headR ? [this.ay - hc[1] - this.headR[1] - 1, this.ay - hc[1] + this.headR[1] + 1] : null;
+      // with a head, anything above it (horns, wing tips) is flown over
+      this._bands[k] = { head, top: head ? head[1] + 1 : top };
+    }
+    return this._bands[k];
+  }
+  // what a point on screen touches on this frame drawn with its anchor at (x,y)
+  partAt(col, row, x, y, px, py) {
+    const fx = Math.round(px - x + this.ax), fy = Math.round(py - y + this.ay);
+    if (fx < 0 || fy < 0 || fx >= this.fw || fy >= this.fh) return 0;
+    return this.parts(col, row)[fy * this.fw + fx];
+  }
   // draw frame (col,row) with its anchor on (x,y). o: {tint, alpha, rot, sx, sy}
   draw(ctx, col, row, x, y, o) {
     const src = o && o.tint ? this.tinted(o.tint) : this.img;
@@ -105,13 +162,13 @@ const Pack = {
       return { json: j, sheet: new Sheet(I(`enemies/${dir}/${j.image}`), j.frame.w, j.frame.h, j.feet.x, j.feet.y), anim: A,
         shadow: sh ? new Sheet(I(`enemies/${dir}/${sh}`), j.frame.w, j.frame.h, j.feet.x, j.feet.y) : null };
     };
-    this.demon = dirSheet('demon', 'demon');
+    this.demon = dirSheet('demon', 'demon'); this.demon.sheet.horns = true; this.demon.sheet.headR = [6, 4];
     this.bloater = dirSheet('bloater', 'bloater');
     const bj = this.bloater.json;
     this.bloater.cloud = new Sheet(I('enemies/bloater/' + bj.cloud.image), bj.cloud.frame.w, bj.cloud.frame.h, bj.cloud.anchor.x, bj.cloud.anchor.y);
     this.bloater.cloudAnim = { linger: new Anim(bj.cloud.animations.linger), fade: new Anim(bj.cloud.animations.fade) };
     this.bloater.stain = new Sheet(I('enemies/bloater/' + bj.stain.image), bj.stain.frame.w, bj.stain.frame.h, bj.stain.anchor.x, bj.stain.anchor.y);
-    this.boss = dirSheet('boss', 'boss');
+    this.boss = dirSheet('boss', 'boss'); this.boss.sheet.horns = true; this.boss.sheet.headR = [12, 8];
     // single-view, row-per-animation sheets
     const rowSheet = (dir, name) => {
       const j = J(`enemies/${dir}/${name}_sheet.json`), A = {};

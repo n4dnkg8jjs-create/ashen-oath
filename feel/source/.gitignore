@@ -1,0 +1,5 @@
+# the scripts write their sheets beside themselves; the delivered copies live in ../sprites
+*.png
+*.gif
+*_sheet.json
+__pycache__/

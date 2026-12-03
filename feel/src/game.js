@@ -27,7 +27,7 @@ const Game = {
     this.arena = new Arena(o.cols || 20, o.rows || 12, Object.assign({ seed: o.seed || 7 }, o.arena || {}));
     Blood.init(this.arena); FX.reset(); Light.flashes = [];
     this.player = new Knight(o.px || 160, o.py || 200, o.weapon || 'sword');
-    this.enemies = []; this.javelins = []; this.decals = []; this.hazards = [];
+    this.enemies = []; this.javelins = []; this.decals = []; this.hazards = []; this.navs = {};
     this.hitstop = 0; this.slow = 0; this.frame = 0; this.time = 0;
     Cam.snap(this.player.x, this.player.y - 14);
   },
@@ -83,6 +83,25 @@ const Game = {
     Audio2.play(A.heavy || A.finisher || killed ? 'hitHeavy' : 'hit');
     if (!killed) Audio2.play('splat');
   },
+  // the flow field for bodies of radius r (one per size class, built on first use)
+  nav(r) {
+    const k = r <= 8 ? 8 : r <= 11 ? 11 : 16;
+    if (!this.navs[k]) { this.navs[k] = new Nav(this.arena, k); this.navs[k].update(1, this.player.x, this.player.y); }
+    return this.navs[k];
+  },
+  // the enemy whose sprite is under a point on screen (front-most first); horns count as the head under them
+  enemyAt(wx, wy) {
+    let best = null;
+    for (const e of this.enemies) {
+      if (e.dead || e.untargetable) continue;
+      const S = e.P.sheet, part = S.partAt(e.col, e.row, e.x, e.y - e.z, wx, wy);
+      if (!part || (best && e.y < best.e.y)) continue;
+      let px = wx, py = wy;
+      if (part === 3) { const hp = e.headPoint(); if (hp) { px = hp.x; py = hp.y; } }     // on a horn: aim at the head under it
+      best = { e, part, px, py };
+    }
+    return best;
+  },
   onKill(e) {
     this.killFlash = 0.06;
     if (this.enemies.every(o => o.dead || o === e || o.untargetable)) { this.slow = Math.max(this.slow, 0.45); this.hitstop = Math.max(this.hitstop, 9); }
@@ -108,6 +127,7 @@ const Game = {
     if (this.slow > 0) { this.slow -= dt; sdt = dt * this.slowScale; }
     this.time += sdt;
     this.player.update(sdt, this);
+    for (const k in this.navs) this.navs[k].update(sdt, this.player.x, this.player.y);
     for (const e of this.enemies) if (!e.dead) e.update(sdt, this);
     this.enemies = this.enemies.filter(e => !e.dead);
     this.bodies();
@@ -179,6 +199,7 @@ const Game = {
     Light.render(c, A, cx, cy, this.time);
     c.setTransform(1, 0, 0, 1, -cx, -cy);
     if (Light.on) Light.glows(c, A, this.time);
+    this.player.drawAim(c, this);
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (!this.vig) { this.vig = makeCanvas(W, H); const v = this.vig.getContext('2d'), g = v.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.9); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,2,6,0.55)'); v.fillStyle = g; v.fillRect(0, 0, W, H); }
     c.drawImage(this.vig, 0, 0);
@@ -374,6 +395,28 @@ const TESTS = {
       S.move = lit >= 0 && t - lit > 0.15 && t - lit < 0.9 ? { x: -1, y: 0.15 } : { x: 0, y: 0 };
       aimAt(b1.x, b1.y);
     };
+  },
+  // javelin: aiming dots, a headshot (one shot), a body hit (it takes two), and a throw at the horns that goes through to the head
+  spear({ S, press, aimAt, goTo, at }) {
+    this.setup({ arena: testArena({ torches: [[250, 130], [520, 330]] }), px: 150, py: 230, weapon: 'spear', seed: 12 }); this.label = 'TEST 11  javelin'; this.sub = 'aiming dots; head = one shot (red mark), body = 30, horns let it through';
+    const a = new Demon(330, 214, { dummy: true }), b = new Demon(370, 262, { dummy: true }), c = new Demon(440, 200, { dummy: true });
+    this.enemies.push(a, b, c);
+    this.scriptTick = t => {
+      S.move = { x: 0, y: 0 };
+      const head = e => e.headPoint() || { x: e.x, y: e.y - 24 };
+      const horn = e => { const S = e.P.sheet, m = S.parts(e.col, e.row); for (let i = 0; i < m.length; i++) if (m[i] === 3) return { x: e.x + i % S.fw - S.ax, y: e.y + ((i / S.fw) | 0) - S.ay }; return head(e); };
+      if (t < 1.4) { const h = head(a); aimAt(h.x, h.y); at(0.9, 't1', () => press('attack')); }
+      else if (t < 4.2) { aimAt(b.x, b.y - 6); at(1.9, 't2', () => press('attack')); at(3.4, 't3', () => press('attack')); }
+      else { const h = horn(c); aimAt(h.x, h.y); at(4.4, 't4', () => press('attack')); }
+    };
+  },
+  // pathing: the knight waits behind the outcrop and a rock; demons spawned on the far side find their way round
+  pathing({ S, press, aimAt, goTo, at }) {
+    const cols = 26, rows = 17;
+    this.setup({ cols, rows, arena: Object.assign(this.sandboxArena(cols, rows), { rocks: [[256, 140, 0], [330, 300, 3]] }), px: 256, py: 160, seed: 41 });
+    this.label = 'TEST 12  pathing'; this.sub = 'demons route round the outcrop and rocks to reach the knight';
+    for (const [x, y] of [[250, 330], [290, 340], [210, 350], [330, 360]]) { const e = new Demon(x, y, { hp: 999 }); e.cd = 99; this.enemies.push(e); }
+    this.scriptTick = t => { S.move = { x: 0, y: 0 }; aimAt(256, 300); };
   },
   // the two bosses
   bosses({ S, press, aimAt, goTo, at }) {

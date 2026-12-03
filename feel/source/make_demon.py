@@ -44,12 +44,12 @@ FX, FY = 32, 60
 
 # materials: a charred near-black hide with a dull rim of light, dark ridged horns with dirty bone points, yellowed bone talons
 # and teeth, torn wings blacker than the hide
-SKIN = Mat(0x151017, 0x2a2128, 0x58464a, hi=0x76605c, line=0x0e0a0f, rim=0x665c74, cuts=(0.1, 0.5, 0.98), ao=0.5, rimcut=0.5)
+SKIN = Mat(0x241b25, 0x41343f, 0x725e62, hi=0x947c76, line=0x0e0a0f, rim=0x9486ac, cuts=(0.1, 0.5, 0.98), ao=0.5, rimcut=0.42)
 HORN = Mat(0x4a3a34, 0x8c7a64, 0xc2ae8a, hi=0xe6d8b4, line=0x2a1e1e, cuts=(-0.02, 0.42, 0.9), ao=0.15)
 BONE = Mat(0x3a302e, 0x7a6a58, 0xcab896, line=0x241c20, cuts=(0.0, 0.5, 9), ao=0.15)
-SPUR = Mat(0x1c1519, 0x382c2e, 0x5e4e4a, line=0x100b0e, cuts=(0.0, 0.45, 9), ao=0.15)   # spines and spurs: charred bone, dark
-WBONE = Mat(0x161118, 0x2c2229, 0x4e3e42, line=0x0f0b10, cuts=(0.05, 0.5, 9), ao=0.15)
-WING = Mat(0x120c12, 0x221820, 0x3a2a32, line=0x0b080b, cuts=(-0.05, 0.32, 9), ao=0.1)
+SPUR = Mat(0x2a2026, 0x4a3c3e, 0x766460, line=0x100b0e, cuts=(0.0, 0.45, 9), ao=0.15)   # spines and spurs: charred bone, dark
+WBONE = Mat(0x221a24, 0x3a2e36, 0x5e4c52, line=0x0f0b10, cuts=(0.05, 0.5, 9), ao=0.15)
+WING = Mat(0x1a121a, 0x2e222c, 0x4a3842, line=0x0b080b, cuts=(-0.05, 0.32, 9), ao=0.1)
 EYE, EYEW = (255, 132, 30), (255, 236, 150)                       # the hot accents: eyes, maw, cracks
 FIRE, FIRE2, EMBER = (255, 112, 30), (255, 210, 110), (120, 34, 24)
 CRACK, CRACK2 = (214, 70, 24), (255, 150, 44)                   # the cracks: smouldering, hotter at the core

@@ -15,7 +15,7 @@ class Ram extends Enemy {
     switch (this.state) {
       case 'idle': case 'chase':
         if (this.dummy) { this.fric(dt, 0.001); this.col = A.idle.col(this.animT); break; }
-        this.state = 'chase'; this.face += angDiff(this.face, ang) * Math.min(1, dt * 5);
+        this.state = 'chase'; this.face += angDiff(this.face, d > 60 ? this.chase(G, dt) : ang) * Math.min(1, dt * 5);
         if (d > 40) this.steer(dt, this.face, this.speed, 300); else this.fric(dt, 0.001);
         if (d < 56 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.hitDone = false; this.lock = ang; Audio2.play('growl', 0.5); }
         else if (this.roarCd <= 0 && d > 90) { this.state = 'roar'; this.t = 0; }

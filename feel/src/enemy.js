@@ -10,9 +10,26 @@ class Enemy {
     this.flash = 0; this.jitter = 0; this.tilt = 0; this.wounds = 0; this.dead = false; this.dummy = !!o.dummy;
     this.col = 0;
   }
+  // where its head is on screen (world coords), or null
+  headPoint() { const S = this.P.sheet, c = S.headC(this.col, this.row); return c ? { x: this.x + c[0] - S.ax, y: this.y - this.z + c[1] - S.ay } : null; }
   get ax() { return this.P.sheet.ax; }
   get ay() { return this.P.sheet.ay; }
   fric(dt, k) { const f = Math.pow(k, dt); this.vx *= f; this.vy *= f; }
+  // which way to walk to reach the knight: straight at him when the way is clear, else along the
+  // flow field round rocks and cliffs; if it hasn't got anywhere for a while, sidestep to come unstuck
+  chase(G, dt) {
+    const P = G.player, nav = G.nav(this.r), direct = Math.atan2(P.y - this.y, P.x - this.x);
+    this.stuckT = (this.stuckT || 0) + dt;
+    if (this.stuckT > 0.5) {
+      const moved = Math.hypot(this.x - (this.sx || 0), this.y - (this.sy || 0));
+      if (moved < 4 && Math.hypot(P.x - this.x, P.y - this.y) > this.r + P.r + 14) { this.detour = 0.45; this.detourA = direct + (rnd() < 0.5 ? 1 : -1) * rr(1.2, 1.9); }
+      this.sx = this.x; this.sy = this.y; this.stuckT = 0;
+    }
+    if (this.detour > 0) { this.detour -= dt; return this.detourA; }
+    if (nav.los(this.x, this.y, P.x, P.y)) return direct;
+    const a = nav.dir(this.x, this.y);
+    return a === null ? direct : a;
+  }
   steer(dt, a, s, acc = 600) { this.vx = approach(this.vx, Math.cos(a) * s, acc * dt); this.vy = approach(this.vy, Math.sin(a) * s, acc * dt); }
   // common physics each tick: airborne hops, separation, collision, dripping wounds, recoil spring
   physics(dt, G) {
@@ -96,8 +113,9 @@ class Demon extends Enemy {
     switch (this.state) {
       case 'idle': case 'chase':
         if (this.dummy || !P.alive) { this.fric(dt, 0.001); break; }
-        this.state = 'chase'; this.face = ang;
-        if (d > 30) this.steer(dt, ang + Math.sin(this.animT * 2 + this.walkDist) * 0.3, this.speed); else this.fric(dt, 0.001);
+        this.state = 'chase';
+        if (d > 30) { const a = this.chase(G, dt), clear = a === ang; this.face = a; this.steer(dt, a + (clear ? Math.sin(this.animT * 2 + this.walkDist) * 0.3 : 0), this.speed); }
+        else { this.face = ang; this.fric(dt, 0.001); }
         if (d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; Audio2.play('growl', 1.3); }
         break;
       case 'attack': {
@@ -143,7 +161,7 @@ class Bloater extends Enemy {
     switch (this.state) {
       case 'idle': case 'chase': case 'stun':
         this.state = this.dummy ? 'idle' : 'chase';
-        if (!this.dummy) { this.face = ang; this.steer(dt, ang, this.beh.walk_speed_px_per_s, 200); } else this.fric(dt, 0.01);
+        if (!this.dummy) { const a = this.chase(G, dt); this.face = a; this.steer(dt, a, this.beh.walk_speed_px_per_s, 200); } else this.fric(dt, 0.01);
         if (!this.dummy && d < this.beh.trigger_distance_px) this.ignite();
         this.col = Math.hypot(this.vx, this.vy) > 4 ? A.walk.col(this.animT) : A.idle.col(this.animT);
         break;

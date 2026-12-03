@@ -58,6 +58,7 @@ W = H = 96
 FX, FY = 48, 72
 CW, CH, CX, CY = 96, 64, 48, 40                                    # the cloud and the stain: the bottom 64 rows of a frame
 SCALE = 1.35                                                       # pixels per unit of the rig
+LIFT = 1.8                                                         # how much longer legs raise the body off the ground
 EYEV = nrm([0.0, 0.5, 1.0])                                        # toward the viewer, in view coordinates
 
 
@@ -74,10 +75,10 @@ def rotz(p, a, about=(0, 0, 0)):
 # ---------------------------------------------------------------- materials
 # the hide: a dark, bruised purple-brown; the distended belly a dead pallor, sallow yellow-grey with violet shadows. Both stretch
 # thinner and paler as he swells (four steps), the belly to a jaundiced yellow
-HIDE_REST = [(36, 24, 34), (70, 48, 60), (104, 78, 84), (128, 100, 100)]
-HIDE_TAUT = [(46, 36, 44), (84, 70, 74), (124, 108, 100), (152, 136, 118)]
-BELLY_REST = [(58, 44, 60), (110, 98, 86), (160, 148, 106), (188, 176, 128)]
-BELLY_TAUT = [(64, 62, 54), (122, 120, 90), (172, 170, 120), (206, 204, 150)]
+HIDE_REST = [(24, 17, 24), (48, 34, 43), (74, 54, 62), (96, 72, 78)]
+HIDE_TAUT = [(36, 28, 34), (66, 54, 57), (98, 84, 79), (124, 108, 96)]
+BELLY_REST = [(38, 30, 40), (72, 64, 60), (104, 96, 74), (128, 118, 90)]
+BELLY_TAUT = [(52, 50, 44), (100, 98, 74), (144, 142, 100), (176, 174, 126)]
 # the rot in the belly's hide: blotches of it, in the same three tones (olive-green necrosis, and bruise-purple livor)
 ROT = [(40, 46, 32), (74, 86, 52), (112, 124, 72), (138, 150, 92)]
 LIVOR = [(42, 30, 50), (76, 56, 84), (110, 90, 112), (134, 116, 132)]
@@ -204,23 +205,23 @@ def ell_surf(E, dirn):
 def pose(phase, kind):
     D = drivers(phase, kind); J = {'D': D}
     s = D['s']; b = D['breath']; up = D['bob']
-    pel = v(D['sway'], 5.6 + up + 1.0 * s, 0.0)
+    pel = v(D['sway'], 5.6 + LIFT + up + 1.0 * s, 0.0)
     roll, lean, yaw = D['roll'], D['lean'], D['yaw']
     T = lambda p: roty(rotz(rotx(p, lean, pel), roll, pel), yaw, pel)
     Tn = lambda d_: roty(rotz(rotx(d_, lean), roll), yaw)
     ax = (Tn([1, 0, 0]), Tn([0, 1, 0]), Tn([0, 0, 1]))
     J['axes'] = ax; J['T'] = T; J['pel'] = pel
-    g = 1 + 0.55 * s; bb = 1 + 0.05 * b
-    sx = D['sway']; y0 = up + 1.0 * s
+    g = 1 + 1.05 * s; bb = 1 + 0.05 * b                                    # chubby at rest; the swell more than doubles the belly
+    sx = D['sway']; y0 = up + 1.0 * s + LIFT
     # the trunk: one great belly hung low and forward, a narrower hump of fat over the shoulders set back on it, the rump behind;
     # the small head rests on the top of the belly in front of the hump, its chin sunk in the fat
-    J['belly0'] = T(v(sx, 9.2 + y0 + 2.2 * s + 0.9 * b, 3.2 + 0.6 * s + 0.3 * b))
-    J['bellyR'] = [9.6 * g * bb, 7.6 * g * (1 + 0.08 * b), 9.0 * g * bb]
+    J['belly0'] = T(v(sx, 9.2 + y0 + 2.2 * s + 0.9 * b, 2.2 + 1.6 * s + 0.3 * b))
+    J['bellyR'] = [7.2 * g * bb, 5.9 * g * (1 + 0.08 * b), 6.7 * g * bb]
     J['chest0'] = T(v(sx, 16.4 + y0 + 4.0 * s + 0.5 * b, -1.0 - 0.4 * s))
     J['chestR'] = [6.2 * (1 + 0.4 * s), 4.8 * (1 + 0.3 * s), 5.2 * (1 + 0.36 * s)]
     J['back0'] = T(v(sx, 11.2 + y0 + 1.6 * s + 0.25 * b, -2.6 - 0.9 * s))
     J['backR'] = [7.0 * (1 + 0.45 * s), 6.4 * (1 + 0.42 * s), 5.4 * (1 + 0.45 * s)]
-    J['pel0'] = T(v(sx, 6.2 + y0 * 0.6, -1.8))
+    J['pel0'] = T(v(sx, 6.2 + LIFT + (y0 - LIFT) * 0.6, -1.8))
     J['pelR'] = [6.6 * (1 + 0.3 * s), 4.0 * (1 + 0.2 * s), 5.0 * (1 + 0.3 * s)]
     J['head'] = T(v(sx + D['hsway'] - 0.6, 19.0 + y0 + 6.0 * s + D['hlift'], 6.6 + 2.4 * s))     # hanging low off the front of the hump, askew
     J['jowl0'] = J['head']
@@ -231,18 +232,18 @@ def pose(phase, kind):
     ck = 0.24 - 0.1 * s                                                          # the head lolls to one side
     hs, hu = nrm(add(scl(hs, math.cos(ck)), scl(hu, math.sin(ck)))), nrm(add(scl(hu, math.cos(ck)), scl(hs, -math.sin(ck))))
     J['haxes'] = (hs, hu, hf)
-    J['tail0'] = T(v(sx, 6.4 + y0 * 0.6, -6.0 - 0.8 * s))
+    J['tail0'] = T(v(sx, 6.4 + LIFT + (y0 - LIFT) * 0.6, -6.0 - 0.8 * s))
     for side in 'LR':
         o = 1 if side == 'L' else -1
-        J['sh' + side] = T(v(sx + o * (6.6 + 3.6 * s), 15.8 + y0 + 4.0 * s + 0.4 * b, 0.4))
-        J['hip' + side] = T(v(sx + o * (5.4 + 1.0 * s), 5.6 + y0 * 0.5, 0.4))
+        J['sh' + side] = T(v(sx + o * (6.2 + 4.0 * s), 15.8 + y0 + 4.0 * s + 0.4 * b, 0.4))
+        J['hip' + side] = T(v(sx + o * (4.6 + 1.8 * s), 5.6 + LIFT + (y0 - LIFT) * 0.5, 0.4))
     # the legs: short and splayed, the foot planted flat, toes forward
     for side in 'LR':
         o = 1 if side == 'L' else -1
         stride, lift = D['legs'][side]
         ft = v(o * (8.0 + 1.6 * s), 1.15 + lift * 2.4, 2.8 + stride * 2.6)
         hip = J['hip' + side]
-        kn, an = ik(hip, ft, 3.0, 2.9, [o * 0.55, 0.1, 1.0])
+        kn, an = ik(hip, ft, 4.3, 4.1, [o * 0.55, 0.1, 1.0])
         J['knee' + side], J['ankle' + side] = kn, an
         J['foot' + side] = add(an, [o * 0.15, -0.2, 0.9 + 0.3 * lift])
         J['toe' + side] = add(an, [o * 0.25, -0.55 + lift * 0.3, 2.9])
@@ -429,15 +430,15 @@ def sculpt(theta, phase, kind):
         o = 1 if side == 'L' else -1
         sh = add(J['sh' + side], scl(jig, 0.3))
         a = D['arm'][side]
-        tgt, nn = ell_surf((bc, bR, ax), (o * 0.92, 0.32 + 0.06 * a, 0.2 + 0.3 * a))
-        hand = add(tgt, scl(nn, 1.6))
+        tgt, nn = ell_surf((bc, bR, ax), (o * 0.97, -0.05 + 0.08 * a, 0.18 + 0.3 * a))
+        hand = add(tgt, scl(nn, 2.4))
         if s > 0:                                                            # pushed out stiff by the swelling
             out_ = add(sh, add(add(scl(sx, o * 5.6), scl(up, -3.2)), scl(fw, 2.6)))
             hand = lerp(hand, out_, min(1.0, s * 1.3))
-        el, hdp = ik(sh, hand, 4.0, 3.6, add(scl(sx, o * 1.0), add(scl(up, -0.2), scl(fw, -0.6))))
-        a_sh = S.ell(sh, (2.2, 2.0, 2.2), HD, axes=ax)                                   # withered little arms on that body
-        a_up = S.cap(sh, el, 1.35, 1.0, HD)
-        a_fo = S.cap(el, hdp, 1.0, 0.85, HD)
+        el, hdp = ik(sh, hand, 5.0, 4.6, add(scl(sx, o * 1.4), add(scl(up, -0.2), scl(fw, -0.6))))
+        a_sh = S.ell(sh, (2.5, 2.3, 2.5), HD, axes=ax)                                   # thick, flabby arms hanging down his flanks
+        a_up = S.cap(sh, el, 1.8, 1.4, HD)
+        a_fo = S.cap(el, hdp, 1.4, 1.15, HD)
         S.join(a_sh, ids['chest'], 2.0); S.join(a_sh, ids['back'], 1.4); S.join(a_sh, a_up, 1.4); S.join(a_up, a_fo, 1.2)
         cl = nrm(sub(hdp, el))
         acr = nrm(cross(cl, nn)) if abs(dot(cl, nn)) < 0.95 else sx
@@ -453,8 +454,8 @@ def sculpt(theta, phase, kind):
     for side in 'LR':
         o = 1 if side == 'L' else -1
         h_, k_, a_, f_, t_ = (J[n + side] for n in ('hip', 'knee', 'ankle', 'foot', 'toe'))
-        l_th = S.cap(h_, k_, 3.2, 2.6, HD)
-        l_sh = S.cap(k_, a_, 2.5, 2.0, HD)
+        l_th = S.cap(h_, k_, 2.9, 2.3, HD)
+        l_sh = S.cap(k_, a_, 2.2, 1.8, HD)
         l_ft = S.ell(f_, (2.3, 1.2, 2.6), HD, axes=(roty([1, 0, 0], D['yaw'] * 0.3), [0, 1, 0], roty([0, 0, 1], D['yaw'] * 0.3)))
         S.join(l_th, ids['pel'], 2.4); S.join(l_th, ids['belly'], 1.6); S.join(l_th, l_sh, 1.5); S.join(l_sh, l_ft, 1.2)
         E['thigh' + side] = (lerp(h_, k_, 0.45), (2.7, 2.7, 2.7), ax); ids['thigh' + side] = l_th
@@ -687,7 +688,7 @@ CLOUD_EDGE = (46, 56, 30)
 CLOUD_HOT = [(116, 164, 42), (182, 228, 74), (238, 252, 156)]      # the cloud while it is still lit by the burst
 FLASH = [(74, 118, 28), (164, 222, 46), (238, 255, 150), (255, 255, 236)]   # dark rim, acid, pale, white core
 G_ = 230.0                                                         # gravity of the pieces (rig units per second squared)
-BURST_C = [0.0, 14.0, 3.4]                                         # the belly's centre at the burst (rig units, world)
+BURST_C = [0.0, 14.0 + 1.8, 3.4]                                         # the belly's centre at the burst (rig units, world)
 CLOUD_A = 176                                                      # the cloud is a gas: drawn a little see-through, in flat tones
 
 

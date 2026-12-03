@@ -1,7 +1,7 @@
 # Feel lab: movement, combat, gore, on your sprite pack
 
 Open `index.html` (straight from disk; no server needed) to play the sandbox.
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, bloater, bosses, carnage, footprints, drying, movement.
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, pathing, bloater, bosses, carnage, footprints, drying, movement.
 Recorded runs of every test are in `tests/*.mp4` (3x, 60 fps sim captured at 30 fps).
 
 Controls:
@@ -31,12 +31,23 @@ Controls:
   - Spawns at the per-direction release point as the release frame ends.
   - Flies with the pack's speed and gravity. Its lift is solved so it arrives at chest height on the target (the sludge spit's formula).
   - The projectile frame follows its on-screen direction. It sticks in the ground where it lands.
+- **Javelin aim.**
+  - With the spear equipped, dots show the throw's arc. Point at a demon to aim at that height on it: the end mark turns red over the head.
+  - A head hit one-shots anything but a boss (bosses take 2.5x); a body hit does 30, more than any other weapon's single hit.
+  - Hits use each frame's own height bands (head found from the eyes, or under the horn roots from behind). Horns and wing tips above the head are flown over, never block.
+- **Pathfinding.** One flow field per body size over the walkable map, rebuilt toward the knight a few times a second. Bodies walk straight at him when the way is clear, round rocks and cliffs when it isn't, and sidestep if they stall. Pushing into round obstacles glides round them instead of sticking.
 - **Enemies.**
   - Demon: chase/attack on its sheet, hit on column 13.
   - Bloater: trigger distance, swell, fuse, then pop on column 23. The blast chains into other bloaters. Stain and spore cloud follow (slows and chips the knight).
   - Monolith: lashes on frames 14-17.
   - Ram boss: smash on column 18, roar.
   - Monolith boss: lash hits and sludge spits from the JSON. Globs splat, then a puddle hurts while it bubbles.
+
+## Regenerated sprites (source/)
+`source/` holds the pack's generator scripts. Two were changed and re-rendered, then copied into `sprites/` and baked:
+- `make_demon.py`: a lighter charcoal hide with a brighter violet rim light, so the demon reads on dark ground.
+- `make_bloater.py`: chubby at rest on longer legs with thick arms hanging at its sides (the belly more than doubles through the swell, so the blast size is unchanged), darker hide and belly.
+Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow and JSON into `sprites/enemies/<name>/`, then `python3 tools/bake.py`.
 
 ## Gore (src/gore.js, src/blood.js)
 - **Dismemberment works on any sprite.**

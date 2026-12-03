@@ -35,8 +35,8 @@ const WEAPONS = {
   },
   spear: {
     hit: 'throw', chain: 5, rollCancel: 3, walkOut: 4, charge: 1, death: 'impale',
-    combo: [{ ms: [150, 60, 60, 90, 110, 140], dmg: 18, kb: 210, shake: 0.2, kick: 2 }],
-    heavy: { ms: [120, 50, 55, 90, 110, 140], dmg: 34, kb: 380, shake: 0.4, kick: 3.5, heavy: true, pierce: 3, speed: 1.4 },
+    combo: [{ ms: [150, 60, 60, 90, 110, 140], dmg: 30, kb: 240, stop: 2, shake: 0.28, kick: 2.5 }],
+    heavy: { ms: [120, 50, 55, 90, 110, 140], dmg: 46, kb: 380, stop: 3, shake: 0.45, kick: 3.5, heavy: true, pierce: 3, speed: 1.4 },
   },
 };
 const WEAPON_ORDER = ['sword', 'flail', 'halberd', 'spear'];
@@ -191,7 +191,7 @@ class Knight {
   resetSwing() { this.hitSet.clear(); this.struck = false; this.thrown = false; this.lunged = false; }
   startAttack(i, G) {
     this.state = 'attack'; this.t = 0; this.combo = i; this.cur = this.W.combo[i]; this.charged = false; this.resetSwing();
-    this.atk = this.aimDir(G, this.aim); this.face = this.atk; this.atkCol = this.cur.anim.col(0); this.atkIdx = 0;
+    this.atk = this.W.hit === 'throw' ? this.javelinPlan(G).dir : this.aimDir(G, this.aim); this.face = this.atk; this.atkCol = this.cur.anim.col(0); this.atkIdx = 0;
     this.vx *= 0.25; this.vy *= 0.25;
   }
   startHeavy(G) {
@@ -206,7 +206,8 @@ class Knight {
     const strikeT = an.start(s);
     if (t < strikeT - 0.07) {
       // anticipation: tiny pull-back, keep tracking the aim early in the wind-up
-      if (t < strikeT * 0.5) { this.atk += angDiff(this.atk, this.aim) * Math.min(1, dt * 14) * (this.target ? 0.3 : 1); this.face = this.atk; }
+      if (this.W.hit === 'throw') { this.atk = this.javelinPlan(G, this.row).dir; this.face = this.atk; }      // keeps tracking the aim until release
+      else if (t < strikeT * 0.5) { this.atk += angDiff(this.atk, this.aim) * Math.min(1, dt * 14) * (this.target ? 0.3 : 1); this.face = this.atk; }
       this.vx = approach(this.vx, -Math.cos(this.atk) * 14, 900 * dt); this.vy = approach(this.vy, -Math.sin(this.atk) * 14, 900 * dt);
       return 'wind';
     }
@@ -245,15 +246,62 @@ class Knight {
       }
     }
   }
-  // the javelin leaves the hand as the release frame ends, at the sheet's per-direction point
-  throwJavelin(G, A, power) {
-    const pd = Pack.javelin.json.per_direction[ROWS[this.row]];
-    const sx = this.x + pd.x - 48, sy = this.y + pd.y - 72;
-    // the pack's flight (speed, gravity); the throw's lift is chosen so it arrives at chest height
-    // on the target (aim-assisted enemy, else the cursor's distance) — the sludge spit's formula
-    const tg = this.target && !this.target.dead ? this.target : null, aw = Input.aimWorld();
-    let dist = tg ? Math.hypot(tg.x - sx, tg.y - (sy + pd.height)) : aw && aw.x !== undefined ? Math.hypot(aw.x - sx, aw.y + 14 - (sy + pd.height)) : 200;
-    G.javelins.push(new Javelin(sx, sy + pd.height, pd.height, this.atk, A, this.charged ? 1.25 : 1, clamp(dist, 30, 400), tg ? tg.hitZ : 16));
+  // ---------------------------------------------------------------- javelin aim
+  // Where a throw made now goes: the release point for the facing it implies (the pack's
+  // per-direction data), and the lift that brings it onto the aimed point with the pack's speed
+  // and gravity. Pointing at a demon aims at that spot on its body (point at the head for a
+  // headshot; horns count as aiming at the head under them); pointing at the ground lands it there.
+  // Touch: the assisted target's chest.
+  javelinPlan(G, rowLock) {
+    const A = this.charged ? this.W.heavy : this.W.combo[0], F = Pack.javelin.json.flight;
+    const sp = F.speed * (A.speed || 1) * (this.charged ? 1.25 : 1);
+    const aw = Input.aimWorld();
+    let tx, ty, hz = 0, tg = null;
+    if (aw && aw.x !== undefined) {
+      const hov = G.enemyAt(aw.x, aw.y);
+      // at the height you're pointing at on that body (point at the head for a headshot)
+      if (hov) { tg = hov.e; tx = tg.x; ty = tg.y; hz = clamp(tg.y - tg.z - hov.py, 3, tg.height + 8); }
+      else { tx = aw.x; ty = aw.y; }
+    } else {
+      const d0 = aw && aw.dir !== undefined ? aw.dir : this.aim;
+      tg = this.pickTarget(G, d0);
+      if (tg) { const B = tg.P.sheet.bands(tg.col, tg.row); tx = tg.x; ty = tg.y; hz = B.head ? Math.max(4, B.head[0] - 3) : tg.hitZ; }   // assisted: the body
+      else { tx = this.x + Math.cos(d0) * 170; ty = this.y + Math.sin(d0) * 170; }
+    }
+    const row = rowLock !== undefined ? rowLock : rowOf(Math.atan2(ty - this.y, tx - this.x));
+    const pd = Pack.javelin.json.per_direction[ROWS[row]];
+    const sx = this.x + pd.x - 48, sy = this.y + pd.y - 72 + pd.height;
+    // time to reach the body's edge (where the hit is decided), or the ground point
+    const dir = Math.atan2(ty - sy, tx - sx), T = Math.max(14, Math.hypot(tx - sx, ty - sy) - (tg ? tg.r + 2 : 0)) / sp;
+    const vh = Math.min(F.up_speed * 1.4, (hz - pd.height + F.gravity * T * T / 2) / T);   // long throws may lob a little higher than the sheet's
+    return { x: sx, y: sy, h: pd.height, dir, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, vh, g: F.gravity, row, tg };
+  }
+  throwJavelin(G, A, power) { G.javelins.push(new Javelin(this.javelinPlan(G, this.row), A)); }
+  // aiming dots: the throw's arc, stopping on whatever it would hit first (red on a head)
+  drawAim(c, G) {
+    if (this.weapon !== 'spear' || this.state === 'roll' || this.state === 'hurt' || (this.state === 'attack' && this.thrown)) return;
+    const p = this.javelinPlan(G, this.state === 'move' ? undefined : this.row), dt = 1 / 60;
+    let x = p.x, y = p.y, h = p.h, vh = p.vh, end = null;
+    for (let i = 1; i < 150; i++) {
+      x += p.vx * dt; y += p.vy * dt; vh -= p.g * dt; h += vh * dt;
+      const hit = Javelin.probe(G, x, y, h, null);
+      if (hit) { end = { x, y: y - h, part: hit.part }; break; }
+      if (h <= 0 || (G.arena.solid(x, y) && h < 30)) { end = { x, y, ground: true }; break; }
+      if (i % 4 === 0 && i > 3) {       // 2 px dots with a dark drop, so they read on any ground
+        const dx = Math.round(x), dy = Math.round(y - h);
+        c.globalAlpha = Math.max(0.45, 1 - i / 150);
+        c.fillStyle = '#100a0c'; c.fillRect(dx, dy + 1, 2, 2);
+        c.fillStyle = '#f1e6c8'; c.fillRect(dx, dy, 2, 2);
+      }
+    }
+    c.globalAlpha = 1;
+    if (!end) return;
+    const ex = Math.round(end.x), ey = Math.round(end.y);
+    if (end.ground) { c.fillStyle = '#e9dfc4'; for (const [dx, dy] of [[-3, 0], [3, 0], [-2, -1], [2, -1], [-2, 1], [2, 1], [0, -2], [0, 2], [-1, -2], [1, 2], [1, -2], [-1, 2]]) c.fillRect(ex + dx, ey + dy, 1, 1); return; }
+    const col = end.part === 2 ? '#ff3b2e' : '#e9dfc4', r = end.part === 2 ? 4 : 3;
+    c.fillStyle = '#0c080a'; c.fillRect(ex - r - 1, ey - 1, r * 2 + 3, 3); c.fillRect(ex - 1, ey - r - 1, 3, r * 2 + 3);
+    c.fillStyle = col; c.fillRect(ex - r, ey, r * 2 + 1, 1); c.fillRect(ex, ey - r, 1, r * 2 + 1);
+    if (end.part === 2) { c.fillStyle = '#0c080a'; c.fillRect(ex, ey, 1, 1); }
   }
   updateAttack(dt, mv, G) {
     const A = this.cur, ph = this.swing(dt, A, G), i = this.atkIdx, W = this.W;
@@ -276,7 +324,8 @@ class Knight {
       const g = this.grip();
       if (this.charge > 0.5 && !this.charged) { this.charged = true; Audio2.play('charged'); FX.spark(g.x, g.y, -Math.PI / 2, 10, 120); FX.ring(this.x, this.y, 2, 18, 0.25, '#ffd28a'); this.flash = 0.06; Light.flash(g.x, g.y, 40, '255,210,140', 0.2); }
       if (this.charged && rnd() < dt * 20) FX.spark(g.x + rr(-2, 2), g.y + rr(-2, 2), -Math.PI / 2 + rr(-1, 1), 1, 40, '#ffd28a');
-      if (!Input.held('heavy') || this.charge > 1.2) { this.phase = 'swing'; this.t = 0; this.atk = this.aimDir(G, this.atk, 0.6); this.face = this.atk; }
+      if (this.W.hit === 'throw') { this.atk = this.javelinPlan(G).dir; this.face = this.atk; }
+      if (!Input.held('heavy') || this.charge > 1.2) { this.phase = 'swing'; this.t = 0; if (this.W.hit !== 'throw') this.atk = this.aimDir(G, this.atk, 0.6); this.face = this.atk; }
       if (Input.buffered('roll')) return this.startRoll(mv, G);
       return;
     }
@@ -335,36 +384,60 @@ class Knight {
 
 // ------------------------------------------------------------------ the thrown javelin
 class Javelin {
-  constructor(x, y, h, dir, A, power, dist = 200, hz = 16) {
-    const F = Pack.javelin.json.flight, sp = F.speed * (A.speed || 1) * power;
-    this.x = x; this.y = y; this.h = h; this.dir = dir; this.A = A;
-    this.vx = Math.cos(dir) * sp; this.vy = Math.sin(dir) * sp; this.g = F.gravity;
-    const T = dist / sp;                                   // never lob higher than the sheet's own throw
-    this.vh = Math.min(F.up_speed, (hz - h + F.gravity * T * T / 2) / T);
+  constructor(p, A) {
+    this.x = p.x; this.y = p.y; this.h = p.h; this.dir = p.dir; this.A = A;
+    this.vx = p.vx; this.vy = p.vy; this.vh = p.vh; this.g = p.g;
     this.pierce = A.pierce || 1; this.hit = new Set(); this.stuck = false; this.t = 0; this.frame = 0;
+  }
+  // what a javelin at ground (x,y), height h touches: the sprite's own pixels at that point on
+  // screen, for bodies standing at about that depth. Horns are passed through.
+  // Bodies are standing cylinders with height bands taken from the frame they're on: below the head
+  // is body, the head's own height is a headshot, and above the body (horns) it flies over.
+  static probe(G, x, y, h, skip) {
+    let best = null;
+    for (const e of G.enemies) {
+      if (e.dead || e.untargetable || (skip && skip.has(e))) continue;
+      if (Math.hypot(e.x - x, (e.y - y) * 1.2) > e.r + 3) continue;
+      const B = e.P.sheet.bands(e.col, e.row), hh = h - e.z;
+      if (hh > B.top || hh < -2) continue;
+      const part = B.head && hh >= B.head[0] && hh <= B.head[1] ? 2 : 1;
+      if (!best || e.y > best.e.y) best = { e, part };
+    }
+    return best;
   }
   update(dt, G) {
     this.t += dt;
     if (this.stuck) { this.life -= dt; return this.life > 0; }
-    const px = this.x, py = this.y - this.h;
-    this.x += this.vx * dt; this.y += this.vy * dt; this.vh -= this.g * dt; this.h += this.vh * dt;
+    const px = this.x, py = this.y - this.h, n = 4;
+    for (let k = 0; k < n; k++) {
+      const d = dt / n;
+      this.x += this.vx * d; this.y += this.vy * d; this.vh -= this.g * d; this.h += this.vh * d;
+      const hit = Javelin.probe(G, this.x, this.y, this.h, this.hit);
+      if (hit && this.strike(G, hit.e, hit.part === 2)) return false;
+    }
     // the frame nearest its on-screen direction of travel (ground motion plus the change in height)
     const sx = this.x - px, sy = (this.y - this.h) - py;
     this.frame = ((Math.round((Math.atan2(sy, sx) / DEG + 90) / 22.5) % 16) + 16) % 16;
-    for (const e of G.enemies) {
-      if (e.dead || this.hit.has(e) || this.h > e.height) continue;
-      if (Math.hypot(e.x - this.x, (e.y - this.y) * 1.2) < e.r + 3) {
-        this.hit.add(e);
-        G.hitEnemy(G.player, e, Object.assign({}, this.A, { death: 'impale', weapon: 'spear', z: Math.max(6, this.h) }), this.dir, this.dir);
-        if (--this.pierce <= 0) return false;
-      }
-    }
     if (G.arena.solid(this.x, this.y) && this.h < 30) { FX.spark(this.x, this.y - this.h, this.dir + Math.PI, 5, 120); Audio2.play('clang', 1.2); return false; }
     if (this.h <= 0) {
       this.h = 0; this.stuck = true; this.life = 5;
       FX.puff(this.x, this.y, 4, 20); Audio2.play('step', 1.6);
     }
     return true;
+  }
+  // returns true when the javelin is spent
+  strike(G, e, head) {
+    this.hit.add(e);
+    const A = Object.assign({}, this.A, { death: 'impale', weapon: 'spear', z: Math.max(4, this.h) });
+    if (head) {
+      // a headshot: one-shots anything but a boss (bosses take 2.5x), and the head goes with the javelin
+      A.headshot = true; A.heavy = true; A.stop = (A.stop || 0) + 5; A.kb = Math.max(A.kb, 330); A.shake = 0.5;
+      if (e.boss) A.dmg = Math.round(A.dmg * 2.5); else { A.dmg = Math.max(A.dmg, e.hp + 1); A.style = 'decap'; }
+      FX.ring(e.x, e.y - this.h, 2, 14, 0.2, '#ffe2c0'); FX.spark(e.x, e.y - this.h, this.dir, 10, 240);
+      Light.flash(e.x, e.y - this.h, 40, '200,170,150', 0.12); Audio2.play('hitHeavy'); G.slow = Math.max(G.slow, 0.18);
+    }
+    G.hitEnemy(G.player, e, A, this.dir, this.dir);
+    return --this.pierce <= 0;
   }
   drawShadow(c) { if (!this.stuck) Pack.javelin.shadow.draw(c, this.frame, 0, this.x, this.y); }
   draw(c) {

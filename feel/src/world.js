@@ -138,14 +138,23 @@ class Arena {
     if (z > fh + 2) return { over: true, x, y: Math.round(ft - fh - 1 - (z - fh) * 0.4), foot: ft };
     return { x, y: Math.round(ft - 1 - z * 0.95), foot: ft };
   }
-  // circle-vs-world collision with sliding
+  // circle-vs-world collision with sliding. When a step is blocked on both axes (pushing
+  // straight into a round rock or a corner), it glides round the obstacle by trying the step
+  // turned a little either way, so nothing snags on round shapes.
   move(e, dx, dy, r) {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2));
     let hitX = false, hitY = false;
     for (let i = 0; i < steps; i++) {
       const sx = dx / steps, sy = dy / steps;
-      if (!this.blocked(e.x + sx, e.y, r)) e.x += sx; else hitX = true;
-      if (!this.blocked(e.x, e.y + sy, r)) e.y += sy; else hitY = true;
+      const bx = this.blocked(e.x + sx, e.y, r), by = this.blocked(e.x, e.y + sy, r);
+      if (!bx) e.x += sx; else hitX = true;
+      if (!by) e.y += sy; else hitY = true;
+      if (bx && (by || Math.abs(sy) < Math.abs(sx) * 0.3) || by && Math.abs(sx) < Math.abs(sy) * 0.3) {
+        for (const a of [0.55, -0.55, 1.0, -1.0, 1.35, -1.35]) {
+          const c = Math.cos(a), s = Math.sin(a), k = Math.cos(a) * 0.9, nx = (sx * c - sy * s) * k, ny = (sx * s + sy * c) * k;
+          if (!this.blocked(e.x + nx, e.y + ny, r)) { e.x += nx; e.y += ny; break; }
+        }
+      }
     }
     return { hitX, hitY };
   }
@@ -192,6 +201,72 @@ class Arena {
     let col = 0;
     if (ch.t >= 0) { const op = new Anim(A.opening), on = new Anim(A.open); col = ch.t < op.total ? op.col(ch.t) : on.col(ch.t - op.total); }
     Pack.chest.draw(c, col, 0, x, y);
+  }
+}
+
+// ------------------------------------------------------------------ PATHFINDING
+// A flow field toward the knight, one per body size: an 8 px grid over the arena where a cell is
+// open if a body of that radius fits there (cliffs, rocks, trunks widened by the radius). Dijkstra
+// from the knight's cell gives every cell its walking distance; a body steps toward the lowest
+// neighbour. Rebuilt a few times a second, and only when the knight changes cell.
+class Nav {
+  constructor(A, r) {
+    const cs = 8; this.A = A; this.r = r; this.cs = cs; this.gw = Math.ceil(A.w / cs); this.gh = Math.ceil(A.h / cs);
+    const n = this.gw * this.gh; this.open = new Uint8Array(n); this.dist = new Float64Array(n).fill(1e9);
+    for (let gy = 0; gy < this.gh; gy++) for (let gx = 0; gx < this.gw; gx++) {
+      const x = gx * cs + cs / 2, y = gy * cs + cs / 2;
+      this.open[gy * this.gw + gx] = A.blocked(x, y, r + 1) ? 0 : 1;
+    }
+    this.key = -1; this.age = 1e9;
+  }
+  cell(x, y) { const gx = clamp(Math.floor(x / this.cs), 0, this.gw - 1), gy = clamp(Math.floor(y / this.cs), 0, this.gh - 1); return gy * this.gw + gx; }
+  update(dt, tx, ty) {
+    this.age += dt;
+    let start = this.cell(tx, ty);
+    if (start === this.key && this.age < 1) return;
+    if (this.age < 0.12) return;
+    this.key = start; this.age = 0;
+    const gw = this.gw, D = this.dist, O = this.open; D.fill(1e9);
+    if (!O[start]) {                 // the knight is hugging a wall: start from the nearest open cell
+      let best = -1, bd = 1e9; const sx = start % gw, sy = (start / gw) | 0;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const i = (sy + dy) * gw + sx + dx; if (i >= 0 && i < O.length && O[i] && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = i; } }
+      if (best < 0) return; start = best;
+    }
+    // binary-heap Dijkstra, 8-connected, no corner cutting
+    const heap = [[0, start]]; D[start] = 0;
+    const push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    while (heap.length) {
+      const [d, i] = pop(); if (d > D[i]) continue;
+      const x = i % gw, y = (i / gw) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= this.gh) continue;
+        const j = ny * gw + nx; if (!O[j]) continue;
+        if (dx && dy && (!O[y * gw + nx] || !O[ny * gw + x])) continue;
+        const nd = d + (dx && dy ? 1.414 : 1);
+        if (nd < D[j]) { D[j] = nd; push(nd, j); }
+      }
+    }
+  }
+  // the way to walk from (x,y): toward the lowest-distance neighbour cell, or null if cut off
+  dir(x, y) {
+    const gw = this.gw, i = this.cell(x, y), cx = i % gw, cy = (i / gw) | 0, D = this.dist, O = this.open;
+    let best = D[i] < 1e8 ? D[i] : 1e9, bi = -1;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= this.gh) continue;
+      const j = ny * gw + nx; if (!O[j] || (dx && dy && (!O[cy * gw + nx] || !O[ny * gw + cx]))) continue;
+      if (D[j] < best) { best = D[j]; bi = j; }
+    }
+    if (bi < 0) return null;
+    return Math.atan2(((bi / gw) | 0) * this.cs + this.cs / 2 - y, (bi % gw) * this.cs + this.cs / 2 - x);
+  }
+  // clear straight line for a body of this size?
+  los(x0, y0, x1, y1) {
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 4);
+    for (let k = 1; k < n; k++) { const t = k / n; if (!this.open[this.cell(lerp(x0, x1, t), lerp(y0, y1, t))]) return false; }
+    return true;
   }
 }
 
