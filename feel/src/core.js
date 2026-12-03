@@ -63,7 +63,7 @@ const Input = {
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('mousemove', e => { const r = canvas.getBoundingClientRect(); this.mouse.x = (e.clientX - r.left) / r.width * W; this.mouse.y = (e.clientY - r.top) / r.height * H; this.mouse.moved = true; });
+    addEventListener('mousemove', e => { Touch.on = false; const r = canvas.getBoundingClientRect(); this.mouse.x = (e.clientX - r.left) / r.width * W; this.mouse.y = (e.clientY - r.top) / r.height * H; this.mouse.moved = true; });
     addEventListener('mousedown', e => { this.mouse.down[e.button] = 1; this.mouse.pressed[e.button] = 1; Audio2.unlock(); });
     addEventListener('mouseup', e => { this.mouse.down[e.button] = 0; });
   },
@@ -91,11 +91,12 @@ const Input = {
   held(a) {
     if (this.scripted) return this.scripted.held && this.scripted.held.has(a);
     const p = this.pad();
-    if (a === 'heavy') return this.mouse.down[2] || this.keys.has('KeyK') || (p && p.buttons[3] && p.buttons[3].pressed);
+    if (a === 'heavy') return this.mouse.down[2] || this.keys.has('KeyK') || (p && p.buttons[3] && p.buttons[3].pressed) || Touch.heavy;
     return false;
   },
   move() {
     if (this.scripted) return this.scripted.move || { x: 0, y: 0 };
+    if (Touch.stick) return Touch.vec();
     let x = 0, y = 0; const k = this.keys;
     if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1; if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
     if (k.has('KeyW') || k.has('ArrowUp')) y -= 1; if (k.has('KeyS') || k.has('ArrowDown')) y += 1;
@@ -109,6 +110,7 @@ const Input = {
     if (this.scripted) return this.scripted.aim || null;
     const p = this.pad();
     if (p && Math.hypot(p.axes[2] || 0, p.axes[3] || 0) > 0.4) return { dir: Math.atan2(p.axes[3], p.axes[2]) };
+    if (Touch.on) return null;            // touch: attacks follow movement + aim assist
     return { x: this.mouse.x + Cam.x, y: this.mouse.y + Cam.y };
   },
   endFrame() { this.pressed.clear(); this.mouse.pressed = [0, 0, 0]; if (this.scripted) this.scripted.hit = new Set(); },

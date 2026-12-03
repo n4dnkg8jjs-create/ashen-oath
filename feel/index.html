@@ -1,10 +1,71 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Ashen Oath — feel lab (movement / combat / gore)</title>
-<style>html,body{margin:0;height:100%;background:#050407;overflow:hidden}body{display:flex;align-items:center;justify-content:center}
-#screen{image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair}</style></head>
-<body><canvas id="screen" width="640" height="360"></canvas>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Ashen Oath feel lab</title>
+<style>
+/* VOICE: a dark arcade cabinet; the game is the whole page
+   IDEA: the playfield framed like a CRT bezel, nothing beside it
+   PICTURE: the running game itself
+   COLOUR and TYPE: near-black ground, bone text, blood-red accent; pixel font
+   LAYOUT: canvas centred and scaled to the pane; start card over it; touch controls on phones */
+html,body{margin:0;height:100%;background:#050407;overflow:hidden;color:#d8cfb4;font:14px/1.5 "Silkscreen",ui-monospace,monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{display:flex;align-items:center;justify-content:center}
+#screen{image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair;display:block;box-shadow:0 0 0 1px #1a1418,0 0 40px #000}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,4,7,.72);z-index:5;cursor:pointer}
+#start .card{max-width:min(560px,92vw);padding:22px 26px;border:1px solid #3a2a2e;background:#0e0a0d;box-shadow:0 10px 40px #000}
+#start h1{margin:0 0 4px;font-size:clamp(20px,4vw,30px);line-height:1.1;color:#e9dfc4;font-weight:700}
+#start p{margin:6px 0;color:#9a8e9a;font-size:13px}
+#start .go{display:inline-block;margin-top:12px;padding:10px 18px;background:#8a1c1c;color:#fff2e6;font-size:15px}
+#start table{border-collapse:collapse;margin-top:8px;font-size:12px;color:#b8adb8}
+#start td{padding:2px 12px 2px 0;vertical-align:top}#start td:first-child{color:#e9dfc4;white-space:nowrap}
+#loading{position:fixed;left:12px;bottom:10px;font-size:12px;color:#6a6272}
+#touch{position:fixed;inset:0;display:none;z-index:4;touch-action:none}
+#touch.on{display:block}
+#stickzone{position:absolute;left:0;top:0;bottom:0;width:50%}
+#base,#knob{position:absolute;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;display:none}
+#base{width:96px;height:96px;border:2px solid rgba(216,207,180,.35);background:rgba(10,8,12,.25)}
+#knob{width:44px;height:44px;background:rgba(216,207,180,.45)}
+#touch.stick #base,#touch.stick #knob{display:block}
+.tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(20,14,18,.55);border:2px solid rgba(216,207,180,.35);color:#e9dfc4;font-size:11px;letter-spacing:.5px}
+.tb.down{background:rgba(138,28,28,.7)}
+#b-atk{right:22px;bottom:26px;width:84px;height:84px;font-size:13px}
+#b-heavy{right:116px;bottom:20px;width:62px;height:62px}
+#b-roll{right:36px;bottom:122px;width:62px;height:62px}
+#b-wpn{right:12px;top:12px;width:56px;height:56px;border-radius:10px;font-size:10px}
+#b-spawn{right:76px;top:12px;width:56px;height:56px;border-radius:10px;font-size:10px}
+#b-spawn::after{content:attr(data-next);position:absolute;top:60px;right:0;font-size:9px;color:#9a8e9a;white-space:nowrap}
+#touch .hint{position:absolute;left:12px;bottom:10px;font-size:10px;color:rgba(216,207,180,.5);pointer-events:none}
+@media (orientation:portrait) and (pointer:coarse){#touch .hint::after{content:"  turn your phone sideways for a bigger view"}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<canvas id="screen" width="640" height="360"></canvas>
+<div id="start"><div class="card">
+  <h1>Ashen Oath: feel lab</h1>
+  <p>Movement, combat and gore on your sprite pack. Waves of demons keep coming; spawn bigger things whenever you like.</p>
+  <table>
+    <tr><td>WASD</td><td>move</td></tr>
+    <tr><td>Mouse</td><td>aim (attacks also lock onto the nearest demon in front)</td></tr>
+    <tr><td>Left click</td><td>attack, keep clicking to combo</td></tr>
+    <tr><td>Hold right click</td><td>charged heavy, release to strike</td></tr>
+    <tr><td>Space</td><td>dodge roll (invulnerable while tumbling)</td></tr>
+    <tr><td>1 2 3 4 / Q</td><td>sword, flail, halberd, javelin</td></tr>
+    <tr><td>Z X C V B</td><td>spawn demons, bloaters, monolith, ram boss, monolith boss</td></tr>
+    <tr><td>L  R  F1</td><td>lighting, reset, live tuning panel</td></tr>
+  </table>
+  <span class="go" id="go">Click to play</span>
+</div></div>
+<div id="loading">loading sprites…</div>
+<div id="touch">
+  <div id="stickzone"></div><div id="base"></div><div id="knob"></div>
+  <div class="tb" id="b-atk">ATTACK</div><div class="tb" id="b-heavy">HEAVY</div><div class="tb" id="b-roll">ROLL</div>
+  <div class="tb" id="b-wpn">WEAPON</div><div class="tb" id="b-spawn">SPAWN</div>
+  <div class="hint">left thumb: move</div>
+</div>
 <script src="src/core.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/touch.js"></script>
 <script src="src/pack_data.js"></script>
 <script src="src/pack.js"></script>
 <script src="src/world.js"></script>
@@ -15,5 +76,18 @@
 <script src="src/enemy.js"></script>
 <script src="src/boss.js"></script>
 <script src="src/game.js"></script>
-<script>Game.init();</script>
+<script>
+{
+  const q = new URLSearchParams(location.search), st = document.getElementById('start');
+  if (q.get('test')) st.remove();
+  if (matchMedia('(pointer: coarse)').matches) document.getElementById('go').textContent = 'Tap to play';
+  const begin = e => { e.preventDefault(); try { Audio2.unlock(); } catch (_) {} st.remove(); Game.paused = false; window.focus(); };
+  st.addEventListener('click', begin); st.addEventListener('touchend', begin, { passive: false });
+  document.getElementById('touch').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+  Touch.init();
+  Game.paused = !q.get('test');
+  Game.init();
+  const wait = setInterval(() => { if (Game.ready) { document.getElementById('loading').remove(); clearInterval(wait); } }, 100);
+}
+</script>
 </body></html>

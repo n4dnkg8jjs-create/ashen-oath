@@ -17,7 +17,8 @@ const Game = {
     });
   },
   resize() {
-    const s = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
+    // crisp whole-number scale when there's room; otherwise fill the pane (phones, narrow panes)
+    const f = Math.min(innerWidth / W, innerHeight / H), s = f >= 2 ? Math.floor(f) : f;
     this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px';
   },
   // o: { cols, rows, seed, arena: {...Arena options}, px, py, weapon }
@@ -89,6 +90,7 @@ const Game = {
 
   // ---------------------------------------------------------------- update
   update(dt) {
+    if (this.paused) return;
     this.frame++;
     for (const e of this.enemies) if (e.flashF > 0) e.flashF--;
     Input.poll(dt);
@@ -187,7 +189,10 @@ const Game = {
   hud(c) {
     c.font = '8px monospace';
     if (this.label) { c.fillStyle = '#d8cfb4'; c.fillText(this.label, 6, 12); c.fillStyle = '#8a8090'; if (this.sub) c.fillText(this.sub, 6, 22); }
-    if (!this.manual) {
+    if (!this.manual && Touch.on) {
+      c.fillStyle = '#3a0a0c'; c.fillRect(6, 6, 80, 4); c.fillStyle = '#a3302a'; c.fillRect(6, 6, 80 * Math.max(0, this.player.hp) / 100, 4);
+      c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
+    } else if (!this.manual) {
       c.fillStyle = '#6a6272';
       c.fillText('WASD move  MOUSE aim  LMB attack  RMB hold: heavy  SPACE roll  1-4 / Q weapon  E chest', 6, H - 15);
       c.fillText('spawn: Z demons  X bloaters  C monolith  V ram  B monolith boss     L light  R reset  F1 tuning', 6, H - 6);
