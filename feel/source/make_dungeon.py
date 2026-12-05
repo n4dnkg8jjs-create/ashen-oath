@@ -62,23 +62,25 @@ def slab(g, x0, y0, x1, y1, P, rng, marks=1.0, bevel=True):
     """one flagstone filling [x0,x1) x [y0,y1): the joint on its top and left (its neighbours close the other two sides), a flat
     face, a thin lit edge along its top and a shaded one along its bottom, and now and then one deliberate mark"""
     J, S, B, L, H = P
+    # every stone is its own piece: its face a touch lighter or darker than its neighbours' (never a pattern laid on top)
+    k = rng.choice((-6, -3, 0, 0, 3, 6)); sh = lambda c, d=0: tuple(max(0, min(255, v + k + d)) for v in c)
+    B, L, S = sh(B), sh(L), sh(S)
     for x in range(x0, x1): put(g, x, y0, J)
     for y in range(y0, y1): put(g, x0, y, J)
     for y in range(y0 + 1, y1):
         for x in range(x0 + 1, x1): put(g, x, y, B)
+    w, h = x1 - x0, y1 - y0
     if bevel:
         for x in range(x0 + 1, x1): put(g, x, y0 + 1, L); put(g, x, y1 - 1, S)
-        for y in range(y0 + 2, y1 - 1): put(g, x1 - 1, y, S)
+        for y in range(y0 + 2, y1 - 1): put(g, x1 - 1, y, S); put(g, x0 + 1, y, sh(P[2], 5))
         put(g, x0 + 1, y0 + 1, H)
-    w, h = x1 - x0, y1 - y0
+        # worn round at the corners, and the foot's shade carried a pixel up the right side: a chunky, dressed block
+        for (cx, cy) in ((x0 + 1, y0 + 1), (x1 - 1, y0 + 1), (x0 + 1, y1 - 1), (x1 - 1, y1 - 1)):
+            if rng.random() < 0.7: put(g, cx, cy, J if rng.random() < 0.5 else S)
+        if w >= 14 and h >= 14:                                                # a second, softer shade inside the foot
+            for x in range(x0 + 3, x1 - 2): put(g, x, y1 - 2, sh(P[2], -4))
     r = rng.random() / max(marks, 1e-6)
-    if r < 0.16 and w >= 12 and h >= 12:                                   # a worn patch: a soft island a shade lighter
-        cx, cy = rng.randint(x0 + 6, x1 - 6), rng.randint(y0 + 5, y1 - 5)
-        for j in range(-2, 3):
-            hw = (4, 5, 5, 4, 2)[j + 2] if rng.random() < 0.5 else (3, 5, 6, 5, 3)[j + 2]
-            for i in range(-hw, hw + 1):
-                if x0 + 2 <= cx + i < x1 - 2 and y0 + 2 < cy + j < y1 - 2: put(g, cx + i, cy + j, L)
-    elif r < 0.30:                                                         # a crack: in from an edge, the lit lip under it
+    if r < 0.12:                                                         # a crack: in from an edge, the lit lip under it
         x, y = (rng.randint(x0 + 3, x1 - 4), y0 + 1) if rng.random() < 0.5 else (x0 + 1, rng.randint(y0 + 3, y1 - 4))
         down = y == y0 + 1
         for k in range(rng.randint(4, min(9, (h if down else w) - 4))):
@@ -179,6 +181,11 @@ def wall_face():
         for k, w in enumerate(ws):
             block(g, x, CORNICE + ci * 12, w, 12, WL, rng, mark={(0, 1): 'crack', (1, 2): 'chip'}.get((ci, k)))
             x += w
+    for (sx, L0, wd) in ((7, 9, 2), (29, 6, 1), (44, 11, 2), (58, 5, 1)):     # damp streaks run down from under the cornice
+        for j in range(L0):
+            for i in range(wd):
+                c = g[CORNICE + 1 + j][(sx + i) % 64]
+                if c in (B, L, Hh): g[CORNICE + 1 + j][(sx + i) % 64] = S if c == B else B
     # the plinth: a course standing a little proud, lit along its top, dark and damp at the foot
     y0 = CORNICE + COURSES
     for x in range(64): g[y0][x] = Hh if x % 32 else L
@@ -238,12 +245,29 @@ def pilaster():
     return g
 
 
+STEP = 10
+
+
 def stairs():
-    """steps climbing north, one every 8 px: the tread, its lit nose, the riser in shade, the dark line where it meets the next tread"""
-    J, S, B, L, Hh = FL; g = grid(64, 8, B)
+    """steps climbing north, one every STEP px: a broad flat tread of two stones, its nose worn pale, the riser under it in
+    shade and darkest where it meets the tread below (so each step reads as a block standing on the next)"""
+    J, S, B, L, Hh = FL; g = grid(64, STEP, B); rng = random.Random(11)
     for x in range(64):
-        g[0][x] = B; g[1][x] = B; g[2][x] = L; g[3][x] = Hh; g[4][x] = S; g[5][x] = S; g[6][x] = (66, 58, 78); g[7][x] = J
-        if x % 32 == 13: g[0][x] = g[1][x] = g[2][x] = S; g[4][x] = g[5][x] = J            # the joints between the stones of a step
+        col = [B, B, (B[0] + 5, B[1] + 5, B[2] + 5), L, L, Hh, S, (S[0] - 8, S[1] - 8, S[2] - 6), (J[0] + 6, J[1] + 6, J[2] + 8), J]
+        for y in range(STEP): g[y][x] = col[y]
+        if x % 32 == 9: g[0][x] = g[1][x] = g[2][x] = g[3][x] = g[4][x] = S; g[6][x] = g[7][x] = J        # the joint between a step's two stones
+        if x % 32 == 10: g[1][x] = g[2][x] = g[3][x] = L
+    for (x, y) in ((20, 5), (21, 5), (47, 5), (3, 5)): g[y][x] = L                                          # chips out of the nose
+    return g
+
+
+def curb():
+    """the low stone curb down each side of a flight: 6 px wide, STEP tall, stepping down with the stairs"""
+    J, S, B, L, Hh = CP; g = grid(6, STEP, B)
+    for y in range(STEP):
+        row = [J, L, B, B, S, J]
+        for x in range(6): g[y][x] = row[x]
+    for x in range(1, 5): g[0][x] = Hh; g[STEP - 1][x] = J; g[STEP - 2][x] = S
     return g
 
 
@@ -265,14 +289,14 @@ if __name__ == '__main__':
                     for x in range(TS): g[(i // 4) * TS + y][(v * 4 + i % 4) * TS + x] = t[y][x]
         save(g, name)
     save(wall_face(), 'dungeon_wall_face.png'); save(wall_top(), 'dungeon_wall_top.png'); save(pilaster(), 'dungeon_pilaster.png')
-    save(stairs(), 'dungeon_stairs.png')
+    save(stairs(), 'dungeon_stairs.png'); save(curb(), 'dungeon_stairs_curb.png')
     json.dump({'tile': TS, 'view': 'top down with a slight 3/4 tilt; light from the upper left; 1x pixel art; no props',
                'floor': {'image': 'dungeon_floor.png', 'rows': ['flagstones', 'bricks', 'damp'], 'variants': 4},
                'edges': {'flags_bricks': 'dungeon_flags_bricks.png', 'bricks_damp': 'dungeon_bricks_damp.png'},
                'wall_face': {'image': 'dungeon_wall_face.png', 'period': 64, 'cornice': CORNICE, 'courses': COURSES, 'plinth': PLINTH},
                'wall_top': {'image': 'dungeon_wall_top.png', 'period': 64, 'depth': 18, 'rim': [list(CP[4]), list(CP[3])], 'ink': [20, 16, 26], 'void': [7, 6, 10]},
                'pilaster': {'image': 'dungeon_pilaster.png', 'w': 16, 'capital': CAPITAL, 'shaft': SHAFT, 'base': BASE},
-               'stairs': {'north': 'dungeon_stairs.png', 'step': 8},
+               'stairs': {'north': 'dungeon_stairs.png', 'curb': 'dungeon_stairs_curb.png', 'step': STEP},
                'notes': ['walls are extruded by the game: every pixel of floor within H px below a wall edge shows the face, the '
                          'row of the face chosen by its distance below the edge (cornice at the top, plinth at the foot)']},
               open(os.path.join(OUT, 'dungeon.json'), 'w'), indent=1)

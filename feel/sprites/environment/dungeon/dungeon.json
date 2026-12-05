@@ -57,7 +57,8 @@
  },
  "stairs": {
   "north": "dungeon_stairs.png",
-  "step": 8
+  "curb": "dungeon_stairs_curb.png",
+  "step": 10
  },
  "notes": [
   "walls are extruded by the game: every pixel of floor within H px below a wall edge shows the face, the row of the face chosen by its distance below the edge (cornice at the top, plinth at the foot)"

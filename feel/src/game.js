@@ -256,6 +256,13 @@ const Game = {
     list.sort((a, b) => a[0] - b[0]);
     for (const [, d] of list) d(c);
     Blood.drawAir(c);
+    // dust drifting down through the roof light: it's what makes the pool read as light falling from above
+    for (const s of A.sky) for (let i = 0; i < 16; i++) {
+      const a = i * 2.399, rad = s.r * 0.62 * Math.sqrt(((i * 0.618) % 1)), fall = (this.time * (5 + (i % 4) * 2) + i * 37) % 70;
+      const mx = Math.round(s.x + Math.cos(a) * rad + Math.sin(this.time * 0.6 + i) * 3), my = Math.round(s.y + Math.sin(a) * rad * 0.7 - 60 + fall);
+      c.globalAlpha = 0.3 * Math.sin(Math.PI * fall / 70); c.fillStyle = '#e6dcc6'; c.fillRect(mx, my, 1, 1);
+    }
+    c.globalAlpha = 1;
     FX.drawOver(c);
     // light: with the shader, a light map it multiplies in; without, darkness multiplied over the scene and glows added
     if (gl) Light.map(Post.lctx, A, cx, cy, this.time, SW, SH, this.player);
@@ -527,6 +534,18 @@ const TESTS = {
       if (k < path.length) { if (goTo(path[k][0], path[k][1], 6)) k++; } else S.move = { x: 0, y: 0 };
       at(12.5, 'ram', () => { this.enemies.push(new Demon(560, 470), new Demon(540, 580), new Demon(400, 480)); });
       if (t > 13.5) { const e = this.enemies[0]; if (e) { aimAt(e.x, e.y - 14); if (Math.floor(t * 3) % 2 === 0) press('attack'); } }
+    };
+  },
+  // the blood slide: a pool is spilled, the knight rolls into it and slides through, bowling a demon over
+  slide({ S, press, aimAt, goTo, at }) {
+    const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: 380, py: 520, seed: 31 });
+    this.label = 'TEST 17  blood slide'; this.sub = 'a roll that lands in wet blood becomes a slide: speed kept, a red wake, demons bowled over';
+    for (let x = 430; x < 640; x += 5) { Blood.spray(x, 520 + Math.sin(x * 0.05) * 6, 6, 0, 3, 5, 40); Blood.splat(x, 520 + Math.sin(x * 0.05) * 6, 3); }
+    const e = new Demon(600, 522, { dummy: true, hp: 60 }); this.enemies.push(e);
+    this.scriptTick = t => {
+      aimAt(700, 520); S.move = t > 1.2 && t < 3.2 ? { x: 1, y: 0 } : { x: 0, y: 0 };
+      at(1.5, 'r', () => press('roll'));
+      if (this.player.sliding) this.slid = true;
     };
   },
   // the ram in the boss chamber, through its three stages (the knight can't be hurt here, so the fight runs its course)

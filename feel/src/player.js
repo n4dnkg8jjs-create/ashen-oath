@@ -94,7 +94,7 @@ class Knight {
   pickFrame(dt, moving) {
     const A = this.S.anim, sp = Math.hypot(this.vx, this.vy);
     let col, anim;
-    if (this.state === 'roll') { anim = 'roll'; col = A.roll.col(this.t * TUNE.rollAnim); }
+    if (this.state === 'roll') { anim = 'roll'; col = this.sliding ? A.roll.from + 5 : A.roll.col(this.t * TUNE.rollAnim); }   // (sliding: held low on the landing frame)
     else if (this.state === 'attack' || this.state === 'heavy') { anim = 'attack'; col = this.atkCol; }
     else if (this.state === 'hurt') { anim = 'idle'; col = A.idle.from; }
     else {
@@ -144,8 +144,55 @@ class Knight {
     this.state = 'roll'; this.t = 0; this.rollPrev = 0; this.face = this.rollDir; this.landed = false;
     Audio2.play('roll');
   }
+  // how much wet blood is under his feet (0 dry .. about 8 a pool)
+  slick() {
+    const F = Blood.floor, x0 = Math.round(this.x), y0 = Math.round(this.y); let s = 0;
+    for (let dy = -2; dy <= 2; dy += 2) for (let dx = -4; dx <= 4; dx += 2) {
+      const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= F.w || y >= F.h) continue;
+      const i = y * F.w + x; s += Math.min(1, F.amt[i] * 2) * F.wetAt(i, Blood.time);
+    }
+    return s;
+  }
+  // THE BLOOD SLIDE. Spilled blood is slick: a roll that comes down in wet blood turns into a slide. He keeps his speed (and
+  // gains a little) for as long as there's blood under him, steers in a slow arc, throws a red wake off both sides, bowls
+  // over any demon in the way, and can cut out of it with an attack that carries the speed. On dry floor he scrubs to a stop.
+  updateSlide(dt, mv, G) {
+    this.slideT += dt; const on = this.slick() > 0.5;
+    this.slideV = on ? Math.min(TUNE.slideMax, this.slideV + 150 * dt) : this.slideV * Math.pow(0.012, dt);
+    if (Math.hypot(mv.x, mv.y) > 0.2) this.rollDir += clamp(angDiff(this.rollDir, Math.atan2(mv.y, mv.x)), -2.4 * dt, 2.4 * dt);
+    this.face = this.rollDir; this.vx = Math.cos(this.rollDir) * this.slideV; this.vy = Math.sin(this.rollDir) * this.slideV;
+    this.invuln = this.slideT < 0.3;
+    if (Math.floor(this.slideT / 0.035) !== Math.floor((this.slideT - dt) / 0.035)) {
+      const x = this.x, y = this.y, col = this.col, row = this.row, S = this.S.sheet, side = this.rollDir + Math.PI / 2;
+      FX.ghost(ctx => S.draw(ctx, col, row, x, y, { tint: '#5a0c14' }), 0.2);
+      if (on) for (const sgn of [1, -1]) Blood.spray(this.x, this.y, 2, this.rollDir + Math.PI + sgn * 0.7, 0.35, 3, 120, { vzMin: 30, vzMax: 90 });
+      else FX.puff(this.x, this.y, 2, 30, this.rollDir + Math.PI, '#6a5c56');
+      Blood.floor.deposit(Math.round(this.x - Math.cos(this.rollDir) * 4), Math.round(this.y - Math.sin(this.rollDir) * 3), 0.2, Blood.time);
+    }
+    for (const e of G.enemies) {            // bowled over: thrown aside and up, a little hurt, once each a slide
+      if (e.dead || e.untargetable || this.slideHit.has(e) || Math.hypot(e.x - this.x, (e.y - this.y) * 1.2) > e.r + this.r + 5) continue;
+      this.slideHit.add(e);
+      const away = Math.atan2(e.y - this.y, e.x - this.x), A = { dmg: 10, kb: 320, heavy: true, stop: 2, shake: 0.3, kick: 2, death: 'sweep', weapon: 'slide', z: 8 };
+      G.hitEnemy(this, e, A, this.rollDir, away + angDiff(away, this.rollDir) * 0.5);
+      if (!e.dead && e.mass < 50) e.vz = Math.max(e.vz || 0, 120);
+      this.slideV *= e.mass >= 50 ? 0.3 : 0.88;
+    }
+    const ahead = G.arena.blocked(this.x + Math.cos(this.rollDir) * (this.r + 3), this.y + Math.sin(this.rollDir) * (this.r + 3) * 0.8, 3);
+    if (Input.consume('attack')) { this.sliding = false; this.endRoll(); this.vx *= 0.8; this.vy *= 0.8; return this.startAttack(0, G); }
+    if (Input.consume('heavy')) { this.sliding = false; this.endRoll(); return this.startHeavy(G); }
+    if (this.slideV < 62 || this.slideT > 2.2 || (ahead && this.slideT > 0.1)) {
+      this.sliding = false; this.endRoll(); FX.puff(this.x, this.y, 4, 26, this.rollDir);
+      this.vx = Math.cos(this.rollDir) * Math.min(this.slideV, TUNE.runSpeed) * 0.7; this.vy = Math.sin(this.rollDir) * Math.min(this.slideV, TUNE.runSpeed) * 0.7;
+    }
+  }
   updateRoll(dt, mv, G) {
+    if (this.sliding) return this.updateSlide(dt, mv, G);
     const T = TUNE.rollTime, k = Math.min(1, this.t / T), has = Math.hypot(mv.x, mv.y) > 0.3;
+    if (k > 0.55 && this.slick() > 1.4) {     // down in wet blood: the roll becomes a slide
+      this.sliding = true; this.slideT = 0; this.slideV = Math.max(TUNE.rollDist / T * 0.9, 175); this.slideHit = new Set(); Audio2.play('splat', 0.6); Audio2.play('roll', 0.7);
+      Blood.spray(this.x, this.y, 2, this.rollDir, 0.6, 10, 160, { vzMin: 40, vzMax: 110 });
+      return this.updateSlide(dt, mv, G);
+    }
     if (k < 1 && Math.hypot(mv.x, mv.y) > 0.2) { this.rollDir += clamp(angDiff(this.rollDir, Math.atan2(mv.y, mv.x)), -TUNE.rollSteer * dt, TUNE.rollSteer * dt); this.face = this.rollDir; }
     const pos = TUNE.rollDist * easeOutQuad(k), d = (pos - this.rollPrev) / dt; this.rollPrev = pos;
     this.vx = Math.cos(this.rollDir) * d; this.vy = Math.sin(this.rollDir) * d;
@@ -167,7 +214,7 @@ class Knight {
       if (has) { this.vx = Math.cos(this.rollDir) * TUNE.runSpeed * 0.6; this.vy = Math.sin(this.rollDir) * TUNE.runSpeed * 0.6; }
     }
   }
-  endRoll() { this.state = 'move'; this.invuln = false; this.rollCd = TUNE.rollCooldown; this.landed = false; }
+  endRoll() { this.state = 'move'; this.invuln = false; this.rollCd = TUNE.rollCooldown; this.landed = false; this.sliding = false; }
 
   // ---------------------------------------------------------------- attacks
   pickTarget(G, dir) {
@@ -546,12 +593,14 @@ class Javelin {
   strike(G, e, head) {
     this.hit.add(e);
     const A = Object.assign({}, this.A, { death: 'impale', weapon: 'spear', z: Math.max(4, this.h) });
+    // (a normal throw runs clean through a body about one time in three and flies on; otherwise it lodges)
+    if (this.pierce <= 1 && !this.ran && !e.boss && rnd() < 0.32) { this.pierce = 2; this.ran = true; }
     const last = this.pierce <= 1, hs = Math.hypot(this.vx, this.vy) || 1, sa = Math.atan2(this.vy - this.vh * 0.5, this.vx);
     if (head) {
       // a headshot: one-shots anything but a boss (bosses take 2.5x). It usually goes clean through the skull and the body
       // drops whole; now and then it takes the head off
       A.headshot = true; A.heavy = true; A.stop = (A.stop || 0) + 5; A.kb = Math.max(A.kb, 380); A.shake = 0.6;
-      if (e.boss) A.dmg = Math.round(A.dmg * 2.5); else { A.dmg = Math.max(A.dmg, e.hp + 1); if (rnd() < 0.2) A.style = 'decap'; }
+      if (e.boss) A.dmg = Math.round(A.dmg * 2.5); else { A.dmg = Math.max(A.dmg, e.hp + 1); if (rnd() < 0.05) A.style = 'decap'; }
       FX.ring(e.x, e.y - this.h, 2, 14, 0.2, '#ffe2c0'); FX.spark(e.x, e.y - this.h, this.dir, 10, 240);
       Light.flash(e.x, e.y - this.h, 40, '200,170,150', 0.12); Audio2.play('hitHeavy'); G.slow = Math.max(G.slow, 0.18);
     }
@@ -564,7 +613,7 @@ class Javelin {
     if (!killed && e.mass < 50 && e.interruptible()) { e.vz = Math.max(e.vz || 0, 70); e.stagger(0.5); }
     FX.ring(e.x, e.y - hz, 2, 11, 0.16, '#ffe9d0'); FX.puff(e.x, e.y, 4, 40, this.dir, '#6a5c56');
     Blood.spray(e.x, e.y, hz, this.dir, 0.22, last ? 16 : 34, last ? 240 : 330, { vzMin: 20, vzMax: 80 });   // out through the back
-    if (!last) { Blood.mistPuff(e.x, e.y, hz, this.dir, 6); this.vx *= 0.82; this.vy *= 0.82; Audio2.play('gore', 1.2); }
+    if (!last) { Blood.mistPuff(e.x, e.y, hz, this.dir, 6); this.vx *= 0.82; this.vy *= 0.82; this.tg = null; Audio2.play('gore', 1.2); }
     return --this.pierce <= 0;
   }
   // the shadow lies along its path on the ground, shorter as the javelin tips up or down

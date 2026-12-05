@@ -22,7 +22,7 @@ const FX = {
   impact(x, y, ang, big) { this.impacts.push({ x, y, ang, t: 0, big }); },
   // the slash mark drawn across a victim at the moment of contact (2-3 frames)
   mark(x, y, ang, len) { this.marks.push({ x, y, ang, len, t: 0 }); },
-  arc(o) { this.arcs.push(Object.assign({ t: 0, life: 0.09 }, o)); },
+  arc(o) { this.arcs.push(Object.assign({ t: 0, life: 0.13 }, o)); },
   ghost(draw, life = 0.14) { this.ghosts.push({ draw, t: 0, life }); },
   ring(x, y, r0, r1, life, col) { this.rings.push({ x, y, r0, r1, t: 0, life, col }); },
 
@@ -120,21 +120,26 @@ const FX = {
       }
     }
   },
+  // a blade's sweep: a crescent fattest in the middle and drawn to a point at both ends, white along its leading (outer) edge,
+  // the weapon's colour through its body, a soft haze just outside it; it thins from the tail as it fades
   drawArc(ctx, s) {
-    const k = s.t / s.life;
-    const span = angDiff(s.a0, s.a1); if (Math.abs(span) < 0.02) return;
-    const R = s.r1, inner = lerp(s.r0, s.r1, 0.35 + k * 0.45);
-    const x0 = Math.floor(s.x - R), x1 = Math.ceil(s.x + R), y0 = Math.floor(s.y - R), y1 = Math.ceil(s.y + R);
+    const k = s.t / s.life, span = angDiff(s.a0, s.a1); if (Math.abs(span) < 0.02) return;
+    const R = s.r1, W0 = (s.r1 - s.r0) * 0.62, x0 = Math.floor(s.x - R - 3), x1 = Math.ceil(s.x + R + 3), y0 = Math.floor(s.y - R - 3), y1 = Math.ceil(s.y + R + 3);
+    const hot = s.hot, core = '#ffffff', hi = hot ? '#ffe2a8' : '#eef4f8', mid = hot ? '#f09a48' : '#a9bccb', lo = hot ? '#a04a26' : '#66768a';
+    const fade = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const dx = x + 0.5 - s.x, dy = (y + 0.5 - s.y) / 0.8, d = Math.hypot(dx, dy);
-      if (d > R || d < inner) continue;
-      const rel = angDiff(s.a0, Math.atan2(dy, dx));
-      const along = span > 0 ? rel / span : rel / span;
-      if (along < k * 0.85 || along > 1.02) continue;           // tail eaten away over time
-      const rad = (d - inner) / (R - inner);
-      const v = along * 0.7 + rad * 0.5 - k * 0.3;
-      ctx.fillStyle = rad > 0.8 && along > 0.55 ? '#ffffff' : v > 0.72 ? (s.hot ? '#ffd28a' : '#dfe8ee') : v > 0.45 ? (s.hot ? '#e08a40' : '#9fb0c0') : (s.hot ? '#8a3a20' : '#5d6a7a');
+      const dx = x + 0.5 - s.x, dy = (y + 0.5 - s.y) / 0.8, d = Math.hypot(dx, dy); if (d > R + 2.5) continue;
+      const along = angDiff(s.a0, Math.atan2(dy, dx)) / span; if (along < 0 || along > 1) continue;
+      const tail = k * 0.9; if (along < tail) continue;                                  // eaten from the tail
+      const u = (along - tail) / (1 - tail), wdt = W0 * Math.pow(Math.sin(Math.PI * Math.min(1, along * 0.92 + 0.04)), 0.7) * (0.35 + 0.65 * u);
+      const inner = R - wdt;
+      if (d > R) { if (d - R < 2.2 && u > 0.3) { ctx.globalAlpha = 0.22 * fade * (1 - (d - R) / 2.2); ctx.fillStyle = hi; ctx.fillRect(x, y, 1, 1); } continue; }
+      if (d < inner) continue;
+      const rad = (d - inner) / Math.max(0.5, wdt);
+      ctx.globalAlpha = fade * (u < 0.25 ? 0.45 + u * 2.2 : 1);
+      ctx.fillStyle = rad > 0.78 && u > 0.35 ? core : rad > 0.5 || u > 0.8 ? hi : rad > 0.22 ? mid : lo;
       ctx.fillRect(x, y, 1, 1);
     }
+    ctx.globalAlpha = 1;
   },
 };

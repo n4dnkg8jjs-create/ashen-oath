@@ -111,10 +111,18 @@ class Arena {
     }
     // stairs, on the floor: a dark line where the flight meets the floor below, a lit one at the head
     for (const s of dun.stairs || []) {
-      g.save(); g.beginPath(); g.rect(s.x, s.y, s.w, s.h); g.clip();
-      for (let y = s.y; y < s.y + s.h; y += 8) for (let x = s.x - (s.x % 64); x < s.x + s.w; x += 64) g.drawImage(D.stairs, x, y);
+      // a flight: treads between two stone curbs, deeper in shade toward the foot, the left wall's shadow down its side, a pale
+      // landing stone at the head and a dark line where it meets the floor below
+      const st = J.stairs.step, n = Math.floor(s.h / st), y0 = s.y + s.h - n * st, cw = 6;
+      g.save(); g.beginPath(); g.rect(s.x, y0, s.w, n * st); g.clip();
+      for (let k = 0; k < n; k++) for (let x = s.x - (s.x % 64); x < s.x + s.w; x += 64) g.drawImage(D.stairs, x, y0 + k * st);
+      for (let k = 0; k < n; k++) { g.fillStyle = `rgba(8,6,14,${0.34 * k / n})`; g.fillRect(s.x, y0 + k * st, s.w, st); }
+      const sg = g.createLinearGradient(s.x + cw, 0, s.x + cw + 16, 0); sg.addColorStop(0, 'rgba(8,6,14,0.4)'); sg.addColorStop(1, 'rgba(8,6,14,0)');
+      g.fillStyle = sg; g.fillRect(s.x + cw, y0, 16, n * st);
+      for (let k = 0; k < n; k++) { g.drawImage(D.curb, s.x, y0 + k * st); g.drawImage(D.curb, s.x + s.w - cw, y0 + k * st); }
       g.restore();
-      g.fillStyle = 'rgba(8,6,12,0.45)'; g.fillRect(s.x, s.y + s.h, s.w, 3);
+      g.fillStyle = 'rgba(8,6,12,0.5)'; g.fillRect(s.x, y0 + n * st, s.w, 3);
+      g.fillStyle = 'rgba(150,146,150,0.5)'; g.fillRect(s.x + cw, y0 - 1, s.w - cw * 2, 1);
     }
     // shadows on the floor: at the foot of every face, and cast down and to the right of the walls
     const fl = g.getImageData(0, 0, w, h), fp = fl.data, wallish = i => solid[i] || fd[i] >= 0;

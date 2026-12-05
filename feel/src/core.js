@@ -33,7 +33,7 @@ const TUNE = {
   decelTime: 0.06,       // seconds full -> 0
   turnBoost: 2.2,        // extra accel when reversing direction (snappy turnarounds)
   // dodge roll: the sheet's dive + tumble carry him rollDist over rollTime; its landing frame is rollRecover
-  rollDist: 56, rollTime: 0.335, rollRecover: 0.10, rollAnim: 1, rollIFrom: 0.03, rollITo: 0.275, rollCooldown: 0.06, rollSteer: 5,
+  rollDist: 56, rollTime: 0.335, rollRecover: 0.10, rollAnim: 1, rollIFrom: 0.03, rollITo: 0.275, rollCooldown: 0.06, slideMax: 235, rollSteer: 5,
   // combat
   bufferTime: 0.22,      // input buffer window
   hitstopBase: 3, hitstopPerDmg: 0.18, hitstopKill: 6, hitstopMax: 12,
