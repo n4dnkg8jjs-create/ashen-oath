@@ -84,10 +84,19 @@ class Enemy {
   // default death: cut the frame it died on
   die(G, A, cut, away) {
     const fr = this.P.sheet.frame(this.col, this.row);
-    Gore.kill(G, this, fr, this.ax, this.ay, A, cut, away, { size: this.goreSize || 1, band: this.band || 1, stuck: this.stuck });
+    Gore.kill(G, this, fr, this.ax, this.ay, A, cut, away, { size: this.goreSize || 1, band: this.band || 1, stuck: this.stuck && this.stuck.map(s => this.stuckNow(s)) });
   }
-  // javelins stuck in it: carried with it wherever it goes
-  drawStuck(c, over) { if (this.stuck) for (const s of this.stuck) if (!!s.over === over) Javelin.drawStuckIn(c, s, Math.round(this.x) + s.dx, Math.round(this.y - this.z) - s.h); }
+  // Javelins stuck in it are pinned to the body, not to the ground under it: the wound is remembered relative to the head on
+  // the frame it was hit on, so as the body bobs, crouches or rears through its animation the shaft goes with it (pinned to
+  // the feet, a chest wound slid up to the head when the body ducked). When it turns, the shaft turns with it.
+  bodyRef() { const S = this.P.sheet, c = S.headC(this.col, this.row); return c ? [c[0] - S.ax, c[1] - S.ay] : [0, -(this.hitZ || 16) - 8]; }
+  stickAt(dx, h, a) { const r = this.bodyRef(); return { ox: dx - r[0], oy: -h - r[1], a0: a, row0: this.row, a, dx: Math.round(dx), h: Math.round(h), over: Math.sin(a) < 0.25 }; }
+  stuckNow(s) {
+    if (s.ox === undefined) return s;
+    const r = this.bodyRef(), turn = ((this.row - s.row0 + 12) % 8 - 4) * 45 * DEG, a = s.a0 - turn;
+    return { dx: Math.round(r[0] + s.ox * Math.cos(turn)), h: Math.round(-(r[1] + s.oy)), a, over: Math.sin(a) < 0.25 };
+  }
+  drawStuck(c, over) { if (this.stuck) for (const s0 of this.stuck) { const s = this.stuckNow(s0); if (!!s.over === over) Javelin.drawStuckIn(c, s, Math.round(this.x) + s.dx, Math.round(this.y - this.z) - s.h); } }
   drawShadow(c) { if (this.P.shadow) this.P.shadow.draw(c, 0, 0, this.x, this.y); }
   drawSprite(c, o = {}) {
     let x = this.x;

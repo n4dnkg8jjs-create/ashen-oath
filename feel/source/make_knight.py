@@ -493,14 +493,14 @@ def carry(weapon, up, bob, swing, mode='walk'):
     if mode == 'run':                                       # arms pumping: the free arm swings hard and bent, the weapon arm against it
         t = (1 - swing) / 2                                 # 0: the free arm back, 1: forward
         hl = lift(lerp3((6.8, 13.6, -2.4), (4.8, 17.8, 5.4), t))
-        if weapon == 'sword': return lift((-6.4, 15.4, 1.8)), LOW, hl                                                    # carried low by his side (swayed in pose)
+        if weapon == 'sword': return lift((-7.4, 14.6, 3.2)), LOW, hl                                                    # carried low by his side (swayed in pose)
         if weapon == 'flail': return lift(lerp3((-7.2, 17.4, 4.2), (-7.6, 16.4, 1.6), t)), (-0.87, 0.47, 0.13), hl
         if weapon == 'spear': return lift((-7.4, 20.6, 3.0 + 0.8 * swing)), JAV_REST, hl                                 # carried upright, as at rest
         h = lift(ck((-3.6, 21.6, 4.2))); aim = lift(ck((-6.0, 29.6, -1.0)))                                             # the halberd shouldered
         return h, nrm(sub(list(aim), list(h))), hl
     hl = lift(ck((7.0, 17.8, 3.6 - 2.6 * swing), 'L'))                                 # the free hand by his hip, a little forward, ready
     if weapon == 'sword':
-        h_ = lift((-6.4, 15.8, 1.4))                                                                         # the fist low at his side, the elbow a little bent
+        h_ = lift((-7.4, 14.8, 2.8))                                                                         # the fist low at his side, the elbow a little bent
         return h_, LOW, hl
     if weapon == 'flail':                                       # the handle forward and up, the chain and ball hanging from it
         return lift(ck((-7.6, 19.6, 3.0 + 1.2 * swing))), (-0.87, 0.47 + 0.05 * swing, 0.13), hl
@@ -965,7 +965,7 @@ def rest_dir(E, H, yaw, theta):
     side seen from behind. It still follows the forearm a little, so it swings with his fist."""
     fa = nrm(sub(H, E))
     if SAME_HOLD:                                # one hold from every side: the point down, out to his side and trailing a little,
-        return nrm(add(scl(roty(nrm(list(REST_DOWN)), yaw), 0.85), scl(fa, 0.15)))   # swinging a little with the fist
+        return nrm(add(scl(roty(nrm(list(REST_DOWN)), yaw), 0.7), scl(fa, 0.3)))    # (and it follows the forearm as the arm swings)
     if theta is not None:
         c = math.cos(theta)
         dirb = REST_SLANT['front'] if c > 0.35 else REST_SLANT['back'] if c < -0.35 else REST_SLANT['side' if math.sin(theta) > 0 else 'far']
@@ -1597,7 +1597,8 @@ SWORD_REST_LEN = 0.8                                   # its length on screen (p
 # (his left, up, forward): see rest_dir. Side on, the point trails behind him (pointing forward from the fist it read as a knife);
 # 'far' is side on with the sword hand on the far side, trailing a little flatter so the point clears his cape
 REST_SLANT = {'front': (-0.42, -0.82, -0.28), 'side': (-0.16, -0.72, -0.68), 'far': (-0.12, -0.58, -0.8), 'back': (-0.55, -0.8, -0.1)}
-REST_DOWN = (-0.4, -0.74, -0.54)                       # (his left, up, forward): the sword at rest, one hold from every side: point down, out to his right and trailing
+REST_DOWN = (-0.32, -0.72, 0.62)                       # (his left, up, forward): the sword at rest, one hold from every side: a normal grip, the blade carrying on the line of
+                                                       # his forearm, point down and forward (trailing behind the fist it read as a reverse, knife grip)
 REST_BACK_IN = -0.18                                   # the same, seen from behind: a touch out from his leg (see rest_dir)
 REST_COCK = (0.15, 0.45)                               # the wrist: the hanging blade's point a touch forward, and in toward his legs
 

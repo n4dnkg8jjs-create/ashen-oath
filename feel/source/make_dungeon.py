@@ -16,10 +16,11 @@ Walls are not tiles but textures the game extrudes, so rooms can be any shape (r
   dungeon_wall_face.png      64 px wide, repeating: a cornice (the top CORNICE rows), two block courses (the next COURSES rows,
                              repeated down the wall), a plinth (the last PLINTH rows). A wall H px high draws the cornice, courses
                              to fill, then the plinth.
-  dungeon_wall_top.png       64 x 64, repeating: the top of the wall mass.
+  dungeon_wall_top.png       64 x 64, repeating: the capstones on top of the walls. The game lays them 'depth' px deep round every
+                             room and leaves the rock beyond black.
   dungeon_pilaster.png       a half pillar on a wall face: capital (top CAPITAL rows), shaft (SHAFT rows, repeated), base (BASE rows)
-  dungeon_stairs.png         64 x 8, repeating both ways: steps climbing away from the viewer (north); one step every 8 px
-  dungeon_stairs_side.png    8 x 32, repeating both ways: steps climbing to the east (flip for west); one step every 8 px
+  dungeon_stairs.png         64 x 8, repeating both ways: steps climbing away from the viewer (north); one step every 8 px.
+                             Stairs only run north-south: in this view a flight climbing east or west shows no risers and reads flat.
 """
 import os, json, random
 from PIL import Image
@@ -28,11 +29,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'dungeon')
 TS = 32
 # one stone, three values of it: (joint, shade, base, light, highlight)
-FL = [(50, 41, 60), (80, 72, 90), (100, 92, 108), (120, 112, 124), (148, 140, 146)]      # flagstones: the floor, lightest
-BR = [(48, 37, 52), (76, 64, 78), (94, 81, 92), (114, 101, 106), (140, 128, 128)]        # bricks: a touch warmer and darker
-DP = [(36, 31, 48), (58, 54, 74), (76, 72, 92), (94, 90, 108), (118, 114, 126)]          # old damp flags: darker, cooler
-WL = [(30, 24, 38), (56, 48, 66), (78, 70, 88), (102, 94, 108), (132, 124, 132)]         # wall faces
-CP = [(14, 11, 20), (22, 18, 30), (29, 24, 38), (38, 32, 48)]                            # wall tops
+# (as the dungeon games do it: the floor dark and quiet so fighters and blood stand out on it; the wall faces a step lighter;
+# the wall tops the palest thing in the room, a broad pale border that draws the room's shape against the black outside)
+FL = [(34, 31, 40), (54, 51, 60), (68, 65, 73), (84, 81, 87), (106, 103, 106)]           # flagstones
+BR = [(36, 29, 37), (56, 48, 54), (70, 61, 64), (86, 77, 76), (106, 97, 94)]             # bricks: a touch warmer
+DP = [(28, 26, 36), (44, 43, 55), (58, 57, 68), (72, 71, 82), (92, 91, 98)]              # old damp flags: darker, cooler
+WL = [(30, 26, 36), (60, 55, 65), (84, 79, 88), (108, 103, 109), (138, 133, 134)]        # wall faces
+CP = [(46, 40, 54), (116, 110, 118), (150, 144, 148), (178, 172, 170), (206, 200, 192)]  # wall tops: joint, shade, base, light, highlight
 MOSS = [(30, 62, 54), (44, 92, 60), (64, 122, 62)]
 CORNICE, COURSES, PLINTH = 6, 24, 9
 CAPITAL, SHAFT, BASE = 7, 12, 8
@@ -192,15 +195,18 @@ def wall_face():
 
 
 def wall_top():
-    rng = random.Random(3); g = grid(64, 64, CP[1])
-    for (x0, y0, w, h) in ((0, 0, 32, 32), (32, 0, 32, 32), (16, 32, 32, 32), (48, 32, 32, 32)):     # big capstones, barely told apart
-        for i in range(w):
-            g[y0][(x0 + i) % 64] = CP[0]
-            if i > 0: g[(y0 + 1) % 64][(x0 + i) % 64] = CP[2]
-        for j in range(h): g[(y0 + j) % 64][x0 % 64] = CP[0]
-    for _ in range(5):
-        x, y = rng.randrange(64), rng.randrange(64)
-        for k in range(rng.randint(3, 6)): g[(y + k) % 64][(x + rng.choice((0, 0, 1))) % 64] = CP[0]
+    """the top of the walls: pale capstones, 16 px deep, in a broken bond; each with a lit top and left edge and a shaded foot"""
+    rng = random.Random(3); g = grid(64, 64, CP[2]); J, S, B, L, H = CP
+    for row in range(4):
+        y0 = row * 16; x = (0, 9, 4, 13)[row]
+        for w in ((20, 24, 20), (24, 18, 22), (22, 20, 22), (18, 24, 22))[row]:
+            for j in range(16):
+                for i in range(w):
+                    c = J if (i == 0 or j == 0) else H if j == 1 and i < w - 3 else L if (j == 1 or i == 1) else S if (j == 15 or i == w - 1) else B
+                    g[y0 + j][(x + i) % 64] = c
+            if rng.random() < 0.3:                                             # a chipped corner
+                for (i, j) in ((w - 1, 1), (w - 2, 1), (w - 1, 2)): g[y0 + j][(x + i) % 64] = J
+            x += w
     return g
 
 
@@ -241,17 +247,6 @@ def stairs():
     return g
 
 
-def stairs_side():
-    """steps climbing east, one every 8 px: seen from above only the treads show, each lit at its nose and shaded under the next"""
-    J, S, B, L, Hh = FL; g = grid(8, 32, B)
-    for y in range(32):
-        row = [J, S, B, B, B, L, L, Hh]
-        for x in range(8): g[y][x] = row[x]
-        if y == 19:
-            for x in range(1, 8): g[y][x] = S
-    return g
-
-
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     base = grid(TS * 4, TS * 3, None)
@@ -270,14 +265,14 @@ if __name__ == '__main__':
                     for x in range(TS): g[(i // 4) * TS + y][(v * 4 + i % 4) * TS + x] = t[y][x]
         save(g, name)
     save(wall_face(), 'dungeon_wall_face.png'); save(wall_top(), 'dungeon_wall_top.png'); save(pilaster(), 'dungeon_pilaster.png')
-    save(stairs(), 'dungeon_stairs.png'); save(stairs_side(), 'dungeon_stairs_side.png')
+    save(stairs(), 'dungeon_stairs.png')
     json.dump({'tile': TS, 'view': 'top down with a slight 3/4 tilt; light from the upper left; 1x pixel art; no props',
                'floor': {'image': 'dungeon_floor.png', 'rows': ['flagstones', 'bricks', 'damp'], 'variants': 4},
                'edges': {'flags_bricks': 'dungeon_flags_bricks.png', 'bricks_damp': 'dungeon_bricks_damp.png'},
                'wall_face': {'image': 'dungeon_wall_face.png', 'period': 64, 'cornice': CORNICE, 'courses': COURSES, 'plinth': PLINTH},
-               'wall_top': {'image': 'dungeon_wall_top.png', 'period': 64, 'rim': [list(WL[4]), list(WL[3])], 'ink': list(CP[0])},
+               'wall_top': {'image': 'dungeon_wall_top.png', 'period': 64, 'depth': 18, 'rim': [list(CP[4]), list(CP[3])], 'ink': [20, 16, 26], 'void': [7, 6, 10]},
                'pilaster': {'image': 'dungeon_pilaster.png', 'w': 16, 'capital': CAPITAL, 'shaft': SHAFT, 'base': BASE},
-               'stairs': {'north': 'dungeon_stairs.png', 'east': 'dungeon_stairs_side.png', 'step': 8},
+               'stairs': {'north': 'dungeon_stairs.png', 'step': 8},
                'notes': ['walls are extruded by the game: every pixel of floor within H px below a wall edge shows the face, the '
                          'row of the face chosen by its distance below the edge (cornice at the top, plinth at the foot)']},
               open(os.path.join(OUT, 'dungeon.json'), 'w'), indent=1)

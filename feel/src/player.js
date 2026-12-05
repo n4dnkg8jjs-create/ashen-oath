@@ -259,7 +259,18 @@ class Knight {
     let tg = null, head = false, gx, gy;
     if (aw && aw.x !== undefined) {
       const t = G.aimTarget(aw.x, aw.y);                  // magnet: the demon nearest the cursor, head or body
-      if (t) { tg = t.e; head = t.head; } else { gx = aw.x; gy = aw.y; }
+      if (t) { tg = t.e; head = t.head; }
+      else {
+        // nothing under the cursor: the demon nearest the line you're aiming along (a narrow cone), else the ground there
+        const d0 = Math.atan2(aw.y - (this.y - 14), aw.x - this.x); let bs = 0.2;
+        for (const e of G.enemies) {
+          if (e.dead || e.untargetable) continue;
+          const d = Math.hypot(e.x - this.x, e.y - this.y); if (d > 340 || d < 12) continue;
+          const da = Math.abs(angDiff(d0, Math.atan2(e.y - 14 - (this.y - 14), e.x - this.x))) + d * 0.0002;
+          if (da < bs) { bs = da; tg = e; }
+        }
+        if (!tg) { gx = aw.x; gy = aw.y; }
+      }
     } else {
       const d0 = aw && aw.dir !== undefined ? aw.dir : this.aim;
       tg = this.pickTarget(G, d0);
@@ -285,7 +296,7 @@ class Knight {
     } else T = Math.max(14, Math.hypot(tx - sx, ty - sy)) / sp;
     const dir = Math.atan2(ty - sy, tx - sx);
     const vh = Math.min(F.up_speed * 1.4, (hz - pd.height + F.gravity * T * T / 2) / T);   // long throws may lob a little higher than the sheet's
-    return { x: sx, y: sy, h: pd.height, dir, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, vh, g: F.gravity, row: row0, tg, head };
+    return { x: sx, y: sy, h: pd.height, dir, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, vh, g: F.gravity, row: row0, tg, head, hz };
   }
   throwJavelin(G, A, power) { G.javelins.push(new Javelin(this.javelinPlan(G, this.row), A)); }
   // aiming dots: the throw's arc, stopping on whatever it would hit first (red on a head)
@@ -422,6 +433,7 @@ class Javelin {
     this.vx = p.vx; this.vy = p.vy; this.vh = p.vh; this.g = p.g;
     this.pierce = A.pierce || 1; this.hit = new Set(); this.stuck = false; this.t = 0; this.frame = 0;
     this.ang = Math.atan2(this.vy - this.vh, this.vx); this.trail = [];
+    this.tg = p.tg || null; this.aimHead = !!p.head;
   }
   // The pack draws the javelin in 16 directions. In flight it turns smoothly through its arc, so it's drawn at its
   // exact angle instead (64 steps): built from the pack's own east-facing frame, one pixel-perfect line for the shaft
@@ -492,6 +504,7 @@ class Javelin {
     const px = this.x, py = this.y - this.h, n = 4;
     for (let k = 0; k < n; k++) {
       const d = dt / n;
+      this.home(d);
       this.x += this.vx * d; this.y += this.vy * d; this.vh -= this.g * d; this.h += this.vh * d;
       const hit = Javelin.probe(G, this.x, this.y, this.h, this.hit);
       if (hit && this.strike(G, hit.e, hit.part === 2)) return false;
@@ -516,6 +529,19 @@ class Javelin {
     }
     return true;
   }
+  // it keeps to the body it was thrown at: a thrown javelin can't turn far, but it bends its line a little toward where its
+  // mark has got to, and re-judges its drop to arrive at the height aimed for (the head, or high on the chest)
+  home(d) {
+    const e = this.tg; if (!e || e.dead || this.hit.has(e)) return;
+    const dx = e.x - this.x, dy = e.y - this.y, D = Math.hypot(dx, dy), sp = Math.hypot(this.vx, this.vy) || 1;
+    const cur = Math.atan2(this.vy, this.vx), off = angDiff(cur, Math.atan2(dy, dx));
+    if (D < 8 || Math.abs(off) > 1.2) { this.tg = null; return; }
+    const a = cur + clamp(off, -3.2 * d, 3.2 * d);
+    this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp; this.dir = a;
+    const B = e.P.sheet.bands(e.col, e.row), hz = (this.aimHead && B.head ? (B.head[0] + B.head[1]) / 2 : B.head ? Math.max(5, B.head[0] - 1.5) : e.hitZ) + e.z;
+    const T = Math.max(0.03, (D - e.r) / sp), need = (hz - this.h + this.g * T * T / 2) / T;
+    this.vh += clamp(need - this.vh, -900 * d, 900 * d);
+  }
   // returns true when the javelin is spent
   strike(G, e, head) {
     this.hit.add(e);
@@ -532,7 +558,7 @@ class Javelin {
     // it lands like a thrown weight: the body is driven back off its feet, and the javelin either stays in it (the last body
     // it meets) or bursts out through its back and flies on (a heavy throw runs through up to three)
     const hz = clamp(this.h - e.z, 4, (e.height || 30) - 2);
-    const st = { dx: Math.round(clamp(this.x - e.x, -4, 4)), h: Math.round(hz), a: sa, over: Math.sin(sa) < 0.25 };
+    const st = e.stickAt ? e.stickAt(clamp(this.x - e.x, -4, 4), hz, sa) : { dx: Math.round(clamp(this.x - e.x, -4, 4)), h: Math.round(hz), a: sa, over: Math.sin(sa) < 0.25 };
     if (last && A.style !== 'decap') { e.stuck = e.stuck || []; if (e.stuck.length < 4) e.stuck.push(st); }
     const killed = G.hitEnemy(G.player, e, A, this.dir, this.dir);
     if (!killed && e.mass < 50 && e.interruptible()) { e.vz = Math.max(e.vz || 0, 70); e.stagger(0.5); }

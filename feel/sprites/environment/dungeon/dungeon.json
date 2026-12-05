@@ -24,22 +24,28 @@
  "wall_top": {
   "image": "dungeon_wall_top.png",
   "period": 64,
+  "depth": 18,
   "rim": [
    [
-    132,
-    124,
-    132
+    206,
+    200,
+    192
    ],
    [
-    102,
-    94,
-    108
+    178,
+    172,
+    170
    ]
   ],
   "ink": [
-   14,
-   11,
-   20
+   20,
+   16,
+   26
+  ],
+  "void": [
+   7,
+   6,
+   10
   ]
  },
  "pilaster": {
@@ -51,7 +57,6 @@
  },
  "stairs": {
   "north": "dungeon_stairs.png",
-  "east": "dungeon_stairs_side.png",
   "step": 8
  },
  "notes": [

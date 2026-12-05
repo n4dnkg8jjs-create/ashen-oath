@@ -1,7 +1,7 @@
 # Feel lab: movement, combat, gore, on your sprite pack
 
 Open `index.html` (straight from disk; no server needed) to play the sandbox.
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon.
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight.
 Recorded runs of every test are in `tests/*.mp4` (3x, the 60 fps sim captured at 30 fps; `claws` and `spear` at the full 60).
 
 Controls:
@@ -35,6 +35,8 @@ Controls:
   - Its shadow lies along its path on the ground and shortens as it tips up or down. A faint streak of disturbed air trails off the butt.
   - It sticks in the ground where it lands.
 - **Javelin impact.** It lands like a thrown weight: heavy knockback, a hop off the feet, a stagger. A normal throw stays stuck in the body it hits, carried with it, and goes down with the corpse; a heavy throw bursts through up to three bodies and sticks in the last. Spear kills leave the body whole (a headshot only sometimes takes the head).
+- **Stuck javelins are pinned to the body**, not the ground: the wound is kept relative to the head on the frame it was hit, so it stays in the chest as the body crouches or rears, and turns when it turns.
+- **Aim assist.** With nothing under the cursor it takes the demon nearest the line you aim along; in flight the javelin bends a little toward its mark and re-judges its drop.
 - **Bosses don't split.** The ram and the monolith boss come down whole.
 - **Javelin aim** (forgiving):
   - The demon nearest the cursor (within a magnet radius) is the target. Near or above its head means a headshot aim, otherwise its chest.
@@ -58,17 +60,27 @@ Controls:
   - Monolith boss: lash hits and sludge spits from the JSON. Globs splat, then a puddle hurts while it bubbles.
 
 ## The dungeon (source/make_dungeon.py, `paintDungeon` in src/world.js)
-- **Tiles**, drawn in the nature set's style (one stone palette, a few flat tones, a calm base with a few deliberate marks, no props): flagstones, bricks and old damp flags, with the two corner sets between them, laid by the same ground code as the nature tiles.
-- **Walls are shapes, not tiles.** A room is cut out of solid rock by a function (`dungeon.solid`). Every floor pixel within the wall's height below a wall edge shows its south face: cornice, block courses, plinth. So rooms can be round, and `wallH` lets a boss room's walls stand taller. A face is lighter where the wall turns toward the light and darker where it turns away. Walls block walkers and catch blood like the cliffs do.
-- **Half pillars** stand against the faces at chosen points. **Stairs** are laid on the floor between rooms (north, east or west).
-- **Roof light.** `dungeon.sky` puts daylight from an unseen roof into the light map: a cool pool on the floor and slanting shafts that drift.
-- The sandbox dungeon: a square hall, stairs up to a round open room, a passage with stairs to a large round boss room (tall walls, half pillars, the big roof light), and a second way back.
+Laid out the way top-down dungeon games do it (Enter the Gungeon was the reference):
+- **Wall tops are the palest thing**: a band of capstones round every room that draws its shape, with black beyond.
+- **Far walls show a face** under their top (cornice, block courses, plinth): 48 px in ordinary rooms, 128 px in the boss chamber, with half pillars. Faces are lighter where the wall turns to the light.
+- **Rooms are cut out of rock in 16 px blocks** by a function (`dungeon.solid`), so a round room is a stepped ring. Walls block walkers and catch blood like the cliffs do.
+- **Wall tops are drawn in depth order with the bodies**, so a wall nearer the camera hides what is behind it.
+- **Stairs only climb north.** A flight climbing east or west shows no risers in this view and reads as a flat texture.
+- **Roof light** (`dungeon.sky`): daylight falling straight down, shown only as a soft pool where it lands.
+- **Floors** (flagstones, bricks, damp flags) are dark and quiet; they use the nature layouts, so the ground code lays them unchanged.
+- The sandbox dungeon climbs north: a hall, stairs to a round room, stairs to the boss chamber.
+
+## Bosses (src/boss.js)
+- Three stages each, at two thirds and one third of their health (ram 1500, monolith 1600). A blow can't carry past a stage line. Between stages the boss can't be hurt: it roars, throws the knight back and calls in lesser things.
+- **Ram.** Stage II adds a charge (a tell, then a straight run; into a wall it's dazed and takes half again as much) and chains two smashes. Stage III is faster, chains three, and each smash sends a shockwave along the ground to roll through.
+- **Monolith.** Stage II spits a spread of three and attacks sooner. Stage III spits five and chains a lash into a spit.
+- The ram sinks before a smash, stretches into it and flattens on landing; it leans into the charge and sways when dazed. The sprite frames themselves are the pack's, unchanged.
 
 ## Look and feel
 - **Post shader** (`src/post.js`, WebGL; `?post=0` for plain 2D).
   - Lights the scene with a light map: dark ambient, torch pools, hit flashes and a faint light on the knight.
   - Hot pixels (flames, eyes, cracks, spores, slash cores) light themselves and bloom.
-  - Grades the image (S-curve, cool shadows, warm light), adds a vignette and per-pixel grain.
+  - Grades the image (S-curve, cool shadows, warm light) and adds a soft vignette. No grain.
   - Scrolls by fractions of a pixel, so the camera glides instead of stepping.
 - **Smooth motion.** The sim steps at a fixed 60 a second. Frames are drawn between the last two steps (camera, knight, demons, javelins), so motion is even on any display, 60, 120 or 144 Hz.
 - **Strike meter.** A bar under the knight fills while a strike recovers (gold while a heavy charges) and blinks when the next one is ready. The same bar sits under the health bar.
@@ -82,7 +94,7 @@ Controls:
 - `make_demon.py`: upright (head carried over the shoulders, not thrust out), arms of a natural length hanging clear of a slimmer torso in their own lighter ash tone, idle and walk with in-betweens (8 and 12 frames).
 - `make_bloater.py`: orange spores, veins, eyes, burst flash, slime and cloud.
 - `make_knight.py`: the sword at rest (idle, walk, run) is carried low at about 45 degrees instead of hanging straight down from the hip (where its point reached his feet and read as a walking cane). It slants out to his side from the front, forward from the side, out and away from behind, so it never crosses his back.
-- `make_knight.py`: every rest hold (idle, walk, run) is now one pose in 3D seen from eight sides (`SAME_HOLD`); the per-view turning is off. Sword: point down, out to his right and trailing a little. Halberd: shouldered. Javelin: upright by the shoulder. Flail: handle out to his right, the ball hanging beside him; its whole attack is the same overhead swing in every direction, landing a little to the weapon side so it shows from behind.
+- `make_knight.py`: every rest hold (idle, walk, run) is now one pose in 3D seen from eight sides (`SAME_HOLD`); the per-view turning is off. Sword: a normal grip, the blade carrying on the line of the forearm, point down and forward. Halberd: shouldered. Javelin: upright by the shoulder. Flail: handle out to his right, the ball hanging beside him; its whole attack is the same overhead swing in every direction, landing a little to the weapon side so it shows from behind.
 - `make_demon.py`: rebuilt to read at a glance: no wings, tail or spines; a bigger horned head, thick limbs and big clawed hands; three well separated tones with a bright cold rim. A longer stride and deeper breathing; the attack has an in-between after each key (12 frames, `sub: 2` in the JSON).
 - `make_bloater.py`: chubby at rest on longer legs with thick arms hanging at its sides (the belly more than doubles through the swell, so the blast size is unchanged), darker hide and belly.
 - `make_demon.py`: the arms hang naturally at its sides, nearly straight from the shoulder and a little away from the body, the elbow soft and bending back. They used to go out from the shoulder and down in an L. They're thinner, and the shoulders smaller.

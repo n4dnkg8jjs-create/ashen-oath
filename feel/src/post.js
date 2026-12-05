@@ -5,7 +5,7 @@
 //   * keeps hot pixels hot: flames, eyes, sparks, slashes and spores are self-lit, not darkened
 //   * blooms what's bright (a small blur chain at half resolution)
 //   * grades: cool deep shadows, warm light, a touch more contrast and saturation, a vignette,
-//     and a little grain per art pixel (so the light's gradients don't band)
+//     (no film grain)
 //   * scales up to the screen with nearest sampling, shifted by the camera's fraction of a pixel, so
 //     the world scrolls smoothly instead of jumping a whole art pixel at a time
 // If WebGL isn't there, the game falls back to the plain 2D path.
@@ -67,10 +67,9 @@ const Post = {
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
         c += vec3(-0.012, -0.006, 0.022) * (1.0 - smoothstep(0.0, 0.35, l)) + vec3(0.028, 0.012, -0.018) * smoothstep(0.45, 1.0, l);
         c = clamp(mix(vec3(l), c, 1.1), 0.0, 1.0);
-        // vignette, and grain per art pixel
+        // a soft vignette (no grain: the picture stays clean)
         vec2 q = sp / hsz - 0.5; q.x *= hsz.x / hsz.y;
-        c *= mix(1.0, 0.68, smoothstep(0.42, 1.05, length(q) * 1.15));
-        c += (hash(floor(sp + frac) + floor(t * 12.0)) - 0.5) * 0.018;
+        c *= mix(1.0, 0.76, smoothstep(0.46, 1.05, length(q) * 1.15));
         vec4 h = texture2D(hud, vec2(floor(sp.x) + 0.5, floor(sp.y) + 0.5) / hsz);
         gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), h.rgb, h.a), 1.0);
       }`);

@@ -54,28 +54,23 @@ const Game = {
       chest: [420, 170],
     };
   },
-  // The dungeon: rooms cut out of solid rock. A square hall; stairs up to a round, open room; a wide passage with stairs
-  // to the boss room: a great round chamber with tall walls and half pillars, daylight falling from a roof we never see.
-  // A second way round leads back to the hall.
+  // The dungeon, climbing north: a square hall; a doorway and a flight of stairs up to a round room; another flight up to
+  // the boss chamber, a great round room whose far wall stands very tall, with half pillars, under the roof light.
   dungeonArena() {
     const R = (x0, y0, x1, y1) => (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1, C = (cx, cy, r) => (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r;
-    const hall = R(96, 672, 448, 928), stairN = R(224, 500, 320, 672), round = C(272, 350, 158), pass = R(400, 306, 720, 394),
-      boss = C(1000, 440, 316), south = R(448, 760, 800, 840), up = R(720, 640, 800, 840);
-    const open = [hall, stairN, round, pass, boss, south, up], B = [1000, 440, 316];
-    const dB = (x, y) => Math.hypot(x - B[0], y - B[1]), dR = (x, y) => Math.hypot(x - 272, y - 350);
+    const X = 480, hall = R(304, 1424, 656, 1680), st1 = R(448, 1280, 512, 1424), round = C(X, 1112, 180), st2 = R(440, 800, 520, 944), boss = C(X, 448, 368);
+    const open = [hall, st1, round, st2, boss];
     return {
-      cols: 43, rows: 31, px: 270, py: 800,
+      cols: 30, rows: 54, px: X, py: 1590,
       arena: {
-        ambient: 'rgb(72,68,84)', torches: [], trees: [], rocks: [], bones: [], decor: [], flat: 0, tufts: 0,
-        // flagstones in the middle of each room, a band of brick round them, old damp flags in the passages between
-        mat: (vx, vy) => { const x = vx * 32, y = vy * 32; if (dB(x, y) < 330) return dB(x, y) < 200 ? 0 : 1;
-          if (dR(x, y) < 172) return dR(x, y) < 90 ? 0 : 1; if (x >= 64 && x <= 480 && y >= 660) return x < 150 || x > 400 || y < 720 || y > 880 ? 1 : 0; return 2; },
+        ambient: 'rgb(88,86,92)', torches: [], trees: [], rocks: [], bones: [], decor: [], flat: 0, tufts: 0,
+        mat: (vx, vy) => { const x = vx * 32, y = vy * 32; return (y > 1270 && y < 1430) || (y > 790 && y < 950) ? 1 : 0; },   // flagstones; brick on the stair landings
         dungeon: {
           solid: (x, y) => !open.some(f => f(x, y)),
-          wallH: (x, y) => dB(x, y) < B[2] + 80 && !pass(x, y + 40) ? 72 : 34,
-          stairs: [{ x: 224, y: 540, w: 96, h: 112, dir: 'n' }, { x: 470, y: 306, w: 120, h: 88, dir: 'e' }, { x: 720, y: 662, w: 80, h: 64, dir: 'n' }],
-          pilasters: [25, 45, 65, 82, 98, 115, 135, 155].map(a => [B[0] + B[2] * Math.cos(a * DEG), B[1] - B[2] * Math.sin(a * DEG)]),
-          sky: [{ x: B[0], y: B[1] + 10, r: 230, k: 0.95, shafts: 5 }, { x: 272, y: 356, r: 110, k: 0.6, shafts: 3 }, { x: 270, y: 800, r: 120, k: 0.45, shafts: 0 }],
+          wallH: (x, y) => y < 760 ? 128 : 48,
+          stairs: [{ x: 448, y: 1296, w: 64, h: 112 }, { x: 440, y: 816, w: 80, h: 112 }],
+          pilasters: [-250, -170, -90, 90, 170, 250].map(dx => [X + dx, 448 - Math.sqrt(368 * 368 - dx * dx)]),
+          sky: [{ x: X, y: 500, r: 250, k: 1.0 }, { x: X, y: 1130, r: 120, k: 0.7 }, { x: X, y: 1570, r: 130, k: 0.55 }],
         },
       },
     };
@@ -254,6 +249,8 @@ const Game = {
     for (const e of this.enemies) list.push([e.y, () => e.draw(c)]);
     for (const j of this.javelins) list.push([j.y, () => j.draw(c)]);
     for (const h of this.hazards) if (!h.ground) list.push([h.y, () => h.draw(c)]);
+    // the dungeon's wall tops, in 16 px rows, sorted with the bodies: a wall nearer the camera hides what stands behind it
+    if (A.dun) for (let y = Math.max(0, cy - (cy % 16)); y < Math.min(A.h, cy + SH); y += 16) list.push([y + 15.5, () => c.drawImage(A.topC, cx, y, SW, 16, cx, y, SW, 16)]);
     for (const r of FX.rakes) { list.push([r.y - 0.5, () => FX.drawRake(c, r, false)]); list.push([r.y + 0.5, () => FX.drawRake(c, r, true)]); }
     list.push([this.player.y, () => this.player.draw(c)]);
     list.sort((a, b) => a[0] - b[0]);
@@ -302,7 +299,15 @@ const Game = {
       this.hudCooldown(c);
     }
     const boss = this.enemies.find(e => e.boss && !e.dead);
-    if (boss) { const w = 220; c.fillStyle = '#1a0a0e'; c.fillRect(W / 2 - w / 2, H - 22, w, 5); c.fillStyle = '#8a1c1c'; c.fillRect(W / 2 - w / 2, H - 22, w * Math.max(0, boss.hp) / boss.maxHp, 5); }
+    if (boss) {                             // the boss's health: its name, three stages marked off, the bar hotter each stage
+      const w = 260, x0 = Math.round(W / 2 - w / 2), y0 = H - 24, f = Math.max(0, boss.hp) / boss.maxHp, st = boss.stage || 1;
+      c.fillStyle = '#0a0608'; c.fillRect(x0 - 1, y0 - 1, w + 2, 8); c.fillStyle = '#24101a'; c.fillRect(x0, y0, w, 6);
+      c.fillStyle = st === 1 ? '#8a1c1c' : st === 2 ? '#b8401c' : '#e07020'; c.fillRect(x0, y0, Math.round(w * f), 6);
+      c.fillStyle = 'rgba(255,220,190,0.35)'; c.fillRect(x0, y0, Math.round(w * f), 1);
+      c.fillStyle = '#0a0608'; for (const k of [0.33, 0.66]) c.fillRect(x0 + Math.round(w * k), y0 - 1, 1, 8);
+      if (boss.state === 'shift' && this.frame % 6 < 3) { c.fillStyle = '#ffe0b0'; c.fillRect(x0, y0, Math.round(w * f), 6); }
+      c.fillStyle = '#d8cfb4'; c.textAlign = 'center'; c.fillText((boss.name || 'BOSS') + '   ' + ['I', 'II', 'III'][st - 1], W / 2, y0 - 4); c.textAlign = 'left';
+    }
     if (this.debug) {
       const keys = Object.keys(TUNE);
       c.fillStyle = 'rgba(8,6,10,0.85)'; c.fillRect(W - 150, 4, 146, keys.length * 9 + 14);
@@ -515,14 +520,21 @@ const TESTS = {
   // the dungeon: a walk from the hall up the stairs, through the round room and down the passage into the boss room
   dungeon({ S, press, aimAt, goTo, at }) {
     const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, seed: 31 });
-    this.label = 'TEST 15  dungeon'; this.sub = 'hall, stairs, the round room, the passage, the boss room under its roof light';
-    const path = [[272, 690], [272, 520], [272, 380], [420, 350], [700, 350], [860, 420], [1000, 470]]; let k = 0;
+    this.label = 'TEST 15  dungeon'; this.sub = 'the hall, stairs up to the round room, stairs up to the boss chamber';
+    const path = [[480, 1500], [480, 1300], [480, 1130], [480, 960], [480, 820], [480, 640], [480, 520]]; let k = 0;
     this.scriptTick = t => {
       aimAt(this.player.x + 40, this.player.y - 20);
       if (k < path.length) { if (goTo(path[k][0], path[k][1], 6)) k++; } else S.move = { x: 0, y: 0 };
-      at(9.5, 'ram', () => { this.enemies.push(new Demon(1080, 420), new Demon(1060, 520), new Demon(930, 380)); });
-      if (t > 10.5) { const e = this.enemies[0]; if (e) { aimAt(e.x, e.y - 14); if (Math.floor(t * 3) % 2 === 0) press('attack'); } }
+      at(12.5, 'ram', () => { this.enemies.push(new Demon(560, 470), new Demon(540, 580), new Demon(400, 480)); });
+      if (t > 13.5) { const e = this.enemies[0]; if (e) { aimAt(e.x, e.y - 14); if (Math.floor(t * 3) % 2 === 0) press('attack'); } }
     };
+  },
+  // the ram in the boss chamber, through its three stages (the knight can't be hurt here, so the fight runs its course)
+  bossfight({ S, press, aimAt, goTo, at }) {
+    const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: 480, py: 600, seed: 31 });
+    this.label = 'TEST 16  boss stages'; this.sub = 'smash; stage II adds the charge and chained smashes; stage III shockwaves';
+    this.player.invuln = true; this.enemies.push(new Ram(480, 420, { hp: 330 }));
+    TESTS.bot.call(this, S, press, aimAt, goTo, { range: 30 });
   },
   // javelins stuck in the ground after throws in all eight directions
   jstuck({ S, press, aimAt, at }) {
