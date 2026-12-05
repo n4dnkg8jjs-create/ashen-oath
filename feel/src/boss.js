@@ -57,7 +57,8 @@ class Ram extends Enemy {
   }
   die(G, A, cut, away) {
     const fr = this.P.sheet.frame(this.col, this.row);
-    Gore.kill(G, this, fr, this.ax, this.ay, Object.assign({}, A, { style: A.death === 'chop' ? 'split' : A.death === 'crush' ? 'crush' : rpick(['decap', 'split', 'bisect']) }), cut, away, { size: 2.2, band: 1.6 });
+    // a boss isn't cut in two: it comes down whole (a headshot may still take the ram's head)
+    Gore.kill(G, this, fr, this.ax, this.ay, Object.assign({}, A, { style: A.headshot && A.style === 'decap' ? 'decap' : 'whole' }), cut, away, { size: 2.2, band: 1.6, stuck: this.stuck });
     G.slow = 0.8; G.hitstop = Math.max(G.hitstop, 14); Cam.shake(0.9);
   }
 }
@@ -101,7 +102,7 @@ class MonolithBoss extends Enemy {
   drawShadow(c) { c.fillStyle = 'rgba(8,4,10,0.35)'; c.beginPath(); c.ellipse(Math.round(this.x), Math.round(this.y + 2), 40, 12, 0, 0, TAU); c.fill(); }
   die(G, A, cut, away) {
     const fr = this.P.sheet.frame(this.col, this.row);
-    Gore.kill(G, this, fr, this.ax, this.ay, Object.assign({}, A, { style: 'split' }), cut, away, { size: 2.6, band: 2 });
+    Gore.kill(G, this, fr, this.ax, this.ay, Object.assign({}, A, { style: 'whole' }), cut, away, { size: 2.6, band: 2, stuck: this.stuck });
     G.slow = 0.8; G.hitstop = Math.max(G.hitstop, 14); Cam.shake(1);
   }
 }

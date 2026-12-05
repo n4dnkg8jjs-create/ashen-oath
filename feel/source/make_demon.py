@@ -44,9 +44,14 @@ FX, FY = 32, 60
 
 # materials: a charred near-black hide with a dull rim of light, dark ridged horns with dirty bone points, yellowed bone talons
 # and teeth, torn wings blacker than the hide
-SKIN = Mat(0x241b25, 0x41343f, 0x725e62, hi=0x947c76, line=0x0e0a0f, rim=0x9486ac, cuts=(0.1, 0.5, 0.98), ao=0.5, rimcut=0.42)
+# Built to read at a glance in a fight: a plain, heavy, human shape (no wings, tail or spines to muddle the outline), a big horned
+# head, thick limbs and big clawed hands; black hide in three well separated flat tones (little occlusion mottling), a bright
+# cold rim on the lit side so the black shape stands off dark ground, hot eyes, maw and cracks.
+WINGS = TAIL = SPINES = SPURS = False
+HS = 1.38                                         # the head, scaled up: the face has to read at 64 px
+SKIN = Mat(0x17111b, 0x33283a, 0x6a5a6c, hi=0x9a8a94, line=0x0b080d, rim=0xb4a8d8, cuts=(0.16, 0.6, 0.985), ao=0.22, rimcut=0.3)
 # the arms a shade lighter, ash over char, so they read against the body they hang beside
-ARM = Mat(0x34283a, 0x5a4a56, 0x8e7a7c, hi=0xae9a8e, line=0x0e0a0f, rim=0xa89cc0, cuts=(0.1, 0.5, 0.98), ao=0.45, rimcut=0.38)
+ARM = Mat(0x1f1724, 0x403346, 0x7c6a7a, hi=0xa898a0, line=0x0b080d, rim=0xbcb0de, cuts=(0.16, 0.6, 0.985), ao=0.2, rimcut=0.28)
 HORN = Mat(0x4a3a34, 0x8c7a64, 0xc2ae8a, hi=0xe6d8b4, line=0x2a1e1e, cuts=(-0.02, 0.42, 0.9), ao=0.15)
 BONE = Mat(0x3a302e, 0x7a6a58, 0xcab896, line=0x241c20, cuts=(0.0, 0.5, 9), ao=0.15)
 SPUR = Mat(0x2a2026, 0x4a3c3e, 0x766460, line=0x100b0e, cuts=(0.0, 0.45, 9), ao=0.15)   # spines and spurs: charred bone, dark
@@ -82,7 +87,7 @@ HIP = 13.0
 SCALE = 1.3                                       # pixels per unit of the rig
 UPPER, FORE = 5.4, 5.6                            # arms of a natural length (they used to hang to the ground)
 FRAME_MS = {'idle': [260] * 4, 'walk': [140] * 6, 'attack': [110, 180, 70, 60, 110, 160]}     # the keys
-SUB = {'idle': 2, 'walk': 2}                     # the loops are drawn with an in-between after each key: twice as smooth, same speed
+SUB = {'idle': 2, 'walk': 2, 'attack': 2}                     # the loops are drawn with an in-between after each key: twice as smooth, same speed
 # attack keys: (raise of the right claw, lunge, twist in degrees, wings flared, crouch, wing flap)
 ATK = [(-0.35, -0.3, -16, 0.5, 0.8, -0.2),      # wind-up: the claw drawn back low, the weight back, the wings opening
        (1.0, 0.05, -32, 1.0, 0.3, 0.55),        # rearing: the claw high, wings spread wide
@@ -105,10 +110,10 @@ def drivers(phase, kind):
     if kind == 'walk':
         ph = phase / 6 * 2 * math.pi; s_, c_ = math.sin(ph), math.cos(ph)
         d['legs'] = {'L': (s_, max(0.0, c_)), 'R': (-s_, max(0.0, -c_))}
-        d['crouch'] = 0.22 + 0.35 * math.sin(ph - 1.9) ** 2                      # the weight lands a beat after each foot plants: the legs give
-        d['sway'] = 0.7 * math.sin(ph - 0.4); d['yaw'] = math.radians(7 * s_)
-        d['dip'] = 0.7 * math.sin(ph - 2.4) ** 2                                  # the head lags behind the body's drop
-        d['arm'] = {'L': -s_, 'R': s_}; d['lean'] = 0.28 + 0.04 * math.cos(2 * ph)
+        d['crouch'] = 0.2 + 0.5 * math.sin(ph - 1.9) ** 2                       # the weight lands a beat after each foot plants: the legs give
+        d['sway'] = 1.0 * math.sin(ph - 0.4); d['yaw'] = math.radians(11 * s_)       # the shoulders turn against the hips, a prowl
+        d['dip'] = 0.9 * math.sin(ph - 2.4) ** 2                                  # the head lags behind the body's drop
+        d['arm'] = {'L': -1.25 * s_, 'R': 1.25 * s_}; d['lean'] = 0.3 + 0.05 * math.cos(2 * ph)
         d['flap'] = 0.22 * math.sin(2 * ph - 2.2); d['lash'] = 0.25
         d['roll'] = 0.03 + 0.03 * math.sin(ph - 0.5); d['cock'] = 0.08 + 0.03 * math.sin(ph)
         d['glow'] = 0.5
@@ -122,14 +127,14 @@ def drivers(phase, kind):
     else:
         ph = phase / 4 * 2 * math.pi
         br = (1 - math.cos(ph)) / 2
-        d.update(breath=0.55 * br, crouch=0.22 + 0.12 * br, hsway=0.35 * math.sin(ph), arm={'L': 0.08 * math.sin(ph), 'R': -0.08 * math.sin(ph)},
+        d.update(breath=0.8 * br, crouch=0.2 + 0.2 * br, hsway=0.5 * math.sin(ph), arm={'L': 0.16 * math.sin(ph), 'R': -0.16 * math.sin(ph - 0.9)},
                  flap=0.16 * math.sin(ph - 0.6), lash=0.35, dip=0.25 * math.sin(ph - 0.8), cock=0.1 + 0.05 * math.sin(ph - 1.2),
                  glow=br)
     return d
 
 
 def pose(phase, kind):
-    D = drivers(phase, kind); J = {}
+    D = drivers(phase, kind); J = {}; kind_ = kind
     cr = D['crouch']
     # the legs: hip, the knee forward and out, the hock back, a long foot up on its toes, talons forward
     for side, (sw, lift) in D['legs'].items():
@@ -139,7 +144,7 @@ def pose(phase, kind):
         knee = add(hip, [o * 0.8, -5.4 * math.cos(t1), 5.4 * math.sin(t1)])
         hock = add(knee, [o * 0.0, -4.9 * math.cos(t2), -4.9 * math.sin(t2)])
         ball = add(hock, [o * -0.2, -3.8 * math.cos(t3), 3.8 * math.sin(t3) - 0.6])
-        a = -sw * 0.3
+        a = -sw * (0.44 if kind_ == 'walk' else 0.3)                                  # a long stalking stride
         J['hip' + side] = hip
         J['knee' + side], J['hock' + side], J['ball' + side] = (rotx(p, a, hip) for p in (knee, hock, ball))
         J['toe' + side] = add(J['ball' + side], [o * 0.2, -0.25 + lift * 0.4, 1.5])                  # the toes stay flat to the ground
@@ -158,7 +163,7 @@ def pose(phase, kind):
     J['tail0'] = T(v(0, HIP + up + 0.9, -2.6 + l_))
     for side in 'LR':
         o = 1 if side == 'L' else -1
-        J['sh' + side] = T(v(o * 5.8, HIP + up + 9.2 + b * 0.4, 1.0 + l_))
+        J['sh' + side] = T(v(o * 6.5, HIP + up + 9.2 + b * 0.4, 1.0 + l_))
         J['wroot' + side] = T(v(o * 2.0, HIP + up + 9.2, -1.6 + l_))
     # the hands: the left hangs long and low, talons near the ground; the right is held up and in, bent, ready; or the right rakes
     U = lambda p: roty(p, yaw, pel)
@@ -174,7 +179,7 @@ def pose(phase, kind):
             cl = nrm(roty([0.25, -0.45, 0.85], yaw))
         else:                                                                          # both arms hang straight down by its sides, swinging with the stride
             sh = J['sh' + side]                                                        # the hand under the shoulder, a little out and forward: the arm
-            hand = U(v(o * 8.1 + D['sway'] * 0.4, sh[1] - 9.4 + 1.2 * max(a, 0.0) + 0.3 * cr, sh[2] - 0.2 + 2.8 * a))   # nearly straight and a little
+            hand = U(v(o * 9.0 + D['sway'] * 0.4, sh[1] - 9.2 + 1.2 * max(a, 0.0) + 0.3 * cr, sh[2] - 0.2 + 2.8 * a))   # nearly straight and a little
             cl = nrm(roty([o * 0.2, -0.92, 0.3 + 0.35 * a], yaw))                     # away from the body, the elbow soft and bending back (not out in an L)
         pole = roty([o * 0.45, -0.1, -1.0], yaw) if D['claw'] is None else roty([o * 2.0, -0.2, -0.7], yaw)
         el, hd = ik(J['sh' + side], hand, UPPER, FORE, pole)
@@ -295,21 +300,21 @@ def sculpt(theta, fi, kind):
     phase = fi / SUB[kind] if kind in SUB else fi                                 # (fi: the drawn frame; phase: where it falls among the keys)
     V = View(theta, SCALE); J = pose(phase, kind); S = Sculpt(V)
     S.neps = 1.1; S.aos = 0.6
-    D = J['D']; sec = secondary(kind)[fi]
+    D = J['D']; sec = secondary(kind)[fi] if (WINGS or TAIL) else None
     sx, up, fw = J['axes']; ax = (sx, up, fw)
     pel, wst, chs, hmp, nck, hd = J['pelvis'], J['waist'], J['chest'], J['hump'], J['neck'], J['head']
     # ---- the trunk: a deep bony ribcage, a hunched back, a pinched starved waist, narrow hips
-    t_pel = S.ell(add(pel, [0, 0.4, 0]), (3.0, 2.3, 2.6), SKIN, axes=ax)
-    t_wst = S.ell(wst, (1.9, 2.6, 1.8), SKIN, axes=ax)
-    t_chs = S.ell(chs, (3.8, 3.6, 3.1), SKIN, axes=ax)
-    t_hmp = S.ell(hmp, (4.0, 2.3, 2.6), SKIN, axes=ax)
-    t_nck = S.cap(nck, add(hd, scl(fw, -2.0)), 1.6, 1.3, SKIN)
+    t_pel = S.ell(add(pel, [0, 0.4, 0]), (3.2, 2.4, 2.7), SKIN, axes=ax)
+    t_wst = S.ell(wst, (2.3, 2.7, 2.0), SKIN, axes=ax)
+    t_chs = S.ell(chs, (4.5, 3.8, 3.3), SKIN, axes=ax)
+    t_hmp = S.ell(hmp, (4.6, 2.5, 2.7), SKIN, axes=ax)
+    t_nck = S.cap(nck, add(hd, scl(fw, -2.0)), 2.0, 1.7, SKIN)
     S.melt([t_chs, t_hmp], 2.0); S.join(t_wst, t_chs, 1.6); S.join(t_wst, t_pel, 1.4); S.join(t_wst, t_hmp, 1.2)
     S.join(t_nck, t_chs, 1.4); S.join(t_nck, t_hmp, 1.6)
     S.ids = dict(chest=t_chs, waist=t_wst, hump=t_hmp, pelvis=t_pel); S.limbs = []
     # jagged spines down the back, biggest between the shoulders
     spines = [(0.0, 1.35, 3.4), (0.28, 1.15, 2.8), (0.52, 0.95, 2.3), (0.76, 0.8, 1.8), (1.0, 0.65, 1.4)]
-    for i, (k, r0, L) in enumerate(spines):
+    for i, (k, r0, L) in enumerate(spines if SPINES else ()):
         b0 = add(lerp(add(hmp, scl(up, 1.6)), add(pel, scl(fw, -1.2)), k), scl(fw, -1.6 - 0.4 * (1 - k)))
         tipd = nrm(add(scl(fw, -1.0), scl(up, 0.9 - 0.3 * k)))
         p1 = add(b0, scl(tipd, L)); p2 = add(p1, add(scl(tipd, L * 0.35), scl(up, -L * 0.18)))
@@ -319,90 +324,94 @@ def sculpt(theta, fi, kind):
     for side in 'LR':
         o = 1 if side == 'L' else -1
         s3, e3, h3, cl = J['sh' + side], J['el' + side], J['hand' + side], J['claw' + side]
-        a_sh = S.ell(add(s3, scl(up, 0.5)), (2.0, 2.0, 2.1), SKIN, axes=ax)
-        a_up = S.cap(s3, e3, 1.2, 0.85, ARM)                                           # thin, sinewy: a limb, not a sleeve
+        a_sh = S.ell(add(s3, scl(up, 0.4)), (2.5, 2.3, 2.4), SKIN, axes=ax)
+        a_up = S.cap(s3, e3, 1.6, 1.25, ARM)                                           # thick, a brawler's arm
         mid = lerp(e3, h3, 0.38)
-        a_fo = S.cap(e3, mid, 0.9, 1.1, ARM)
+        a_fo = S.cap(e3, mid, 1.3, 1.6, ARM)
         S.limbs.append((a_up, 1 if side == 'L' else -1, 0.0)); S.limbs.append((a_fo, 1 if side == 'L' else -1, 1.3))
-        a_wr = S.cap(mid, h3, 1.1, 0.7, ARM)
+        a_wr = S.cap(mid, h3, 1.6, 1.1, ARM)
         S.join(a_sh, t_chs, 1.8); S.join(a_sh, t_hmp, 1.6); S.join(a_sh, a_up, 1.1); S.join(a_up, a_fo, 0.8); S.join(a_fo, a_wr, 0.8)
         sp0 = add(s3, add(scl(up, 1.4), scl(sx, o * 0.9)))                        # the shoulder spur, up, out and back: a jag in the outline
         spd = nrm(add(add(scl(up, 1.0), scl(fw, -0.6)), scl(sx, o * 0.75)))
-        ids = _path(S, [sp0, add(sp0, scl(spd, 2.6)), add(add(sp0, scl(spd, 3.8)), add(scl(fw, -0.5), scl(up, 0.4)))], [0.95, 0.55, 0.3], SPUR, 0.3)
-        S.join(ids[0], a_sh, 0.6)
-        ed = nrm(sub(e3, lerp(s3, h3, 0.5)))                                     # the elbow spur, pointing out behind the bend
-        ids = _path(S, [e3, add(e3, scl(ed, 2.2))], [0.65, 0.06], SPUR, 0.3)
-        S.join(ids[0], a_up, 0.5)
+        if SPURS:
+            ids = _path(S, [sp0, add(sp0, scl(spd, 2.6)), add(add(sp0, scl(spd, 3.8)), add(scl(fw, -0.5), scl(up, 0.4)))], [0.95, 0.55, 0.3], SPUR, 0.3)
+            S.join(ids[0], a_sh, 0.6)
+            ed = nrm(sub(e3, lerp(s3, h3, 0.5)))                                     # the elbow spur, pointing out behind the bend
+            ids = _path(S, [e3, add(e3, scl(ed, 2.2))], [0.65, 0.06], SPUR, 0.3)
+            S.join(ids[0], a_up, 0.5)
         across = nrm(cross(cl, [0, 1, 0])) if abs(cl[1]) < 0.97 else sx
         if dot(across, sx) < 0: across = scl(across, -1)
         dn = nrm(cross(cl, across))
         hc = add(h3, scl(cl, 0.8))
-        a_hd = S.ell(hc, (1.35, 0.9, 1.3), ARM, axes=(across, dn, cl))
+        a_hd = S.ell(hc, (1.9, 1.15, 1.6), ARM, axes=(across, dn, cl))
         S.join(a_hd, a_wr, 1.0)
         for fo in (-1.0, 0.0, 1.0):                                                     # splayed like a rake, so each talon reads
-            b0 = add(hc, add(scl(across, fo * 1.0), scl(cl, 1.1)))
-            k3 = add(b0, add(scl(cl, 1.6), add(scl(across, fo * 1.0), [0, -0.2, 0])))
-            m3 = add(k3, add(add(scl(cl, 1.7), scl(across, fo * 0.5)), [0, -0.5, 0]))
-            t3 = add(m3, add(scl(cl, 0.6), [0, -1.2, 0]))                             # long, hooking down at the point
-            c1 = S.cap(b0, k3, 0.5, 0.42, ARM)
-            c2 = _path(S, [k3, m3, t3], [0.5, 0.42, 0.25], BONE, 0.25)
+            b0 = add(hc, add(scl(across, fo * 1.25), scl(cl, 1.2)))
+            k3 = add(b0, add(scl(cl, 1.5), add(scl(across, fo * 0.9), [0, -0.2, 0])))
+            m3 = add(k3, add(add(scl(cl, 1.6), scl(across, fo * 0.4)), [0, -0.5, 0]))
+            t3 = add(m3, add(scl(cl, 0.6), [0, -1.1, 0]))                             # long, hooking down at the point
+            c1 = S.cap(b0, k3, 0.62, 0.55, ARM)
+            c2 = _path(S, [k3, m3, t3], [0.62, 0.5, 0.3], BONE, 0.25)
             S.join(c1, a_hd, 0.6); S.join(c1, c2[0], 0.3)
     # ---- legs: wiry thighs, thin shins bending back at the hock (a spur there), long feet up on the toes, hooked talons
     for side in 'LR':
         o = 1 if side == 'L' else -1
         h_, k_, c_, b_, t_ = (J[n + side] for n in ('hip', 'knee', 'hock', 'ball', 'toe'))
-        l_th = S.cap(h_, k_, 2.1, 1.3, SKIN)
+        l_th = S.cap(h_, k_, 2.5, 1.7, SKIN)
         S.limbs.append((l_th, o, 0.7))
-        l_sh = S.cap(k_, c_, 1.2, 0.8, SKIN)
-        l_ft = S.cap(c_, b_, 0.85, 0.75, SKIN)
+        l_sh = S.cap(k_, c_, 1.55, 1.1, SKIN)
+        l_ft = S.cap(c_, b_, 1.15, 1.0, SKIN)
         S.join(l_th, t_pel, 1.8); S.join(l_th, l_sh, 1.0); S.join(l_sh, l_ft, 0.8)
         hd_ = nrm(add(sub(c_, lerp(k_, b_, 0.5)), [0, 0.3, 0]))
-        ids = _path(S, [c_, add(c_, scl(hd_, 1.9))], [0.55, 0.05], SPUR, 0.3)
-        S.join(ids[0], l_sh, 0.4)
+        if SPURS:
+            ids = _path(S, [c_, add(c_, scl(hd_, 1.9))], [0.55, 0.05], SPUR, 0.3)
+            S.join(ids[0], l_sh, 0.4)
         fw_ = roty([0, 0, 1], D['yaw'] * 0.3); ac_ = roty([1, 0, 0], D['yaw'] * 0.3)
         for dx in (-1, 0, 1):
             a0 = add(b_, scl(ac_, dx * 0.7)); a1 = add(add(t_, scl(ac_, dx * 1.2)), [0, 0.1, 0]); a2 = add(add(a1, scl(fw_, 0.4)), [0, -0.4, 0])
             ids = _path(S, [a0, a1, a2], [0.5, 0.3, 0.06], SPUR, 0.25)
             S.join(ids[0], l_ft, 0.5)
     # ---- the tail (simulated): a bony whip, a barbed stinger at the end
-    tp = sec['tail']; rs = [0.95, 0.75, 0.6, 0.5, 0.42, 0.36, 0.32, 0.28]
-    tids = [S.cap(tp[i], tp[i + 1], rs[i], rs[i + 1], SKIN) for i in range(len(tp) - 1)]
-    S.chain(tids, 0.7); S.join(tids[0], t_pel, 1.2)
-    d_ = nrm(sub(tp[-1], tp[-2])); pp = nrm(cross(d_, [0, 1, 0]) if abs(d_[1]) < 0.95 else [1, 0, 0])
-    e_ = tp[-1]
-    st = _path(S, [e_, add(e_, scl(d_, 1.8)), add(add(e_, scl(d_, 3.2)), [0, 0.5, 0])], [0.55, 0.35, 0.05], BONE, 0.3)
-    S.join(st[0], tids[-1], 0.4)
-    for o in (-1, 1):                                                               # the barbs, raked back
-        bb = add(e_, scl(d_, 1.0))
-        S.join(_path(S, [bb, add(add(bb, scl(pp, o * 1.4)), scl(d_, -1.0))], [0.35, 0.05], BONE, 0.2)[0], st[0], 0.3)
+    if TAIL:
+        tp = sec['tail']; rs = [0.95, 0.75, 0.6, 0.5, 0.42, 0.36, 0.32, 0.28]
+        tids = [S.cap(tp[i], tp[i + 1], rs[i], rs[i + 1], SKIN) for i in range(len(tp) - 1)]
+        S.chain(tids, 0.7); S.join(tids[0], t_pel, 1.2)
+        d_ = nrm(sub(tp[-1], tp[-2])); pp = nrm(cross(d_, [0, 1, 0]) if abs(d_[1]) < 0.95 else [1, 0, 0])
+        e_ = tp[-1]
+        st = _path(S, [e_, add(e_, scl(d_, 1.8)), add(add(e_, scl(d_, 3.2)), [0, 0.5, 0])], [0.55, 0.35, 0.05], BONE, 0.3)
+        S.join(st[0], tids[-1], 0.4)
+        for o in (-1, 1):                                                               # the barbs, raked back
+            bb = add(e_, scl(d_, 1.0))
+            S.join(_path(S, [bb, add(add(bb, scl(pp, o * 1.4)), scl(d_, -1.0))], [0.35, 0.05], BONE, 0.2)[0], st[0], 0.3)
     # ---- the head: small, low and forward, cocked; a long skull, a heavy brow, gaunt cheeks, a long toothed jaw; ridged horns
     hs, hu, hf = J['haxes']
-    hp = lambda f, u_, s=0.0: add(hd, add(add(scl(hf, f), scl(hu, u_)), scl(hs, s)))
+    hp = lambda f, u_, s=0.0: add(hd, scl(add(add(scl(hf, f), scl(hu, u_ + 0.25)), scl(hs, s)), HS))       # (the whole head scaled about its joint)
+    hr_ = lambda r: tuple(q * HS for q in r) if isinstance(r, tuple) else r * HS
     hax = (hs, hu, hf)
     op = D['open']
-    h_sk = S.ell(hp(-0.8, 0.5), (2.5, 2.3, 2.7), SKIN, axes=hax)                      # the skull: narrow
-    h_br = S.ell(hp(1.0, 1.05), (3.0, 0.95, 1.5), SKIN, axes=hax)                     # the brow: a heavy shelf jutting over the eyes
-    h_ck = [S.ell(hp(1.0, -0.3, o * 1.6), (1.0, 1.0, 1.3), SKIN, axes=hax) for o in (-1, 1)]   # gaunt cheekbones
-    h_mz = S.cap(hp(1.0, -0.2), hp(3.8, -0.9), 1.55, 1.05, SKIN)                     # the long upper jaw
+    h_sk = S.ell(hp(-0.8, 0.5), hr_((2.6, 2.4, 2.8)), SKIN, axes=hax)                      # the skull: narrow
+    h_br = S.ell(hp(1.0, 1.05), hr_((3.0, 0.95, 1.5)), SKIN, axes=hax)                     # the brow: a heavy shelf jutting over the eyes
+    h_ck = [S.ell(hp(1.0, -0.3, o * 1.6), hr_((1.0, 1.0, 1.3)), SKIN, axes=hax) for o in (-1, 1)]   # gaunt cheekbones
+    h_mz = S.cap(hp(1.0, -0.2), hp(3.4, -0.8), hr_(1.6), hr_(1.2), SKIN)                     # the long upper jaw
     ja = 0.12 + 0.45 * op                                                          # the jaw hangs open
     jd = nrm(add(scl(hf, math.cos(ja)), scl(hu, -math.sin(ja))))
     j0 = hp(-0.2, -1.3)
-    h_jw = S.cap(j0, add(j0, scl(jd, 3.6)), 1.25, 0.8, SKIN)
+    h_jw = S.cap(j0, add(j0, scl(jd, 3.2 * HS)), hr_(1.25), hr_(0.9), SKIN)
     S.melt([h_sk, h_br, h_mz] + h_ck, 1.0); S.join(h_jw, h_sk, 0.9); S.join(h_jw, h_ck[0], 0.6); S.join(h_jw, h_ck[1], 0.6)
     S.join(h_sk, t_nck, 1.0)
     S.ids.update(head={h_sk, h_br, h_mz, h_jw, *h_ck}, jaw=h_jw, muzzle=h_mz)
     for o in (-1, 1):
-        pts, rads = catmull([hp(*q) for q in ((0.3, 1.3, o * 1.7), (-0.1, 2.0, o * 3.7), (-0.9, 3.0, o * 5.4), (-1.9, 4.8, o * 6.5),
-                                              (-2.8, 7.0, o * 6.8), (-3.0, 9.4, o * 6.2), (-2.0, 11.2, o * 4.9))],
-                            [0.9, 0.8, 0.72, 0.64, 0.57, 0.5, 0.3], 2)                                    # out wide, then up, the points hooking in
+        pts, rads = catmull([hp(*q) for q in ((0.3, 1.3, o * 1.7), (-0.3, 2.0, o * 3.4), (-1.0, 2.9, o * 4.6), (-1.5, 4.2, o * 5.2),
+                                              (-1.4, 5.7, o * 5.2), (-0.6, 7.0, o * 4.6), (0.7, 7.9, o * 3.8))],
+                            [1.1, 1.05, 0.98, 0.9, 0.78, 0.62, 0.34], 2)                                 # thick at the root: bull horns, bold in the outline                                    # out wide, then up, the points hooking in
         ids = _path(S, pts, rads, HORN, 0.5)
         S.join(ids[0], h_sk, 0.7); S.join(ids[0], h_br, 0.7)
-        for k_, L in ((5, 1.3), (8, 1.1)):                                             # jagged spurs off the outer curve
+        for k_, L in (((5, 1.3), (8, 1.1)) if SPURS else ()):                           # jagged spurs off the outer curve
             q = pts[k_]; dd = nrm(sub(pts[k_ + 1], pts[k_]))
             sd = nrm(add(add(scl(hu, 1.0), scl(hs, o * 0.6)), scl(dd, -0.3)))
             S.join(_path(S, [q, add(q, scl(sd, L))], [0.5, 0.25], HORN, 0.2)[0], ids[k_], 0.3)
     # ---- the wings: the arm bone and three fingers (their tips simulated) ending in hooks, the membrane torn to rags between them
-    for o in (-1, 1):
+    for o in ((-1, 1) if WINGS else ()):
         root, wrist, _, base, out, upw = wing_rest(J, o)
         f1, f2, f3 = sec['tips'][o]
         fo_ = max(0.0, D['flare'] - 0.3) / 0.7                                       # how far the wing is open
@@ -463,7 +472,7 @@ def sculpt(theta, fi, kind):
             inner = -1 if V.n(hs)[0] * o > 0 else 1                                    # toward the middle of the face, on screen
             for dx, dy in ((0, -1), (inner, -1), (inner, 0), (-inner, -2), (-inner, 0), (0, 1), (-inner, 1)):   # a black socket under a V brow
                 if 0 <= y + dy < H and 0 <= x + dx < W and key[y + dy, x + dx] >= 0: put(key, x + dx, y + dy, SKIN.line)
-            put(key, x, y, EYEW); put(key, x - inner, y - 1, EYE)                     # a coal, slanted: the outer end raised
+            put(key, x, y, EYEW); put(key, x - inner, y, EYEW); put(key, x - inner, y - 1, EYE); put(key, x - 2 * inner, y - 1, EYE)   # a coal, slanted: the outer end raised
             if 0 <= y + 1 < H and key[y + 1, x - inner] >= 0: put(key, x - inner, y + 1, EMBER)   # its glow under it
         q = None
         cam = [-0.9 * V.s, 0.45, 0.9 * V.c]                                            # toward the viewer, in his coordinates
@@ -649,8 +658,8 @@ def paint(theta, phase, kind):
 
 DIRS = {'S': 0, 'SE': 45, 'E': 90, 'NE': 135, 'N': 180, 'NW': -135, 'W': -90, 'SW': -45}
 ROWS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW']
-COLS = [('idle', i) for i in range(8)] + [('walk', i) for i in range(12)] + [('attack', i) for i in range(6)]
-ANIMS = {'idle': {'from': 0, 'frames': 8, 'ms': 130}, 'walk': {'from': 8, 'frames': 12, 'ms': 70}, 'attack': {'from': 20, 'frames': 6, 'ms': [110, 180, 70, 60, 110, 160]}}
+COLS = [('idle', i) for i in range(8)] + [('walk', i) for i in range(12)] + [('attack', i) for i in range(12)]
+ANIMS = {'idle': {'from': 0, 'frames': 8, 'ms': 130}, 'walk': {'from': 8, 'frames': 12, 'ms': 70}, 'attack': {'from': 20, 'frames': 12, 'ms': [55, 55, 90, 90, 35, 35, 30, 30, 55, 55, 80, 80], 'sub': 2}}   # (sub: drawn frames per key; the game's phases are keys)
 
 
 def claw_path():
@@ -696,17 +705,17 @@ if __name__ == '__main__':
     sheet.save(os.path.join(HERE, 'demon_sheet.png'))
     sh = shadow_img(); sh.save(os.path.join(HERE, 'demon_shadow.png'))
     json.dump({'image': 'demon_sheet.png', 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS,
-               'columns': ['idle %d' % (i + 1) for i in range(8)] + ['walk %d' % (i + 1) for i in range(12)] + ['attack %d' % (i + 1) for i in range(6)],
-               'animations': ANIMS, 'shadow': 'demon_shadow.png', 'strike': {'animation': 'attack', 'frame': 3, 'column': ANIMS['attack']['from'] + 3},
+               'columns': ['idle %d' % (i + 1) for i in range(8)] + ['walk %d' % (i + 1) for i in range(12)] + ['attack %d' % (i + 1) for i in range(12)],
+               'animations': ANIMS, 'shadow': 'demon_shadow.png', 'strike': {'animation': 'attack', 'frame': 6, 'key': 3, 'column': ANIMS['attack']['from'] + 6},
                'claw_path': {'step': 0.25, 'rows': claw_path(), 'fields': ['x', 'g', 'h', 'front']},
                'notes': ['every direction is the figure turned, not mirrored', 'demon_shadow.png goes under every frame',
-                         'the slash lands on attack 4 (index 3)' + ('; its claw crescent is baked into attack 4 and 5' if BAKE_SWIPE else
+                         'the slash lands on attack 7 (index 6, key 3)' + ('; its claw crescent is baked into attack 4 and 5' if BAKE_SWIPE else
                          '; the sheet has no baked slash: the game draws it along claw_path (the talon tip every quarter phase)')]},
               open(os.path.join(HERE, 'demon_sheet.json'), 'w'), indent=1)
     Z = 3
     G = ground(8 * 60 + 8, 70, 9, dark=False).resize(((8 * 60 + 8) * Z, 70 * Z), Image.NEAREST)
     shz = sh.resize((W * Z, H * Z), Image.NEAREST)
-    seq = [('walk', t % 12, 70) for t in range(24)] + [('attack', i, ANIMS['attack']['ms'][i]) for i in range(6)] * 2 + [('idle', t % 8, 130) for t in range(16)]
+    seq = [('walk', t % 12, 70) for t in range(24)] + [('attack', i, ANIMS['attack']['ms'][i]) for i in range(12)] * 2 + [('idle', t % 8, 130) for t in range(16)]
     frames, ms = [], []
     for k, i, d_ms in seq:
         f = G.copy()

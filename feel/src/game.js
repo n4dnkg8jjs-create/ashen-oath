@@ -12,6 +12,7 @@ const Game = {
     addEventListener('resize', () => this.resize()); this.resize();
     Pack.load(() => {
       const q = new URLSearchParams(location.search);
+      this.map = q.get('map') || 'dungeon';
       if (q.get('test')) { this.manual = true; this.test(q.get('test')); }
       else this.sandbox();
       this.ready = true;
@@ -53,9 +54,36 @@ const Game = {
       chest: [420, 170],
     };
   },
+  // The dungeon: rooms cut out of solid rock. A square hall; stairs up to a round, open room; a wide passage with stairs
+  // to the boss room: a great round chamber with tall walls and half pillars, daylight falling from a roof we never see.
+  // A second way round leads back to the hall.
+  dungeonArena() {
+    const R = (x0, y0, x1, y1) => (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1, C = (cx, cy, r) => (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r;
+    const hall = R(96, 672, 448, 928), stairN = R(224, 500, 320, 672), round = C(272, 350, 158), pass = R(400, 306, 720, 394),
+      boss = C(1000, 440, 316), south = R(448, 760, 800, 840), up = R(720, 640, 800, 840);
+    const open = [hall, stairN, round, pass, boss, south, up], B = [1000, 440, 316];
+    const dB = (x, y) => Math.hypot(x - B[0], y - B[1]), dR = (x, y) => Math.hypot(x - 272, y - 350);
+    return {
+      cols: 43, rows: 31, px: 270, py: 800,
+      arena: {
+        ambient: 'rgb(72,68,84)', torches: [], trees: [], rocks: [], bones: [], decor: [], flat: 0, tufts: 0,
+        // flagstones in the middle of each room, a band of brick round them, old damp flags in the passages between
+        mat: (vx, vy) => { const x = vx * 32, y = vy * 32; if (dB(x, y) < 330) return dB(x, y) < 200 ? 0 : 1;
+          if (dR(x, y) < 172) return dR(x, y) < 90 ? 0 : 1; if (x >= 64 && x <= 480 && y >= 660) return x < 150 || x > 400 || y < 720 || y > 880 ? 1 : 0; return 2; },
+        dungeon: {
+          solid: (x, y) => !open.some(f => f(x, y)),
+          wallH: (x, y) => dB(x, y) < B[2] + 80 && !pass(x, y + 40) ? 72 : 34,
+          stairs: [{ x: 224, y: 540, w: 96, h: 112, dir: 'n' }, { x: 470, y: 306, w: 120, h: 88, dir: 'e' }, { x: 720, y: 662, w: 80, h: 64, dir: 'n' }],
+          pilasters: [25, 45, 65, 82, 98, 115, 135, 155].map(a => [B[0] + B[2] * Math.cos(a * DEG), B[1] - B[2] * Math.sin(a * DEG)]),
+          sky: [{ x: B[0], y: B[1] + 10, r: 230, k: 0.95, shafts: 5 }, { x: 272, y: 356, r: 110, k: 0.6, shafts: 3 }, { x: 270, y: 800, r: 120, k: 0.45, shafts: 0 }],
+        },
+      },
+    };
+  },
   sandbox() {
-    const cols = 26, rows = 17;
-    this.setup({ cols, rows, arena: this.sandboxArena(cols, rows), px: 420, py: 300, weapon: this.player ? this.player.weapon : 'sword' });
+    const wpn = this.player ? this.player.weapon : 'sword';
+    if (this.map === 'dungeon') { const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, weapon: wpn, seed: 31 }); }
+    else { const cols = 26, rows = 17; this.setup({ cols, rows, arena: this.sandboxArena(cols, rows), px: 420, py: 300, weapon: wpn }); }
     this.wave = 0; this.spawnWave();
   },
   spawnAround(make, n, dmin = 90, dmax = 150) {
@@ -88,6 +116,7 @@ const Game = {
     Light.flash(hx, hy, killed ? 40 : 28, '150,140,130', killed ? 0.12 : 0.07);
     Audio2.play(A.heavy || A.finisher || killed ? 'hitHeavy' : 'hit');
     if (!killed) Audio2.play('splat');
+    return killed;
   },
   // the flow field for bodies of radius r (one per size class, built on first use)
   nav(r) {
@@ -176,6 +205,7 @@ const Game = {
     const K = Input.pressed;
     if (K.has('KeyR')) this.sandbox();
     if (K.has('KeyL')) Light.on = !Light.on;
+    if (K.has('KeyM')) { this.map = this.map === 'dungeon' ? 'clearing' : 'dungeon'; this.sandbox(); }
     if (K.has('KeyZ')) this.spawnAround((x, y) => new Demon(x, y), 3);
     if (K.has('KeyX')) this.spawnAround((x, y) => new Bloater(x, y), 2, 90, 150);
     if (K.has('KeyC')) this.spawnAround((x, y) => new Monolith(x, y), 1, 90, 140);
@@ -481,6 +511,18 @@ const TESTS = {
       if (this.rolled && t < (this.rollT = this.rollT || t) + 0.3) S.move = { x: 1, y: 0.25 };
     };
     this.rolled = false; this.rollT = 0;
+  },
+  // the dungeon: a walk from the hall up the stairs, through the round room and down the passage into the boss room
+  dungeon({ S, press, aimAt, goTo, at }) {
+    const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, seed: 31 });
+    this.label = 'TEST 15  dungeon'; this.sub = 'hall, stairs, the round room, the passage, the boss room under its roof light';
+    const path = [[272, 690], [272, 520], [272, 380], [420, 350], [700, 350], [860, 420], [1000, 470]]; let k = 0;
+    this.scriptTick = t => {
+      aimAt(this.player.x + 40, this.player.y - 20);
+      if (k < path.length) { if (goTo(path[k][0], path[k][1], 6)) k++; } else S.move = { x: 0, y: 0 };
+      at(9.5, 'ram', () => { this.enemies.push(new Demon(1080, 420), new Demon(1060, 520), new Demon(930, 380)); });
+      if (t > 10.5) { const e = this.enemies[0]; if (e) { aimAt(e.x, e.y - 14); if (Math.floor(t * 3) % 2 === 0) press('attack'); } }
+    };
   },
   // javelins stuck in the ground after throws in all eight directions
   jstuck({ S, press, aimAt, at }) {

@@ -364,6 +364,7 @@ ATTACK = [
 # the free hand in a one-handed attack: thrown forward for balance as he winds up, drawn in to his side as he strikes; never behind him
 FREE = [(5.4, 22.6, 5.4), (6.0, 21.6, 4.8), (6.8, 20.0, 3.4), (7.4, 19.2, 2.2), (7.2, 18.6, 2.8), (7.0, 18.0, 3.4)]
 JAV_POISE = (0.0, 0.5, 0.87)        # the poised javelin: forward and well up (in the facing's frame, not turned with the body)
+JAV_REST = (-0.12, 0.88, 0.46)       # the javelin at rest and on the move: upright, the point up and a little forward and out
 LOW = (-0.3, -0.85, 0.43)           # the sword at rest: point down (pose then lays it along the forearm)
 
 def K_(h, d, yaw, legs, **kw):
@@ -393,9 +394,9 @@ WEAPON_KEYS = {
         'attack': [K_((-6.6, 22.2, -2.0), (-0.2, 0.6, -0.77), -25, (4, -8, 10, 8), ball=(-9.0, 8.0, -12.0), hl=ck(FREE[0], 'L'), raw=True),
                    K_((-7.0, 26.0, -1.0), (-0.1, 0.95, -0.3), -15, (6, -10, 12, 8), ball=(-9.5, 31.0, -11.0), hl=ck(FREE[1], 'L'), raw=True),
                    K_((-6.6, 27.0, 1.6), (0.0, 0.9, 0.44), -5, (10, -10, 12, 8), ball=(-8.5, 41.0, 3.0), hl=ck(FREE[1], 'L'), raw=True),
-                   K_((-5.4, 23.6, 5.2), (0.0, 0.3, 0.95), 5, (14, -12, 12, 8), ball=(-6.5, 29.0, 16.0), hl=ck(FREE[2], 'L'), raw=True),
-                   K_((-2.0, 17.5, 7.5), (0.0, -0.5, 0.87), 12, (20, -16, 16, 8), ball=(-1, 2.4, 16), hl=FREE[3]),
-                   K_((-5.0, 16.8, 5.0), (-0.2, -0.1, 0.97), 8, (12, -8, 14, 10), ball=(-5, 2.4, 13), hl=FREE[5])],
+                   K_((-5.8, 23.6, 5.2), (-0.15, 0.3, 0.94), 5, (14, -12, 12, 8), ball=(-8.5, 29.0, 15.5), hl=ck(FREE[2], 'L'), raw=True),
+                   K_((-4.6, 17.5, 7.0), (-0.2, -0.5, 0.84), 12, (20, -16, 16, 8), ball=(-7.5, 2.4, 14.5), hl=FREE[3]),
+                   K_((-6.0, 16.8, 5.0), (-0.3, -0.1, 0.95), 8, (12, -8, 14, 10), ball=(-8.5, 2.4, 12.5), hl=FREE[5])],
         'ms': [140, 70, 70, 70, 60, 160],
         'sim_ms': [170, 120, 120, 120, 170, 240],          # the simulation's own time per key: the ball gets there
         'smear': (1, 2, 3, 4), 'hit': 4},
@@ -477,10 +478,10 @@ def sword_sway(kind, phase):
     It never leans out to his side."""
     if kind == 'walk':                                       # the arm swings with the stride; the blade dips forward a frame behind
         w = 2 * math.pi * phase / 8; s, l = math.cos(w), math.cos(w - 2 * math.pi / 8)
-        return (0.0, 0.5 * s * s, 2.6 * s), 0.3 + 0.3 * l
+        return (0.0, 0.4 * s * s, 1.8 * s), 0.3 + 0.3 * l
     if kind == 'run':                                        # pumped: the blade tips forward as the arm drives forward, back upright
         w = 2 * math.pi * phase / 8; s, l = math.cos(w), math.cos(w - 2 * math.pi / 8)
-        return (0.4 * s, 1.2 * s, 3.2 * s), 0.4 + 0.4 * l
+        return (0.2 * s, 0.8 * s, 2.2 * s), 0.4 + 0.4 * l
     if kind == 'idle':                                       # breathing: it tips a step as he lets his breath out, a beat behind
         return (0.0, 0.0, tab((0.0, 0.3, 0.5, 0.3, 0.0, -0.2), phase, 6)), tab((0.0, 0.0, 0.15, 0.55, 0.55, 0.15), phase, 6)
     return (0.0, 0.0, 0.0), 0.0
@@ -492,22 +493,24 @@ def carry(weapon, up, bob, swing, mode='walk'):
     if mode == 'run':                                       # arms pumping: the free arm swings hard and bent, the weapon arm against it
         t = (1 - swing) / 2                                 # 0: the free arm back, 1: forward
         hl = lift(lerp3((6.8, 13.6, -2.4), (4.8, 17.8, 5.4), t))
-        if weapon == 'sword': return lift((-6.2, 15.2, 3.2)), LOW, hl                                                    # carried low by his side (swayed in pose)
-        if weapon == 'flail': return lift(lerp3((-6.4, 16.2, 5.0), (-7.0, 14.8, 1.2), t)), (-0.82, 0.48, 0.32), hl
-        if weapon == 'spear': return lift((-8.0, 23.4, -2.0 + 0.8 * swing)), (0.0, 0.3, 0.95), hl                       # carried up, ready
+        if weapon == 'sword': return lift((-6.4, 15.4, 1.8)), LOW, hl                                                    # carried low by his side (swayed in pose)
+        if weapon == 'flail': return lift(lerp3((-7.2, 17.4, 4.2), (-7.6, 16.4, 1.6), t)), (-0.87, 0.47, 0.13), hl
+        if weapon == 'spear': return lift((-7.4, 20.6, 3.0 + 0.8 * swing)), JAV_REST, hl                                 # carried upright, as at rest
         h = lift(ck((-3.6, 21.6, 4.2))); aim = lift(ck((-6.0, 29.6, -1.0)))                                             # the halberd shouldered
         return h, nrm(sub(list(aim), list(h))), hl
     hl = lift(ck((7.0, 17.8, 3.6 - 2.6 * swing), 'L'))                                 # the free hand by his hip, a little forward, ready
     if weapon == 'sword':
-        h_ = lift((-6.2, 15.6, 3.0))                                                                         # the fist low at his side, the elbow a little bent
-        return ((h_[0], h_[1] - 0.6, h_[2]) if mode == 'walk' else h_), LOW, hl                 # (a touch lower as he walks)
+        h_ = lift((-6.4, 15.8, 1.4))                                                                         # the fist low at his side, the elbow a little bent
+        return h_, LOW, hl
     if weapon == 'flail':                                       # the handle forward and up, the chain and ball hanging from it
-        return lift(ck((-7.0, 19.6, 5.4 + 1.2 * swing))), (-0.82, 0.48 + 0.05 * swing, 0.32), hl
+        return lift(ck((-7.6, 19.6, 3.0 + 1.2 * swing))), (-0.87, 0.47 + 0.05 * swing, 0.13), hl
     if weapon == 'halberd':                                     # resting on the right shoulder: the hand in front of his chest, the head
         h = lift(ck((-3.6, 21.6, 4.2 + 0.8 * swing)))           # up and back over the shoulder
         aim = lift(ck((-6.0, 29.6, -1.0)))
         return h, nrm(sub(list(aim), list(h))), hl
     if weapon == 'spear':                                       # poised to throw: turned side-on to the mark, the arm cocked back with the
+        if SAME_HOLD:                                           # one hold from every side: upright in his fist by the right shoulder, the point
+            return lift((-7.4, 20.8, 3.0 + 0.6 * swing)), JAV_REST, hl   # up and a little forward (pointed at the mark it shrank to a stub seen from in front)
         aim = lift((7.6, 21.4, 6.6)) if mode == 'idle' else hl  # fist up behind the helm, the javelin pointing forward and well up, the left
         return lift((-8.4, 25.0, -3.2 + 0.6 * swing)), JAV_POISE, aim   # arm out at the mark (swinging free as he walks)
 
@@ -610,10 +613,14 @@ def ik_clear(S, Hd, upper, fore, pole, body, back=None):
     return best[1], best[2]
 
 
+SAME_HOLD = True      # the rest holds (idle, walk, run) and the whole flail attack are one pose in 3D, seen from eight sides: no per-view turning
+
+
 def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
     """joints and the weapon in local coordinates for one frame. kind: 'idle' (6 frames), 'walk' (8), 'run' (8), 'roll' (7), 'attack' (6)"""
     WK = WEAPON_KEYS[weapon]
     J = {}
+    if SAME_HOLD and (kind in ('idle', 'walk', 'run') or weapon == 'flail'): theta = None      # (theta only ever turned the weapon for the view)
     hipy = HIP_Y
     swing = 0.0; bob = hbob = 0
     lean = air = drag = flut = 0.0; roll = 0.0
@@ -679,7 +686,7 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
         if weapon == 'sword':                                            # the sword at rest hangs from his fist (see rest_dir)
             (ox, oy, oz), u = sword_sway(kind, phase)
             hr = U(v(h[0] + ox, h[1] + oy, h[2] + lz + oz))                   # his arm down by his side
-            d = roty([-0.3, -0.85, 0.43], yaw); J['rest'] = True
+            d = roty(list(REST_DOWN), yaw); J['rest'] = True
         if weapon == 'halberd' and theta is not None: d = roty(d, carry_turn(weapon, theta, cheat))
     # his body, as two ellipsoids (the barrel chest with its surcoat, the hips): hands, arms and weapons are kept out of it
     VOL = [(J['chest'], (5.1, 4.6, 4.8)), (v(0, HIP_Y + 0.2 + up, 0.0), (4.6, 3.0, 4.4)), (J['head'], (3.8 * HELM_W, 3.2 * HELM_H, 4.1 * HELM_W))]
@@ -778,6 +785,7 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
     J['yaw'] = yaw; J['cheat'] = cheat; J['bob'] = bob; J['swing'] = swing; J['up'] = up; J['lag'] = lag; J['U'] = U; J['weapon'] = weapon
     J['lean'] = lean; J['drag'] = drag; J['flut'] = flut; J['roll'] = roll
     J['fine'] = bool(J.get('rest'))                                # (the rest hold: fine angles, one length)
+    J['fineang'] = SAME_HOLD and kind in ('idle', 'walk', 'run')    # every rest hold steps through the fine angles, so a few degrees of sway never flips it
     if kind == 'roll':
         # the ball he makes turns about its middle; it rests on the ground: everything is lifted so its lowest point just touches
         pts = ('hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR', 'pelvis', 'chest', 'neck', 'head', 'shR', 'shL', 'elR', 'elL', 'handR', 'handL')
@@ -953,12 +961,14 @@ def overlaid(solid, theta, h0, c, reach, fs=(0.45, 0.6, 0.75, 0.9, 1.0)):
 def rest_dir(E, H, yaw, theta):
     """the sword at rest: carried low in his fist, slanting down at about 45 degrees so its point stays well clear of the ground (hung
     straight down from the hip the blade reaches his feet, and with the arm swinging it reads as a walking cane). Which way it slants
-    is chosen by the view so it never crosses him: out to his side seen from the front, forward seen side on, out and away seen from
-    behind. It still follows the forearm a little, so it swings with his fist."""
+    is chosen by the view so it never crosses him: out to his side seen from the front, trailing behind him seen side on, out to his
+    side seen from behind. It still follows the forearm a little, so it swings with his fist."""
     fa = nrm(sub(H, E))
+    if SAME_HOLD:                                # one hold from every side: the point down, out to his side and trailing a little,
+        return nrm(add(scl(roty(nrm(list(REST_DOWN)), yaw), 0.85), scl(fa, 0.15)))   # swinging a little with the fist
     if theta is not None:
         c = math.cos(theta)
-        dirb = REST_SLANT['front'] if c > 0.35 else REST_SLANT['back'] if c < -0.35 else REST_SLANT['side']
+        dirb = REST_SLANT['front'] if c > 0.35 else REST_SLANT['back'] if c < -0.35 else REST_SLANT['side' if math.sin(theta) > 0 else 'far']
         return nrm(add(scl(roty(nrm(list(dirb)), yaw), 0.8), scl(fa, 0.2)))
     inward = roty([1, 0, 0], yaw); fw = roty([0, 0, 1], yaw)
     # seen from behind (NE, N, NW), a blade turned in toward his legs crosses his back on screen whenever the arm swings back
@@ -1558,7 +1568,7 @@ def draw_weapon(weapon, J, V, g3, sd):
     P = V.p
     gs = P(g3); t = V.n(sd); vx, vy = t[0], -t[1] + 0.5 * t[2]; Ls = math.hypot(vx, vy)
     if J.get('fine'): Ls = SWORD_REST_LEN                      # at rest and on the move the sword keeps one length, as a drawn sprite does
-    us = snap_dir(vx, vy, J.get('fine', False)) if Ls > 1e-4 else (0.0, 1.0)
+    us = snap_dir(vx, vy, bool(J.get('fine') or J.get('fineang'))) if Ls > 1e-4 else (0.0, 1.0)
     if weapon == 'sword':                                    # the blade's flat: its edges in line with the knuckles, as the grip holds it
         fa = sub(J['handR'], J['elR']); f = sub(fa, scl(sd, dot(fa, sd)))
     elif weapon == 'halberd':
@@ -1584,7 +1594,10 @@ WSPEC = {
 SWORD_REACH = WSPEC['sword']['reach']
 LOWER = ('legL', 'legR', 'tabard', 'belt')
 SWORD_REST_LEN = 0.8                                   # its length on screen (pixels a unit) in the idle, walk and run
-REST_SLANT = {'front': (-0.42, -0.82, -0.28), 'side': (-0.12, -0.7, 0.7), 'back': (-0.5, -0.7, 0.5)}   # (his left, up, forward): see rest_dir
+# (his left, up, forward): see rest_dir. Side on, the point trails behind him (pointing forward from the fist it read as a knife);
+# 'far' is side on with the sword hand on the far side, trailing a little flatter so the point clears his cape
+REST_SLANT = {'front': (-0.42, -0.82, -0.28), 'side': (-0.16, -0.72, -0.68), 'far': (-0.12, -0.58, -0.8), 'back': (-0.55, -0.8, -0.1)}
+REST_DOWN = (-0.4, -0.74, -0.54)                       # (his left, up, forward): the sword at rest, one hold from every side: point down, out to his right and trailing
 REST_BACK_IN = -0.18                                   # the same, seen from behind: a touch out from his leg (see rest_dir)
 REST_COCK = (0.15, 0.45)                               # the wrist: the hanging blade's point a touch forward, and in toward his legs
 

@@ -1,0 +1,60 @@
+{
+ "tile": 32,
+ "view": "top down with a slight 3/4 tilt; light from the upper left; 1x pixel art; no props",
+ "floor": {
+  "image": "dungeon_floor.png",
+  "rows": [
+   "flagstones",
+   "bricks",
+   "damp"
+  ],
+  "variants": 4
+ },
+ "edges": {
+  "flags_bricks": "dungeon_flags_bricks.png",
+  "bricks_damp": "dungeon_bricks_damp.png"
+ },
+ "wall_face": {
+  "image": "dungeon_wall_face.png",
+  "period": 64,
+  "cornice": 6,
+  "courses": 24,
+  "plinth": 9
+ },
+ "wall_top": {
+  "image": "dungeon_wall_top.png",
+  "period": 64,
+  "rim": [
+   [
+    132,
+    124,
+    132
+   ],
+   [
+    102,
+    94,
+    108
+   ]
+  ],
+  "ink": [
+   14,
+   11,
+   20
+  ]
+ },
+ "pilaster": {
+  "image": "dungeon_pilaster.png",
+  "w": 16,
+  "capital": 7,
+  "shaft": 12,
+  "base": 8
+ },
+ "stairs": {
+  "north": "dungeon_stairs.png",
+  "east": "dungeon_stairs_side.png",
+  "step": 8
+ },
+ "notes": [
+  "walls are extruded by the game: every pixel of floor within H px below a wall edge shows the face, the row of the face chosen by its distance below the edge (cornice at the top, plinth at the foot)"
+ ]
+}

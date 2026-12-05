@@ -102,6 +102,15 @@ const Gore = {
     const c = makeCanvas(b.w, b.h); c.getContext('2d').drawImage(cv, b.x0, b.y0, b.w, b.h, 0, 0, b.w, b.h);
     return { spr: c, cx: b.cx, cy: b.cy, stump: { x: 0, y: -b.h * 0.2, a: -Math.PI / 2 }, n: b.w * b.h };
   },
+  // a whole body with the javelins stuck in it drawn on (the canvas padded so the shafts aren't cut off); its foot stays put
+  withJavelins(p, stuck) {
+    const pad = 22, w = p.spr.width + pad * 2, h = p.spr.height + pad, c = makeCanvas(w, h), x = c.getContext('2d');
+    const ox = pad + p.spr.width / 2, oy = pad + p.spr.height;           // the body's foot point on the new canvas (bottom centre)
+    for (const s of stuck) if (!s.over) Javelin.drawStuckIn(x, s, ox + s.dx, oy - s.h);
+    x.drawImage(p.spr, pad, pad);
+    for (const s of stuck) if (s.over) Javelin.drawStuckIn(x, s, ox + s.dx, oy - s.h);
+    return Object.assign({}, p, { spr: c, cy: p.cy - pad / 2 });
+  },
   // put a piece into the world as a gib, exactly where it was on the body
   gib(e, p, ax, ay, vx, vy, vz, o = {}) {
     const h = p.spr.height, up = ay - p.cy;                    // centre height above the feet
@@ -127,7 +136,7 @@ const Gore = {
     let style = A.style || o.style;
     if (!style) {
       const d = A.death || 'sweep';
-      if (d === 'impale') style = rnd() < 0.7 ? 'impale' : 'decap';
+      if (d === 'impale') style = 'impale';                     // a javelin runs it through; it doesn't cut it in two
       else if (d === 'chop') style = rnd() < 0.75 ? 'split' : 'bisect';
       else if (d === 'crush') style = 'crush';
       else style = A.heavy ? 'bisect' : A.finisher ? (rnd() < 0.55 ? 'decap' : 'bisect') : rpick(['decap', 'bisect', 'decap', 'limb']);
@@ -193,12 +202,18 @@ const Gore = {
       }
     } else {
       // impaled: thrown back whole, a jet from the wound
-      const whole = this.trim(frame);
+      // ('whole': the same without the throw: a boss sags, stands a beat pouring, and comes down like a felled tree)
+      let whole = this.trim(frame);
+      const big = style === 'whole';
       if (whole) {
         whole.stump = { x: 0, y: -whole.spr.height * 0.1, a: away + Math.PI };
-        const g = this.gib(e, whole, ax, ay, Math.cos(away) * kv * 0.9, Math.sin(away) * kv * 0.7, 70, { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: 1.6, mass: 2, r: 6 });
-        g.toppleDelay = 0.0; Blood.arterial(0, 0, 0, 0, 2.4, { host: g, power: 0.9 * size, lift: 0.8 });
+        if (o.stuck && o.stuck.length) whole = this.withJavelins(whole, o.stuck);       // the javelins in it go down with it
+        const g = this.gib(e, whole, ax, ay, Math.cos(away) * kv * (big ? 0.25 : 0.9), Math.sin(away) * kv * (big ? 0.2 : 0.7), big ? 0 : 70,
+          { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: big ? 2.6 : 1.6, mass: big ? 6 : 2, r: big ? 12 : 6 });
+        g.toppleDelay = big ? 0.55 : 0.0; Blood.arterial(0, 0, 0, 0, big ? 4 : 2.4, { host: g, power: (big ? 1.2 : 0.9) * size, lift: big ? 1.2 : 0.8 });
+        if (big) Blood.arterial(0, 0, 0, 0, 3, { host: g, power: 0.8 * size, lift: 0.6 });
       }
+      if (big) { for (let k = 0; k < 8 * size; k++) this.chunk(e.x, e.y, zMid, rr(0, TAU), rr(50, 170)); Blood.splat(e.x, e.y, 7 * size); }
       Blood.spray(e.x, e.y, zMid, away, 0.3, 40 * size, 260);
       Blood.spray(e.x, e.y, zMid, away + Math.PI, 0.6, 12 * size, 90);
     }

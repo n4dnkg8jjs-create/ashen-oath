@@ -162,7 +162,7 @@ const Pack = {
       return { json: j, sheet: new Sheet(I(`enemies/${dir}/${j.image}`), j.frame.w, j.frame.h, j.feet.x, j.feet.y), anim: A,
         shadow: sh ? new Sheet(I(`enemies/${dir}/${sh}`), j.frame.w, j.frame.h, j.feet.x, j.feet.y) : null };
     };
-    this.demon = dirSheet('demon', 'demon'); this.demon.sheet.horns = true; this.demon.sheet.headR = [6, 4];
+    this.demon = dirSheet('demon', 'demon'); this.demon.sheet.horns = true; this.demon.sheet.headR = [7, 5];
     this.bloater = dirSheet('bloater', 'bloater');
     const bj = this.bloater.json;
     this.bloater.cloud = new Sheet(I('enemies/bloater/' + bj.cloud.image), bj.cloud.frame.w, bj.cloud.frame.h, bj.cloud.anchor.x, bj.cloud.anchor.y);
@@ -189,6 +189,8 @@ const Pack = {
     const E = k => I('environment/' + k);
     this.tiles = { base: E('tiles_base.png'), grassDirt: E('tiles_grass_dirt.png'), dirtDecay: E('tiles_dirt_decay.png'),
       cliff: { grass: E('tiles_cliff_grass.png'), dirt: E('tiles_cliff_dirt.png'), rock: E('tiles_cliff_rock.png') } };
+    this.dungeon = { json: J('environment/dungeon/dungeon.json'), base: E('dungeon/dungeon_floor.png'), grassDirt: E('dungeon/dungeon_flags_bricks.png'), dirtDecay: E('dungeon/dungeon_bricks_damp.png'),
+      face: E('dungeon/dungeon_wall_face.png'), top: E('dungeon/dungeon_wall_top.png'), pilaster: E('dungeon/dungeon_pilaster.png'), stairs: E('dungeon/dungeon_stairs.png'), stairsE: E('dungeon/dungeon_stairs_side.png') };
     const fr = (img, d) => new Sheet(img, d.frame[0], d.frame[1], d.anchor[0], d.anchor[1]);
     this.trees = fr(E('trees_noshadow.png'), N.trees); this.treeShadows = fr(E('trees_shadow.png'), N.trees);
     this.rocks = fr(E('rocks.png'), N.rocks); this.tufts = fr(E('grass_tufts.png'), N.grass_tufts); this.tuftsWind = fr(E('grass_tufts_wind.png'), N.grass_tufts_wind);

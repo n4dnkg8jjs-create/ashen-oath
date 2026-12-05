@@ -9,13 +9,13 @@ class Arena {
   //   trees, rocks, torches, bones, decor, tufts, chest }
   constructor(cols, rows, o = {}) {
     const T = 32; this.T = T; this.cols = cols; this.rows = rows; this.w = cols * T; this.h = rows * T;
-    this.props = []; this.lights = []; this.circles = [];
+    this.props = []; this.lights = []; this.circles = []; this.dun = o.dungeon || null; this.sky = (o.dungeon && o.dungeon.sky) || []; this.ambient = o.ambient || null;
     const seed = o.seed || 7, VW = cols + 1, VH = rows + 1;
     this.VW = VW; this.VH = VH;
     const nz = (x, y, f, p) => Math.sin(x * f + p + seed) * Math.cos(y * f * 0.87 - p * 1.3 + seed * 0.37);
     // ---------- corner heights (one cliff kind per arena) ----------
     const hg = new Uint8Array(VW * VH);
-    const raise = o.raise || ((vx, vy) => vx <= 0 || vx >= cols || vy <= 1 || vy >= rows);
+    const raise = this.dun ? (() => false) : o.raise || ((vx, vy) => vx <= 0 || vx >= cols || vy <= 1 || vy >= rows);
     for (let vy = 0; vy < VH; vy++) for (let vx = 0; vx < VW; vx++) hg[vy * VW + vx] = raise(vx, vy) ? 1 : 0;
     this.hg = hg;
     // ---------- corner materials ----------
@@ -47,7 +47,7 @@ class Arena {
 
   // ---------------------------------------------------------------- tiles
   paint(o) {
-    const T = this.T, VW = this.VW, mt = this.mt, hg = this.hg, P = Pack.tiles;
+    const T = this.T, VW = this.VW, mt = this.mt, hg = this.hg, P = this.dun ? Pack.dungeon : Pack.tiles;
     this.floorC = makeCanvas(this.w, this.h); const g = this.floorC.getContext('2d');
     this.cliffC = makeCanvas(this.w, this.h); const cc = this.cliffC.getContext('2d');
     this.topC = makeCanvas(this.w, this.h); const tc = this.topC.getContext('2d');
@@ -62,6 +62,7 @@ class Arena {
       const v = rnd() < 0.5 ? 0 : 1;
       tile(g, hi === 1 ? P.grassDirt : P.dirtDecay, v * 4 + i % 4, Math.floor(i / 4), c, r);
     }
+    if (this.dun) { this.paintDungeon(g, cc, tc, fc); g.drawImage(this.cliffC, 0, 0); return; }
     // flat decor and dead tufts straight onto the ground
     this.scatterFlat(g, o);
     // cliffs: row by row from the top; FACE[index of the cell above] then TOP[index of this cell]; variant = column % 2
@@ -74,6 +75,87 @@ class Arena {
       if (ti) for (const ctx of [cc, tc]) tile(ctx, img, v * 4 + ti % 4, Math.floor(ti / 4), c, r);
     }
     g.drawImage(this.cliffC, 0, 0);
+  }
+  // ---- the dungeon: walls are not tiles but a shape (dun.solid: true inside the rock), extruded. Every open pixel within
+  // H px below a wall edge shows the wall's south face: the row of the face texture by its distance below the edge (cornice
+  // at the top, block courses, plinth at the foot). So rooms can be any shape: round rooms' walls curve, and a boss room's
+  // walls can stand taller (dun.wallH). Faces are lit by which way they turn (toward the light on the upper left, or away),
+  // half pillars stand on them, stairs are laid on the floor, and the walls throw a shadow down and to the right.
+  paintDungeon(g, cc, tc, fc) {
+    const w = this.w, h = this.h, D = Pack.dungeon, J = D.json, dun = this.dun;
+    const px = img => { const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); return { d: x.getImageData(0, 0, img.width, img.height).data, w: img.width, h: img.height }; };
+    const F = px(D.face), TP = px(D.top), co = J.wall_face.cornice, cs = J.wall_face.courses, pl = J.wall_face.plinth;
+    const solid = new Uint8Array(w * h), fd = new Int16Array(w * h).fill(-1), fH = new Uint8Array(w * h), edge = new Int16Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) solid[y * w + x] = dun.solid(x + 0.5, y + 0.5) ? 1 : 0;
+    for (let x = 0; x < w; x++) {
+      let last = -1, H = 0;
+      for (let y = 0; y < h; y++) {
+        const i = y * w + x;
+        if (solid[i]) { last = y; H = 0; continue; }
+        if (last < 0) continue;
+        if (!H) H = dun.wallH ? dun.wallH(x, last) : 32;
+        if (y - last <= H) { fd[i] = y - last - 1; fH[i] = H; edge[i] = last; }
+      }
+    }
+    // stairs, on the floor
+    for (const s of dun.stairs || []) {
+      g.save(); g.beginPath(); g.rect(s.x, s.y, s.w, s.h); g.clip();
+      if (s.dir === 'n') { for (let y = s.y; y < s.y + s.h; y += 8) for (let x = s.x - (s.x % 64); x < s.x + s.w; x += 64) g.drawImage(D.stairs, x, y); }
+      else for (let x = s.x; x < s.x + s.w; x += 8) for (let y = s.y - (s.y % 32); y < s.y + s.h; y += 32) {
+        if (s.dir === 'e') g.drawImage(D.stairsE, x, y); else { g.save(); g.translate(x + 8, y); g.scale(-1, 1); g.drawImage(D.stairsE, 0, 0); g.restore(); }
+      }
+      g.restore();
+      g.fillStyle = 'rgba(10,8,16,0.35)'; if (s.dir === 'n') { g.fillRect(s.x, s.y + s.h, s.w, 2); } else g.fillRect(s.dir === 'e' ? s.x - 2 : s.x + s.w, s.y, 2, s.h);
+    }
+    // shadows on the floor: at the foot of every face, and cast down and to the right of the walls
+    const fl = g.getImageData(0, 0, w, h), fp = fl.data, wallish = i => solid[i] || fd[i] >= 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (wallish(i)) continue;
+      let k = 0;
+      for (let q = 1; q <= 7; q++) { const xx = x - q, yy = y - q; if (xx < 0 || yy < 0 || wallish(yy * w + xx)) { k = Math.max(k, 0.34 * (1 - (q - 1) / 7)); break; } }
+      for (let q = 1; q <= 4; q++) { if (y - q >= 0 && wallish((y - q) * w + x)) { k = Math.max(k, 0.42 * (1 - (q - 1) / 4)); break; } }
+      if (k > 0) { const o = i * 4; fp[o] = fp[o] * (1 - k) + 12 * k; fp[o + 1] = fp[o + 1] * (1 - k) + 9 * k; fp[o + 2] = fp[o + 2] * (1 - k) + 20 * k; }
+    }
+    g.putImageData(fl, 0, 0);
+    // the wall: tops and faces
+    const all = cc.createImageData(w, h), top = tc.createImageData(w, h), face = fc.createImageData(w, h);
+    const rim = J.wall_top.rim, ink = J.wall_top.ink, set = (im, i, r, g_, b) => { const o = i * 4; im.data[o] = r; im.data[o + 1] = g_; im.data[o + 2] = b; im.data[o + 3] = 255; };
+    const S = (x, y) => x < 0 || y < 0 || x >= w || y >= h || solid[y * w + x];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (solid[i]) {
+        const t = ((y % TP.h) * TP.w + (x % TP.w)) * 4; let r = TP.d[t], g_ = TP.d[t + 1], b = TP.d[t + 2];
+        if (!S(x, y + 1)) [r, g_, b] = rim[0];                                   // the lit lip over a face
+        else if (!S(x, y + 2)) [r, g_, b] = rim[1];
+        else if (!S(x, y - 1) || !S(x - 1, y) || !S(x + 1, y)) [r, g_, b] = ink;  // the outline where the top meets open floor
+        else if (!S(x - 2, y) && S(x - 1, y)) [r, g_, b] = [102, 94, 108];        // a wall end facing the light
+        else if (!S(x + 2, y) && S(x + 1, y)) [r, g_, b] = [44, 38, 54];          // and one facing away
+        set(all, i, r, g_, b); set(top, i, r, g_, b);
+      } else if (fd[i] >= 0) {
+        const j = fd[i], H = fH[i], row = j < co ? j : j >= H - pl ? co + cs + (j - (H - pl)) : co + ((j - co) % cs);
+        const t = (row * F.w + (x % F.w)) * 4;
+        // which way this stretch of wall turns: its edge dropping to the right faces the light, rising faces away
+        const eL = x >= 3 && fd[i - 3] >= 0 ? edge[i - 3] : edge[i], eR = x + 3 < w && fd[i + 3] >= 0 ? edge[i + 3] : edge[i];
+        const turn = clamp((eR - eL) / 6, -1.4, 1.4), k = (1 + turn * 0.16) * (1 - 0.14 * j / H);
+        set(all, i, Math.min(255, F.d[t] * k), Math.min(255, F.d[t + 1] * k), Math.min(255, F.d[t + 2] * k));
+        set(face, i, all.data[i * 4], all.data[i * 4 + 1], all.data[i * 4 + 2]);
+      }
+    }
+    cc.putImageData(all, 0, 0); tc.putImageData(top, 0, 0); fc.putImageData(face, 0, 0);
+    // half pillars standing against the faces: capital under the lip, shaft, base a little proud of the plinth
+    const pj = J.pilaster;
+    for (const [x0, ya] of dun.pilasters || []) {
+      const x = Math.round(x0); let e = -1;
+      for (let q = 0; q < 40 && e < 0; q++) for (const y of [Math.round(ya) + q, Math.round(ya) - q]) if (y > 0 && y < h - 1 && solid[y * w + x] && !solid[(y + 1) * w + x]) { e = y; break; }
+      if (e < 0) continue;
+      const H = fH[(e + 1) * w + x] || 32, L = H + 2;
+      for (const ctx of [cc, fc]) {
+        ctx.drawImage(D.pilaster, 0, 0, 16, pj.capital, x - 8, e + 1, 16, pj.capital);
+        for (let y = pj.capital; y < L - pj.base; y += pj.shaft) ctx.drawImage(D.pilaster, 0, pj.capital, 16, Math.min(pj.shaft, L - pj.base - y), x - 8, e + 1 + y, 16, Math.min(pj.shaft, L - pj.base - y));
+        ctx.drawImage(D.pilaster, 0, pj.capital + pj.shaft, 16, pj.base, x - 8, e + 1 + L - pj.base, 16, pj.base);
+      }
+      g.fillStyle = 'rgba(10,8,16,0.3)'; g.fillRect(x - 6, e + 1 + L, 16, 2); g.fillRect(x + 8, e + 8, 3, L - 8);
+    }
   }
   scatterFlat(g, o) {
     const D = Pack.decor, F = Pack.nature.decor.flat, order = Pack.nature.decor.order;
@@ -298,9 +380,25 @@ const Light = {
   // the light map for the post shader: values stored at half (128 = full), so light can go over 1
   map(L, A, cx, cy, t, w, h, P) {
     L.globalCompositeOperation = 'source-over';
-    L.fillStyle = this.on ? 'rgb(76,70,86)' : 'rgb(128,128,128)'; L.fillRect(0, 0, w, h);
+    L.fillStyle = this.on ? (A.ambient || 'rgb(76,70,86)') : 'rgb(128,128,128)'; L.fillRect(0, 0, w, h);
     if (!this.on) return;
     L.globalCompositeOperation = 'lighter';
+    // daylight from openings in a roof we never see: a cool pool on the floor, and slanting shafts that drift a little
+    for (const s of A.sky) {
+      const x = s.x - cx, y = s.y - cy, r = s.r;
+      if (x + r * 1.6 < 0 || y + r * 1.2 < 0 || x - r * 1.6 > w || y - r * 2.2 > h) continue;
+      L.save(); L.translate(x, y); L.scale(1, 0.66);
+      const gr = L.createRadialGradient(0, 0, 0, 0, 0, r);
+      gr.addColorStop(0, `rgba(126,130,140,${s.k})`); gr.addColorStop(0.55, `rgba(110,114,128,${s.k * 0.5})`); gr.addColorStop(1, 'rgba(100,104,122,0)');
+      L.fillStyle = gr; L.fillRect(-r, -r, r * 2, r * 2); L.restore();
+      for (let q = 0; q < (s.shafts || 0); q++) {
+        const u = (q + 0.5) / s.shafts - 0.5, bx = x + u * r * 1.1, bw = r * (0.09 + 0.05 * Math.sin(q * 2.4 + 1)), len = r * 1.5, sl = len * 0.42;
+        const a = s.k * (0.2 + 0.08 * Math.sin(t * 0.5 + q * 1.9));
+        const lg = L.createLinearGradient(0, y - len, 0, y + r * 0.2);
+        lg.addColorStop(0, 'rgba(130,134,146,0)'); lg.addColorStop(0.35, `rgba(130,134,146,${a})`); lg.addColorStop(0.85, `rgba(136,138,146,${a})`); lg.addColorStop(1, 'rgba(130,134,146,0)');
+        L.fillStyle = lg; L.beginPath(); L.moveTo(bx - sl - bw * 0.6, y - len); L.lineTo(bx - sl + bw * 0.6, y - len); L.lineTo(bx + bw, y + r * 0.2); L.lineTo(bx - bw, y + r * 0.2); L.closePath(); L.fill();
+      }
+    }
     const blob = (x, y, r, col, k) => {
       const g = L.createRadialGradient(x - cx, y - cy, 0, x - cx, y - cy, r);
       g.addColorStop(0, `rgba(${col},${k})`); g.addColorStop(0.5, `rgba(${col},${k * 0.42})`); g.addColorStop(1, `rgba(${col},0)`);

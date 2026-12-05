@@ -84,14 +84,18 @@ class Enemy {
   // default death: cut the frame it died on
   die(G, A, cut, away) {
     const fr = this.P.sheet.frame(this.col, this.row);
-    Gore.kill(G, this, fr, this.ax, this.ay, A, cut, away, { size: this.goreSize || 1, band: this.band || 1 });
+    Gore.kill(G, this, fr, this.ax, this.ay, A, cut, away, { size: this.goreSize || 1, band: this.band || 1, stuck: this.stuck });
   }
+  // javelins stuck in it: carried with it wherever it goes
+  drawStuck(c, over) { if (this.stuck) for (const s of this.stuck) if (!!s.over === over) Javelin.drawStuckIn(c, s, Math.round(this.x) + s.dx, Math.round(this.y - this.z) - s.h); }
   drawShadow(c) { if (this.P.shadow) this.P.shadow.draw(c, 0, 0, this.x, this.y); }
   drawSprite(c, o = {}) {
     let x = this.x;
     if (this.jitter > 0) x += Game.frame % 2 ? 1 : -1;                     // shudder during hitstop
     const opt = Object.assign({ rot: this.tilt }, o);
+    this.drawStuck(c, false);
     this.P.sheet.draw(c, this.col, this.row, x, this.y - this.z, opt);
+    this.drawStuck(c, true);
     // hit flash, counted in rendered frames (it runs through the hitstop): solid white, then fading off
     if (this.flashF > 0) this.P.sheet.draw(c, this.col, this.row, x, this.y - this.z, Object.assign({}, opt, { tint: '#fff8f0', alpha: this.flashF >= 3 ? 0.95 : 0.5 }));
   }
@@ -119,14 +123,15 @@ class Demon extends Enemy {
         if (d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; this.fxPh = undefined; this.rake = null; Audio2.play('growl', 1.3); }
         break;
       case 'attack': {
-        const an = A.attack, s = this.P.json.strike.frame, i = an.index(this.t);
+        // (the sheet draws `sub` frames per key pose; the beats below are in keys)
+        const an = A.attack, s = this.P.json.strike.frame, fi = an.index(this.t), i = Math.floor(fi / (this.P.json.animations.attack.sub || 1));
         anim = 'attack';
         if (i < 2) { this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 4); this.fric(dt, 0.0005); }
         this.face = this.lock; this.row = rowOf(this.face);
         this.attackFX(G, dt);
         if (i >= 2 && !this.lunged) { this.lunged = true; this.vx = Math.cos(this.lock) * 190; this.vy = Math.sin(this.lock) * 190; Audio2.play('swing', 0.7); }
         if (i >= 2) this.fric(dt, 0.004);
-        if (i === s && !this.hitDone) {
+        if (fi >= s && !this.hitDone) {
           this.hitDone = true;
           const hx = this.x + Math.cos(this.lock) * 14, hy = this.y + Math.sin(this.lock) * 12;
           const hit = Math.hypot(P.x - hx, P.y - hy) < 20 + P.r && P.hurt(G, 14, this.lock);
@@ -157,7 +162,7 @@ class Demon extends Enemy {
 //   the slash:  a three-talon rake swept along the claw's path, white-hot at the head cooling to ember red, with embers
 //               thrown off; hitting, three claw marks flash across the knight; missing, the talons gouge the ground
 Object.assign(Demon.prototype, {
-  attackPhase() { const an = this.P.anim.attack, i = an.index(this.t); return Math.min(5, i + clamp((this.t - an.start(i)) / (an.end(i) - an.start(i)), 0, 1)); },
+  attackPhase() { const an = this.P.anim.attack, i = an.index(this.t), K = this.P.json.animations.attack.sub || 1; return Math.min(5, (i + clamp((this.t - an.start(i)) / (an.end(i) - an.start(i)), 0, 1)) / K); },
   // the talon tip at phase ph: its ground point, height and whether it's in front of the body
   clawAt(ph) {
     const C = this.P.json.claw_path; if (!C) return null;

@@ -35,8 +35,8 @@ const WEAPONS = {
   },
   spear: {
     hit: 'throw', chain: 5, rollCancel: 3, walkOut: 4, charge: 1, death: 'impale',
-    combo: [{ ms: [150, 60, 60, 90, 110, 140], dmg: 30, kb: 240, stop: 2, shake: 0.28, kick: 2.5 }],
-    heavy: { ms: [120, 50, 55, 90, 110, 140], dmg: 46, kb: 380, stop: 3, shake: 0.45, kick: 3.5, heavy: true, pierce: 3, speed: 1.4 },
+    combo: [{ ms: [150, 60, 60, 90, 110, 140], dmg: 30, kb: 330, stop: 5, shake: 0.42, kick: 4 }],
+    heavy: { ms: [120, 50, 55, 90, 110, 140], dmg: 46, kb: 460, stop: 6, shake: 0.6, kick: 5, heavy: true, pierce: 3, speed: 1.4 },
   },
 };
 const WEAPON_ORDER = ['sword', 'flail', 'halberd', 'spear'];
@@ -520,17 +520,39 @@ class Javelin {
   strike(G, e, head) {
     this.hit.add(e);
     const A = Object.assign({}, this.A, { death: 'impale', weapon: 'spear', z: Math.max(4, this.h) });
+    const last = this.pierce <= 1, hs = Math.hypot(this.vx, this.vy) || 1, sa = Math.atan2(this.vy - this.vh * 0.5, this.vx);
     if (head) {
-      // a headshot: one-shots anything but a boss (bosses take 2.5x), and the head goes with the javelin
-      A.headshot = true; A.heavy = true; A.stop = (A.stop || 0) + 5; A.kb = Math.max(A.kb, 330); A.shake = 0.5;
-      if (e.boss) A.dmg = Math.round(A.dmg * 2.5); else { A.dmg = Math.max(A.dmg, e.hp + 1); A.style = 'decap'; }
+      // a headshot: one-shots anything but a boss (bosses take 2.5x). It usually goes clean through the skull and the body
+      // drops whole; now and then it takes the head off
+      A.headshot = true; A.heavy = true; A.stop = (A.stop || 0) + 5; A.kb = Math.max(A.kb, 380); A.shake = 0.6;
+      if (e.boss) A.dmg = Math.round(A.dmg * 2.5); else { A.dmg = Math.max(A.dmg, e.hp + 1); if (rnd() < 0.2) A.style = 'decap'; }
       FX.ring(e.x, e.y - this.h, 2, 14, 0.2, '#ffe2c0'); FX.spark(e.x, e.y - this.h, this.dir, 10, 240);
       Light.flash(e.x, e.y - this.h, 40, '200,170,150', 0.12); Audio2.play('hitHeavy'); G.slow = Math.max(G.slow, 0.18);
     }
-    G.hitEnemy(G.player, e, A, this.dir, this.dir);
+    // it lands like a thrown weight: the body is driven back off its feet, and the javelin either stays in it (the last body
+    // it meets) or bursts out through its back and flies on (a heavy throw runs through up to three)
+    const hz = clamp(this.h - e.z, 4, (e.height || 30) - 2);
+    const st = { dx: Math.round(clamp(this.x - e.x, -4, 4)), h: Math.round(hz), a: sa, over: Math.sin(sa) < 0.25 };
+    if (last && A.style !== 'decap') { e.stuck = e.stuck || []; if (e.stuck.length < 4) e.stuck.push(st); }
+    const killed = G.hitEnemy(G.player, e, A, this.dir, this.dir);
+    if (!killed && e.mass < 50 && e.interruptible()) { e.vz = Math.max(e.vz || 0, 70); e.stagger(0.5); }
+    FX.ring(e.x, e.y - hz, 2, 11, 0.16, '#ffe9d0'); FX.puff(e.x, e.y, 4, 40, this.dir, '#6a5c56');
+    Blood.spray(e.x, e.y, hz, this.dir, 0.22, last ? 16 : 34, last ? 240 : 330, { vzMin: 20, vzMax: 80 });   // out through the back
+    if (!last) { Blood.mistPuff(e.x, e.y, hz, this.dir, 6); this.vx *= 0.82; this.vy *= 0.82; Audio2.play('gore', 1.2); }
     return --this.pierce <= 0;
   }
   // the shadow lies along its path on the ground, shorter as the javelin tips up or down
+  // a javelin stuck in a body, drawn at the wound (x, y on screen): the shaft standing out the way it came, the head buried
+  static drawStuckIn(c, s, x, y) {
+    const P = Javelin.profile(), tip = P.prof.length - 1 - P.uc, bury = 9, fx = Math.cos(s.a), fy = Math.sin(s.a), R = 60;
+    c.save();
+    const px = -fy, py = fx, ex = x + fx * 1, ey = y + fy * 1;                       // keep what's behind the wound (a little past it)
+    c.beginPath(); c.moveTo(ex + px * R, ey + py * R); c.lineTo(ex - px * R, ey - py * R);
+    c.lineTo(ex - px * R - fx * R, ey - py * R - fy * R); c.lineTo(ex + px * R - fx * R, ey + py * R - fy * R); c.closePath(); c.clip();
+    c.drawImage(Javelin.sprite(s.a), Math.round(x + fx * (bury - tip)) - 28, Math.round(y + fy * (bury - tip)) - 28);
+    c.restore();
+    c.fillStyle = '#5a0c10'; c.fillRect(Math.round(x) - 1, Math.round(y), 2, 2);    // the wound
+  }
   drawShadow(c) {
     if (this.stuck) return;
     const hs = Math.hypot(this.vx, this.vy), k = Math.max(0.5, hs / (Math.hypot(hs, this.vh) || 1));

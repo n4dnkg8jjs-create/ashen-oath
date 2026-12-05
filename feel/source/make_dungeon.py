@@ -1,0 +1,284 @@
+"""Dungeon set, in the nature set's style and view (32 px tiles, top down with a slight 3/4 tilt so walls show a south face, light
+from the upper left). No props: floors, walls, half pillars and stairs only.
+
+Run:  python3 make_dungeon.py        (needs only Pillow; writes into dungeon/)
+
+Drawn the way make_nature.py draws: one hue-shifted stone palette for the whole set (shadows lean violet, lights lean warm), a few
+flat tones per material, a calm flat base with a few deliberate marks (a crack with a lit lip, a chipped corner, a worn patch), no
+dither, no noise. Floors are the lightest thing so fights and blood read on them; wall faces a step darker with a crisp lit top to
+every block (the rock cliff's idiom); wall tops nearly black, so a room reads as cut out of solid rock.
+
+Floors use the nature layouts, so the game's ground code lays them unchanged:
+  dungeon_floor.png          rows: flagstones, bricks, old damp flags; 4 variants each, any variant beside any other
+  dungeon_flags_bricks.png   16-tile corner set (flagstones 0 / bricks 1), 2 variants: tile i at column v*4 + i%4, row i//4,
+  dungeon_bricks_damp.png    i = TL + 2 TR + 4 BL + 8 BR, a set bit = the higher material. Never flagstones + damp in one cell.
+Walls are not tiles but textures the game extrudes, so rooms can be any shape (round rooms, tall boss walls):
+  dungeon_wall_face.png      64 px wide, repeating: a cornice (the top CORNICE rows), two block courses (the next COURSES rows,
+                             repeated down the wall), a plinth (the last PLINTH rows). A wall H px high draws the cornice, courses
+                             to fill, then the plinth.
+  dungeon_wall_top.png       64 x 64, repeating: the top of the wall mass.
+  dungeon_pilaster.png       a half pillar on a wall face: capital (top CAPITAL rows), shaft (SHAFT rows, repeated), base (BASE rows)
+  dungeon_stairs.png         64 x 8, repeating both ways: steps climbing away from the viewer (north); one step every 8 px
+  dungeon_stairs_side.png    8 x 32, repeating both ways: steps climbing to the east (flip for west); one step every 8 px
+"""
+import os, json, random
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'dungeon')
+TS = 32
+# one stone, three values of it: (joint, shade, base, light, highlight)
+FL = [(50, 41, 60), (80, 72, 90), (100, 92, 108), (120, 112, 124), (148, 140, 146)]      # flagstones: the floor, lightest
+BR = [(48, 37, 52), (76, 64, 78), (94, 81, 92), (114, 101, 106), (140, 128, 128)]        # bricks: a touch warmer and darker
+DP = [(36, 31, 48), (58, 54, 74), (76, 72, 92), (94, 90, 108), (118, 114, 126)]          # old damp flags: darker, cooler
+WL = [(30, 24, 38), (56, 48, 66), (78, 70, 88), (102, 94, 108), (132, 124, 132)]         # wall faces
+CP = [(14, 11, 20), (22, 18, 30), (29, 24, 38), (38, 32, 48)]                            # wall tops
+MOSS = [(30, 62, 54), (44, 92, 60), (64, 122, 62)]
+CORNICE, COURSES, PLINTH = 6, 24, 9
+CAPITAL, SHAFT, BASE = 7, 12, 8
+
+
+def grid(w, h, c): return [[c] * w for _ in range(h)]
+
+
+def save(g, name):
+    h, w = len(g), len(g[0]); im = Image.new('RGBA', (w, h)); px = im.load()
+    for y in range(h):
+        for x in range(w):
+            c = g[y][x]
+            if c is not None: px[x, y] = c if len(c) == 4 else c + (255,)
+    im.save(os.path.join(OUT, name)); return im
+
+
+def put(g, x, y, c):
+    if 0 <= y < len(g) and 0 <= x < len(g[0]): g[y][x] = c
+
+
+# ---------------------------------------------------------------- floors
+def slab(g, x0, y0, x1, y1, P, rng, marks=1.0, bevel=True):
+    """one flagstone filling [x0,x1) x [y0,y1): the joint on its top and left (its neighbours close the other two sides), a flat
+    face, a thin lit edge along its top and a shaded one along its bottom, and now and then one deliberate mark"""
+    J, S, B, L, H = P
+    for x in range(x0, x1): put(g, x, y0, J)
+    for y in range(y0, y1): put(g, x0, y, J)
+    for y in range(y0 + 1, y1):
+        for x in range(x0 + 1, x1): put(g, x, y, B)
+    if bevel:
+        for x in range(x0 + 1, x1): put(g, x, y0 + 1, L); put(g, x, y1 - 1, S)
+        for y in range(y0 + 2, y1 - 1): put(g, x1 - 1, y, S)
+        put(g, x0 + 1, y0 + 1, H)
+    w, h = x1 - x0, y1 - y0
+    r = rng.random() / max(marks, 1e-6)
+    if r < 0.16 and w >= 12 and h >= 12:                                   # a worn patch: a soft island a shade lighter
+        cx, cy = rng.randint(x0 + 6, x1 - 6), rng.randint(y0 + 5, y1 - 5)
+        for j in range(-2, 3):
+            hw = (4, 5, 5, 4, 2)[j + 2] if rng.random() < 0.5 else (3, 5, 6, 5, 3)[j + 2]
+            for i in range(-hw, hw + 1):
+                if x0 + 2 <= cx + i < x1 - 2 and y0 + 2 < cy + j < y1 - 2: put(g, cx + i, cy + j, L)
+    elif r < 0.30:                                                         # a crack: in from an edge, the lit lip under it
+        x, y = (rng.randint(x0 + 3, x1 - 4), y0 + 1) if rng.random() < 0.5 else (x0 + 1, rng.randint(y0 + 3, y1 - 4))
+        down = y == y0 + 1
+        for k in range(rng.randint(4, min(9, (h if down else w) - 4))):
+            if not (x0 < x < x1 - 1 and y0 < y < y1 - 1): break
+            put(g, x, y, J)
+            if g[y + 1][x] == B: put(g, x, y + 1, L)
+            if down: y += 1; x += rng.choice((-1, 0, 0, 1))
+            else: x += 1; y += rng.choice((-1, 0, 0, 1))
+    elif r < 0.40:                                                         # a chipped corner
+        cx, cy = rng.choice(((x0 + 1, y0 + 1), (x1 - 1, y0 + 1), (x0 + 1, y1 - 1), (x1 - 1, y1 - 1)))
+        sx, sy = (1 if cx == x0 + 1 else -1), (1 if cy == y0 + 1 else -1)
+        for (i, j) in ((0, 0), (1, 0), (0, 1), (2, 0)): put(g, cx + sx * i, cy + sy * j, J)
+        put(g, cx + sx * 1, cy + sy * 1, S)
+    elif r < 0.48 and w >= 10:                                             # grit: a pebble and its shadow
+        x, y = rng.randint(x0 + 3, x1 - 4), rng.randint(y0 + 3, y1 - 4)
+        put(g, x, y, H); put(g, x + 1, y, L); put(g, x, y + 1, S); put(g, x + 1, y + 1, J)
+
+
+LAYOUTS = {0: [(0, 0, 32, 32)], 1: [(0, 0, 32, 16), (0, 16, 32, 32)], 2: [(0, 0, 16, 32), (16, 0, 32, 32)],
+           3: [(0, 0, 32, 16), (0, 16, 16, 32), (16, 16, 32, 32)]}
+
+
+def flags(g, rects, P, rng, damp=False):
+    for (x0, y0, x1, y1) in rects:
+        slab(g, x0, y0, x1, y1, P, rng, marks=1.5 if damp else 1.0)
+        if damp:                                                           # moss creeping along a joint
+            if rng.random() < 0.55:
+                x = rng.randint(x0, x1 - 6)
+                for i in range(rng.randint(3, 7)): put(g, x + i, y0, MOSS[1] if i % 3 else MOSS[2]); put(g, x + i, y0 + 1, MOSS[0]) if rng.random() < 0.4 else None
+            if rng.random() < 0.4:
+                y = rng.randint(y0, y1 - 5)
+                for i in range(rng.randint(3, 6)): put(g, x0, y + i, MOSS[1] if i % 2 else MOSS[0])
+
+
+def bricks(g, qx0, qy0, qx1, qy1, rng):
+    """worn bricks, 16 x 8, in a running bond that carries on from tile to tile; only the part inside the given rectangle"""
+    J, S, B, L, H = BR
+    for row in range(qy0 // 8, (qy1 + 7) // 8):
+        y0 = row * 8; off = 8 if row % 2 else 0
+        for bx in range(-off, 32, 16):
+            dark = rng.random() < 0.16; chip = rng.random() < 0.1
+            for y in range(max(y0, qy0), min(y0 + 8, qy1)):
+                for x in range(max(bx, qx0), min(bx + 16, qx1)):
+                    i, j = x - bx, y - y0
+                    c = J if (j == 0 or i == 0) else L if j == 1 and not dark else S if j == 7 else (S if dark else B)
+                    if chip and i >= 13 and j <= 2 and (15 - i) + j < 3: c = J
+                    put(g, x, y, c)
+
+
+def floor_tile(mat, v, seed, quads=None):
+    rng = random.Random(seed); g = grid(TS, TS, FL[2])
+    Q = [(0, 0, 16, 16), (16, 0, 32, 16), (0, 16, 16, 32), (16, 16, 32, 32)]
+    if quads is None:
+        if mat == 0: flags(g, LAYOUTS[v], FL, rng)
+        elif mat == 1: bricks(g, 0, 0, 32, 32, rng)
+        else: flags(g, LAYOUTS[v], DP, rng, damp=True)
+        return g
+    for q, m in zip(Q, quads):
+        if m == 0: flags(g, [q], FL, rng)
+        elif m == 1: bricks(g, *q, rng)
+        else: flags(g, [q], DP, rng, damp=True)
+    return g
+
+
+# ---------------------------------------------------------------- walls
+def block(g, x0, y0, w, h, P, rng, wrap=64, mark=None):
+    """a dressed block in a course (the rock cliff's idiom): a crisp lit top face, a lit left edge, the right edge and underside
+    in shade, the gap round it; wraps horizontally"""
+    J, S, B, L, H = P
+    for j in range(h):
+        for i in range(w):
+            x = (x0 + i) % wrap
+            if i == w - 1 or j == h - 1: c = J
+            elif j == 0: c = H if i < w - 3 else L
+            elif i == 0: c = L
+            elif j == h - 2 or i == w - 2: c = S
+            else: c = B
+            if mark == 'chip' and i >= w - 5 and j <= 3 and (w - 2 - i) + j < 3: c = J
+            put(g, x, y0 + j, c)
+    if mark == 'crack':
+        x, y = x0 + rng.randint(4, w - 6), y0 + 1
+        for k in range(h - 3):
+            put(g, x % wrap, y, J)
+            if g[y][(x + 1) % wrap] == B: put(g, (x + 1) % wrap, y, L)
+            y += 1; x += rng.choice((-1, 0, 1))
+
+
+def wall_face():
+    rng = random.Random(7); H = CORNICE + COURSES + PLINTH; g = grid(64, H, WL[0])
+    J, S, B, L, Hh = WL
+    # the cornice: a lit band standing proud of the wall, its shadow under it
+    for x in range(64):
+        g[0][x] = Hh; g[1][x] = L; g[2][x] = L; g[3][x] = B; g[4][x] = S; g[5][x] = J
+        if x % 16 == 15: g[1][x] = B; g[2][x] = B; g[3][x] = S
+    # two courses of big blocks, bonded
+    for ci, (off, ws) in enumerate(((0, (22, 20, 22)), (11, (20, 24, 20)))):
+        x = off
+        for k, w in enumerate(ws):
+            block(g, x, CORNICE + ci * 12, w, 12, WL, rng, mark={(0, 1): 'crack', (1, 2): 'chip'}.get((ci, k)))
+            x += w
+    # the plinth: a course standing a little proud, lit along its top, dark and damp at the foot
+    y0 = CORNICE + COURSES
+    for x in range(64): g[y0][x] = Hh if x % 32 else L
+    for x in range(64):
+        for j in range(1, PLINTH):
+            c = L if j == 1 else B if j < 5 else S if j < PLINTH - 1 else J
+            if x % 32 == 31: c = J if j > 0 else c
+            if x % 32 == 0 and 1 < j < PLINTH - 1: c = L
+            g[y0 + j][x] = c
+    for cx, hh in ((5, 2), (21, 3), (38, 2), (52, 3)):                      # a little moss at the foot
+        for i in range(-2, 3):
+            for j in range(max(0, hh - abs(i))): g[H - 2 - j][(cx + i) % 64] = MOSS[1] if j == hh - abs(i) - 1 else MOSS[0]
+    return g
+
+
+def wall_top():
+    rng = random.Random(3); g = grid(64, 64, CP[1])
+    for (x0, y0, w, h) in ((0, 0, 32, 32), (32, 0, 32, 32), (16, 32, 32, 32), (48, 32, 32, 32)):     # big capstones, barely told apart
+        for i in range(w):
+            g[y0][(x0 + i) % 64] = CP[0]
+            if i > 0: g[(y0 + 1) % 64][(x0 + i) % 64] = CP[2]
+        for j in range(h): g[(y0 + j) % 64][x0 % 64] = CP[0]
+    for _ in range(5):
+        x, y = rng.randrange(64), rng.randrange(64)
+        for k in range(rng.randint(3, 6)): g[(y + k) % 64][(x + rng.choice((0, 0, 1))) % 64] = CP[0]
+    return g
+
+
+def pilaster():
+    """a half pillar, 16 px wide (the shaft 12, its capital and base the full 16)"""
+    J, S, B, L, Hh = WL; H = CAPITAL + SHAFT + BASE; g = grid(16, H, None)
+    def band(y, x0, x1, top):
+        for x in range(x0, x1):
+            t = (x - x0) / (x1 - x0 - 1)
+            c = J if x in (x0, x1 - 1) else Hh if top and t < 0.6 else L if t < 0.35 else B if t < 0.7 else S
+            g[y][x] = c
+    for j in range(CAPITAL):
+        if j < 4: band(j, 0, 16, j == 0)
+        else: band(j, 1, 15, False)
+        if j == 3:
+            for x in range(1, 15): g[j][x] = S
+    for j in range(SHAFT):
+        y = CAPITAL + j; band(y, 2, 14, False)
+        if j == SHAFT - 1:
+            for x in range(3, 13): g[y][x] = J
+        if j == 0:
+            for x in range(3, 9): g[y][x] = Hh
+    for j in range(BASE):
+        y = CAPITAL + SHAFT + j
+        if j < 2: band(y, 1, 15, j == 0)
+        else: band(y, 0, 16, j == 2)
+        if j == BASE - 1:
+            for x in range(16): g[y][x] = J
+    return g
+
+
+def stairs():
+    """steps climbing north, one every 8 px: the tread, its lit nose, the riser in shade, the dark line where it meets the next tread"""
+    J, S, B, L, Hh = FL; g = grid(64, 8, B)
+    for x in range(64):
+        g[0][x] = B; g[1][x] = B; g[2][x] = L; g[3][x] = Hh; g[4][x] = S; g[5][x] = S; g[6][x] = (66, 58, 78); g[7][x] = J
+        if x % 32 == 13: g[0][x] = g[1][x] = g[2][x] = S; g[4][x] = g[5][x] = J            # the joints between the stones of a step
+    return g
+
+
+def stairs_side():
+    """steps climbing east, one every 8 px: seen from above only the treads show, each lit at its nose and shaded under the next"""
+    J, S, B, L, Hh = FL; g = grid(8, 32, B)
+    for y in range(32):
+        row = [J, S, B, B, B, L, L, Hh]
+        for x in range(8): g[y][x] = row[x]
+        if y == 19:
+            for x in range(1, 8): g[y][x] = S
+    return g
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    base = grid(TS * 4, TS * 3, None)
+    for m in range(3):
+        for v in range(4):
+            t = floor_tile(m, v, 100 + m * 10 + v)
+            for y in range(TS):
+                for x in range(TS): base[m * TS + y][v * TS + x] = t[y][x]
+    save(base, 'dungeon_floor.png')
+    for name, lo, hi in (('dungeon_flags_bricks.png', 0, 1), ('dungeon_bricks_damp.png', 1, 2)):
+        g = grid(TS * 8, TS * 4, None)
+        for v in range(2):
+            for i in range(16):
+                t = floor_tile(None, v, 500 + hi * 100 + v * 37 + i, [hi if (i >> b) & 1 else lo for b in range(4)])
+                for y in range(TS):
+                    for x in range(TS): g[(i // 4) * TS + y][(v * 4 + i % 4) * TS + x] = t[y][x]
+        save(g, name)
+    save(wall_face(), 'dungeon_wall_face.png'); save(wall_top(), 'dungeon_wall_top.png'); save(pilaster(), 'dungeon_pilaster.png')
+    save(stairs(), 'dungeon_stairs.png'); save(stairs_side(), 'dungeon_stairs_side.png')
+    json.dump({'tile': TS, 'view': 'top down with a slight 3/4 tilt; light from the upper left; 1x pixel art; no props',
+               'floor': {'image': 'dungeon_floor.png', 'rows': ['flagstones', 'bricks', 'damp'], 'variants': 4},
+               'edges': {'flags_bricks': 'dungeon_flags_bricks.png', 'bricks_damp': 'dungeon_bricks_damp.png'},
+               'wall_face': {'image': 'dungeon_wall_face.png', 'period': 64, 'cornice': CORNICE, 'courses': COURSES, 'plinth': PLINTH},
+               'wall_top': {'image': 'dungeon_wall_top.png', 'period': 64, 'rim': [list(WL[4]), list(WL[3])], 'ink': list(CP[0])},
+               'pilaster': {'image': 'dungeon_pilaster.png', 'w': 16, 'capital': CAPITAL, 'shaft': SHAFT, 'base': BASE},
+               'stairs': {'north': 'dungeon_stairs.png', 'east': 'dungeon_stairs_side.png', 'step': 8},
+               'notes': ['walls are extruded by the game: every pixel of floor within H px below a wall edge shows the face, the '
+                         'row of the face chosen by its distance below the edge (cornice at the top, plinth at the foot)']},
+              open(os.path.join(OUT, 'dungeon.json'), 'w'), indent=1)
+    print('written dungeon set')
