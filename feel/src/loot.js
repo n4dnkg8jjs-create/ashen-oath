@@ -553,20 +553,29 @@ const Loot = {
   // a broken barrel or crate: mostly nothing, sometimes a draught or javelins
   fromProp(x, y, kind) {
     if (!Game.arena || !(this.forced || this.onFloor())) return;
-    const r = this.rng(), d = this.depth(), roll = r();
-    const k = roll < 0.09 ? 'heal' : roll < 0.09 + (d >= 3 ? 0.04 : 0.015) ? 'str' : roll < 0.15 + (kind === 'crate' ? 0.04 : 0) ? 'javelin' : null;
+    const r = this.rng(), d = this.depth(), F = Gen.floor, q = F && Gen.roomAt(x, y);
+    const k0 = q && F.spine ? this.early(this.along(q, F.spine)) : 1, roll = r() / Math.max(0.01, k0);      // (none at the start of a floor)
+    const k = roll < 0.05 ? 'heal' : roll < 0.05 + (d >= 3 ? 0.03 : 0.01) ? 'str' : roll < 0.09 + (kind === 'crate' ? 0.03 : 0) ? 'javelin' : null;
     if (k) this.drop(Game.arena, x, y - 2, k, true);
   },
   onFloor() { const A = Game.arena; return !!(A && A.dun && A.dun.floor) || !!Game.run; },
   depth() { const A = Game.arena; return (Game.run && Game.run.depth) || (A && A.dun && A.dun.floor && A.dun.floor.depth) || 1; },
   rng() { const A = Game.arena, F = A && A.dun && A.dun.floor; if (!this._rng || this._rngFor !== A) { this._rngFor = A; this._rng = Gen.rng((F ? F.seed + '/' + F.depth : 'lab') + '/loot-drops'); } return this._rng; },
 
+  // How far into the floor a room lies, 0 at the entry to 1 at the exit (a side room takes the place of the room it hangs
+  // off), and what that does to the odds: nothing at all in the first stretch, half in the next, full from the middle on.
+  // Loot is earned by going in, not handed out at the door.
+  along(q, spine) {
+    let i = spine.indexOf(q); if (i < 0 && q.next && q.next[0]) i = spine.indexOf(q.next[0]);
+    return i < 0 ? 1 : i / Math.max(1, spine.length - 1);
+  },
+  early(t) { return t < 0.25 ? 0 : t < 0.5 ? 0.5 : 1; },
   // a whole floor: by chance per room (Gen.hooks.build)
   build(A, floor, rng0) {
     if (!floor || !floor.rooms) return;
     const depth = floor.depth || 1, rng = Gen.rng((floor.seed || 1) + '/' + depth + '/loot'), spine = floor.spine || floor.rooms;
     if (this.field && this.field.A !== A) this.field = null;
-    let gatePast = false, n = 0; const cap = 3 + (depth >= 4 ? 1 : 0);
+    let gatePast = false, n = 0; const cap = depth <= 1 ? 1 : depth <= 3 ? 2 : depth <= 6 ? 3 : 4;     // (one chest on the first floor, a few more deeper)
     const order = floor.rooms.filter(q => q.kind === 'vault').concat(spine, floor.rooms.filter(q => !spine.includes(q) && q.kind !== 'vault'));
     for (const q of order) {
       if (q.kind === 'gate') gatePast = true;
@@ -577,11 +586,12 @@ const Loot = {
       if (hard) p += 0.3;
       if (gp && q.kind !== 'boss' && q.kind !== 'exit') p += 0.12;
       if (q.theme && q.theme.dark) p += 0.15;
+      const far = this.along(q, spine); p *= q.kind === 'vault' && far >= 0.25 ? Math.max(0.5, this.early(far)) : this.early(far);
       const roll = rng(), bias = (q.kind === 'vault' ? 1 : 0) + (hard ? 0.5 : 0) + (gp ? 0.3 : 0);
       if (roll < p && n < cap) { const at = this.spot(A, q, rng); if (at) { const tier = this.tierAt(rng, depth, bias); this.chest(A, at.x, at.y, tier, this.contents(rng, tier, depth), { room: q, seed: floor.seed }); n++; } }
       // now and then something just lying on the floor
       const lie = rng();
-      if (q.kind !== 'entry' && lie < 0.07 && q.free && q.free.length > 2) {
+      if (q.kind !== 'entry' && lie < 0.06 * this.early(far) && q.free && q.free.length > 2) {
         const f = q.free[q.free.length - 1 - (Math.floor(rng() * 2))], weapon = rng() < 0.08 + depth * 0.01;
         const k = weapon ? rng.pick(['flail', 'halberd', 'javelin']) : rng.pick(['heal', 'heal', 'javelin', depth >= 3 ? 'str' : 'heal']);
         if (f && !A.blocked(f.x, f.y, 6)) this.drop(A, f.x, f.y, k);

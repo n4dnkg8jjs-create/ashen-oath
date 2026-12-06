@@ -543,24 +543,28 @@ const Props = {
     // ---- 1. torches in iron brackets on the far wall's face: either side of a doorway in it, and spaced along a long run
     // of wall; never over a doorway, never on a side wall; none in a dark room; fewer deeper down, some burnt out
     if (!th.dark) {
-      const keepEven = clamp(1.05 - depth * 0.05, 0.45, 1), keepDoor = clamp(1.02 - depth * 0.03, 0.6, 1), doorKeep = spans.map(() => rng.chance(keepDoor));
-      const want = [];
+      // One rule, so walls read alike: a doorway in the far wall gets a pair, one either side of it; a long stretch of wall
+      // gets torches evenly spaced along it (one, two or three by its length) and a short stub between doorways none. A room
+      // is lit or not as a whole (deeper down more rooms have gone dark: their brackets hold dead brands), never one torch here
+      // and four there.
+      const want = [], lit = rng.chance(clamp(1.08 - depth * 0.04, 0.5, 1));
       for (const s of R.wallN || []) {
         const L = s.x1 - s.x0; if (L < 24) continue;
         const dl = spans.findIndex(d => d.ns && d.top && Math.abs(d.b - s.x0) < 10), dr = spans.findIndex(d => d.ns && d.top && Math.abs(d.a - s.x1) < 10);
         const at = [];
-        if (dl >= 0 && doorKeep[dl]) at.push(s.x0 + 14);
-        if (dr >= 0 && doorKeep[dr] && !(dl >= 0 && L < 60)) at.push(s.x1 - 14);
-        const a = s.x0 + (dl >= 0 ? 14 : 0), b = s.x1 - (dr >= 0 ? 14 : 0), n = Math.floor((b - a) / 112);
-        for (let k = 1; k <= n; k++) { const x = a + (b - a) * k / (n + 1); if (at.every(q => Math.abs(q - x) > 50) && rng.chance(keepEven)) at.push(x); }
-        if (!n && dl < 0 && dr < 0 && L >= 64 && (R.wallN.length === 1 || L >= 96)) at.push((s.x0 + s.x1) / 2);
-        for (const x of at) want.push({ x: Math.round(x), y: s.y });
+        if (dl >= 0) at.push(s.x0 + 14);
+        if (dr >= 0 && !(dl >= 0 && L < 60)) at.push(s.x1 - 14);
+        const a = s.x0 + (dl >= 0 ? 14 : 0), b = s.x1 - (dr >= 0 ? 14 : 0), span = b - a;
+        // the stretch beyond a doorway's pair: another only where it runs on a long way; a wall with no doorway: by length
+        const n = dl >= 0 || dr >= 0 ? (span >= 240 ? Math.floor(span / 200) : 0) : L < 72 ? 0 : L < 160 ? 1 : L < 320 ? 2 : 3;
+        for (let k = 1; k <= n; k++) at.push(a + span * k / (n + 1));
+        for (const x of at) want.push({ x: Math.round(x), y: s.y, dead: !lit });
       }
       for (const t of want) {
         let ok = !PR.torches.some(o => Math.abs(o.x - t.x) < 40);
         for (let j = 12; j <= 40 && ok; j += 4) for (const dx of [-5, 0, 5]) if (P.kind(t.x + dx, t.y - j) !== 1) ok = false;          // only on a real wall face
         if (!ok) continue;
-        t.lit = !rng.chance(0.07 + depth * 0.012); t.ph = rng.range(0, 6);
+        t.lit = !t.dead; t.ph = rng.range(0, 6);
         PR.torches.push(t);
         const T = PropRoom.TORCH;
         if (t.lit) for (let j = 0; j < 12; j++) for (let dx = -3; dx <= 3; dx++) P.set(t.x + dx + (j > 6 ? Math.sign(dx) : 0), t.y - T - 4 - j, [16, 12, 18], 0.55 * (1 - j / 13) * (Math.abs(dx) > 1 ? 0.45 : 1) * (Math.abs(dx) > 2 ? 0.5 : 1), 1);   // soot above the flame

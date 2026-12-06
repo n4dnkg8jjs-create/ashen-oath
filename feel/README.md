@@ -23,13 +23,14 @@ Controls:
 - **For other files**: `Gen.hooks` (build, paint, spawn, enter, clear) and `Gen.bestiary`. Paint hooks get `L.ground`, `L.face` and `L.top`.
 
 ## Props and overgrowth (src/props.js)
-- **Torches** in iron brackets on the far wall only, flanking doorways and spaced along long walls, with soot, a warm light and embers; none in dark rooms, fewer deeper down, some burnt out.
+- **Torches** in iron brackets on the far wall only, by one rule: a pair either side of a doorway, and on a wall with no doorway one, two or three evenly spaced by its length. Soot, a warm light and embers. None in dark rooms; deeper down more rooms have gone out as a whole (dead brands in the brackets).
 - **Bone piles** in the corners, some with a nasal helm, a rusted cuirass or an old sword stuck in.
 - **Barrels and crates** in small groups against the walls, never in a doorway's way. Any blow, slide or javelin breaks them (staves, splinters, dust, the wreck left behind), and they may hold loot. No banners.
 - **Overgrowth** (`room.theme.growth`), building up room by room so it is never sudden: 1 moss in the joints and on the wall plinths; 2 grass along the edges, moss up the walls, ivy, small mushrooms; 3 a garden: grass over everything but the worn paths, walls and capstones mostly green, roots down the walls, ferns, glowing mushrooms and drifting spores; tall growth parts as you walk through it.
 
 ## Loot (src/loot.js)
 - **Chests** are placed by chance per room from the floor's seed: likeliest in vaults, after trap rooms, past the gate, and in the dark. A cleared ambush gives an iron chest and a fallen boss a reliquary. Three kinds: wooden, iron-bound, and a black gilt reliquary that holds two things. Near one, E opens it (on touch, stand at it and attack): the lock clicks, the lid lifts, light pours out, and what was inside rises and flies to him.
+- **How many**: one chest at most on the first floor, two by depth 2, three by depth 4, four from depth 7. Nothing in the first quarter of a floor (chests, things lying about, or in barrels), half the odds in the next quarter: loot is earned by going in.
 - **What's in them** gets better with depth: draughts and javelins early, then the flail, the halberd and more strength draughts. **Books** come only from iron or black chests: about one chest in forty on the first floor, about one in six by depth 10. A weapon or book he has becomes something else.
 - **On the floor**: draughts, javelins and now and then a weapon lie about and turn up in barrels and crates; big enemies may drop a draught. Walk over one to take it; a toast names it.
 
