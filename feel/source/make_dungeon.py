@@ -301,11 +301,10 @@ def door():
             e = x in (24, 40) or y in (17, 31)
             g[y][x] = K if e else H if (x == 25 and y == 18) else L if (x == 25 or y == 18) else D if (x == 39 or y == 30) else B
     for (x, y) in ((26, 19), (38, 19), (26, 29), (38, 29)): g[y][x] = H
-    for y in range(20, 29):                                                                                # brass escutcheon, keyhole
-        for x in range(29, 36):
-            if abs(x - 32) + abs(y - 24) * 0.7 <= 3.6: g[y][x] = BRASS[1] if (x > 32 or y > 25) else BRASS[2]
-    g[21][31] = BRASS[3]; g[22][30] = BRASS[3]
-    for (x, y) in ((32, 22), (31, 23), (32, 23), (33, 23), (32, 24), (32, 25), (32, 26)): g[y][x] = K
+    for y in range(19, 30):                                                                                # an iron escutcheon, the keyhole black
+        for x in range(28, 37):
+            if abs(x - 32) * 0.9 + abs(y - 24) * 0.7 <= 3.9: g[y][x] = H if (x < 31 and y < 23) else L if (x <= 32 and y <= 24) else D
+    for (x, y) in ((31, 21), (32, 21), (33, 21), (31, 22), (32, 22), (33, 22), (31, 23), (32, 23), (33, 23), (32, 24), (32, 25), (32, 26), (32, 27)): g[y][x] = (0, 0, 0)
     for (x, y, c) in ((43, 22, K), (44, 21, L), (45, 21, L), (46, 22, B), (46, 23, B), (46, 24, D), (45, 25, D), (44, 25, D), (43, 24, K), (42, 23, K)): g[y][x] = c   # the drop handle
     return g
 

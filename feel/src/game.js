@@ -332,8 +332,6 @@ const Game = {
       this.hudCooldown(c);
     } else if (!this.manual) {
       c.fillStyle = '#6a6272';
-      c.fillText('WASD move  mouse aim  LMB attack  RMB heavy  SPACE roll  1-4 weapon', 6, H - 15);
-      c.fillText('spawn Z X C V B    L light   R reset   F1 tune', 6, H - 6);
       c.fillStyle = '#3a0a0c'; c.fillRect(6, 6, 80, 4); c.fillStyle = '#a3302a'; c.fillRect(6, 6, 80 * Math.max(0, this.player.hp) / 100, 4);
       c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
       this.hudCooldown(c);
@@ -342,7 +340,7 @@ const Game = {
     if (!this.manual || this.showItems) Items.hud(this, c);
     const boss = this.enemies.find(e => e.boss && !e.dead);
     if (boss) {                             // the boss's health: its name, three stages marked off, the bar hotter each stage
-      const w = 260, x0 = Math.round(W / 2 - w / 2), y0 = H - 24, f = Math.max(0, boss.hp) / boss.maxHp, st = boss.stage || 1;
+      const w = 260, x0 = Math.round(W / 2 - w / 2), y0 = 18, f = Math.max(0, boss.hp) / boss.maxHp, st = boss.stage || 1;
       c.fillStyle = '#0a0608'; c.fillRect(x0 - 1, y0 - 1, w + 2, 8); c.fillStyle = '#24101a'; c.fillRect(x0, y0, w, 6);
       c.fillStyle = st === 1 ? '#8a1c1c' : st === 2 ? '#b8401c' : '#e07020'; c.fillRect(x0, y0, Math.round(w * f), 6);
       c.fillStyle = 'rgba(255,220,190,0.35)'; c.fillRect(x0, y0, Math.round(w * f), 1);
@@ -445,7 +443,7 @@ const DunLogic = {
   hud(G, c) {
     const S = this.s;
     if (S.key.taken && !S.door.unlocked) c.drawImage(Pack.dungeon.key, 180, 4);
-    if (S.hint) { c.fillStyle = '#d8cfb4'; c.textAlign = 'center'; c.fillText('LOCKED.  IT NEEDS A KEY.', W / 2, H - 40); c.textAlign = 'left'; }
+    if (S.hint) { c.fillStyle = '#d8cfb4'; c.textAlign = 'center'; c.fillText('LOCKED.  IT NEEDS A KEY.', W / 2, H - 44); c.textAlign = 'left'; }
   },
 };
 

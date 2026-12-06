@@ -35,13 +35,13 @@ const Items = {
       for (const e of G.enemies) {
         if (e.dead || e.untargetable) continue;
         const ex = e.x - ox, ey = e.y - (e.hitZ || 14) * 0.6 - oy, t = ex * c + ey * s; if (t < 0 || t > L) continue;
-        if (Math.abs(-ex * s + ey * c) > e.r + 5) continue;
+        if (Math.abs(-ex * s + ey * c) > e.r + 9) continue;
         e.hurt(G, { dmg: Math.round(7 * (this.strT > 0 ? this.STR_MULT : 1)), kb: 40, z: (e.hitZ || 14), death: 'impale', weapon: 'beam' }, this.bang, this.bang);
         FX.spark(e.x, e.y - (e.hitZ || 14), this.bang + Math.PI, 3, 150, '#ffe9a8'); Light.flash(e.x, e.y - 14, 26, '255,210,140', 0.1);
       }
       FX.spark(this.end[0], this.end[1], this.bang + Math.PI, 2, 120, '#ffd27a'); Audio2.play('orb', 1.4);
     }
-    Light.flash(ox, oy, 40, '255,200,120', 0.05);
+    Light.flash(ox, oy, 54, '255,200,120', 0.05); for (let q = 0.25; q <= 1; q += 0.25) Light.flash(ox + c * L * q, oy + 15 + s * L * q, 46, '255,180,90', 0.05);
   },
   dmg(A) { return this.strT > 0 ? Object.assign({}, A, { dmg: Math.round(A.dmg * this.STR_MULT), kb: (A.kb || 100) * 1.2 }) : A; },
   // in the world: the black aura under and round him, and the beam
@@ -51,51 +51,76 @@ const Items = {
     for (let y = -5; y <= 5; y++) { const hw = Math.round(Math.sqrt(1 - (y / 5.5) ** 2) * (13 + Math.sin(G.time * 6) * 1.5)); c.fillRect(Math.round(P.x) - hw, Math.round(P.y) + y, hw * 2, 1); }
     c.globalAlpha = 1;
   },
+  // the beam: a wide shaft of light, white-hot down its middle, gold then orange toward its edges, pulses running out along it,
+  // a flare where it leaves the book and a bigger one where it lands. And the book: open, held out ahead of him, hovering
+  // a little off his hand, its pages turning and lit from inside.
   drawOver(G, c) {
-    if (!this.end) return; const [x0, y0] = this.o, [x1, y1] = this.end, L = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(L), fl = 0.8 + 0.2 * Math.sin(G.time * 40);
-    const px = -(y1 - y0) / (L || 1), py = (x1 - x0) / (L || 1);
-    for (let i = 0; i <= n; i++) {
-      const t = i / (n || 1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, w = 1 + (Math.sin(i * 0.5 - G.time * 30) > 0.6 ? 1 : 0);
-      c.globalAlpha = 0.35 * fl; c.fillStyle = '#ff9a3a'; for (const k of [-2, 2]) c.fillRect(Math.round(x + px * k), Math.round(y + py * k), 1, 1);
-      c.globalAlpha = 0.9; c.fillStyle = '#ffd98a'; for (const k of [-1, 1]) c.fillRect(Math.round(x + px * k), Math.round(y + py * k), 1, 1);
-      c.globalAlpha = 1; c.fillStyle = '#ffffff'; c.fillRect(Math.round(x), Math.round(y), w, w);
+    if (!this.end) return;
+    const [x0, y0] = this.o, [x1, y1] = this.end, L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, px = -uy, py = ux, t = G.time;
+    const bx = x0 + ux * 6, by = y0 + uy * 4 + Math.sin(t * 5) * 1.5;
+    for (let i = 4; i <= L; i++) {
+      const x = bx + ux * i, y = by + uy * i, pulse = Math.sin(i * 0.16 - t * 26), wob = Math.sin(i * 0.05 + t * 9) * 0.8;
+      const half = 5.2 + pulse * 1.3 + (i < 14 ? (14 - i) * 0.35 : 0) + (L - i < 10 ? (10 - (L - i)) * 0.5 : 0);
+      for (let k = -Math.ceil(half); k <= Math.ceil(half); k++) {
+        const a = Math.abs(k + wob); if (a > half) continue;
+        const X = Math.round(x + px * k), Y = Math.round(y + py * k);
+        if (a < 1.6) { c.globalAlpha = 1; c.fillStyle = '#ffffff'; }
+        else if (a < 2.9) { c.globalAlpha = 0.95; c.fillStyle = '#fff0b4'; }
+        else if (a < 4.2) { c.globalAlpha = 0.7; c.fillStyle = '#ffc24a'; }
+        else { c.globalAlpha = 0.34 * (1 - (a - 4.2) / Math.max(0.5, half - 4.2)) + 0.08; c.fillStyle = '#ff7a22'; }
+        c.fillRect(X, Y, 1, 1);
+      }
+      if ((i + Math.floor(t * 60)) % 23 === 0) { c.globalAlpha = 0.9; c.fillStyle = '#fff6d0'; c.fillRect(Math.round(x + px * (half + 2)), Math.round(y + py * (half + 2)), 1, 1); c.fillRect(Math.round(x - px * (half + 3)), Math.round(y - py * (half + 3)), 1, 1); }
     }
-    c.fillStyle = '#ffffff'; c.fillRect(Math.round(x1) - 2, Math.round(y1) - 2, 4, 4); c.fillStyle = '#ffd98a'; c.fillRect(Math.round(x1) - 3, Math.round(y1) - 1, 6, 2); c.fillRect(Math.round(x1) - 1, Math.round(y1) - 3, 2, 6);
-    // the open book in his off hand
-    c.fillStyle = '#2a1408'; c.fillRect(Math.round(x0) - 4, Math.round(y0) - 2, 8, 5); c.fillStyle = '#e8dcb8'; c.fillRect(Math.round(x0) - 3, Math.round(y0) - 2, 3, 4); c.fillRect(Math.round(x0) + 1, Math.round(y0) - 2, 3, 4);
-    c.fillStyle = '#ffd98a'; c.fillRect(Math.round(x0) - 1, Math.round(y0) - 1, 2, 2);
+    const flare = (fx, fy, R, n) => {      // a many-pointed burst, turning
+      c.globalAlpha = 0.5; c.fillStyle = '#ff9a3a'; for (let y = -R; y <= R; y++) { const hw = Math.round(Math.sqrt(R * R - y * y)); c.fillRect(Math.round(fx) - hw, Math.round(fy) + y, hw * 2, 1); }
+      c.globalAlpha = 1;
+      for (let q = 0; q < n; q++) { const a = q / n * TAU + t * 3, len = R * (q % 2 ? 1.1 : 1.9) * (0.85 + 0.15 * Math.sin(t * 30 + q)); c.fillStyle = q % 2 ? '#ffd98a' : '#ffffff'; for (let j = 0; j < len; j++) c.fillRect(Math.round(fx + Math.cos(a) * j), Math.round(fy + Math.sin(a) * j * 0.85), j < len * 0.4 ? 2 : 1, j < len * 0.4 ? 2 : 1); }
+      const r2 = Math.round(R * 0.55); c.fillStyle = '#ffffff'; for (let y = -r2; y <= r2; y++) { const hw = Math.round(Math.sqrt(r2 * r2 - y * y)); c.fillRect(Math.round(fx) - hw, Math.round(fy) + y, hw * 2, 1); }
+    };
+    flare(x1, y1, 7, 10); flare(bx + ux * 5, by + uy * 5, 4, 8);
+    // the open book
+    const X = Math.round(bx), Y = Math.round(by), flip = Math.floor(t * 10) % 2;
+    c.globalAlpha = 0.3; c.fillStyle = '#07050a'; c.fillRect(X - 6, Math.round(y0) + 16, 12, 2); c.globalAlpha = 1;
+    c.fillStyle = '#1c0e06'; c.fillRect(X - 8, Y - 4, 16, 9);                                   // the cover's edge
+    c.fillStyle = '#6a3a18'; c.fillRect(X - 7, Y + 4, 14, 1);
+    c.fillStyle = '#f4ecd0'; c.fillRect(X - 7, Y - 4, 6, 8); c.fillRect(X + 1, Y - 4, 6, 8);    // two lit pages
+    c.fillStyle = '#c8b88a'; c.fillRect(X - 1, Y - 4, 2, 8); c.fillRect(X - 7, Y + 3, 6, 1); c.fillRect(X + 1, Y + 3, 6, 1);
+    c.fillStyle = '#a08a5a'; for (let r = 0; r < 3; r++) { c.fillRect(X - 6, Y - 3 + r * 2, 4, 1); c.fillRect(X + 2, Y - 3 + r * 2, 4, 1); }
+    c.fillStyle = '#fff6d0'; c.fillRect(X + (flip ? 1 : -3), Y - 6, 2, 3);                      // a page lifting
+    c.fillStyle = '#c8a04a'; c.fillRect(X - 8, Y - 4, 1, 1); c.fillRect(X + 7, Y - 4, 1, 1); c.fillRect(X - 8, Y + 4, 1, 1); c.fillRect(X + 7, Y + 4, 1, 1);
+    for (let q = 0; q < 5; q++) { const f = (t * 1.6 + q * 0.2) % 1; c.globalAlpha = 1 - f; c.fillStyle = '#ffe9a8'; c.fillRect(X - 6 + q * 3 + Math.round(Math.sin(t * 4 + q) * 1.5), Math.round(Y - 6 - f * 12), 1, 1); }
     c.globalAlpha = 1;
   },
-  // the four slots: carved stone frames along the bottom of the screen
+  ICON: {
+    flask: ['....kkkk....', '....kcck....', '....kcck....', '...kkggkk...', '...kg..gk...', '..kkg..gkk..', '.kgg....ggk.', 'kgwaaaaaa.gk', 'kgwlllllllgk', 'kgwlblllllgk', 'kg.llllbllgk', 'kgdllllllDgk', '.kgddddddgk.', '..kkggggkk..', '....kkkk....'],
+    book: ['.kkkkkkkkkkk..', 'kbbbbbbbbbbbk.', 'kbyBBBBBBBybkp', 'kbBBBBsBBBBbkp', 'kbBBBsSsBBBbkp', 'kbBBsSWSsBBbkp', 'kbBsSWWWSsBbkp', 'kbBBsSWSsBBbkp', 'kbBBBsSsBBBbkp', 'kbBBBBsBBBBbkp', 'kbyBBBBBBBybkp', 'kbbbbbbbbbbbkp', '.kkkkkkkkkkkp.', '..pppppppppp..'],
+  },
+  icon(c, rows, pal, x, y) { for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const col = pal[rows[j][i]]; if (col) { c.fillStyle = col; c.fillRect(x + i, y + j, 1, 1); } } },
+  // the hotbar, in the manner of dungeon crawlers: dark square slots along the bottom edge, a pale rim, cut corners, the key
+  // on a tab at each slot's top left, the item large inside, a shade that drains away as a cooldown runs out
   hud(G, c) {
-    const S = 24, gap = 4, n = 4, x0 = Math.round(W / 2 - (n * S + (n - 1) * gap) / 2), y0 = H - 56;
-    const cdK = this.cd / this.POTION_CD;
-    const slots = [{ k: '5', have: this.heal, cd: cdK, on: this.healT > 0, icon: 'heal' }, { k: '6', have: this.str, cd: cdK, on: this.strT > 0, icon: 'str', bar: this.strT / this.STR_TIME },
-      { k: '7', have: 1, cd: 0, on: this.beaming, icon: 'beam', bar: this.beam }, { k: '8', have: 0, cd: 0, icon: 'none' }];
+    const S = 26, gap = 5, n = 4, x0 = Math.round(W / 2 - (n * S + (n - 1) * gap) / 2), y0 = H - S - 5, cdK = this.cd / this.POTION_CD;
+    const glass = { k: '#0c0a10', c: '#a8783a', g: '#b8c8d4', w: '#ffffff' };
+    const slots = [{ k: '5', have: this.heal, cd: cdK, on: this.healT > 0, art: 'flask', pal: Object.assign({ a: '#ff9a8a', l: '#d83038', b: '#ff7a6a', d: '#8a1420', D: '#a81c28' }, glass) },
+      { k: '6', have: this.str, cd: cdK, on: this.strT > 0, art: 'flask', bar: this.strT / this.STR_TIME, pal: Object.assign({ a: '#7a4aa8', l: '#1a1024', b: '#5a3a8a', d: '#060408', D: '#0c0812' }, glass) },
+      { k: '7', have: 1, cd: 0, on: this.beaming, art: 'book', bar: this.beam, pal: { k: '#140a04', b: '#8a5424', B: '#5a3014', y: '#e0b050', s: '#c87a20', S: '#ffc24a', W: '#fff6d0', p: '#e8dcb8' } },
+      { k: '8', have: 0, cd: 0, art: null }];
     slots.forEach((s, i) => {
-      const x = x0 + i * (S + gap);
-      c.fillStyle = '#0a080c'; c.fillRect(x - 1, y0 - 1, S + 2, S + 2);
-      c.fillStyle = s.on ? '#c8a04a' : '#56505c'; c.fillRect(x, y0, S, S);                       // the frame: lit top and left, dark foot
-      c.fillStyle = s.on ? '#f0d488' : '#7c7684'; c.fillRect(x, y0, S, 1); c.fillRect(x, y0, 1, S);
-      c.fillStyle = '#2c2832'; c.fillRect(x + 1, y0 + S - 1, S - 1, 1); c.fillRect(x + S - 1, y0 + 1, 1, S - 1);
-      c.fillStyle = '#17131c'; c.fillRect(x + 3, y0 + 3, S - 6, S - 6); c.fillStyle = '#0e0b12'; c.fillRect(x + 3, y0 + 3, S - 6, 1); c.fillRect(x + 3, y0 + 3, 1, S - 6);
-      for (const [rx, ry] of [[1, 1], [S - 2, 1], [1, S - 2], [S - 2, S - 2]]) { c.fillStyle = '#9a94a2'; c.fillRect(x + rx, y0 + ry, 1, 1); }   // rivets
-      const ix = x + 6, iy = y0 + 5; c.globalAlpha = s.have ? 1 : 0.22;
-      if (s.icon === 'heal' || s.icon === 'str') {                                                 // a stoppered flask
-        const liq = s.icon === 'heal' ? ['#7a1418', '#c8282c', '#ff6a5a'] : ['#08060c', '#1c1226', '#5a3a7a'];
-        c.fillStyle = '#8a6a3a'; c.fillRect(ix + 4, iy, 4, 2); c.fillStyle = '#c8d4dc'; c.fillRect(ix + 4, iy + 2, 4, 3);
-        c.fillStyle = '#c8d4dc'; c.fillRect(ix + 1, iy + 5, 10, 9); c.fillRect(ix + 2, iy + 4, 8, 11);
-        c.fillStyle = liq[1]; c.fillRect(ix + 2, iy + 7, 8, 7); c.fillRect(ix + 3, iy + 14, 6, 1); c.fillStyle = liq[0]; c.fillRect(ix + 2, iy + 12, 8, 2);
-        c.fillStyle = liq[2]; c.fillRect(ix + 3, iy + 7, 6, 1); c.fillStyle = '#ffffff'; c.fillRect(ix + 3, iy + 5, 1, 4);
-      } else if (s.icon === 'beam') {                                                            // a clasped book, a burning sign on its cover
-        c.fillStyle = '#2a1408'; c.fillRect(ix, iy + 1, 12, 14); c.fillStyle = '#6a3a18'; c.fillRect(ix + 1, iy + 2, 10, 12); c.fillStyle = '#8a5424'; c.fillRect(ix + 1, iy + 2, 10, 1);
-        c.fillStyle = '#e8dcb8'; c.fillRect(ix + 11, iy + 3, 1, 10); c.fillStyle = '#c8a04a'; c.fillRect(ix + 1, iy + 7, 2, 2); c.fillRect(ix + 9, iy + 7, 2, 2);
-        c.fillStyle = '#ffd98a'; c.fillRect(ix + 5, iy + 4, 2, 8); c.fillRect(ix + 3, iy + 7, 6, 2); c.fillStyle = '#ffffff'; c.fillRect(ix + 5, iy + 7, 2, 2);
-      } else { c.globalAlpha = 0.35; c.fillStyle = '#56505c'; c.fillRect(ix + 2, iy + 3, 8, 10); c.fillStyle = '#17131c'; c.fillRect(ix + 3, iy + 4, 6, 8); }
-      c.globalAlpha = 1;
-      if (s.cd > 0 && s.have) { c.fillStyle = 'rgba(6,4,10,0.72)'; c.fillRect(x + 3, y0 + 3, S - 6, Math.round((S - 6) * s.cd)); }
-      if (s.bar !== undefined && (s.on || s.bar < 1)) { c.fillStyle = '#0a080c'; c.fillRect(x + 3, y0 + S - 5, S - 6, 2); c.fillStyle = s.icon === 'str' ? '#8a5ab0' : '#ffd98a'; c.fillRect(x + 3, y0 + S - 5, Math.round((S - 6) * clamp(s.bar, 0, 1)), 2); }
-      c.fillStyle = '#d8cfb4'; c.fillText(s.k, x + S - 7, y0 + S + 8);
+      const x = x0 + i * (S + gap), rim = s.on ? '#ffd98a' : '#8e92a0', rim2 = s.on ? '#c8a04a' : '#50535e';
+      c.fillStyle = 'rgba(4,4,8,0.55)'; c.fillRect(x - 2, y0 - 1, S + 4, S + 4);                 // the drop shadow
+      c.fillStyle = '#08080c'; c.fillRect(x - 1, y0, S + 2, S); c.fillRect(x, y0 - 1, S, S + 2);   // black edge, corners cut
+      c.fillStyle = rim2; c.fillRect(x, y0 + 1, S, S - 2); c.fillRect(x + 1, y0, S - 2, S);
+      c.fillStyle = rim; c.fillRect(x + 1, y0, S - 2, 1); c.fillRect(x, y0 + 1, 1, S - 2);
+      c.fillStyle = '#1b1c24'; c.fillRect(x + 2, y0 + 2, S - 4, S - 4);                           // the well
+      c.fillStyle = '#24262f'; c.fillRect(x + 2, y0 + S - 9, S - 4, 7); c.fillStyle = '#111218'; c.fillRect(x + 2, y0 + 2, S - 4, 1); c.fillRect(x + 2, y0 + 2, 1, S - 4);
+      if (s.art) { c.globalAlpha = s.have ? 1 : 0.2; const R = this.ICON[s.art]; this.icon(c, R, s.pal, x + Math.round((S - R[0].length) / 2), y0 + Math.round((S - R.length) / 2) + 1); c.globalAlpha = 1; }
+      else { c.fillStyle = '#2c2e38'; c.fillRect(x + 11, y0 + 8, 4, 10); c.fillRect(x + 8, y0 + 11, 10, 4); }                       // an empty place
+      if (s.on) { c.globalAlpha = 0.25 + 0.15 * Math.sin(G.time * 8); c.fillStyle = '#ffd98a'; c.fillRect(x + 2, y0 + 2, S - 4, S - 4); c.globalAlpha = 1; }
+      if (s.cd > 0 && s.have) { c.fillStyle = 'rgba(4,4,8,0.75)'; c.fillRect(x + 2, y0 + 2, S - 4, Math.round((S - 4) * s.cd)); }
+      if (s.bar !== undefined && (s.on || s.bar < 1)) { c.fillStyle = '#08080c'; c.fillRect(x + 2, y0 + S - 5, S - 4, 3); c.fillStyle = s.art === 'book' ? '#ffd98a' : '#a070d0'; c.fillRect(x + 2, y0 + S - 4, Math.round((S - 4) * clamp(s.bar, 0, 1)), 1); }
+      c.fillStyle = '#08080c'; c.fillRect(x - 3, y0 - 4, 9, 9); c.fillStyle = s.on ? '#ffd98a' : '#c8cad4'; c.fillRect(x - 2, y0 - 3, 7, 7);     // the key's tab
+      c.fillStyle = '#101018'; c.fillText(s.k, x - 1, y0 + 3);
     });
   },
 };
