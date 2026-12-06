@@ -216,6 +216,33 @@ const LootArt = {
       '.hH.....',
       '.hH.....',
       'oO......'],
+    // armour: a nasal helm over a mail hauberk (sleeves out, the rings in rows); the great helm over a breastplate with its cross
+    mail: [
+      '.....KJ......',
+      '....KJJI.....',
+      '...kIIJIk....',
+      '..1111J111...',
+      '.232323232...',
+      '11111111111..',
+      '23.hhhohh.32.',
+      '11.1111111.1.',
+      '...2323232...',
+      '...1111111...',
+      '...2323232...',
+      '...3333333...'],
+    plate: [
+      '...KKKKKK....',
+      '..KJJJJJJI...',
+      '..KJJoJJJI...',
+      '..kkkokkkk...',
+      '..KJJoJJII...',
+      '..IIIIIIII...',
+      '.KJJ.....JIk.',
+      'KJJJJoJJJJIIk',
+      '.KJJoooJJIIk.',
+      '.KJJJoJJJIIk.',
+      '..KJJJJJIIk..',
+      '...kkkkkkk...'],
     beam: [
       'MMMMMMMMMp',
       'MbcmmmmcbP',
@@ -244,6 +271,7 @@ const LootArt = {
     m: '#3c2460', V: '#8a5ad0', M: '#c9a0f0', n: '#1e1230',
     K: '#c8ccd8', J: '#8e92a0', I: '#5a5c68', k: '#4a4c58', h: '#5a3a1e', H: '#8a6034', o: '#c79f4e', O: '#f2dc9a',
     b: '#c89a3a', '*': '#f0dcff', p: '#e8dcb8', P: '#b8a880', N: '#2a3a7a', '~': '#b8d0ff', '.': null,
+    1: '#a6acb8', 2: '#737a8a', 3: '#454a58',
   },
   icon(kind) {
     return this.cache['i|' + kind] || (this.cache['i|' + kind] = (() => {
@@ -297,7 +325,11 @@ const LootInfo = {
   halberd: { name: 'THE HALBERD', hint: '3 TO TAKE IT UP' },
   beam: { name: 'THE BOOK OF THE BEAM', hint: '7 TO OPEN IT' },
   weight: { name: 'THE BOOK OF WEIGHT', hint: '8 TO READ IT' },
+  mail: { name: 'MAIL AND A NASAL HELM', hint: 'LIGHTER: QUICKER ROLLS, LESS HEALTH' },
+  plate: { name: 'THE PLATE HARNESS', hint: 'HEAVIER: MORE HEALTH, SLOWER ROLLS' },
 };
+// armour lies about as something he walks over to put on: what he wore is left lying where he stood
+const ARMOURS = ['plate', 'mail'];
 
 // ------------------------------------------------------------------ the chests and pickups of one arena
 // One in Game.hazards per arena: it keeps the chests and what lies on the floor, draws their light on the floor, and hands
@@ -323,13 +355,16 @@ class LootField {
       f.t += dt;
       if (f.to === 'him') { if (f.t >= f.dur) { f.done = true; Loot.take(G, f.kind, f.from); } }
       else { f.vz -= 520 * dt; f.z += f.vz * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (this.A.solid(f.x, f.y)) { f.x -= f.vx * dt; f.y -= f.vy * dt; f.vx *= -0.3; f.vy *= -0.3; }
-        if (f.z <= 0) { f.z = 0; if (f.vz < -90) { f.vz *= -0.32; f.vx *= 0.5; f.vy *= 0.5; Audio2.play('step', 0.7); } else { f.done = true; this.drops.push({ x: f.x, y: f.y, kind: f.kind, t: 0, ph: f.ph || 0 }); } } }
+        if (f.z <= 0) { f.z = 0; if (f.vz < -90) { f.vz *= -0.32; f.vx *= 0.5; f.vy *= 0.5; Audio2.play('step', 0.7); } else { f.done = true; this.drops.push({ x: f.x, y: f.y, kind: f.kind, t: 0, ph: f.ph || 0, wait: !!f.wait }); } } }
     }
     this.fly = this.fly.filter(f => !f.done);
     // pickups: walk over to take (what he can't carry stays)
     for (const d of this.drops) {
       d.t += dt;
-      if (!P.alive || d.t < 0.35 || Math.hypot(P.x - d.x, (P.y - d.y) * 1.25) > 13) continue;
+      const dd = Math.hypot(P.x - d.x, (P.y - d.y) * 1.25);
+      if (d.wait && dd > 22) d.wait = false;                                      // (what he just took off: not until he steps away and back)
+      if (!P.alive || d.t < 0.35 || d.wait || dd > 13) continue;
+      if (ARMOURS.includes(d.kind) && !Loot.canTake(d.kind)) continue;
       if (Loot.canTake(d.kind)) { d.gone = true; Loot.take(G, d.kind, d); }
       else if (this.fullT <= 0) { this.fullT = 4; if (typeof UI !== 'undefined' && UI.toast) UI.toast(d.kind, 'NO ROOM FOR IT', Loot.why(d.kind), true); }
     }
@@ -468,6 +503,7 @@ const Loot = {
     if (kind === 'beam' || kind === 'weight') return !Items.books[kind];
     if (kind === 'flail' || kind === 'halberd') return !this.hasWeapon(kind);
     if (kind === 'javelin' || kind === 'bundle') return !this.hasWeapon('javelin') || P.spears < P.maxSpears;
+    if (ARMOURS.includes(kind)) return (P.armour || 'plate') !== kind && typeof P.wear === 'function';
     return false;
   },
   why(kind) { return kind === 'heal' || kind === 'str' ? 'THREE IS ALL HE CAN CARRY' : kind === 'javelin' || kind === 'bundle' ? 'HIS QUIVER IS FULL' : 'HE HAS IT ALREADY'; },
@@ -475,6 +511,7 @@ const Loot = {
   grant(kind) {
     const P = Game.player; if (!P) return false;
     if (kind === 'heal' || kind === 'str' || kind === 'beam' || kind === 'weight') return Items.add(kind);
+    if (ARMOURS.includes(kind)) return this.wearIt(kind);
     const w = kind === 'bundle' ? 'javelin' : kind;
     const first = !this.hasWeapon(w);
     if (typeof P.give === 'function') { const r = P.give(w); if (r === false) return false; }
@@ -482,12 +519,25 @@ const Loot = {
     if (w === 'javelin') { P.maxSpears = P.maxSpears || 3; P.spears = P.maxSpears; P.pipT = 0.9; }
     return first || w === 'javelin';
   },
+  // armour: he puts it on there and then (no asking), and what he wore drops at his feet, to be taken up again if he likes
+  wearIt(kind) {
+    const P = Game.player; if (!P || typeof P.wear !== 'function') return false;
+    const old = P.armour || 'plate'; if (old === kind) return false;
+    P.wear(kind);
+    if (Game.arena) {
+      const F = this.fieldOf(Game.arena), a = (P.face || 0) + Math.PI + 0.6, A = Game.arena;
+      let x = P.x + Math.cos(a) * 9, y = P.y + Math.sin(a) * 6; if (A.blocked && A.blocked(x, y, 4)) { x = P.x; y = P.y + 4; }
+      F.fly.push({ kind: old, x: P.x, y: P.y, z: 12, vx: (x - P.x) * 3, vy: (y - P.y) * 3, vz: 70, ph: rr(0, 6), wait: true });
+    }
+    FX.puff(P.x, P.y, 6, 26, null, '#6a6470'); Audio2.play('clang', 0.5); Audio2.play('step', 1.2);
+    return true;
+  },
   // taken: into his belt, a ring, a toast naming it
   take(G, kind, from) {
     const name = kind === 'javelin' && this.hasWeapon('javelin') ? 'bundle' : kind;
     if (!this.grant(kind)) return false;
     const P = G.player; Audio2.play('pickup', kind === 'beam' || kind === 'weight' ? 0.8 : 1.1);
-    FX.ring(P.x, P.y - 12, 3, 18, 0.3, kind === 'heal' ? '#ff8a8a' : kind === 'str' ? '#a070d0' : kind === 'beam' ? '#c88aff' : kind === 'weight' ? '#8aa0e0' : '#ffe08a');
+    FX.ring(P.x, P.y - 12, 3, 18, 0.3, kind === 'heal' ? '#ff8a8a' : kind === 'str' ? '#a070d0' : kind === 'beam' ? '#c88aff' : kind === 'weight' ? '#8aa0e0' : ARMOURS.includes(kind) ? '#c8ccd8' : '#ffe08a');
     Light.flash(P.x, P.y - 12, 36, '255,220,160', 0.2);
     if (typeof UI !== 'undefined' && UI.toast) UI.toast(kind, LootInfo[name].name, LootInfo[name].hint);
     this.got = (this.got || 0) + 1;
@@ -506,8 +556,8 @@ const Loot = {
   bookChance(tier, depth) { const d = Math.max(1, depth) - 1; return tier === 'iron' ? Math.min(0.2, 0.1 + 0.006 * d) : tier === 'relic' ? Math.min(0.6, 0.35 + 0.02 * d) : 0; },
   TABLE: {
     wood: d => ({ heal: 46, javelin: 30, str: d >= 2 ? 8 + 2 * d : 3, flail: d >= 2 ? 6 : 2, halberd: d >= 3 ? 5 : 0 }),
-    iron: d => ({ heal: 28, str: 22, javelin: 16, flail: 14, halberd: d >= 2 ? 12 : 6 }),
-    relic: d => ({ str: 28, heal: 18, flail: 14, halberd: 14, javelin: 8 }),
+    iron: d => ({ heal: 28, str: 22, javelin: 16, flail: 14, halberd: d >= 2 ? 12 : 6, mail: 7 }),
+    relic: d => ({ str: 28, heal: 18, flail: 14, halberd: 14, javelin: 8, mail: 9 }),
   },
   pick(rng, tab) { const ks = Object.keys(tab).filter(k => tab[k] > 0); let t = rng() * ks.reduce((s, k) => s + tab[k], 0); for (const k of ks) if ((t -= tab[k]) < 0) return k; return ks[0]; },
   roll(rng, tier, depth) {
@@ -597,6 +647,26 @@ const Loot = {
         if (f && !A.blocked(f.x, f.y, 6)) this.drop(A, f.x, f.y, k);
       }
     }
+    try { this.onPiles(A, floor, spine); } catch (e) { console.warn('loot: no mail on the bones', e); }
+  },
+  // now and then a dead man's mail lies at the foot of a bone pile that wears a nasal helm, in the far half of a floor (its own
+  // seed, so the rest of the floor's loot is as it was)
+  onPiles(A, floor, spine) {
+    if (typeof Props === 'undefined' || !Props.rooms || typeof PropArt === 'undefined') return;
+    const depth = floor.depth || 1, rng = Gen.rng((floor.seed || 1) + '/' + depth + '/loot-mail');
+    if (rng() > Math.min(0.5, 0.22 + 0.04 * depth)) return;                       // (most floors have none)
+    const helmed = new Set(); for (const sh of [0, 1, 2]) for (const ex of ['helm', 'helm2']) for (const e of [false, true]) helmed.add(PropArt.pile(sh, ex, e));
+    const cands = [];
+    for (const PR of Props.rooms) {
+      if (PR.A !== A || !PR.room || this.along(PR.room, spine) < 0.5) continue;
+      for (const st of PR.stand) if (st.pile && helmed.has(st.s)) cands.push(st);
+    }
+    if (!cands.length) return;
+    const st = rng.pick(cands), hx = st.x + (st.sx || 1) * 8, hy = st.y - 3;
+    for (const [dx, dy] of [[0, 11], [(st.sx || 1) * 12, 4], [0, -11], [(st.sx || 1) * 14, -6]]) {
+      const x = Math.round(hx + dx), y = Math.round(hy + dy);
+      if (!A.blocked(x, y, 5) && !(A.pitNear && A.pitNear(x, y, 8))) { this.drop(A, x, y, 'mail'); this.pileMail = { x, y }; return; }
+    }
   },
   // where in a room a chest stands: against the far wall if there's room there, else on open floor; clear of doors, props
   spot(A, q, rng) {
@@ -641,6 +711,19 @@ const Loot = {
   // the field rides in the hazards list; a boss or a spell may clear that list: put it back
   const update0 = Game.update;
   Game.update = function (dt) { const F = Loot.field; if (F && F.A === this.arena && this.hazards && !this.hazards.includes(F)) this.hazards.push(F); return update0.call(this, dt); };
+  // what he wears goes with him up the stair (game.js carries health and weapons), and through the lab's reset
+  const trans0 = Game.transUpdate;
+  Game.transUpdate = function (dt) {
+    const P0 = this.player, arm = P0 && P0.armour, r = trans0.call(this, dt);
+    if (this.player !== P0 && arm && arm !== 'plate' && this.player && this.player.wear) this.player.wear(arm, true);
+    return r;
+  };
+  const sandbox0 = Game.sandbox;
+  Game.sandbox = function () {
+    const P0 = this.player, arm = this.lab && P0 && P0.armour, r = sandbox0.apply(this, arguments);
+    if (arm && arm !== 'plate' && this.player !== P0 && this.player && this.player.wear) { this.player.wear(arm); this.player.hp = this.player.maxHp; }
+    return r;
+  };
   // on touch there is no E: standing at a chest, attack opens it (and doesn't swing)
   const kUpdate = Knight.prototype.update;
   Knight.prototype.update = function (dt, G) {
@@ -678,5 +761,49 @@ TESTS.loot = function ({ S, press, aimAt, goTo, at }) {
       else wait = 0.4;
       i++;
     } else { key('KeyE', false); key('Digit5', false); key('Digit6', false); }
+  };
+};
+
+// armour: the pillar room. He finds mail in an iron chest and puts it on (the plate he wore drops at his feet), fights a demon
+// in it, rolls (the quicker recovery), drinks the strength draught (the rings tear and the red glows in the tears), then walks
+// back over the plate and swaps back.
+TESTS.armour = function ({ S, press, aimAt, goTo, at }) {
+  this.enterDungeon({ px: 480, py: 2560, seed: 41 }); this.showItems = true;
+  this.label = 'TEST  armour'; this.sub = 'mail from an iron chest, a demon, rolls, the strength draught tearing the rings, back into plate';
+  const P = this.player, A = this.arena; Loot.forced = true; P.armourSeen = true;
+  Items.str = 1; Items.heal = 1;
+  Loot.chest(A, 512, 2414, 'iron', ['mail']);
+  let ph = 'chest', wait = 0, T = 0, e = null, rolls = 0;
+  const key = (c, on) => { if (on) { Input.keys.add(c); Input.pressed.add(c); } else Input.keys.delete(c); };
+  const G = this; this.armourLog = [];
+  this.scriptTick = t => {
+    T += DT; key('KeyE', false); key('Digit6', false);
+    if (wait > 0) { wait -= DT; S.move = { x: 0, y: 0 }; return; }
+    if (ph === 'chest') { aimAt(P.x, P.y - 40); if (goTo(512, 2434, 3)) { key('KeyE', true); wait = 2.8; ph = 'worn'; } return; }
+    if (ph === 'worn') { G.armourLog.push(['worn', P.armour, P.maxHp, Math.round(P.hp)]); ph = 'step'; T = 0; return; }
+    if (ph === 'step') { aimAt(P.x, P.y + 40); if (goTo(470, 2500, 3) || T > 3) { e = new Demon(470, 2560, { hp: 40 }); e.cd = 1.2; G.enemies.push(e); ph = 'fight'; T = 0; } return; }
+    if (ph === 'fight') {
+      if (e.dead || T > 9) { G.armourLog.push(['fight', e.dead]); ph = 'roll'; T = 0; return; }
+      aimAt(e.x, e.y - 10); const d = Math.hypot(e.x - P.x, e.y - P.y);
+      if (d > 26) goTo(e.x, e.y, 3); else S.move = { x: 0, y: 0 };
+      if (d < 34 && Math.floor(T / 0.3) !== Math.floor((T - DT) / 0.3)) press('attack');
+      return;
+    }
+    if (ph === 'roll') {
+      const dirs = [[1, 0], [-1, 0.3], [0, -1], [-0.6, 0.8]];
+      if (rolls >= dirs.length) { ph = 'drink'; T = 0; return; }
+      S.move = { x: dirs[rolls][0], y: dirs[rolls][1] };
+      if (T > 0.45) { press('roll'); rolls++; T = 0; }
+      return;
+    }
+    if (ph === 'drink') { S.move = { x: 0, y: 0 }; aimAt(P.x, P.y + 40); key('Digit6', true); wait = 4.5; ph = 'torn'; return; }
+    if (ph === 'torn') { G.armourLog.push(['torn', Math.round(P.crackK * 100) / 100]); ph = 'back'; T = 0; return; }
+    if (ph === 'back') {
+      const d = Loot.field && Loot.field.drops.find(q => q.kind === 'plate');
+      if (P.armour === 'plate') { G.armourLog.push(['back', P.armour, P.maxHp, Math.round(P.hp)]); ph = 'done'; return; }
+      if (d) { aimAt(d.x, d.y); goTo(d.x, d.y, 2); } else S.move = { x: 0, y: 0 };
+      return;
+    }
+    S.move = { x: 0, y: 0 }; aimAt(P.x, P.y + 40);
   };
 };

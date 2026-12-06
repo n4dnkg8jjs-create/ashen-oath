@@ -2,7 +2,7 @@
 
 Open `index.html` (straight from disk; no server needed) to start a **run**: an endless generated dungeon, the knight with the sword only.
 `?seed=S` fixes the seed, `?depth=N` starts deeper, `?lab=1` is the old sandbox (the fixed dungeon, everything unlocked).
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, spears, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide, items, combos, traps, obstacles, collapse, gate, ui, death, blob, blobboss, gen, gendeep, props, loot, dark, spitter, rot, rotwhip.
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, spears, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide, items, combos, traps, obstacles, collapse, gate, ui, death, blob, blobboss, gen, gendeep, routes, walls, props, loot, dark, spitter, rot, rotwhip, armour.
 Recorded runs are in `tests/*.mp4` (the 60 fps sim captured at 30 fps). Current: `gen`, `props`, `loot`, `dark`, `spitter`, `rot`, `rotwhip`, `dungeon`, `traps`, `obstacles`, `collapse`, `gate`, `ui`, `death`, `spears`, `blob`, `blobboss`. The older ones were recorded before the new HUD, demon, javelin rules and effects.
 
 Controls:
@@ -14,8 +14,10 @@ Controls:
 
 ## The run (src/gen.js, `enterLevel` / `startRun` / `nextFloor` in src/game.js)
 - **A run** starts at depth 1 with the sword only. The stair through the dark arch at the head of the last room climbs to the next floor, built from the same seed one deeper; what he carries goes with him (javelins left lying on the floor don't). Every 4th floor ends in the boss chamber: grates spring up behind him and the stair out stays barred until the boss is dead. Death starts a fresh run with a new seed.
-- **Floors** are a line of rooms climbing north, each set off the middle a little, joined by stairs or doorways, with the key's room and vaults hung off the sides. Kinds: entry, pillars, hall, traps, round, chasm, dark, garden, crusher, ambush, fork (the collapsing stair and the chasm wing round it), gate, key, vault, exit, boss. Chasm, dark, garden and crusher rooms come in from depth 2, ambushes from depth 3.
-- **Sound floors.** `Gen.verify(200, [1,2,3,4,6,9,12])` builds 1400 floors and floods each one: the key before the gate, the gate before the exit, every room reachable, no rooms running together. All 1400 pass.
+- **Floors branch.** Every floor climbs from the entry to the stair out, but not in one line. A **split** offers two ways on to the same room: the short way straight up through a trap room or a harder fight, the long way out by a side passage, up a column of rooms beside it (a vault, a long gallery, the chasm) and back in. Every split is a loop, so you can go up one way and come back down the other. Now and then the way steps sideways (an east-west run). Kinds of room: entry, pillars, hall, traps, round, chasm, dark, garden, crusher, ambush, fork, gate, key, vault, shrine, exit, boss.
+- **The fork** is a split whose short stair has a cracked lintel. As you make for it, it gives way in stages: grit, the crack running, a groan, the shaking rising. Then blocks slam, bounce and chip, a dust cloud rolls out and hangs, and the blast throws you back. The heap stays; the long way round is the way on.
+- **Off the way**: dead-end wings of one or two rooms hold the key, vaults and **shrines** (an altar whose water heals you once). Some vaults are **walled up**: look for cracked capstones and stones at a wall's foot; three blows, or a roll into it, bring the wall down.
+- **Sound floors.** `Gen.verify(200, [1,2,3,4,6,9,12])` builds and floods 1400 floors: the key before the gate, every room reachable, every split's ways rejoining, every wing a true dead end, rock between all rooms. All 1400 pass.
 - **Enemies are already there.** Each room is stocked when the floor is built, from a budget that grows with depth (about 5 a floor at depth 1, 16 at depth 4, 34 at depth 9) spent against `Gen.bestiary`. They stand, sleep or pace their beat, and wake when he walks in, comes into their sight, strikes one, or fights next door. No waves from nowhere.
 - **Themes by depth.** Overgrowth climbs room by room toward a garden and falls away after it. Dark rooms from depth 2. Rot from depth 8, patchy at first, every room swallowed by about depth 13. The light dims as he goes down.
 - **Crushers** (`src/traps.js`): stone rams lie in slots in a hall's side walls. Each shivers, shoots across, slams into the far wall and grinds back; whatever is in its lane is struck and thrown out, a demon is crushed. Cross behind one as it goes home.
@@ -26,9 +28,10 @@ Controls:
 - **Torches** in iron brackets on the far wall only, by one rule: a pair either side of a doorway, and on a wall with no doorway one, two or three evenly spaced by its length. Soot, a warm light and embers. None in dark rooms; deeper down more rooms have gone out as a whole (dead brands in the brackets).
 - **Bone piles** in the corners, some with a nasal helm, a rusted cuirass or an old sword stuck in.
 - **Barrels and crates** in small groups against the walls, never in a doorway's way. Any blow, slide or javelin breaks them (staves, splinters, dust, the wreck left behind), and they may hold loot. No banners.
-- **Overgrowth** (`room.theme.growth`), building up room by room so it is never sudden: 1 moss in the joints and on the wall plinths; 2 grass along the edges, moss up the walls, ivy, small mushrooms; 3 a garden: grass over everything but the worn paths, walls and capstones mostly green, roots down the walls, ferns, glowing mushrooms and drifting spores; tall growth parts as you walk through it.
+- **Overgrowth** (`room.theme.growth`, building up room by room so it is never sudden) follows the stone. Moisture is reckoned along the mortar from the walls' feet (wettest in corners, dry by doors), and the growth goes where it is. Moss fills the joints and heaps in hand-drawn mounds; at 3 it takes whole blocks and capstones. Grass grows in rows of blades from the feet, and in a garden covers whole flags but for the ways worn between the doors. Ivy hangs in clumps of leafy strands from the cornice; a garden's roots come down over the wall and run off along the joints. Ferns, tufts and mushroom clusters gather in the wettest nooks. 1: a few mounds at the feet; 2: moss up the mortar, ivy, ferns, mushrooms; 3: a garden, walls mostly green, dim glowing caps and spores. Tall growth parts as you walk through it.
 
 ## Loot (src/loot.js)
+- **Armour.** He starts in plate (100 health). Mail and a nasal helm (80 health, a slightly faster run, much quicker to rise from a roll and to roll again) turn up in iron and black chests, and now and then at the foot of a bone pile deep in a floor. Walk over armour to put it on: what he wore drops at his feet, so he can change back. A small plate by the weapon plates shows which he wears; in mail the health bar is shorter, and the strength draught tears holes in the rings instead of cracking plate. In the lab H swaps them. `?test=armour`.
 - **Chests** are placed by chance per room from the floor's seed: likeliest in vaults, after trap rooms, past the gate, and in the dark. A cleared ambush gives an iron chest and a fallen boss a reliquary. Three kinds: wooden, iron-bound, and a black gilt reliquary that holds two things. Near one, E opens it (on touch, stand at it and attack): the lock clicks, the lid lifts, light pours out, and what was inside rises and flies to him.
 - **How many**: one chest at most on the first floor, two by depth 2, three by depth 4, four from depth 7. Nothing in the first quarter of a floor (chests, things lying about, or in barrels), half the odds in the next quarter: loot is earned by going in.
 - **What's in them** gets better with depth: draughts and javelins early, then the flail, the halberd and more strength draughts. **Books** come only from iron or black chests: about one chest in forty on the first floor, about one in six by depth 10. A weapon or book he has becomes something else.
@@ -38,11 +41,11 @@ Controls:
 Rooms with no torches are black except for the light he carries: a warm, flickering pool cut off by walls and pillars, so a pillar hides what is behind it. Demons' eyes and cracks, flames, the beam, glowing mushrooms and open chests light themselves. The dark eases in across the doorway. It works with and without the shader.
 
 ## Rot (src/corrupt.js)
-- From depth 8 rooms rot by degrees, a room here and there at first. 1: veined patches and pustules on the walls. 2: ropes of black growth that pump, film slung between them, growth creeping along every wall foot. 3: the room half swallowed, with eyes that follow you and toothed mouths that drool.
+- From depth 8 rooms rot by degrees, a room here and there at first. It breaks through at the foot of the walls and spreads along the mortar: veins far out, black roots nearer, heaps at the breaks, drawn flat (a dull violet rim, an ink outline, no highlights). 1: a few breaks and pustule clusters. 2: heaps along every wall's foot, pumping ropes down the far faces with film slung between, membranes across the corners. 3: the far walls swallowed block by block. No eyes, no mouths.
 - **Wall tentacles** sleep as bulges in the growth and tear out when you come in. The tell is a coil to one side with the mouth open (a ring of teeth round a sucker) and a mark on the floor; then it cracks like a whip, the loop running down it and the tip snapping past the mark. If the mouth catches you it bites on and drags you to the wall (roll to break free). Hit while it's up, it pulls back in; caught lying spent, two cuts take it off and another grows. More and longer with the rot.
 
-## The Gullet (src/blob.js)
-A black mouth on four legs, drawn like the monoliths. It keeps its distance, heaves (swells, retches, eyes hot) and spits the monoliths' black sludge where you're going, leaving the puddle; it backs off when you close and snaps when cornered. From depth 2.
+## The Gullet (src/blob.js, source/make_gullet.py)
+A black mouth on four legs, rendered to its own sheet the way the demon and bloater are (8 directions; idle, walk, heave, spit, hurt): a domed skull over a deep jaw with yellowed teeth and fangs, four coal eyes. It keeps its distance and heaves (it rears back, its throat sac fills violet, the eyes go white-hot, the jaws part), then spits a gout of the monoliths' sludge where you're going. It backs off when you close and snaps when cornered; it is cut up like the demon. From depth 2.
 
 ## Your sprites
 - `sprites/` is the pack exactly as delivered (guide in `sprites/README.md`).
@@ -115,8 +118,8 @@ Spilled blood is slick. A roll that comes down in wet blood turns into a slide: 
 - **Slide, then attack**: the cut carries the slide's speed; 1.5x damage.
 - **The parry**: cut into a demon between its tell and its slash and the blades clash. It reels for 1.2 s, and for 2.6 s the next blow that lands on it kills it outright.
 
-## Sounds (sounds/, tools/bake_sounds.py)
-Recorded CC0 sounds (rubberduck's packs on OpenGameArt; see `sounds/CREDITS.md`) play for swings, hits, clangs, growls, the boss roar, deaths, hurt, pickups, the lock, spells, slams and the book. Steps, gore, splats, the roll and the beam's tick are still synthesised, and everything falls back to the synth where a browser can't decode OGG. `python3 tools/bake_sounds.py` packs `sounds/*.ogg` into `src/sound_data.js`.
+## Sounds (sounds/, src/audio.js, src/sfx.js, tools/bake_sounds.py)
+Recorded CC0 sounds (about 130 takes from OpenGameArt, listed with links in `sounds/CREDITS.md`) play for almost every event, mostly with 2-6 variants that never repeat twice running and vary a little in pitch and level. They go through a mixer in `src/audio.js`: layered events (a heavy blow is flesh, bone, blade and a low boom), panning and distance from the knight, a generated stone-room reverb that grows with the room, per-event voice limits, ambience ducked under big moments, a glue compressor and a limiter. `src/sfx.js` places every monster's and trap's sounds where it stands, gives traps, gates, chests, barrels, the rot and the blobs their own sounds, and adds footsteps by surface (stone, grass, blood) with mail or plate, the stair down, a death sting, and the dungeon's ambience (a bed that darkens with depth, wind, drips, far rumbles, torch crackle, flame jets). `python3 tools/bake_sounds.py` packs `sounds/` into `src/sound_data.js`; `build DL` rebuilds the takes from the downloaded packs; `report` prints their levels. With no AudioContext everything is silent, and the old synth covers any take that can't be decoded.
 
 ## Inventory (src/items.js)
 Four dark slots along the bottom edge (no numbers on them): `5` a healing draught (one use, +45), `6` a strength draught (one use: 12 s of 1.6x damage under a black aura while his health drains), `7` takes the Book of the Beam out or puts it away (out, a line of motes shows the aim and holding attack fires), `8` the Book of Weight (a well opens where he aims, drags demons, bodies and blood in for 1.5 s, then closes with a crunch: 22 damage and a throw; 9 s to read again). The draughts share a 6 s cooldown. R refills them in the lab.
@@ -129,10 +132,10 @@ Four dark slots along the bottom edge (no numbers on them): `5` a healing draugh
 ## The monoliths (src/blob.js)
 Drawn in code, no sheets. In the sandbox C spawns the small one, B the boss (`?test=blob`, `?test=blobboss`).
 - **Colour.** Nearly all black, like the demons: colour only in the eye, the inside of the maw, raw cuts and holes; the sunken faces a dead grey; the vomit black with a violet sheen.
-- **Body.** A squat heap of dark flesh: lumps that breathe and wobble, four flat tones, a wet glint, creases where lumps meet, warts. It squashes when hit and convulses before it vomits.
+- **Body.** A tall standing column of dark flesh, like the old monoliths: rolls that swell from the bottom up as it breathes and sag, a foot spreading into the floor, lumps and warts, a heap of lumps for a crown. The eye is high up, the maw below it, the arms come out of its sides; the boss's faces are spread up its height.
 - **Eye.** One large wet eye that follows the knight: veins (more as it weakens), a sick green iris, a slit that narrows as it attacks, heavy lids that blink and squeeze shut when it is hurt.
 - **Tentacles.** Long chains (78 px on the small one, 128 on the boss) that sway, rear over a mark on the floor, whip down on it and lie spent. Hit any low stretch twice (or once, heavily) and it is cut there: the stump sprays and pulls in, the cut length writhes and bleeds, another pushes out in a few seconds.
-- **Vomit.** It convulses, then pours an arc of sludge that falls like the blood does. The puddle slows and hurts for 5 s, then dries and fades.
+- **Vomit.** It convulses, then the sludge comes up in gulps, each a few big glossy black gobbets that fly in an arc, run together and splash smaller globs as they land. They pool into a solid puddle with a thick dark lip that slows and hurts for 5 s, then dries and fades.
 - **The boss** (1600 health, three stages). Sixteen faces are sunk all over it; its tentacles are necks ending in heads, and each new one pushes out of a face and leaves a raw hole.
   - I: two necks, single lashes, short vomits, rooted.
   - Between stages it can't be hurt: it convulses, howls, throws the knight back and vomits around him, and new necks come out. It calls a bloater at II and two crawling heads at III.
@@ -191,6 +194,8 @@ Drawn in code, no sheets. In the sandbox C spawns the small one, B the boss (`?t
 - `make_demon.py`: the claw crescent is no longer baked into the attack frames (`BAKE_SWIPE = False`); the JSON gets `claw_path` for the game to draw the slash from instead.
 - `make_demon.py`: the arms again. They merged with the trunk into one cloak-like block from the front; now they are longer and held a little out from the body with the elbows soft, so there is ground showing between arm and waist. The hands are dark fists with the claws hanging together (they spread to strike).
 - `make_boss.py`: in-betweens for the ram's smash and roar (above).
+- `make_knight.py`: `KNIGHT_ARMOUR=mail` paints the same skeleton, poses and holds as a conical nasal helm over a mail coif and face, a hauberk to the knee under the red surcoat, leather gloves and boots, the rings a regular texture tied to each body part. `KNIGHT_INSTALL=1` writes into `sprites/knight_mail/<weapon>/` (with `KNIGHT_BOOK=1` for the book pose). Hand positions are worked out on the plate, so `weapon_per_frame` matches exactly.
+- `make_gullet.py` (new): the gullet's sheet, shadow and JSON (with the mouth point per row and frame) in `sprites/enemies/gullet/`.
 Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow and JSON into `sprites/enemies/<name>/`, then `python3 tools/bake.py`.
 
 ## Gore (src/gore.js, src/blood.js)
@@ -216,7 +221,8 @@ Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow an
 | `src/player.js` | the knight and the four weapons, the javelin |
 | `src/gen.js` | the floor generator, room stocking and waking, the run's hooks and bestiary; tests `gen`, `gendeep` |
 | `src/props.js` | torches, bone piles, barrels and crates, overgrowth; test `props` |
-| `src/loot.js` | chests, loot tables, floor pickups; test `loot` |
+| `src/loot.js` | chests, loot tables, floor pickups, armour pickups; tests `loot`, `armour` |
+| `src/sfx.js` | sound hooks: footsteps, ambience, traps, props, monsters |
 | `src/sight.js` | the dark rooms' light; test `dark` |
 | `src/corrupt.js` | rot growth and wall tentacles; tests `rot`, `rotwhip` |
 | `src/spear.js` | taking javelins back off corpses; the tests `spear`, `jstuck`, `spears` |

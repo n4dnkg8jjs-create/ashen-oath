@@ -185,6 +185,16 @@ const Pack = {
       this.sludge.anim[k] = new Anim(Object.assign({ from: 0 }, a));
     }
     { const bj = J('knight/book/knight_book_sheet.json'); this.knight.book = { json: bj, sheet: new Sheet(I('knight/book/knight_book_sheet.png'), bj.sheet.frame.w, bj.sheet.frame.h, bj.sheet.feet.x, bj.sheet.feet.y), wpf: bj.weapon_per_frame.frames }; }
+    // the knight in mail (sprites/knight_mail/<weapon>/, made by make_knight.py with KNIGHT_ARMOUR=mail): the same skeleton, poses
+    // and holds, painted as a nasal helm, a coif and a hauberk under the surcoat. Pack.knightMail[weapon] has Pack.knight's shape;
+    // a sheet that's missing falls back on the plate one, so a half-baked pack still plays.
+    this.knightMail = {};
+    for (const w of ['sword', 'flail', 'halberd', 'spear', 'book']) {
+      const j = J(`knight_mail/${w}/knight_mail_${w}_sheet.json`), im = j && I(`knight_mail/${w}/${j.sheet.image}`);
+      if (!j || !im) { this.knightMail[w] = this.knight[w]; continue; }
+      const s = j.sheet, A = {}; for (const k in j.animations) A[k] = new Anim(j.animations[k]);
+      this.knightMail[w] = { json: j, sheet: new Sheet(im, s.frame.w, s.frame.h, s.feet.x, s.feet.y), anim: A, wpf: j.weapon_per_frame.frames, strike: j.strike, mail: true };
+    }
     // environment + props
     const N = J('environment/nature.json'); this.nature = N;
     const E = k => I('environment/' + k);

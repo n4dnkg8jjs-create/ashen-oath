@@ -81,6 +81,34 @@ for _T in (ramp(0x8a98b2), ramp(0xb4c2d4), ramp(0x5c6680), ramp(0xc22a3e), ramp(
 def selc(c):
     if c is None or c == INK: return INK
     return SEL.get(c) or (int(c[0] * 0.35 + INK[0] * 0.65), int(c[1] * 0.35 + INK[1] * 0.65), int(c[2] * 0.35 + INK[2] * 0.65))
+# ---- the second look: KNIGHT_ARMOUR=mail. A conical nasal helm over a mail coif and a face, a mail hauberk to the knees under the
+# same red surcoat, leather gloves and knee boots. Same skeleton, poses and weapon holds (only the painting differs).
+ARMOUR = os.environ.get('KNIGHT_ARMOUR', 'plate')
+MAILK = ARMOUR == 'mail'
+MAIL6 = ramp(0x737a8a)                              # the rings: a dull iron, warmer and darker than the plate's blue steel
+HIRON6 = ramp(0x7c8496)                             # the helm's iron: forged, a little brighter than the rings
+SKIN6 = ramp(0xc88e6c)                              # his face
+BOOT = q3(ramp(0x6a4128)); BOOTD = q3(ramp(0x4a2e22)); GLOVE = q3(ramp(0x6c4632))
+EYE = (40, 24, 34)                                  # the shadow under the brim, over his eyes
+for _T in (MAIL6, HIRON6, SKIN6, ramp(0x6a4128), ramp(0x4a2e22), ramp(0x6c4632)):
+    for _c in _T: SEL.setdefault(_c, _T[0])
+MAILSET = set(MAIL6)
+MAIL_HEM = 6.2                                      # the hauberk's hem: at the knee, over the boots' tops
+# the rings, as a pixel artist draws mail this small: rows of little rings, each a lit top over a dark gap, every other row shifted
+# half a ring. Read per pixel as a step up or down from the shading's own tone (so the light still falls across the whole form)
+MAIL_PAT = [[1, 0, 1, -1], [0, -1, 0, 0]]
+MAIL_PAT_ROWS = 2
+def mail_px(lam, px, py, shift=0):
+    b = 4 if lam > 0.52 else 3 if lam > 0.12 else 2 if lam > -0.22 else 1 if lam > -0.6 else 0
+    row = MAIL_PAT[py % len(MAIL_PAT)]; o = row[(px + (2 if (py // len(MAIL_PAT)) % 2 else 0) + shift) % len(row)]
+    if b == 0 and o < 0: o = 0                       # (the deepest shade stays one flat tone: no black specks)
+    return MAIL6[clamp(b + o, 0, 5)]
+def mailpost(ax, ay):
+    """shading for a mail-covered part: the rings anchored to the part, so they travel with it instead of swimming"""
+    ax, ay = int(round(ax)), int(round(ay))
+    return lambda lam, x, y: mail_px(lam, int(round(x)) - ax, int(round(y)) - ay)
+
+
 HL = {'x': -0.45, 'y': -0.7, 'z': 0.5}
 LIMB, HELM, FLAT = 1.05, 1.45, 0.3
 HELM_W, HELM_H = 1.55, 1.2                # the helm's width and height against the old build's        # the knight's chunkiness: limb thickness, helm size, how flat the shading is
@@ -112,7 +140,7 @@ class Buf:
             self.d[y][x] = INK
 
 
-def cap(B, x0, y0, r0, x1, y1, r1, T, sep=False, shade=0.0, flat=None, tex=None, clip=None):
+def cap(B, x0, y0, r0, x1, y1, r1, T, sep=False, shade=0.0, flat=None, tex=None, clip=None, post=None):
     """a tapered capsule shaded as a rounded form (pixhi.js hCap)"""
     if flat is None: flat = FLAT
     dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy or 1e-6; L = math.sqrt(L2); R = max(r0, r1) + 1.5
@@ -130,10 +158,10 @@ def cap(B, x0, y0, r0, x1, y1, r1, T, sep=False, shade=0.0, flat=None, tex=None,
                 s = (ox * -dy + oy * dx) / L / (r + 0.5); q = tex(t, s, x, y)
                 if isinstance(q, tuple): c = q
                 elif q: lam += q * 0.34
-            B.set(x, y, c or tone(T, lam))
+            B.set(x, y, c or (post(lam, x, y) if post else tone(T, lam)))
 
 
-def blob(B, cx, cy, rx, ry, T, sep=False, shade=0.0, flat=None, tex=None, clip=None):
+def blob(B, cx, cy, rx, ry, T, sep=False, shade=0.0, flat=None, tex=None, clip=None, post=None):
     """an ellipse shaded as a ball (pixhi.js hBlob)"""
     if flat is None: flat = FLAT
     R = max(rx, ry) + 1.5; k = 1 + 1.3 / min(rx, ry)
@@ -149,7 +177,7 @@ def blob(B, cx, cy, rx, ry, T, sep=False, shade=0.0, flat=None, tex=None, clip=N
                 q = tex(u, v, x, y)
                 if isinstance(q, tuple): c = q
                 elif q: lam += q * 0.34
-            B.set(x, y, c or tone(T, lam))
+            B.set(x, y, c or (post(lam, x, y) if post else tone(T, lam)))
 
 
 def fillpoly(B, pts, colf):
@@ -174,7 +202,7 @@ def clean(B, passes=2):
         for y in range(1, BH - 1):
             for x in range(1, BW - 1):
                 c = B.d[y][x]
-                if c is None or c == INK or (x, y) in getattr(B, 'lines', ()): continue
+                if c is None or c == INK or (x, y) in getattr(B, 'lines', ()) or c in MAILSET: continue   # (the rings are a pattern, not specks)
                 nb = [B.d[y][x - 1], B.d[y][x + 1], B.d[y - 1][x], B.d[y + 1][x]]
                 if nb.count(c) >= 1: continue
                 for d in nb:
@@ -931,7 +959,7 @@ def flail_sim(kind, cheat, theta=None):
 
 
 # ---------------------------------------------------------------- the knight
-JOINED = {frozenset(('torso', 'tabard')): 99, frozenset(('tabard', 'belt')): 99, frozenset(('torso', 'belt')): 99, frozenset(('armL', 'foreL')): 2.0, frozenset(('armR', 'foreR')): 2.0,
+JOINED = {frozenset(('torso', 'tabard')): 99, frozenset(('hauberk', 'torso')): 99, frozenset(('hauberk', 'belt')): 99, frozenset(('tabard', 'belt')): 99, frozenset(('torso', 'belt')): 99, frozenset(('armL', 'foreL')): 2.0, frozenset(('armR', 'foreR')): 2.0,
           frozenset(('foreL', 'fistL')): 99, frozenset(('foreR', 'fistR')): 99, frozenset(('chain', 'ball')): 99, frozenset(('handle', 'fistR')): 99, frozenset(('handle', 'chain')): 99,
           frozenset(('torso', 'legL')): 1.5, frozenset(('torso', 'legR')): 1.5, frozenset(('helm', 'torso')): 0.0}
 
@@ -1010,6 +1038,14 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
         sh = -0.3 if far else 0.0
         h, k, a, t = (P(J[n + side]) for n in ('hip', 'knee', 'ank', 'toe'))
         def draw():
+            if MAILK:                                     # mail over the thigh and knee; a leather boot to below the knee, its top turned down
+                cap(B, h[0], h[1], 2.9 * LIMB, k[0], k[1], 2.2 * LIMB, STEEL, shade=sh, sep=not far, post=mailpost(*h))
+                cap(B, k[0], k[1], 2.15 * LIMB, a[0], a[1], 1.8 * LIMB, BOOT, shade=sh - 0.05,
+                    tex=lambda t_, s_, x, y: 0.9 if 0.12 < t_ < 0.3 else -1.2 if 0.3 <= t_ < 0.38 else (0.6 if s_ < -0.25 else 0))
+                cap(B, a[0], a[1] - 0.7, 2.0 * LIMB, t[0], t[1] - 0.5, 1.5 * LIMB, BOOTD, shade=sh + 0.1)
+                fw = V.n([0, 0, 1])
+                blob(B, k[0] + fw[0] * 0.9, k[1] + 0.5 * fw[2] * 0.9 - 0.4, 1.9, 1.6, STEEL, shade=sh + 0.15, post=mailpost(*h))
+                return
             cap(B, h[0], h[1], 2.9 * LIMB, k[0], k[1], 2.2 * LIMB, STEEL, shade=sh, sep=not far, tex=lambda t_, s_, x, y: -1 if t_ > 0.86 else 0)
             cap(B, k[0], k[1], 2.2 * LIMB, a[0], a[1], 1.8 * LIMB, STEEL, shade=sh - 0.05, tex=lambda t_, s_, x, y: 0.6 if 0.1 < t_ < 0.22 and s_ < -0.1 else 0)
             cap(B, a[0], a[1] - 0.7, 2.0 * LIMB, t[0], t[1] - 0.5, 1.5 * LIMB, DSTEEL, shade=sh + 0.1, tex=lambda t_, s_, x, y: -1 if int(t_ * 4) % 2 else 0)
@@ -1033,12 +1069,21 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
         sh = -0.35 if far else 0.0
         mid = lambda a, b: scl(add(a, b), 0.5)
         def upper():
+            if MAILK: return cap(B, s[0], s[1] + 0.6, 2.1 * LIMB, e[0], e[1], 1.9 * LIMB, STEEL, shade=sh, post=mailpost(*s))
             cap(B, s[0], s[1] + 0.6, 2.1 * LIMB, e[0], e[1], 1.9 * LIMB, STEEL, shade=sh)
         def pauldron():                                                       # two lames, the lower edged in brass
+            if MAILK:                                                         # (mail: the hauberk's shoulder, rounder and smaller)
+                return blob(B, s[0], s[1] - 0.1, 2.6 * LIMB, 2.0 * LIMB, STEEL, shade=sh + 0.1, post=mailpost(*s))
             blob(B, s[0], s[1] - 0.2, 3.0 * LIMB, 2.2 * LIMB, STEEL, shade=sh + 0.15, tex=lambda u, v_, x, y: (brass(u) if v_ > 0.55 else 0))
         def fore():
+            if MAILK: return cap(B, e[0], e[1], 1.85 * LIMB, h[0], h[1], 1.75 * LIMB, STEEL, shade=sh, post=mailpost(*e))
             cap(B, e[0], e[1], 1.85 * LIMB, h[0], h[1], 1.75 * LIMB, STEEL, shade=sh)
         def fist():
+            if MAILK:                                                         # a leather glove: a flared cuff over the sleeve, the fist
+                dx, dy = h[0] - e[0], h[1] - e[1]; L = math.hypot(dx, dy) or 1; dx, dy = dx / L, dy / L
+                cap(B, h[0] - dx * 1.1, h[1] - dy * 1.1, 1.95 * LIMB, h[0] - dx * 0.4, h[1] - dy * 0.4, 1.9 * LIMB, GLOVE, shade=sh - 0.2)
+                return cap(B, h[0] - dx * 0.4, h[1] - dy * 0.4, 1.95 * LIMB, h[0] + dx * 0.6, h[1] + dy * 0.6, 1.85 * LIMB, GLOVE, shade=sh - 0.1,
+                           tex=lambda t, s_, x, y: (0.9 if t > 0.55 and s_ < -0.2 else 0))
             gauntlet(h, e, sh, far)
         dfore = V.depth(mid(E3, H3)) + 2.5
         if roty(H3, -J['yaw'], J['pelvis'])[2] > 4.4:                         # the fist out in front of his chest: over the tabard
@@ -1063,9 +1108,10 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     def torso():
         pc, pp = P(c), P(pv)
         rw = lambda a, cz: math.sqrt((a * V.c) ** 2 + (cz * V.s) ** 2)
-        blob(B, pp[0], pp[1] + 0.2, rw(4.5, 4.1), 2.3, STEEL)
-        blob(B, pp[0], pp[1] - 1.7, rw(3.9, 3.8), 2.0, STEEL)
-        blob(B, pc[0], pc[1] - 0.3, rw(5.2, 4.8), 3.9, STEEL)                 # a barrel breastplate: deep from the side as well
+        mp = mailpost(*pc) if MAILK else None
+        blob(B, pp[0], pp[1] + 0.2, rw(4.5, 4.1), 2.3, STEEL, post=mp)
+        blob(B, pp[0], pp[1] - 1.7, rw(3.9, 3.8), 2.0, STEEL, post=mp)
+        blob(B, pc[0], pc[1] - 0.3, rw(5.2, 4.8), 3.9, STEEL, post=mp)        # a barrel breastplate: deep from the side as well
     parts.append((V.depth(c) - 0.01, torso, 'torso'))
 
     # the tabard, front and back, wrapping round the sides; the flaps follow the thighs; a cream hem; the cross; the belt and its buckle
@@ -1112,39 +1158,52 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     # the skirt: one piece of cloth hanging from the belt all the way round him. Its hem wraps his thighs (the outline round both, a
     # little loose), so it goes wherever his legs go, stride, kick, crouch or tumble, and never cuts through them or comes away from
     # them; behind, it streams back a little as he moves, and its hem bounces. Two folds down the front split it into flaps.
-    NS = 24; yb = ty(17.8) + up; yh = ty(10.4) + up + J['flut']; pv_ = J['pelvis']
-    def on_thigh(sd):
-        hp, kn = J['hip' + sd], J['knee' + sd]
-        t = (hp[1] - yh) / (hp[1] - kn[1]) if abs(hp[1] - kn[1]) > 1e-3 else 1.0
-        return add(hp, scl(sub(kn, hp), clamp(t, 0.0, 1.0)))
-    thg = [on_thigh('L'), on_thigh('R'), J['kneeL'], J['kneeR']]
-    tops, hems, nrms = [], [], []
-    for i in range(NS):
-        ph = 2 * math.pi * (i + 0.5) / NS; n = [math.sin(ph), 0.0, math.cos(ph)]
-        r = 1 / math.sqrt((n[0] / 4.1) ** 2 + (n[2] / 4.4) ** 2)
-        for k, q in enumerate(thg):                                                # wrap the thighs (and a knee raised past the hem)
-            if k >= 2 and q[1] < yh: continue
-            r = max(r, (q[0] - pv_[0]) * n[0] + (q[2] - pv_[2]) * n[2] + 2.1)
-        back = max(0.0, -n[2])
-        hems.append(v(pv_[0] + n[0] * r, yh + 0.6 * back * min(0.0, J['drag']) * 0.3, pv_[2] + n[2] * r + 0.55 * back * J['drag']))
-        rt = 1 / math.sqrt((n[0] / 3.7) ** 2 + (n[2] / 4.15) ** 2)
-        tops.append(U(v(n[0] * rt, yb, n[2] * rt), 0.4)); nrms.append(roty(n, J['yaw'] * 0.4))
-    skirt_y0, skirt_y1 = P(v(0, yb, 0))[1], P(v(0, yh, 0))[1]
-    for i in range(NS):
-        j = (i + 1) % NS
-        nn = nrm(add(nrms[i], nrms[j])); fold = i in (NS // 2 - 1, NS - 1) and False
-        quad = [tops[i], tops[j], hems[j], hems[i]]
-        hemq = [lerp3(tops[i], hems[i], 0.84), lerp3(tops[j], hems[j], 0.84), hems[j], hems[i]]
-        front_fold = abs(math.atan2(nn[0], nn[2]) - J['yaw'] * 0.4) < 0.17
-        def col(x, y, lam, ff=front_fold):
-            g = 0.1 - 0.45 * (y - skirt_y0) / max(1, skirt_y1 - skirt_y0)
-            return tone(RED, lam + g - (0.3 if ff else 0.0))
-        d = panel(quad, col, nn)
-        if d:
-            mid = scl(add(add(tops[i], tops[j]), add(hems[i], hems[j])), 0.25)
-            parts.append((V.depth(mid) + 0.35, d, 'tabard'))
-            dh = panel(hemq, lambda x, y, lam: tone(CREAM, lam - 0.25), nn)
-            if dh: parts.append((V.depth(mid) + 0.36, dh, 'tabard'))
+    NS = 24; yb = ty(17.8) + up; pv_ = J['pelvis']
+    def skirt(yh, kind):
+        def on_thigh(sd):
+            hp, kn = J['hip' + sd], J['knee' + sd]
+            t = (hp[1] - yh) / (hp[1] - kn[1]) if abs(hp[1] - kn[1]) > 1e-3 else 1.0
+            return add(hp, scl(sub(kn, hp), clamp(t, 0.0, 1.0)))
+        thg = [on_thigh('L'), on_thigh('R'), J['kneeL'], J['kneeR']]
+        tops, hems, nrms = [], [], []
+        for i in range(NS):
+            ph = 2 * math.pi * (i + 0.5) / NS; n = [math.sin(ph), 0.0, math.cos(ph)]
+            r = 1 / math.sqrt((n[0] / 4.1) ** 2 + (n[2] / 4.4) ** 2)
+            for k, q in enumerate(thg):                                                # wrap the thighs (and a knee raised past the hem)
+                if k >= 2 and q[1] < yh: continue
+                r = max(r, (q[0] - pv_[0]) * n[0] + (q[2] - pv_[2]) * n[2] + (2.25 if kind == 'mail' else 2.1))
+            back = max(0.0, -n[2])
+            hems.append(v(pv_[0] + n[0] * r, yh + 0.6 * back * min(0.0, J['drag']) * 0.3, pv_[2] + n[2] * r + 0.55 * back * J['drag']))
+            rt = 1 / math.sqrt((n[0] / 3.7) ** 2 + (n[2] / 4.15) ** 2)
+            tops.append(U(v(n[0] * rt, yb, n[2] * rt), 0.4)); nrms.append(roty(n, J['yaw'] * 0.4))
+        skirt_y0, skirt_y1 = P(v(0, yb, 0))[1], P(v(0, yh, 0))[1]
+        anc = P(pv_)
+        for i in range(NS):
+            j = (i + 1) % NS
+            nn = nrm(add(nrms[i], nrms[j])); fold = i in (NS // 2 - 1, NS - 1) and False
+            quad = [tops[i], tops[j], hems[j], hems[i]]
+            hemq = [lerp3(tops[i], hems[i], 0.84), lerp3(tops[j], hems[j], 0.84), hems[j], hems[i]]
+            front_fold = abs(math.atan2(nn[0], nn[2]) - J['yaw'] * 0.4) < 0.17
+            if kind == 'mail':                                                     # the hauberk's skirt, under the surcoat's, to the knee
+                quad = [lerp3(tops[i], hems[i], 0.55), lerp3(tops[j], hems[j], 0.55), hems[j], hems[i]]
+                d = panel(quad, lambda x, y, lam, ax=round(anc[0]), ay=round(anc[1]): mail_px(lam - 0.1 - 0.25 * (y - skirt_y0) / max(1, skirt_y1 - skirt_y0), x - ax, y - ay), nn)
+                if d:
+                    mid = scl(add(add(tops[i], tops[j]), add(hems[i], hems[j])), 0.25)
+                    parts.append((V.depth(mid) + 0.34, d, 'hauberk'))
+                continue
+            def col(x, y, lam, ff=front_fold):
+                g = 0.1 - 0.45 * (y - skirt_y0) / max(1, skirt_y1 - skirt_y0)
+                return tone(RED, lam + g - (0.3 if ff else 0.0))
+            d = panel(quad, col, nn)
+            if d:
+                mid = scl(add(add(tops[i], tops[j]), add(hems[i], hems[j])), 0.25)
+                parts.append((V.depth(mid) + 0.35, d, 'tabard'))
+                dh = panel(hemq, lambda x, y, lam: tone(CREAM, lam - 0.25), nn)
+                if dh: parts.append((V.depth(mid) + 0.36, dh, 'tabard'))
+    if MAILK:                                                                      # the mail to the knee, the surcoat's skirt over it
+        skirt(MAIL_HEM + up + J['flut'] * 0.6, 'mail'); skirt(ty(12.4) + up + J['flut'], 'red')
+    else:
+        skirt(ty(10.4) + up + J['flut'], 'red')
     for sx in (-1, 1):
         q = [v(sx * 3.4, ty(18.9) + up, 3.95), v(sx * 4.0, ty(18.9) + up, 0), v(sx * 3.4, ty(18.9) + up, -3.95), v(sx * 3.4, ty(17.7) + up, -3.95), v(sx * 4.0, ty(17.7) + up, 0), v(sx * 3.4, ty(17.7) + up, 3.95)]
         d = panel(q, lambda x, y, lam: tone(LEATHER, lam + 0.1), [sx, 0, 0])
@@ -1177,6 +1236,9 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                 B.set(x, y, c)
 
     def helm():
+        if MAILK:
+            if J.get('roll') and 0.35 < J['roll'] < 2 * math.pi - 0.35: return mail_ball(B, P(hd), V, J)
+            return mail_head(B, P(hd), face)
         if J.get('roll') and 0.35 < J['roll'] < 2 * math.pi - 0.35: return helm_ball()
         a, b = P(hd), P(nk)
         blob(B, b[0], b[1] - 0.2, 2.7, 1.7, DSTEEL, shade=-0.1)                  # the mail coif at the throat
@@ -1399,6 +1461,90 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     return res
 
 
+# ---------------------------------------------------------------- the mail look's head
+# The conical nasal helm over a mail coif, round a face: a surface of revolution about the head's upright axis, sampled densely
+# and kept nearest-first, then coloured by where each point lies (height h above the head joint, angle d from the middle of the
+# face). Top to bottom: the iron cone with a ridge down the front, a brim band with rivets, the nose bar down over the face, the
+# face in the coif's opening (the eyes in deep shadow under the brim, the cheeks, the mouth), the coif round it all and its
+# cape flaring over his shoulders.
+HIRONQ = [HIRON6[1], HIRON6[1], HIRON6[3], HIRON6[3], HIRON6[5], (214, 222, 232)]
+SKINQ = [SKIN6[1], SKIN6[2], SKIN6[3], SKIN6[3], SKIN6[4], SKIN6[4]]
+MH = {'cape0': -4.6, 'cape1': -3.2, 'chin': -2.6, 'eye0': -0.8, 'brim0': 1.1, 'brim1': 2.3, 'tip': 7.4,
+      'rc': 4.85, 'rcape': 5.8, 'rb': 5.2, 'rcone': 4.95, 'face': 40.0}
+def mh_r(h):
+    """the head's radius at height h, and how far its surface leans up (radians)"""
+    if h < MH['cape1']:                                                     # the cape: flaring out over the shoulders
+        f = (MH['cape1'] - h) / (MH['cape1'] - MH['cape0']); return MH['rc'] + (MH['rcape'] - MH['rc']) * f ** 1.4, math.atan((MH['rcape'] - MH['rc']) / (MH['cape1'] - MH['cape0']) * 1.2)
+    if h < MH['brim0']:
+        k = (h - MH['chin']) / (MH['brim0'] - MH['chin'])                    # (the head a touch rounder at the cheeks)
+        return MH['rc'] + 0.15 * math.sin(clamp(k, 0, 1) * math.pi), 0.0
+    if h < MH['brim1']: return MH['rb'], 0.0
+    f = (h - MH['brim1']) / (MH['tip'] - MH['brim1'])                       # the cone, swelling a little before it narrows to the point
+    r = MH["rcone"] * max(0.0, 1 - f) ** 0.85 * (1 + 0.12 * math.sin(f * math.pi))
+    return max(0.35, r), math.radians(40 + 25 * f)
+def mail_head(B, a, face):
+    cx, cy = round(a[0]), a[1]; cyi = round(cy)
+    FA = MH['face'] + 16 * abs(math.sin(face)) ** 2                           # (seen side on, more of the face shows: it reads as a profile)
+    Z = {}
+    h = MH['cape0']
+    while h <= MH['tip'] + 1e-6:
+        r, tilt = mh_r(h); ct, st = math.cos(tilt), math.sin(tilt)
+        n_ = max(24, int(2 * math.pi * r * 2.2))
+        for k in range(n_):
+            psi = 2 * math.pi * k / n_
+            cps, sps = math.cos(psi), math.sin(psi)
+            d = (psi - face + math.pi) % (2 * math.pi) - math.pi; ad = abs(math.degrees(d))
+            rr_ = r + (0.45 if (ad < 6 and MH['eye0'] - 0.8 <= h < MH['brim0']) else 0.0)    # the nose bar stands proud of the face
+            x, y = cx + rr_ * sps, cy - h + 0.5 * rr_ * cps
+            z = rr_ * cps * ct + 0.05 * h + st * 2.0
+            X, Y = int(round(x)), int(round(y))
+            if (X, Y) in Z and Z[(X, Y)][0] >= z: continue
+            nx, up, nz = sps * ct, st, cps * ct
+            lam = (-0.45 * nx + 0.7 * up) * (1 - FLAT) + 0.5 * (nz + 0.45 * up) + 0.05
+            Z[(X, Y)] = (z, h, ad, lam, d, sps)
+        h += 0.2
+    for (X, Y), (z, h, ad, lam, d, sps) in Z.items():
+        if h >= MH['brim1']:                                                       # the cone: dark forged iron, a bright streak on its lit side
+            f = (h - MH['brim1']) / (MH['tip'] - MH['brim1'])                     # banded by hand, as a pixel artist shades a cone: a lit
+            k = 4 if sps < -0.2 else 3 if sps < 0.42 else 1                         # flank, a mid front, a shaded flank, a streak of light
+            if -0.78 < sps < -0.42 and 0.12 < f < 0.7: k = 5                        # down the lit side and the ridge down the front
+            if ad < 6 and k < 5: k = min(5, k + 1)
+            elif 6 <= ad < 12 and d > 0 and k > 1: k -= 1
+            if f > 0.86: k = max(k, 3)
+            c = HIRON6[k]
+        elif h >= MH['brim0']:                                                     # the brim band, rivets round it
+            c = HIRON6[3 if sps < -0.2 else 2 if sps < 0.45 else 1]
+            if abs(h - (MH['brim0'] + MH['brim1']) / 2) < 0.35 and int(round((math.degrees(d) + 360) / 30)) % 2 == 0 and ad > 8: c = HIRON6[4] if lam > -0.1 else HIRON6[3]
+        elif ad < 6 and MH['eye0'] - 0.8 <= h:                                     # the nose bar
+            c = HIRON6[4] if lam > -0.1 else HIRON6[3]
+        elif ad < FA and h >= MH['chin']:                                          # the face in the coif's opening
+            if h >= MH['eye0']: c = EYE if ad < FA - 6 else MAIL6[1]               # the eyes in the brim's shadow
+            elif h < MH['chin'] + 0.9 and ad < 18: c = SKIN6[1]                     # the mouth / the shadow under the lip
+            else: c = tone(SKINQ, lam - 0.05 - 0.25 * (ad / FA) ** 2)
+        else:                                                                      # the coif and its cape
+            c = mail_px(lam - (0.15 if h < MH['cape1'] else 0.0), X - cx, Y - cyi)
+        B.set(X, Y, c)
+
+
+def mail_ball(B, a, V, J):
+    """the head tucked in a roll: helm, coif and face on a ball turned with him (as helm_ball draws the great helm)"""
+    cx, cy = round(a[0]), a[1]; r = 3.75 * HELM_W * 0.92; cyi = round(cy)
+    upv = V.n([0, 1, 0]); fwv = V.n(roty([0, 0, 1], J['yaw'])); rtv = cross(upv, fwv)
+    for y in range(int(cy - r * 1.2) - 1, int(cy + r * 1.2) + 2):
+        for x in range(int(cx - r) - 1, int(cx + r) + 2):
+            u = (x - cx) / r; w_ = -(y - cy) / (1.118 * r); q = 1 - u * u - w_ * w_
+            if q < 0: continue
+            s_ = math.sqrt(q); n = [u, w_ * 0.894 + s_ * 0.447, -w_ * 0.447 + s_ * 0.894]
+            ly, lz, lx = dot(n, upv), dot(n, fwv), dot(n, rtv)
+            lam = (-0.45 * n[0] + 0.7 * n[1]) * 0.7 + 0.5 * n[2] - 0.05
+            if ly > 0.42: c = HIRON6[4 if lam > 0.38 else 3 if lam > -0.12 else 1]
+            elif ly > 0.26: c = HIRON6[2 if lam > -0.1 else 1]
+            elif lz > 0.35 and ly > -0.5 and abs(lx) < 0.6:
+                c = tone(HIRONQ, lam + 0.2) if abs(lx) < 0.11 and ly > -0.2 else EYE if ly > 0.04 else tone(SKINQ, lam)
+            else: c = mail_px(lam, x - cx, y - cyi)
+            B.set(x, y, c)
+
+
 _NUDGE = {}
 def anim_nudge(theta, kind, weapon):
     """how far (0, 2.5 or 4.5) and which way to move the hands sideways on screen for a whole animation in one direction: the least that
@@ -1407,6 +1553,12 @@ def anim_nudge(theta, kind, weapon):
     if key in _NUDGE: return _NUDGE[key]
     if weapon == 'sword' and kind in ('idle', 'walk', 'run'):
         _NUDGE[key] = (0.0, 1); return _NUDGE[key]                     # (the hold at rest is drawn as chosen: no nudging)
+    global MAILK
+    if MAILK:                                                           # (the mail look keeps the plate's holds exactly: decided on the plate)
+        MAILK = False
+        try: res = anim_nudge(theta, kind, weapon)
+        finally: MAILK = True
+        _NUDGE[key] = res; return res
     _NUDGE[key] = (0.0, 1)                                              # (while it is worked out)
     V = View(theta); Z = [0.0, 0.0, 0.0]
     frames = [paint(theta, ph, kind, weapon, Z) for ph in range(NFRAMES[kind])]
@@ -1817,13 +1969,15 @@ if __name__ == '__main__':
     import json, sys
     only = sys.argv[1:] or WEAPONS
     Z = 4; Zp = 3
-    sh = shadow_img(); sh.save(os.path.join(HERE, 'knight_shadow.png')); sh.resize((W * Z, H * Z), Image.NEAREST).save(os.path.join(HERE, 'knight_shadow_4x.png'))
+    sh = shadow_img()
+    if not MAILK: sh.save(os.path.join(HERE, 'knight_shadow.png')); sh.resize((W * Z, H * Z), Image.NEAREST).save(os.path.join(HERE, 'knight_shadow_4x.png'))   # (the mail look shares it)
     shp = sh.resize((W * Zp, H * Zp), Image.NEAREST)
     allF = {}
     for weapon in only:
         F = {(d, k, i): paint(math.radians(DIRS[d]), i, k, weapon) for d in ROWS for k, i in COLS}
         allF[weapon] = F
         pre = 'knight_' if weapon == 'sword' else 'knight_%s_' % weapon
+        if MAILK: pre = 'knight_mail_%s_' % ('book' if BOOK else weapon)
         # the finished sheets: native size, and four times it
         sheet = Image.new('RGBA', (W * len(COLS), H * len(ROWS)), (0, 0, 0, 0))
         meta = {}
@@ -1866,9 +2020,25 @@ if __name__ == '__main__':
                    'weapon_per_frame': {'note': 'where the main hand grips the weapon (native frame pixels) and the angle it points on screen (0 = up, clockwise); hidden: no weapon in hand; released: the javelin has just left the hand',
                                         'frames': meta}},
                   open(os.path.join(HERE, pre + 'sheet.json'), 'w'), indent=1)
+        if MAILK and os.environ.get('KNIGHT_INSTALL'):                              # straight into the pack: sprites/knight_mail/<weapon>/
+            name = 'book' if BOOK else weapon
+            dst = os.path.join(HERE, '..', 'sprites', 'knight_mail', name); os.makedirs(dst, exist_ok=True)
+            js = json.load(open(os.path.join(HERE, pre + 'sheet.json')))
+            js['weapon'] = name
+            js['sheet']['image'] = 'knight_mail_%s_sheet.png' % name; js['sheet']['shadow'] = '../../knight/knight_shadow.png'
+            sheet.save(os.path.join(dst, js['sheet']['image']))
+            if BOOK:
+                js.pop('sheet_4x', None)
+                js['note'] = 'the knight in mail holding an open book in both hands, the sword put away: idle, walk and run only. weapon_per_frame gives his right hand; the book lies across both hands.'
+            else:
+                js['sheet_4x']['image'] = 'knight_mail_%s_sheet_4x.png' % name; js['sheet_4x']['shadow'] = '../../knight/knight_shadow_4x.png'
+                sheet.resize((sheet.width * Z, sheet.height * Z), Image.NEAREST).save(os.path.join(dst, js['sheet_4x']['image']))
+            json.dump(js, open(os.path.join(dst, 'knight_mail_%s_sheet.json' % name), 'w'), indent=1)
+            print('installed', dst)
         print('built', weapon)
 
     def cf(F, d, k, i): return compose(F[(d, k, i)], Zp)
+    if MAILK and not os.environ.get('KNIGHT_PREVIEW'): allF = {}          # (the mail look: no previews unless asked for)
     if 'sword' in allF:
         F = allF['sword']
         # the eight directions standing in a ring

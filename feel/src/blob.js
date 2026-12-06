@@ -1,14 +1,17 @@
 // FEEL — the monoliths, redone as creatures drawn in code (no sprite sheets).
-//   body:      a squat heap of dark flesh: a union of ellipsoids that breathe and wobble, lit from the upper left in four flat
+//   body:      a tall standing column of dark flesh (the monoliths' shape): a surface of revolution whose rolls swell, sag and
+//              breathe, its foot spreading into the floor, lumps and warts set into it, lit from the upper left in four flat
 //              tones with a wet highlight, creased where the lumps meet, a 1 px outline. Rendered per pixel every frame.
 //   eye:       one large wet eye that follows the knight: veined sclera, a sick green iris, a slit pupil that narrows when it
 //              attacks, heavy lids that blink, squeeze shut when it is hurt and peel right back when it is exposed.
 //   tentacles: chains (verlet with a pose they are pulled toward) that sway, rear, whip down on a marked spot and lie there.
 //              Any part of one that the knight's weapon reaches can be hit; two hits cut it there. The stump sprays and pulls
 //              back in, the cut length falls and writhes, and after a few seconds another pushes out.
-//   vomit:     no cannon shot: it convulses, then a stream of sludge droplets pours out in an arc, splats, and merges into a
-//              puddle that hurts and slows while it is fresh, then dries and fades.
-//   the gullet: a mouth on four legs that keeps its distance, heaves and spits the sludge (drawn the same way, any facing).
+//   vomit:     no cannon shot: it convulses, then the sludge comes up in gulps, each a few big glossy gobbets that fly in an
+//              arc, run together as they land, splash smaller globs on and pool into a solid puddle with a thick lip that hurts
+//              and slows while it is fresh, then dries and fades.
+//   the gullet: a mouth on four legs that keeps its distance, heaves and spits the sludge (drawn from its own sheet, made by
+//              source/make_gullet.py the way the demon and the bloater are made).
 //   the boss:  heads sunk all over its body; its tentacles are necks that end in heads and come out of those places. Three
 //              stages (the Staged mixin): it tears open and more heads surface, it drags itself after the knight, its eye
 //              swells and becomes the weak point, and heads on spider legs drop out of it.
@@ -127,9 +130,9 @@ function headCanvas(R, face, open, lit, flash) {
 class BlobSkin {
   constructor(w, h) {
     this.w = w; this.h = h; this.cv = makeCanvas(w, h); this.ctx = this.cv.getContext('2d'); this.img = this.ctx.createImageData(w, h);
-    this.px = new Uint32Array(this.img.data.buffer); this.zb = new Float32Array(w * h); this.z2 = new Float32Array(w * h); this.lm = new Float32Array(w * h);
+    this.px = new Uint32Array(this.img.data.buffer); this.zb = new Float32Array(w * h); this.z2 = new Float32Array(w * h); this.lm = new Float32Array(w * h); this.own = new Int32Array(w * h); this.seq = 0;
   }
-  clear() { this.px.fill(0); this.zb.fill(0); this.z2.fill(0); }
+  clear() { this.px.fill(0); this.zb.fill(0); this.z2.fill(0); this.own.fill(0); }
   // one ellipsoid into the depth buffer: the nearest surface wins and keeps its light; the runner-up is kept to find creases
   ball(cx, cy, rx, ry, zc) {
     if (rx < 0.6 || ry < 0.6) return;
@@ -137,9 +140,32 @@ class BlobSkin {
     const rz = (rx + ry) / 2, mr = Math.min(rx, ry), spec = mr > 5 ? Math.sqrt(1 - (1.75 / mr) ** 2) : 9;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const u = (x - cx) / rx, v = (y - cy) / ry, d2 = u * u + v * v; if (d2 >= 1) continue;
-      const nz = Math.sqrt(1 - d2), z = zc + nz * rz + 0.01, i = y * w + x;
-      if (z > this.zb[i]) { this.z2[i] = this.zb[i]; this.zb[i] = z; const l = -u * 0.5 - v * 0.62 + nz * 0.6; this.lm[i] = l >= spec ? 2 : l; }
+      const nz = Math.sqrt(1 - d2), z = BlobSkin.OFF + zc + nz * rz + 0.01, i = y * w + x;
+      if (z > this.zb[i]) { this.z2[i] = this.zb[i]; this.zb[i] = z; this.own[i] = -1; const l = -u * 0.5 - v * 0.62 + nz * 0.6; this.lm[i] = l >= spec ? 2 : l; }
       else if (z > this.z2[i]) this.z2[i] = z;
+    }
+  }
+  // A standing column: a surface of revolution round a vertical axis, R(h) its radius at height h above its foot (cx, base),
+  // ox(h) how far the axis leans there. Seen from the front and above (T: how much of its round cross-section shows on screen),
+  // so a ring round it curves down toward the viewer, and the top is seen from above. Every point of it, front and back, goes
+  // into the depth buffer (the nearest wins): the back half only shows where the top curls over. Lit as the balls are, with
+  // the slope of the profile in the normal: a bulge is lit along its top and dark under it, so the rolls of flesh read.
+  column(cx, base, H, R, ox, T) {
+    const w = this.w, hgt = this.h, id = ++this.seq, own = this.own;
+    for (let h = 0; h <= H; h += 0.4) {
+      const r = R(h); if (r < 0.6) continue;
+      const dr = (R(h + 0.5) - R(Math.max(0, h - 0.5))) / (h < 0.5 ? 0.5 + h : 1), len = Math.sqrt(1 + dr * dr), ax = cx + ox(h);
+      const x0 = Math.max(1, Math.floor(ax - r)), x1 = Math.min(w - 2, Math.ceil(ax + r));
+      for (let x = x0; x <= x1; x++) {
+        const u = (x - ax) / r; if (u * u >= 1) continue;
+        const nz = Math.sqrt(1 - u * u);
+        for (const zf of [nz, -nz]) {
+          const y = Math.round(base - h + zf * r * T); if (y < 1 || y >= hgt - 1) continue;
+          const z = BlobSkin.OFF + zf * r + h * 0.01, i = y * w + x;
+          if (z > this.zb[i]) { if (own[i] !== id) { this.z2[i] = this.zb[i]; own[i] = id; } this.zb[i] = z; const l = (-0.5 * u - 0.62 * dr + 0.6 * zf) / len; this.lm[i] = l > 0.97 ? 2 : l; }
+          else if (own[i] !== id && z > this.z2[i]) this.z2[i] = z;
+        }
+      }
     }
   }
   shade(pal, baseY) {
@@ -164,6 +190,8 @@ class BlobSkin {
     this.ctx.putImageData(this.img, 0, 0);
   }
 }
+
+BlobSkin.OFF = 80;                                                 // (depths are kept positive: 0 is nothing)
 
 // veins: crooked lines creeping in from the rim of the eye (unit-circle coordinates), spread so any first few are well apart
 function makeVeins(n) {
@@ -611,13 +639,18 @@ class SeveredTentacle {
 }
 
 // ------------------------------------------------------------------ vomit
-// Droplets with the blood's physics (gravity, drag, arcs, streaks) in sludge colours; where they land they feed a puddle.
+// Drops with the blood's physics (gravity, drag, arcs) in sludge colours; where they land they feed a puddle. They are drawn as
+// globs, not specks: each a disc of 3 to 10 px (by its volume) drawn out along its flight, a dark rim, a near-black body, a
+// violet lit side and a small sheen. All the rims go down first, then all the bodies, then the light: globs that touch run
+// together into one dark-rimmed mass, so a gulp of it flies as a few big gobbets that merge as they come down. A big glob that
+// lands throws a few small ones on (the splash) before it settles.
 const BILEC = {
   // the black stuff: black with a violet sheen, wet or dry
-  air: ['#06050a', '#110d1b', '#2a2040'], hi: '#8a74c0', sheen: '#5e4080',
-  film: P32([12, 9, 18]) & 0x00ffffff | (190 << 24), rim: P32([4, 3, 7]), body: P32([13, 10, 20]), thick: P32([9, 7, 15]), deep: P32([6, 4, 10]),
-  sheen1: P32([104, 70, 150]), sheen2: P32([52, 36, 82]), glint: P32([126, 106, 176]), bubble: P32([60, 46, 92]),
-  dry: P32([22, 20, 27]) & 0x00ffffff | (230 << 24), dryThick: P32([16, 14, 20]), dryFilm: P32([22, 20, 26]) & 0x00ffffff | (120 << 24),
+  ink: '#050308', body: '#140f1f', shade: '#0b0812', lit: '#4a3874', hi: '#b8a4ec', sheen: '#7a62b0',
+  rim: P32([5, 3, 8]), lip: P32([9, 6, 14]), body32: P32([15, 11, 23]), thick: P32([11, 8, 18]), deep: P32([7, 5, 12]),
+  sheen1: P32([70, 50, 110]), sheen2: P32([104, 80, 156]), glint: P32([150, 130, 200]), bubble: P32([52, 40, 82]),
+  drop: P32([10, 6, 10]) & 0x00ffffff | (110 << 24),
+  dry: P32([26, 23, 30]), dryRim: P32([14, 12, 17]), dryLit: P32([44, 40, 50]), dryThick: P32([20, 18, 24]),
 };
 const Bile = {
   drops: [], pools: [], haz: null,
@@ -628,44 +661,81 @@ const Bile = {
     const haz = this.haz = { y: 1e9, update: (dt, G) => { Bile.update(dt, G); return true; }, draw: c => Bile.drawAir(c) };
     G.hazards.push(haz, { ground: true, update: () => Bile.haz === haz, draw: c => { for (const q of Bile.pools) q.draw(c); Bile.drawShadows(c); } });
   },
-  drop(x, y, z, vx, vy, vz, vol, spread = 1) { if (this.drops.length < 1800) this.drops.push({ x, y, z, vx, vy, vz, vol, spread, px: x, py: y - z, qx: x, qy: y - z }); },
+  // sp: a small one (a drool, a splash) that does not splash again
+  drop(x, y, z, vx, vy, vz, vol, spread = 1, sp = false) { if (this.drops.length < 1800) this.drops.push({ x, y, z, vx, vy, vz, vol, spread, sp }); },
   // a drop thrown from (x,y,z) to come down on (tx,ty): the lift that gravity needs, the push that drag needs
-  lob(x, y, z, tx, ty, vol, spread) {
-    const D = Math.hypot(tx - x, ty - y), T = clamp(0.34 + D / 240, 0.38, 1.05) * rr(0.93, 1.07), kd = 0.598, v = D * kd / (1 - Math.exp(-kd * T)), a = Math.atan2(ty - y, tx - x);
+  // (tk: the flight time's share, so drops thrown together in one gobbet fly together; random otherwise)
+  lob(x, y, z, tx, ty, vol, spread, tk) {
+    const D = Math.hypot(tx - x, ty - y), T = clamp(0.34 + D / 240, 0.38, 1.05) * (tk || rr(0.93, 1.07)), kd = 0.598, v = D * kd / (1 - Math.exp(-kd * T)), a = Math.atan2(ty - y, tx - x);
     this.drop(x, y, z, Math.cos(a) * v, Math.sin(a) * v, (270 * T * T - z) / T, vol, spread);
   },
   update(dt, G) {
     const A = G.arena, P = G.player, D = this.drops, drag = Math.pow(0.55, dt);
     for (let k = D.length - 1; k >= 0; k--) {
-      const p = D[k], ox = p.x, oy = p.y; p.qx = p.px; p.qy = p.py; p.px = p.x; p.py = p.y - p.z; p.vx *= drag; p.vy *= drag; p.vz -= 540 * dt;
+      const p = D[k], ox = p.x, oy = p.y; p.vx *= drag; p.vy *= drag; p.vz -= 540 * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      let land = p.z <= 0;
-      if (A.solid(p.x, p.y)) { p.x = ox; p.y = oy; land = true; }                // against a wall: it drops at the foot of it
+      let land = p.z <= 0, wall = false;
+      if (A.solid(p.x, p.y)) { p.x = ox; p.y = oy; land = wall = true; }        // against a wall: it drops at the foot of it
       // caught in the stream
-      if (!land && p.z < 22 && p.vol > 0.25 && Math.hypot(P.x - p.x, (P.y - p.y) * 1.3) < 6 && P.hurt(G, 8, Math.atan2(p.vy, p.vx))) { land = true; for (let j = 0; j < 8; j++) this.drop(P.x, P.y, 14, rr(-60, 60), rr(-40, 40), rr(30, 110), 0.3); }
-      if (land) { this.poolAt(p.x, p.y, G).deposit(p.x, p.y, p.vol, p.vx, p.vy, p.spread); D[k] = D[D.length - 1]; D.pop(); }
+      if (!land && p.z < 22 && p.vol > 0.25 && Math.hypot(P.x - p.x, (P.y - p.y) * 1.3) < 6 && P.hurt(G, 8, Math.atan2(p.vy, p.vx))) { land = true; for (let j = 0; j < 8; j++) this.drop(P.x, P.y, 14, rr(-60, 60), rr(-40, 40), rr(30, 110), 0.3, 1, true); }
+      if (land) {
+        let vol = p.vol;
+        if (!p.sp && !wall && vol > 0.55 && p.z <= 0) {                     // the splash: a few small globs thrown on, low
+          const n = vol > 1.1 ? 3 : 2, sp = Math.hypot(p.vx, p.vy), a0 = Math.atan2(p.vy, p.vx);
+          for (let j = 0; j < n; j++) { const a = a0 + rr(-1.1, 1.1), s = sp * rr(0.18, 0.4) + rr(15, 40); this.drop(p.x, p.y, 1, Math.cos(a) * s, Math.sin(a) * s, rr(35, 85), vol * 0.11, p.spread, true); }
+          vol *= 1 - 0.11 * n;
+        }
+        this.poolAt(p.x, p.y, G).deposit(p.x, p.y, vol, p.vx, p.vy, p.spread); D[k] = D[D.length - 1]; D.pop();
+      }
     }
     for (const q of this.pools) q.update(dt, G);
     if (this.pools.some(q => !q.alive)) this.pools = this.pools.filter(q => q.alive);
   },
+  // the gobbets of one gulp: n lots, each a spot to come down on (within j of the aim) and a flight time
+  gobs(n, j) { const g = []; for (let k = 0; k < n; k++) g.push({ dx: rr(-j, j), dy: rr(-j, j) * 0.8, k: rr(0.93, 1.07) }); return g; },
   poolAt(x, y, G) {
     for (const q of this.pools) if (q.alive && q.has(x, y)) return q;
     const q = new BilePool(x, y, G); this.pools.push(q); return q;
   },
-  drawShadows(c) { c.fillStyle = 'rgba(8,6,6,0.4)'; for (const p of this.drops) if (p.z > 4) c.fillRect(Math.round(p.x), Math.round(p.y), p.vol > 0.8 ? 2 : 1, 1); },
-  // In the air it is one thick mass, not a spray of dots: every drop is a small glob with a dark edge, and where they crowd
-  // (the stream) the edges close up into a single dark-rimmed body. Then the wet tones, and a violet glint on the big ones.
+  size: p => p.sp ? 3 : clamp(Math.round(2 + p.vol * 4), 3, 9),
+  // each glob's shadow on the floor under it, as wide as it is
+  drawShadows(c) {
+    c.fillStyle = 'rgba(8,6,8,0.34)';
+    for (const p of this.drops) if (p.z > 3) { const s = Math.max(2, Math.round(this.size(p) * 0.8)); c.fillRect(Math.round(p.x - s / 2), Math.round(p.y), s, 1); if (s > 4) c.fillRect(Math.round(p.x - s / 2) + 1, Math.round(p.y) - 1, s - 2, 3); }
+  },
+  // the globs: their places along their flight (a teardrop drawn out behind it as it flies fast) drawn as one mass into a
+  // buffer, rims first and bodies over them, so touching globs run together; then the mass is lit as one shape: a violet edge
+  // along every side of it that faces the light, a sheen on its upper-left bulges, the rest near-black
   drawAir(c) {
-    const C = BILEC.air, D = this.drops, sz = p => p.vol > 0.85 ? 3 : p.vol > 0.45 ? 2 : 1;
-    c.fillStyle = C[0];
+    const D = this.drops; if (!D.length) return;
+    const C = BILEC, G = this.G || (this.G = []); let m = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of D) {
-      const x = Math.round(p.x), y = Math.round(p.y - p.z), s = sz(p), x0 = Math.round(p.qx), y0 = Math.round(p.qy), n = Math.max(Math.abs(x - x0), Math.abs(y - y0));
-      c.fillRect(x - 1, y - 1, s + 2, s + 2);
-      for (let k = 1; k < n; k += 2) c.fillRect(Math.round(lerp(x, x0, k / n)), Math.round(lerp(y, y0, k / n)), 1, 1);       // the string it drags behind it
+      const s = this.size(p), x = p.x, y = p.y - p.z, vx = p.vx, vy = p.vy - p.vz, v = Math.hypot(vx, vy), L = Math.min(s * 0.7, v * 0.012);
+      G[m++] = { x, y, s, ux: v > 1 ? -vx / v : 0, uy: v > 1 ? -vy / v : 0, L };
+      x0 = Math.min(x0, x - s - L); x1 = Math.max(x1, x + s + L); y0 = Math.min(y0, y - s - L); y1 = Math.max(y1, y + s + L);
     }
-    c.fillStyle = C[1]; for (const p of D) { const s = sz(p); c.fillRect(Math.round(p.x), Math.round(p.y - p.z), s, s); }
-    c.fillStyle = C[2]; for (const p of D) if (p.vol > 0.45) c.fillRect(Math.round(p.x), Math.round(p.y - p.z), p.vol > 0.85 ? 2 : 1, 1);
-    for (const p of D) if (p.vol > 1.1) { const x = Math.round(p.x), y = Math.round(p.y - p.z); c.fillStyle = BILEC.sheen; c.fillRect(x + 1, y + 1, 1, 1); c.fillStyle = BILEC.hi; c.fillRect(x, y, 1, 1); }
+    x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; const bw = Math.min(640, Math.ceil(x1) + 3 - x0), bh = Math.min(400, Math.ceil(y1) + 3 - y0);
+    const B = this.buf || (this.buf = makeCanvas(64, 64));
+    if (B.width < bw || B.height < bh) { B.width = Math.max(B.width, bw); B.height = Math.max(B.height, bh); }
+    const b = B.getContext('2d'); b.clearRect(0, 0, bw, bh);
+    const along = (g, grow, col) => {                                  // the glob and its tail, narrowing behind it
+      const d0 = g.s + grow; b.drawImage(stamp(d0, col), Math.round(g.x - x0 - d0 / 2), Math.round(g.y - y0 - d0 / 2));
+      for (let k = 1.5; k <= g.L; k += 1.5) { const d = Math.max(1, Math.round(g.s * (1 - 0.45 * k / Math.max(1, g.L))) + grow); b.drawImage(stamp(d, col), Math.round(g.x - x0 + g.ux * k - d / 2), Math.round(g.y - y0 + g.uy * k - d / 2)); }
+    };
+    for (let i = 0; i < m; i++) along(G[i], 2, C.ink);
+    for (let i = 0; i < m; i++) along(G[i], 0, C.body);
+    const img = b.getImageData(0, 0, bw, bh), px = new Uint32Array(img.data.buffer), BODY = C.b32 || (C.b32 = P32(Gore.hex(C.body))), LIT = C.l32 || (C.l32 = P32(Gore.hex(C.lit))), HI = C.h32 || (C.h32 = P32(Gore.hex(C.hi))), SH = C.s32 || (C.s32 = P32(Gore.hex(C.sheen)));
+    const out = this.lit || (this.lit = []); out.length = 0;
+    const isB = i => px[i] === BODY;
+    for (let y = 2; y < bh - 1; y++) for (let x = 2; x < bw - 1; x++) {
+      const i = y * bw + x; if (!isB(i)) continue;
+      const u1 = isB(i - bw), l1 = isB(i - 1);
+      if (!u1 || !l1) { if (!u1 && !l1) continue; out.push(i, LIT); continue; }                          // the lit edge (not the very corner pixel: round)
+      if (!isB(i - 2 * bw - 1) && !isB(i - bw - 2) && isB(i + bw + 1) && isB(i + 2 * bw + 2) && isB(i + 2)) out.push(i, HI, i + 1, SH);   // a glint on each bulge's upper left
+    }
+    for (let k = 0; k < out.length; k += 2) px[out[k]] = out[k + 1];
+    b.putImageData(img, 0, 0);
+    c.drawImage(B, 0, 0, bw, bh, x0, y0, bw, bh);
   },
 };
 // A puddle: a patch of floor with a depth of sludge in every pixel. Drops stamp into it, it sags outward while it is fresh
@@ -716,24 +786,36 @@ class BilePool {
     }
     if (any) { for (let i = 0; i < A.length; i++) if (D[i]) { A[i] += D[i]; D[i] = 0; } this.dirty = true; }
   }
+  // drawn as one solid shape: the outline smoothed (no specks or hairs), a thick lip of near-black round it, deepest along its
+  // lower edge where it stands on the floor (with a thin shadow under that), the violet sheen along the edges that face the
+  // light and a wet line just inside them, glints on the thick parts
   shade() {
-    const A = this.a, px = this.px, w = this.gw, n = A.length - w, C = BILEC, wet = clamp(1 - (this.fresh - BilePool.HURT) / BilePool.DRY, 0, 1);
+    const A = this.a, px = this.px, w = this.gw, h = this.gh, n = A.length, C = BILEC, wet = clamp(1 - (this.fresh - BilePool.HURT) / BilePool.DRY, 0, 1);
     px.fill(0);
-    // what shows: sludge, less the stray specks and hairs round its edge (twice, so that what a hair hung from goes too)
-    const V = this.vis || (this.vis = new Uint8Array(A.length)), w3 = 3 * w + 3;
-    for (let i = w; i < n; i++) V[i] = A[i] >= 0.06 ? 1 : 0;
-    for (let k = 0; k < 2; k++) for (let i = w; i < n; i++) if (V[i] && A[i] < 0.5) { const nb = V[i - w] + V[i - 1] + V[i + w] + V[i + 1]; if (nb < 2 || (nb < 3 && A[i] < 0.22)) V[i] = 0; }
-    for (let i = w3; i < n; i++) {
-      if (!V[i]) continue;
-      const a = A[i], lit = !V[i - w] || !V[i - 1], edge = lit || !V[i + w] || !V[i + 1];
-      if (wet < 0.25) px[i] = a < 0.2 ? C.dryFilm : a > 1.2 ? C.dryThick : C.dry;
-      else if (edge) px[i] = lit && wet > 0.6 ? C.sheen2 : C.rim;                                        // the sheen: violet along every edge that faces the light
-      else if (wet > 0.6 && V[i - 2 * w - 2] && !V[i - w3] && V[i - w - 1]) px[i] = C.sheen1;            // and a wet violet line just inside it
-      else if (a < 0.18) px[i] = C.film;
-      else if (a > 1 && wet > 0.6 && ((i % w) * 7 + ((i / w) | 0) * 13) % 53 === 0) px[i] = C.glint;
-      else px[i] = a > 2.4 ? C.deep : a > 1.1 ? C.thick : C.body;
+    const V = this.vis || (this.vis = new Uint8Array(n)), T = this.tmp || (this.tmp = new Uint8Array(n)), E = this.ero || (this.ero = new Uint8Array(n));
+    for (let i = 0; i < n; i++) V[i] = A[i] >= 0.07 ? 1 : 0;
+    for (let it = 0; it < 2; it++) {                                   // a majority vote over each 3x3: round, solid edges
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x, c = V[i - w - 1] + V[i - w] + V[i - w + 1] + V[i - 1] + V[i] + V[i + 1] + V[i + w - 1] + V[i + w] + V[i + w + 1];
+        T[i] = c >= 5 ? 1 : 0;
+      }
+      V.set(T);
     }
-    for (const b of this.bub) { const i = b.i; if (b.t < 0.3) { px[i - w] = px[i - 1] = px[i + 1] = px[i + w] = C.bubble; px[i] = C.thick; px[i - w - 1] = C.glint; } else { px[i] = C.glint; } }
+    for (let i = w; i < n - w; i++) E[i] = V[i] && V[i - 1] && V[i + 1] && V[i - w] && V[i + w] ? 1 : 0;
+    const dry = wet < 0.25;
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x;
+      if (!V[i]) { if (V[i - w] && !dry) px[i] = C.drop; continue; }   // its shadow on the floor, under the lower edge
+      const a = A[i], up = !V[i - w] || !V[i - 1], down = !V[i + w] || !V[i + 1];
+      if (!E[i]) { px[i] = dry ? (up ? C.dryLit : C.dryRim) : up && !down ? C.sheen2 : C.rim; continue; }            // the outer ring
+      const up2 = !E[i - w] || !E[i - 1], down2 = !E[i + w] || !E[i + 1] || !V[i + 2 * w];
+      if (down2 && !up2) { px[i] = dry ? C.dryRim : C.lip; continue; }                                               // the lip: thick below
+      if (dry) { px[i] = a > 1.2 ? C.dryThick : C.dry; continue; }
+      if (up2 && wet > 0.6 && a > 0.35) { px[i] = C.sheen1; continue; }                                               // the wet line inside the lit edge
+      if (a > 1 && wet > 0.6 && ((x * 7 + y * 13) % 53 === 0)) { px[i] = C.glint; if (V[i + 1] && E[i + 1]) px[i + 1] = C.sheen1; continue; }
+      px[i] = a > 2.4 ? C.deep : a > 1.1 ? C.thick : C.body32;
+    }
+    for (const b of this.bub) { const i = b.i; if (!E[i]) continue; if (b.t < 0.3) { px[i - w] = px[i - 1] = px[i + 1] = C.bubble; px[i + w] = C.rim; px[i] = C.thick; px[i - w - 1] = C.glint; } else { px[i] = C.glint; } }
     this.ctx.putImageData(this.img, 0, 0); this.dirty = false;
   }
   draw(c) {
@@ -766,7 +848,26 @@ class Blob extends Enemy {
   interruptible() { return false; }
   stagger() {}
   // roughly how far the body stands out at a point of its front (so a lump sits on the surface, not in or off it)
-  surf(X, Y) { let z = 0; for (const b of this.balls) { const u = (X - b.x) / b.rx, v = (Y - b.y) / b.ry, d2 = u * u + v * v; if (d2 < 1) z = Math.max(z, b.zc + Math.sqrt(1 - d2) * (b.rx + b.ry) / 2); } return z; }
+  surf(X, Y) {
+    const K = this.C.col; let h = -Y; for (let k = 0; k < 3; k++) h = clamp(-Y + (this.colR(h) - this.colR(0)) * K.T, 0, K.H);        // (the front of the column at that height)
+    const r = this.colR(h), u = X / r; let z = u * u < 1 ? Math.sqrt(1 - u * u) * r : 0;
+    for (const b of this.balls) { const u = (X - b.x) / b.rx, v = (Y - b.y) / b.ry, d2 = u * u + v * v; if (d2 < 1) z = Math.max(z, b.zc + Math.sqrt(1 - d2) * (b.rx + b.ry) / 2); }
+    return z;
+  }
+  // The column's radius at height h (in its own units, before the breathing stretch): a foot flaring out into the floor, a
+  // slight taper, rolls of flesh that swell in turn from the bottom up as it breathes (and all at once as it convulses) and sag,
+  // and a rounded crown.
+  colR(h) {
+    const K = this.C.col, t = this.clock, cv = this.conv;
+    let r = K.r0 + K.flare[0] * Math.exp(-h / K.flare[1]) + K.taper * h;
+    for (let k = 0; k < K.rolls.length; k++) {
+      const [hk, a, wk] = K.rolls[k], sag = Math.sin(t * 0.7 + k * 2.1) * 1.2, x = (h - hk - sag) / wk;
+      r += a * (1 + 0.55 * Math.sin(t * 1.6 - k * 1.05) + cv * 0.8 * Math.sin(t * 9 + k * 2)) * Math.exp(-x * x);
+    }
+    const d0 = K.H - K.dome; if (h > d0) r *= Math.sqrt(Math.max(0, 1 - ((h - d0) / K.dome) ** 2));
+    return r;
+  }
+
   eyeR() { const E = this.eye; return [E.rx + E.grow * (E.gx || 0), E.ry + E.grow * (E.gy || 0), E.iris + E.grow * (E.gi || 0)]; }
   // the first step in the world: its tentacles and the vomit join the game's lists
   init(G) { this.live = true; Bile.attach(G); for (const T of this.tent) T.register(G); }
@@ -827,7 +928,10 @@ class Blob extends Enemy {
       if (V.arc) V.a0 += V.sgn * V.arc * 2 * dt / V.dur * (this.t < dt * 1.5 ? -V.dur / dt / 2 : 1);
       else { const a = Math.atan2((P.y - m.y) / YK, P.x - m.x), D = clamp(Math.hypot(P.x - m.x, (P.y - m.y) / YK), 34, 230); V.a0 += clamp(angDiff(V.a0, a), -1.1 * dt, 1.1 * dt); V.D += clamp(D - V.D, -70 * dt, 70 * dt); }
       const env = u < 0.1 ? 0.82 + u / 0.1 * 0.18 : u > 0.9 ? 1 - (u - 0.9) / 0.1 * 0.3 : 1, tx = m.x + Math.cos(V.a0) * V.D * env, ty = m.y + Math.sin(V.a0) * V.D * env * YK, j = 5 + V.D * 0.07;
-      for (V.acc += V.rate * dt; V.acc >= 1; V.acc--) Bile.lob(m.x + rr(-2.5, 2.5), m.y, m.z + rr(-1.5, 1.5), tx + rr(-j, j), ty + rr(-j, j) * 0.8, rnd() < 0.2 ? rr(0.9, 1.7) : rr(0.3, 0.75), V.spread);
+      // it comes up in gulps, not a steady hose: each a few big gobbets (the same amount over the pour)
+      const gi = Math.floor(this.t / 0.24), gulp = this.t / 0.24 - gi < 0.22 ? 4.55 : 0;
+      if (V.gi !== gi) { V.gi = gi; V.gobs = Bile.gobs(5 + (rnd() < 0.5 ? 1 : 0), j); }
+      for (V.acc += V.rate * dt * gulp; V.acc >= 1; V.acc--) { const g = V.gobs[Math.floor(rnd() * V.gobs.length)]; Bile.lob(m.x + rr(-1.5, 1.5), m.y, m.z + rr(-1, 1), tx + g.dx + rr(-1.5, 1.5), ty + g.dy + rr(-1.2, 1.2), rnd() < 0.2 ? rr(0.9, 1.7) : rr(0.3, 0.75), V.spread, g.k + rr(-0.008, 0.008)); }
       if (G.frame % 9 === 0) Audio2.play('splat', rr(0.5, 0.8));
       if (this.t >= V.dur) { this.state = 'idle'; this.t = 0; this.vom = null; this.cd = Math.max(this.cd, 0.5); }
     } else this.vom = null;
@@ -853,6 +957,8 @@ class Blob extends Enemy {
   render() {
     const C = this.C, S = this.skin || (this.skin = new BlobSkin(C.cw, C.ch)), t = this.clock, bx = C.bx, by = C.by, hx = this.hx, hy = this.hy, cv = this.conv;
     S.clear();
+    const K = C.col, sw = Math.sin(t * 0.8) * 1.3 + cv * Math.sin(t * 7) * 1.2;        // it sways a little at the top
+    S.column(bx, by - (K.r0 + K.flare[0]) * K.T * hx, K.H * hy, h => this.colR(h / hy) * hx, h => sw * (h / (K.H * hy)) ** 2, K.T);
     for (const b of this.balls) {
       const br = 1 + 0.045 * Math.sin(t * 1.7 + b.ph) + cv * 0.05 * Math.sin(t * 9 + b.ph * 3);
       S.ball(bx + b.x * hx + Math.sin(t * 0.9 + b.ph * 1.7) * 0.7, by + b.y * hy + Math.cos(t * 1.3 + b.ph) * 0.7 * hy, b.rx * hx * br, b.ry * hy * br, b.zc);
@@ -957,12 +1063,19 @@ class BlobCorpse {
 }
 
 // ------------------------------------------------------------------ the monolith: rooted, three arms
+// Tall, like the monoliths it replaced: a standing column of the dark flesh (a little over twice the knight's height) that
+// bulges, sags and breathes, its foot spreading into the floor in roots of flesh, lumps and warts set into it, the eye high up
+// under its crown and the maw below. Its arms come out of its sides.
 const BLOB_SMALL = {
-  cw: 86, ch: 62, bx: 43, by: 55, oy: 5, top: 36, foot: [22, 8], r: 14, hitZ: 8, gore: 1.5,
-  balls: [[0, -18, 21, 18, 0], [-14, -12, 13, 12, 2], [15, -11, 12, 11, 2], [-5, -28, 12, 10.5, 3], [9, -26, 9, 8, 5], [-21, -5, 8, 5.5, 5], [22, -4.5, 7, 5, 5], [0, -4.5, 23, 5.5, 3], [-10, -4, 7, 5, 9], [12, -3.5, 6, 4.5, 9], [-18, -24, 4, 3.4, 9], [18, -21, 3.4, 3, 10], [-9, -35, 3, 2.6, 8], [14, -31, 2.6, 2.4, 9]],
-  eye: { x: 1, y: -21, rx: 10, ry: 8, iris: 5, zc: 13 }, maw: { x: 1, y: -7.5, w: 9, h: 3.6, curve: -1.6 },
-  tent: { n: 12, len: 78, d0: 8, d1: 3, hp: 2 },
-  slots: [{ X: -19, Y: -9, gy: 1, out: Math.PI * 0.86 }, { X: 20, Y: -8, gy: 1, out: Math.PI * 0.14 }, { X: 3, Y: -18, gy: -6, out: -Math.PI * 0.5 }],
+  cw: 104, ch: 106, bx: 52, by: 100, oy: 5, top: 76, foot: [20, 7], r: 13, hitZ: 24, gore: 1.5,
+  col: { H: 72, r0: 14, flare: [7, 5], taper: -0.012, dome: 9, T: 0.42, rolls: [[7, 1.5, 3.5], [22, 1.4, 4.5], [37, 1.6, 4.5], [52, 1.2, 4], [62, 1.0, 3]] },
+  balls: [[-14, -3, 8, 4, 3], [15, -3, 7, 4, 3], [0, -2, 14, 4, 6], [-6, -3, 6, 3, 11], [8, -3, 5, 3, 11], [-21, -2, 4, 2.5, 1], [22, -1.5, 3.5, 2.2, 1],
+    [-13, -40, 5, 6, 2], [14, -31, 4.5, 5.5, 2], [13, -60, 4, 4.5, 1], [-12, -64, 4, 4, 2],
+    [-8, -73, 6, 4.5, 2], [8, -75, 5.5, 4.5, 1], [1, -79, 5, 3.5, -2], [-12, -70, 3.5, 3, 0]],                // the crown: a heap of lumps, not a dome
+  bumps: [[-6, -20, 3, 2.8], [8, -16, 3.2, 2.8], [-8, -42, 2.6, 2.4], [6, -66, 2.6, 2.4], [-4, -72, 3, 2.4], [9, -44, 2.4, 2.2], [-10, -8, 2.6, 2.2]],
+  eye: { x: 1, y: -52, rx: 8.5, ry: 7, iris: 4.6, zc: 5 }, maw: { x: 1, y: -31, w: 8.5, h: 3.4, curve: -1.6 },
+  tent: { n: 12, len: 84, d0: 8, d1: 3, hp: 2 },
+  slots: [{ X: -12, Y: -24, gy: 1, out: Math.PI * 0.86 }, { X: 12, Y: -22, gy: 1, out: Math.PI * 0.14 }, { X: 4, Y: -48, gy: -6, out: -Math.PI * 0.5 }],
 };
 class BlobMonolith extends Blob {
   constructor(x, y, o = {}) {
@@ -1031,17 +1144,26 @@ class HeadCrawler extends Enemy {
 
 // ------------------------------------------------------------------ THE MONOLITH (boss)
 const BLOB_BOSS = {
-  cw: 180, ch: 128, bx: 90, by: 114, oy: 12, top: 78, foot: [52, 18], r: 30, hitZ: 20, gore: 2.6,
-  balls: [[0, -38, 46, 38, 0], [-34, -25, 27, 25, 4], [36, -23, 26, 23, 4], [-10, -65, 25, 22, 6], [17, -60, 19, 16, 8], [-46, -46, 15, 13, 10], [48, -42, 14, 12, 10],
-    [-53, -8, 13, 8, 8], [55, -7, 11, 7, 8], [-31, -8, 15, 9, 18], [-9, -6, 13, 7, 24], [13, -7, 12, 8, 24], [36, -7, 15, 8, 18]],
-  bumps: [[1, -66, 19, 6, 0.6], [-24, -23, 10, 8, 0.6], [26, -22, 9, 8, 0.6], [0, -11, 20, 5, 0.6], [-15, -81, 4, 3.5], [31, -73, 3.5, 3], [-59, -39, 4, 4], [61, -37, 3.5, 3.5], [-13, -29, 3, 3], [17, -31, 3, 2.6], [45, -59, 3, 3],
-    [-37, -63, 3.5, 3], [-47, -24, 3, 2.6], [20, -47, 2.6, 2.4], [-20, -39, 2.6, 2.4], [50, -22, 2.6, 2.4]],
-  eye: { x: 2, y: -48, rx: 15, ry: 11, iris: 7, zc: 34, gx: 4, gy: 4, gi: 1.6 }, maw: { x: 1, y: -19, w: 17, h: 6.5, curve: -2.4, gw: 5, gh: 3 },
-  tent: { n: 17, len: 128, d0: 9, d1: 5, hp: 2, head: true },
-  // heads in the body: where, how big, how they loll, and the stage they surface in
-  faces: [[-40, -35, 5.5, -0.15, 1], [42, -33, 5.5, 0.12, 1], [-23, -69, 5.5, 0.12, 1], [24, -67, 5, -0.1, 1], [-53, -15, 5, -0.22, 1], [54, -14, 4.5, 0.2, 1], [-30, -15, 5, 0.08, 1], [32, -14, 5, -0.06, 1],
-    [-5, -82, 4.5, 0, 2], [-28, -51, 5, 0.1, 2], [35, -52, 4.5, -0.1, 2], [-57, -33, 4.5, -0.25, 2], [58, -30, 4.5, 0.25, 3], [9, -75, 4.5, 0, 3], [-42, -58, 4.5, 0.05, 3], [46, -52, 4.5, 0, 3]],
+  cw: 204, ch: 172, bx: 102, by: 162, oy: 12, top: 128, foot: [50, 17], r: 30, hitZ: 30, gore: 2.6,
+  col: { H: 118, r0: 26, flare: [12, 8], taper: -0.02, dome: 15, T: 0.4, rolls: [[10, 3, 5], [30, 2.4, 7], [52, 2.6, 7], [76, 2.4, 7], [96, 2, 6]] },
+  balls: [[-28, -4, 17, 7, 6], [30, -4, 16, 7, 6], [0, -2, 28, 6, 10], [-46, -4, 11, 5, 3], [47, -4, 10, 5, 3], [-15, -5, 12, 6, 17], [17, -5, 11, 6, 17],
+    [-26, -50, 8, 10, 4], [27, -74, 7, 9, 4], [-25, -94, 6, 7, 3], [26, -32, 8, 9, 4], [-24, -14, 9, 7, 6], [25, -12, 9, 7, 6],
+    [-14, -118, 10, 7, 4], [14, -121, 9, 7, 3], [0, -127, 8, 5, -2], [-24, -112, 6, 5, 0], [25, -114, 5, 5, 0]],
+  bumps: [[-6, -118, 4, 3.5], [12, -112, 3.5, 3], [-14, -40, 3, 3], [15, -46, 3, 2.6], [-5, -76, 2.6, 2.4], [8, -14, 3, 2.6], [-20, -58, 2.6, 2.4], [19, -98, 2.6, 2.4],
+    [3, -34, 2.6, 2.4], [-9, -102, 2.6, 2.4]],
+  eye: { x: 2, y: -88, rx: 14, ry: 10.5, iris: 7, zc: 15, gx: 4, gy: 4, gi: 1.6 }, maw: { x: 1, y: -54, w: 16, h: 6, curve: -2.4, gw: 5, gh: 3 },
+  tent: { n: 17, len: 136, d0: 9, d1: 5, hp: 2, head: true },
+  // heads in the body, up and down its height: where, how big, how they loll, and the stage they surface in
+  faces: [[-19, -24, 5.5, -0.15, 1], [19, -27, 5.5, 0.12, 1], [-19, -70, 5.5, 0.12, 1], [20, -68, 5, -0.1, 1], [-8, -12, 5, -0.1, 1], [10, -38, 4.5, 0.1, 1], [-13, -108, 5, 0.08, 1], [14, -110, 5, -0.06, 1],
+    [0, -120, 4.5, 0, 2], [-22, -46, 5, 0.1, 2], [22, -48, 4.5, -0.1, 2], [-7, -36, 4.5, -0.2, 2], [-22, -90, 4.5, -0.25, 3], [23, -88, 4.5, 0.25, 3], [10, -16, 4.5, 0, 3], [-2, -68, 4, 0, 3]],
 };
+// (laid out at 118 px; drawn a little shorter, so that in a room of normal height the knight still sees its crown)
+{
+  const k = 0.88, B = BLOB_BOSS, K = B.col;
+  K.H *= k; K.dome *= k; for (const r of K.rolls) r[0] *= k;
+  for (const a of [B.balls, B.bumps, B.faces]) for (const q of a) q[1] *= k;
+  B.eye.y *= k; B.maw.y *= k; B.top = Math.round(B.top * k); B.ch -= 12; B.by -= 12;
+}
 class BlobBoss extends Blob {
   constructor(x, y, o = {}) {
     super(x, y, o, BLOB_BOSS); this.hp = this.maxHp = o.hp || 1600; this.band = 2; this.boss = true; this.name = 'THE MONOLITH'; this.stage = 1; this.cd = 1.4; this.vcd = rr(3, 4);
@@ -1052,7 +1174,7 @@ class BlobBoss extends Blob {
   cap() { return this.stage * 2; }
   // a neck out of the face f: the head that was sunk there comes out on the end of it
   neck(G, f, wake = 0.5) {
-    const T = this.grow(G, { X: f.X, Y: f.Y + 1, gy: 2, out: Math.atan2(f.Y + 40, f.X) }, { wake }); f.T = T; T.faceSlot = f; f.wake = wake; return T;
+    const T = this.grow(G, { X: f.X, Y: f.Y + 1, gy: 2, out: Math.abs(f.X) < 4 ? Math.PI / 2 : Math.atan2(0.5, f.X / 22) }, { wake }); f.T = T; T.faceSlot = f; f.wake = wake; return T;
   }
   sprout(G) {
     if (this.gone || this.tent.length >= this.cap()) return;
@@ -1178,68 +1300,31 @@ class BlobBoss extends Blob {
 Object.assign(BlobBoss.prototype, Staged);
 
 // ------------------------------------------------------------------ THE GULLET: a mouth on four legs that spits the black stuff
-// Smaller than a man, black, and mostly mouth: a squat hunched body that splits across the front into a dome and a broad lower
-// jaw, a red throat between them with a row of hooked teeth top and bottom, four pale pin-prick eyes over the lip, and four thin
-// jointed legs with the knees carried above the back. It is drawn as the monoliths are (lumps into flat tones, per pixel, from
-// any side: the throat is a lump inside the body, so it shows only where the jaws part), turned to 16 facings.
-//   It keeps its distance. Planted, it heaves (the tell: it swells, a lump climbs its throat, the dome rears back, the eyes go
-//   hot), then throws its head forward and spits a gout of the monoliths' sludge in an arc: it comes down where the knight was
-//   going and leaves the puddle. Closed on, it backs off; cornered, it snaps (a weak bite). It is cut down like a demon.
-const GUL = { cw: 48, ch: 46, bx: 24, by: 40, oy: 0 };
-const GUL_T = [[18, 3, 8], [40, 7, 14], [72, 13, 21], [108, 26, 30], [150, 58, 54]].map(P32);       // the throat: dark to wet
-const GUL_BILE = [P32([6, 4, 10]), P32([13, 10, 20]), P32([52, 36, 82]), P32([110, 80, 160])];
-const GUL_TOOTH = [P32(BLOBC.tooth), P32(BLOBC.toothS), P32(BLOBC.gum)];
-class GulletSkin extends BlobSkin {
-  constructor(w, h) { super(w, h); this.mt = new Uint8Array(w * h); }
-  clear() { super.clear(); this.mt.fill(0); }
-  // a lump of material m (1 hide, 2 throat): as BlobSkin.ball, remembering what the nearest surface is made of
-  ballM(cx, cy, rx, ry, zc, m) {
-    if (rx < 0.6 || ry < 0.6) return;
-    const w = this.w, x0 = Math.max(1, Math.floor(cx - rx)), x1 = Math.min(w - 2, Math.ceil(cx + rx)), y0 = Math.max(1, Math.floor(cy - ry)), y1 = Math.min(this.h - 2, Math.ceil(cy + ry));
-    const rz = (rx + ry) / 2, mr = Math.min(rx, ry), spec = mr > 4 ? Math.sqrt(1 - (1.5 / mr) ** 2) : 9;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const u = (x - cx) / rx, v = (y - cy) / ry, d2 = u * u + v * v; if (d2 >= 1) continue;
-      const nz = Math.sqrt(1 - d2), z = zc + nz * rz + 0.01, i = y * w + x;
-      if (z > this.zb[i]) { this.z2[i] = this.zb[i]; this.zb[i] = z; const l = -u * 0.5 - v * 0.62 + nz * 0.6; this.lm[i] = l >= spec ? 2 : l; this.mt[i] = m; }
-      else if (z > this.z2[i]) this.z2[i] = z;
-    }
-  }
-  shadeM(baseY, bile) {
-    const w = this.w, n = w * this.h, zb = this.zb, z2 = this.z2, lm = this.lm, px = this.px, mt = this.mt;
-    for (let i = 0; i < n; i++) {
-      const z = zb[i]; if (!z) continue;
-      const l = lm[i]; let t = l >= 2 ? 4 : l > 0.84 ? 3 : l > 0.5 ? 2 : l > 0.04 ? 1 : 0;
-      if (mt[i] === 2) {                                                   // the throat: always in its own shadow, wetter low down
-        t = Math.min(3, Math.max(0, t - 1)); px[i] = GUL_T[t]; continue;
-      }
-      if (t < 4 && z2[i] > 0 && z - z2[i] < 1.5) t = Math.max(0, t - 1);
-      if (((i / w) | 0) >= baseY - 1) t = 0;
-      px[i] = SKIN32[t];
-    }
-  }
-}
+// Smaller than a man, black, and nearly all mouth: a broad domed skull that is the upper jaw over a deep slab of a lower jaw,
+// hinged far back, a row of yellowed teeth and two long fangs along the seam, a wet red throat, four coal eyes high on the dome
+// and four short thick legs carried out to the sides. Drawn from its sheet (source/make_gullet.py: sculpted and rendered as
+// the demon and the bloater are, eight facings; idle, walk, heave, spit, hurt), so it is cut up like them when it dies.
+//   It keeps its distance. Planted, it heaves (the tell: it rears back, the throat sac fills violet with the black stuff, a
+//   lump climbs into it, the eyes go white-hot, the jaws part on the sludge), then throws its head forward and spits a gout of
+//   it in an arc: it comes down where the knight was going and leaves the puddle. Closed on, it backs off; cornered, it snaps
+//   (a weak bite).
+const GulletPack = () => {
+  if (GulletPack.p) return GulletPack.p;
+  const j = Pack.J('enemies/gullet/gullet_sheet.json'), A = {};
+  for (const k in j.animations) A[k] = new Anim(j.animations[k]);
+  const S = new Sheet(Pack.I('enemies/gullet/' + j.image), j.frame.w, j.frame.h, j.feet.x, j.feet.y); S.headR = [3, 2.5];
+  return (GulletPack.p = { json: j, sheet: S, anim: A, shadow: new Sheet(Pack.I('enemies/gullet/' + j.shadow), j.frame.w, j.frame.h, j.feet.x, j.feet.y) });
+};
 class Gullet extends Enemy {
   constructor(x, y, o = {}) {
-    super(x, y, o); this.r = 8; this.height = 24; this.hitZ = 11; this.mass = 1.3; this.hp = this.maxHp = o.hp || 34; this.goreSize = 0.85; this.band = 1.1;
-    this.speed = o.speed || 40; this.walkDist = rr(0, 40); this.spitCd = rr(1.2, 2.2); this.biteCd = 0; this.clock = bv(0, 9); this.ph = bv(0, TAU);
-    this.gape = 0.1; this.lean = 0; this.swell = 0; this.lump = -1; this.bile = 0; this.sq = 0; this.sqv = 0; this.hot = 0; this.plant = 0; this.shut = 0; this.drawA = this.face;
-    this.skin = new GulletSkin(GUL.cw, GUL.ch); this.cv = makeCanvas(GUL.cw, GUL.ch); this.cx = this.cv.getContext('2d'); this.rendered = -1;
-    this.P = fakePack({
-      fw: GUL.cw, fh: GUL.ch, ax: GUL.bx, ay: GUL.by, headR: [4, 3],
-      frame: () => { if (this.rendered < 0) this.render(); return this.cv; },
-      headC: () => this.eyeAt ? [this.eyeAt[0], this.eyeAt[1]] : [GUL.bx, GUL.by - 18],
-      bands: () => { const z = this.eyeAt ? GUL.by - this.eyeAt[1] : 18; return { head: [z - 3, z + 3], top: this.height }; },
-      part: (fx, fy) => { if (!this.skin.zb[fy * GUL.cw + fx] && !this.legPx(fx, fy)) return 0; return this.eyeAt && Math.abs(fx - this.eyeAt[0]) < 5 && Math.abs(fy - this.eyeAt[1]) < 3 ? 2 : 1; },
-    });
+    super(x, y, o); this.P = GulletPack(); this.r = 8; this.height = 20; this.hitZ = 9; this.mass = 1.3; this.hp = this.maxHp = o.hp || 34; this.goreSize = 0.85; this.band = 1.1;
+    this.speed = o.speed || 40; this.walkDist = rr(0, 40); this.spitCd = rr(1.2, 2.2); this.biteCd = 0; this.clock = bv(0, 9);
   }
-  legPx(fx, fy) { if (this.fdAt !== this.rendered) { this.fd = this.cx.getImageData(0, 0, GUL.cw, GUL.ch).data; this.fdAt = this.rendered; } return this.fd[(fy * GUL.cw + fx) * 4 + 3] > 100; }
   interruptible() { return this.state !== 'spit' && !(this.state === 'heave' && this.t > 0.55); }
-  stagger(t) { super.stagger(t); this.bile = 0; this.lump = -1; this.sqv -= 2.2; this.shut = 0.25; }
   update(dt, G) {
     Bile.attach(G);
     const P = G.player, dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy / YK), ang = Math.atan2(dy, dx); this.t += dt; this.animT += dt; this.clock += dt;
-    this.biteCd -= dt; this.shut = Math.max(0, this.shut - dt);
-    let gape = 0.08 + 0.06 * Math.sin(this.clock * 2.1 + this.ph), lean = 0, swell = 0, plant = 0, hot = 0;
+    this.biteCd -= dt;
     switch (this.state) {
       case 'idle': case 'chase': {
         if (this.dummy || !P.alive) { this.fric(dt, 0.001); break; }
@@ -1260,156 +1345,73 @@ class Gullet extends Enemy {
         }
         break;
       }
-      case 'heave': {                                                     // the tell: planted, it swells and the lump climbs its throat
+      case 'heave': {                                                     // the tell: planted, it rears back and fills
         const u = clamp(this.t / this.heaveT, 0, 1); this.fric(dt, 0.0004);
         this.aim(G, dt, 3); this.face = Math.atan2(this.ty - this.y, this.tx - this.x);
-        plant = 1; swell = 0.16 * easeOutQuad(u) + 0.03 * Math.sin(this.clock * 40) * u; lean = -5 * easeInOutQuad(u); this.lump = u < 0.35 ? -1 : (u - 0.35) / 0.65; hot = u;
-        for (const k of [0.1, 0.38, 0.62]) if (this.lastU < k && u >= k) { this.sqv += 2.6; this.jitter = 0; }          // it retches: three heaves, the last one bringing it up
-        gape = u < 0.7 ? 0.04 : 0.04 + (u - 0.7) / 0.3 * 0.5; this.bile = u > 0.55 ? (u - 0.55) / 0.45 : 0;
-        if (rnd() < dt * 8 * u) { const m = this.mouthAt(); Bile.drop(m.x + rr(-2, 2), m.y, m.z - 2, rr(-10, 10), rr(0, 14), rr(0, 10), 0.25); }    // it drools as it fills
+        for (const k of [0.1, 0.38, 0.62]) if (this.lastU < k && u >= k) this.jitter = 0;            // it retches: three heaves, the last one bringing it up
+        if (u > 0.7 && rnd() < dt * 8 * u) { const m = this.mouthAt(); Bile.drop(m.x + rr(-2, 2), m.y, m.z - 1, rr(-10, 10), rr(0, 14), rr(0, 10), 0.3, 1, true); }    // it drools as it fills
         this.lastU = u; if (this.t >= this.heaveT) this.spit(G);
         break;
       }
       case 'spit': {                                                      // the head thrown forward, the jaws wide, the gout going out
-        const u = this.t / 0.34; this.fric(dt, 0.002); plant = 1; lean = 4 * Math.sin(Math.min(1, u * 2.2) * Math.PI / 2) * (1 - Math.max(0, u - 0.6)); gape = 1; swell = 0.06 * (1 - u); hot = 1 - u; this.lump = -1; this.bile = 1 - u;
+        const u = this.t / 0.34; this.fric(dt, 0.002);
         const m = this.mouthAt(), D = Math.hypot(this.tx - m.x, this.ty - m.y), j = 4 + D * 0.05;
-        for (this.acc += 230 * dt * (u < 0.7 ? 1 : 0.3); this.acc >= 1; this.acc--) Bile.lob(m.x + rr(-1.5, 1.5), m.y, m.z + rr(-1, 1), this.tx + rr(-j, j), this.ty + rr(-j, j) * 0.8, rnd() < 0.25 ? rr(0.9, 1.6) : rr(0.35, 0.8), 0.9);
+        if (!this.gobs) this.gobs = Bile.gobs(3, j);
+        for (this.acc += 230 * dt * (u < 0.7 ? 1 : 0.3); this.acc >= 1; this.acc--) { const g = this.gobs[Math.floor(rnd() * 3)]; Bile.lob(m.x + rr(-1, 1), m.y, m.z + rr(-1, 1), this.tx + g.dx + rr(-1.2, 1.2), this.ty + g.dy + rr(-1, 1), rnd() < 0.25 ? rr(0.9, 1.6) : rr(0.35, 0.8), 0.9, g.k + rr(-0.008, 0.008)); }
         if (this.t >= 0.34) { this.state = 'recover'; this.t = 0; this.spitCd = rr(2.6, 3.8); }
         break;
       }
-      case 'recover': this.fric(dt, 0.004); plant = 1 - this.t / 0.6; gape = 0.5 * (1 - this.t / 0.6) + 0.1; lean = -1 * (1 - this.t / 0.6); if (rnd() < dt * 6) { const m = this.mouthAt(); Bile.drop(m.x, m.y, m.z - 2, rr(-8, 8), rr(0, 10), 0, 0.3); } if (this.t > 0.6) this.state = 'chase'; break;
+      case 'recover': this.fric(dt, 0.004); if (rnd() < dt * 6) { const m = this.mouthAt(); Bile.drop(m.x, m.y, m.z - 1, rr(-8, 8), rr(0, 10), 0, 0.3, 1, true); } if (this.t > 0.6) this.state = 'chase'; break;
       case 'bite': {                                                      // a short snap: the jaws open, it darts in, they shut
         this.face = this.lock;
-        if (this.t < 0.2) { this.fric(dt, 0.001); this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 6); gape = 0.3 + this.t / 0.2 * 0.6; lean = -2; }
-        else { if (!this.lunged) { this.lunged = true; this.vx = Math.cos(this.lock) * 150; this.vy = Math.sin(this.lock) * 150; Audio2.play('swing', 1.4); } this.fric(dt, 0.01); gape = this.t < 0.3 ? 1 : 0; lean = 3;
-          if (!this.hitDone && this.t > 0.26) { this.hitDone = true; const hx = this.x + Math.cos(this.lock) * 9, hy = this.y + Math.sin(this.lock) * 7; if (Math.hypot(P.x - hx, P.y - hy) < 11 + P.r && P.hurt(G, 6, this.lock)) { Audio2.play('rake', 1.5); FX.spark(P.x, P.y - 12, this.lock, 4, 120, '#ffb090'); } this.sqv += 1.6; } }
+        if (this.t < 0.2) { this.fric(dt, 0.001); this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 6); }
+        else { if (!this.lunged) { this.lunged = true; this.vx = Math.cos(this.lock) * 150; this.vy = Math.sin(this.lock) * 150; Audio2.play('swing', 1.4); } this.fric(dt, 0.01);
+          if (!this.hitDone && this.t > 0.26) { this.hitDone = true; const hx = this.x + Math.cos(this.lock) * 9, hy = this.y + Math.sin(this.lock) * 7; if (Math.hypot(P.x - hx, P.y - hy) < 11 + P.r && P.hurt(G, 6, this.lock)) { Audio2.play('rake', 1.5); FX.spark(P.x, P.y - 12, this.lock, 4, 120, '#ffb090'); } } }
         if (this.t > 0.55) { this.state = 'chase'; this.lunged = false; this.biteCd = rr(1.1, 1.7); }
         break;
       }
-      case 'stun': this.fric(dt, 0.004); gape = 0; if (this.t > this.stunT) { this.state = 'chase'; this.spitCd = Math.max(this.spitCd, 0.6); } break;
+      case 'stun': this.fric(dt, 0.004); if (this.t > this.stunT) { this.state = 'chase'; this.spitCd = Math.max(this.spitCd, 0.6); } break;
     }
-    if (this.shut > 0) gape = 0;
-    const k = Math.min(1, dt * (this.state === 'spit' || this.state === 'bite' ? 30 : 12));
-    this.gape += (gape - this.gape) * k; this.lean += (lean - this.lean) * k; this.swell += (swell - this.swell) * k; this.plant += (plant - this.plant) * Math.min(1, dt * 8); this.hot += (hot - this.hot) * Math.min(1, dt * 10);
-    if (this.state !== 'heave') this.lump = -1;
-    else if (this.lump < 0) this.lump = -1;
-    this.sqv += (-this.sq * 300 - this.sqv * 13) * dt; this.sq = clamp(this.sq + this.sqv * dt, -0.25, 0.25);
     this.physics(dt, G);
     const sp = Math.hypot(this.vx, this.vy); this.walkDist += sp * dt;
-    this.drawA += angDiff(this.drawA, this.face) * Math.min(1, dt * 10);
-    this.row = rowOf(this.face); this.rendered = -1;
+    this.row = rowOf(this.face); this.col = this.frameCol(sp);
+  }
+  // the sheet's frame for what it is doing
+  frameCol(sp) {
+    const A = this.P.anim, t = this.t;
+    switch (this.state) {
+      case 'heave': return A.heave.from + Math.min(7, Math.floor(t / this.heaveT * 8));
+      case 'spit': return A.spit.from + Math.min(4, Math.floor(t / 0.34 * 5));
+      case 'recover': return t < 0.22 ? A.spit.from + 4 : A.idle.col(this.animT);
+      case 'bite': return t < 0.12 ? A.spit.from + 4 : t < 0.2 ? A.spit.from + 2 : t < 0.36 ? A.spit.from + (t < 0.26 ? 0 : 1) : t < 0.45 ? A.spit.from + 4 : A.idle.from;
+      case 'stun': return A.hurt.from + (t < 0.1 ? 0 : 1);
+    }
+    return sp > 8 ? A.walk.from + Math.floor((this.walkDist / 44 % 1) * A.walk.n) : A.idle.col(this.animT);
   }
   // where it means to spit: where he is going, a little ahead, and no further than it can throw
   aim(G, dt, k) {
     const P = G.player, tx = P.x + P.vx * 0.45, ty = P.y + P.vy * 0.45, m = this.mouthAt(), D = Math.hypot(tx - m.x, (ty - m.y) / YK), a = Math.atan2(ty - m.y, tx - m.x), R = clamp(D, 30, 200);
     const wx = m.x + Math.cos(a) * R, wy = m.y + Math.sin(a) * R; this.tx = this.tx === undefined ? wx : damp(this.tx, wx, k, dt); this.ty = this.ty === undefined ? wy : damp(this.ty, wy, k, dt);
   }
-  startHeave(G) { this.state = 'heave'; this.t = 0; this.heaveT = 0.9; this.lastU = 0; this.tx = undefined; this.aim(G, 1, 1); this.acc = 0; Audio2.play('growl', 0.7); Corrupt.sfx('retch'); }
+  startHeave(G) { this.state = 'heave'; this.t = 0; this.heaveT = 0.9; this.lastU = 0; this.tx = undefined; this.row = rowOf(this.face); this.aim(G, 1, 1); this.acc = 0; Audio2.play('growl', 0.7); Corrupt.sfx('retch'); }
   spit(G) {
-    this.state = 'spit'; this.t = 0; this.acc = 0; this.aim(G, 1, 1);
-    const m = this.mouthAt(); Audio2.play('splat', 0.5); Corrupt.sfx('spit'); this.sqv -= 1.2; Cam.shake(0.08);
-    for (let j = 0; j < 6; j++) Bile.drop(m.x, m.y, m.z, Math.cos(this.face) * rr(20, 60) + rr(-20, 20), Math.sin(this.face) * rr(20, 60), rr(20, 70), 0.3);
+    this.state = 'spit'; this.t = 0; this.acc = 0; this.gobs = null; this.aim(G, 1, 1);
+    const m = this.mouthAt(); Audio2.play('splat', 0.5); Corrupt.sfx('spit'); Cam.shake(0.08);
+    for (let j = 0; j < 6; j++) Bile.drop(m.x, m.y, m.z, Math.cos(this.face) * rr(20, 60) + rr(-20, 20), Math.sin(this.face) * rr(20, 60), rr(20, 70), 0.3, 1, true);
   }
-  // the mouth in the world: x, y on the ground, z its height
-  mouthAt() { const a = this.drawA, f = 7 + this.lean; return { x: this.x + Math.cos(a) * f, y: this.y + Math.sin(a) * f * YK, z: 9 + this.gape * 2 }; }
-  hurt(G, A, cut, away) { this.sqv -= A.heavy ? 3 : 2; this.shut = 0.18; return super.hurt(G, A, cut, away); }
+  // the mouth in the world: x, y on the ground, z its height (the middle of the lips on the frame, from the sheet's JSON)
+  mouthAt() {
+    const M = this.P.json.mouth.rows[ROWS[this.row]], k = this.state === 'spit' || this.state === 'bite' ? 'spit' : this.state === 'heave' ? 'heave' : 'idle';
+    const q = k === 'idle' ? M.idle[0] : k === 'spit' ? M.spit[1] : M.heave[7];
+    return { x: this.x + q[0], y: this.y + q[1], z: Math.max(2, q[2] + this.z) };
+  }
   die(G, A, cut, away) {
     const m = this.mouthAt();                                             // what it was holding spills
     for (let k = 0; k < 26; k++) { const a = rr(0, TAU), s = rr(10, 70); Bile.drop(m.x, m.y, m.z, Math.cos(a) * s, Math.sin(a) * s * 0.8, rr(20, 120), rr(0.3, 1.1)); }
-    this.render(); super.die(G, A, cut, away);
+    super.die(G, A, cut, away);
   }
-  // ---- drawing
-  // a lump of it: (f, s, h) forward, sideways and up from its feet; radii along each; m: 1 hide, 2 throat
-  part(S, a, f, s, h, rf, rs, rh, m) {
-    const ca = Math.cos(a), sa = Math.sin(a), gx = f * ca - s * sa, gy = f * sa + s * ca;
-    const ex = Math.sqrt((rf * ca) ** 2 + (rs * sa) ** 2), ey = Math.sqrt((rf * sa) ** 2 + (rs * ca) ** 2);
-    S.ballM(GUL.bx + gx, GUL.by + gy * 0.62 - h, ex, Math.sqrt((ey * 0.62) ** 2 + (rh * 0.78) ** 2), 40 + gy * 0.8 + h * 0.55, m);
-  }
-  pt(a, f, s, h) { const ca = Math.cos(a), sa = Math.sin(a), gx = f * ca - s * sa, gy = f * sa + s * ca; return [GUL.bx + gx, GUL.by + gy * 0.62 - h, gy]; }
-  render() {
-    const S = this.skin, a = Math.round(this.drawA / (TAU / 16)) * (TAU / 16), g = this.gape, ln = this.lean, sw = 1 + this.swell, sq = this.sq, t = this.clock;
-    const mv = Math.hypot(this.vx, this.vy) > 8 && this.state !== 'stun', bob = mv ? Math.abs(Math.sin(this.walkDist / 22 * Math.PI)) * 1.2 : Math.sin(t * 2.2 + this.ph) * 0.4;
-    const hy = (1 - sq) * sw, hx = (1 + sq * 0.7) * sw, B = 7.5 + bob * 0.6 - this.plant * 1.2;   // B: how high the body rides on its legs
-    S.clear();
-    // the lower jaw and belly: a broad flat slab, its lip jutting in front
-    this.part(S, a, 2.5 + ln * 0.3, 0, B - 1, 10 * hx, 11 * hx, 4.6 * hy, 1);
-    this.part(S, a, 9.5 + ln * 0.5, 0, B + 0.4, 3.8 * hx, 10 * hx, 3 * hy, 1);
-    for (const sd of [-1, 1]) this.part(S, a, -6, sd * 8, B + 1, 4.8 * hx, 4.4 * hx, 5 * hy, 1);          // haunches
-    // the throat: a lump inside it, seen only where the jaws part
-    this.part(S, a, 4.5 + ln * 0.4, 0, B + 3.2 + g * 4, 7.2, 9.6 * hx, (3 + g * 5.2) * hy, 2);
-    // the dome over it with the upper lip on its front: a lid that lifts and rears back as the mouth opens
-    // (hinged at the back: the hunch stays put, the front comes up)
-    const dr = -1 - g * 1.6 + ln, dh = B + 7 + g * 5, lh = B + 4.6 + g * 11;
-    this.part(S, a, dr, 0, dh, 11 * hx, 11.5 * hx, 6.4 * hy, 1);
-    this.part(S, a, dr + 9 - g * 1.4, 0, lh, 4.2 * hx, 10.2 * hx, 3.1 * hy, 4);
-    this.part(S, a, -6.5 + ln * 0.5, 0, B + 8.5, 6.4 * hx, 8.6 * hx, 5.6 * hy, 1);                         // the hunch of its back
-    this.part(S, a, dr - 2.5, 4, dh + 5, 1.9, 1.9, 1.7, 1); this.part(S, a, dr - 6.5, -3.5, dh + 5.6, 1.6, 1.6, 1.5, 1); this.part(S, a, dr + 1.5, -6, dh + 3.6, 1.4, 1.4, 1.3, 1);
-    if (this.lump >= 0) { const u = this.lump; this.part(S, a, -6 + u * 10, 0, B - 1 + u * 6, 4.4 * (0.6 + u * 0.6), 5.4 * (0.6 + u * 0.6), 4 * (0.6 + u * 0.6), 1); }   // the lump climbing its throat
-    S.shadeM(GUL.by, this.bile);
-    this.mouthDetail(S, a);
-    // eyes: four pin-pricks over the lip, alight as it heaves
-    this.eyeAt = null; const vis = Math.sin(a) > -0.45;
-    if (vis && this.shut <= 0 && this.state !== 'stun') {
-      const hot = this.hot > 0.5, C1 = P32(hot ? [255, 236, 170] : BLOBC.glow), C2 = P32(hot ? [230, 160, 70] : [150, 170, 60]);
-      for (const [s, h, big] of [[-2.4, 0.6, 1], [2.4, 0.6, 1], [-5.4, -0.6, 0], [5.4, -0.6, 0]]) {
-        const p = this.pt(a, dr + 6.6 - g * 1.6, s * hx, lh + 4.4 + h), x = Math.round(p[0]), y = Math.round(p[1]), i = y * S.w + x;
-        if (!S.zb[i] || S.mt[i] === 2) continue;
-        S.px[i] = big ? C1 : C2; if (big) { this.eyeAt = this.eyeAt || [x, y]; if (S.zb[i - S.w]) S.px[i - S.w] = INK32; }
-      }
-    }
-    S.outline(INK32);
-    S.flush(0);
-    // legs: far ones behind the body, near ones over it
-    const c = this.cx; c.clearRect(0, 0, GUL.cw, GUL.ch);
-    const legs = [];
-    for (const [lf, ls, ph] of [[5, 1, 0], [5, -1, Math.PI], [-5, 1, Math.PI], [-5, -1, 0]]) {
-      const cyc = this.walkDist / 22 * Math.PI + ph, st = mv ? Math.sin(cyc) * 3.2 : 0, up = mv ? Math.max(0, Math.cos(cyc)) * 2 : 0, spread = this.plant * 2;
-      const hip = this.pt(a, lf * 1.1, ls * 7 * hx, B + 1), knee = this.pt(a, lf * 1.6 + st * 0.5, ls * (14 + spread), B + 9.5 - this.plant * 2 + up), foot = this.pt(a, lf * 2 + st, ls * (17 + spread * 1.5), up);
-      legs.push({ hip, knee, foot, gy: knee[2] });
-    }
-    const drawLeg = L => {
-      const seg = (p, q, wd, col) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); c.fillStyle = col; for (let j = 0; j <= n; j++) c.fillRect(Math.round(lerp(p[0], q[0], j / n)) - (wd >> 1), Math.round(lerp(p[1], q[1], j / n)) - (wd >> 1), wd, wd); };
-      seg(L.hip, L.knee, 3, hexOf(BLOBC.ink)); seg(L.knee, L.foot, 3, hexOf(BLOBC.ink));
-      seg(L.hip, L.knee, 1, hexOf(BLOBC.skin[1])); seg(L.knee, L.foot, 1, hexOf(BLOBC.skin[1]));
-      c.fillStyle = hexOf(BLOBC.skin[3]); c.fillRect(Math.round(L.knee[0]), Math.round(L.knee[1]) - 1, 1, 1);
-      c.fillStyle = hexOf(BLOBC.skin[2]); c.fillRect(Math.round(L.foot[0]) - 1, Math.round(L.foot[1]), 2, 1);
-    };
-    legs.sort((p, q) => p.gy - q.gy);
-    for (const L of legs) if (L.gy < 0) drawLeg(L);
-    c.drawImage(S.cv, 0, 0);
-    for (const L of legs) if (L.gy >= 0) drawLeg(L);
-    this.rendered = ++Gullet.n;
-  }
-  // teeth hooked over the throat from both jaws, a gum line, and the sludge welling up in it as it heaves
-  mouthDetail(S, a) {
-    const w = S.w, mt = S.mt, px = S.px, zb = S.zb, h = S.h;
-    let ty0 = h, ty1 = -1; for (let i = 0; i < mt.length; i++) if (mt[i] === 2 && zb[i]) { const y = (i / w) | 0; ty0 = Math.min(ty0, y); ty1 = Math.max(ty1, y); }
-    // shut (or nearly): the seam under the lip, the tips of the teeth knitted across it
-    if (Math.sin(a) < -0.3) return;                                        // (from behind there is no mouth to see)
-    for (let i = w; i < mt.length - w; i++) if (mt[i] === 4 && zb[i] && (mt[i + w] === 1 || mt[i + w] === 2) && zb[i + w]) {
-      const x = i % w; px[i] = INK32; if ((x + 400) % 4 === 0 && mt[i + w] === 1) px[i + w] = GUL_TOOTH[1];
-    }
-    if (ty1 < 0) return;
-    for (let x = 1; x < w - 1; x++) {
-      let top = -1, bot = -1; for (let y = ty0; y <= ty1; y++) if (mt[y * w + x] === 2 && zb[y * w + x]) { if (top < 0) top = y; bot = y; }
-      if (top < 0) continue;
-      const hgt = bot - top + 1, k = (x + 400) % 4, big = hgt >= 7 ? 1 : 0, up = [1, 2 + big * 2, 1 + big, 0][k], lo = [0, 1, 1 + big * 2, 1][k];
-      const tl = Math.min(up, Math.max(1, hgt - 2)), bl = Math.min(lo, Math.max(0, hgt - 3));
-      if (this.bile > 0) for (let y = top; y <= bot; y++) {                                              // sludge filling it from below
-        const f = (y - top) / Math.max(1, hgt - 1); if (f < 1 - this.bile * 0.75) continue;
-        px[y * w + x] = (x * 5 + y * 3 + Math.floor(this.clock * 9)) % 11 === 0 ? GUL_BILE[3] : y === bot ? GUL_BILE[0] : (x + y) % 5 === 0 ? GUL_BILE[2] : GUL_BILE[1];
-      }
-      if (hgt >= 2 && (mt[(top - 1) * w + x] === 1 || mt[(top - 1) * w + x] === 4)) { px[top * w + x] = GUL_TOOTH[2]; for (let j = 0; j < tl && top + j <= bot; j++) px[(top + j) * w + x] = j === 0 && k === 1 ? GUL_TOOTH[0] : k === 2 ? GUL_TOOTH[1] : GUL_TOOTH[0]; }
-      if (hgt >= 3 && mt[(bot + 1) * w + x] === 1) for (let j = 0; j < bl && bot - j > top + 1; j++) px[(bot - j) * w + x] = k === 2 && j === 0 ? GUL_TOOTH[0] : GUL_TOOTH[1];
-    }
-  }
-  drawShadow(c) {
-    const x = Math.round(this.x), y = Math.round(this.y); c.fillStyle = 'rgba(8,4,10,0.32)';
-    c.fillRect(x - 9, y - 1, 18, 3); c.fillRect(x - 6, y - 2, 12, 5); c.fillRect(x - 12, y, 24, 1);
-  }
-  draw(c) { this.render(); this.drawSprite(c); }
+  drawShadow(c) { this.P.shadow.draw(c, 0, 0, this.x, this.y); }
 }
-Gullet.n = 0;
 
 // tentacles give the knight nothing to bump into (they are in Game.enemies only so that weapons find them)
 {

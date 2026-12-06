@@ -14,7 +14,6 @@ const PropArt = {
   BONE: { W: '#e2d8be', w: '#b4a892', s: '#7e7470', e: '#2c2432' },
   WOOD: { A: '#96683a', B: '#72502c', C: '#503620', d: '#382418', L: '#a8824e', l: '#80603a', H: '#74768a', h: '#44444e', k: '#28282e' },
   CRATE: { T: '#b29660', t: '#927848', f: '#8c6e44', F: '#6c5234', g: '#4e3c28', n: '#2c2018' },
-  GREEN: [[28, 36, 32], [40, 53, 42], [54, 71, 51], [73, 89, 61], [96, 107, 74]],        // deep, the three moss tones of the walls, a pale tip
   cache: {},
   // a sprite from rows of characters ('.' is empty), each character a colour; a 1 px ink outline is drawn round it.
   // Returns { cv, ax, ay }: the canvas (one pixel bigger all round) and the anchor in it
@@ -234,71 +233,94 @@ const PropArt = {
       }
     }
   },
-  // ---- growth (muted: moss and old grass, nothing bright)
-  GR: ['#1e2a26', '#2e4034', '#42583f', '#5c7048', '#7e8a5c'],
-  // a tuft of grass: blades fanned from one root, the base dark, the tips pale; lean -2..2 bends the tips (it sways in the
-  // draught, and parts round a body walking through)
+  // ---- growth that stands (muted: moss and old grass, nothing bright). Drawn by hand: each tuft a list of blades, each fern
+  // a set of fronds laid out point by point, each mushroom cluster caps from three templates
+  GRP: { o: '#1a201e', d: '#34482f', m: '#4e663a', l: '#728646', h: '#9aa05c' },
+  // tufts: blades as [root offset, height, which way the tip leans], outer blades first
+  TUFTS: [
+    [[-1, 3, -1], [1, 2, 1], [0, 4, 0]],
+    [[-2, 3, -1], [2, 2, 1], [1, 4, 1], [-1, 5, -1], [0, 6, 0]],
+    [[-3, 3, -2], [3, 3, 2], [-2, 5, -1], [2, 5, 1], [0, 5, 0], [-1, 7, -1], [1, 8, 1]],
+    [[-4, 4, -2], [4, 3, 2], [-3, 7, -2], [3, 6, 2], [-1, 6, 0], [1, 8, 1], [-2, 9, -1], [2, 10, 1], [0, 11, 0]],
+    [[-2, 4, -2], [2, 3, 2], [-1, 6, -1], [1, 5, 1]],
+  ],
+  // a tuft of grass: lean -2..2 bends the tips (it sways in the draught, and parts round a body walking through)
   tuft(kind, lean) {
     return this.get(['tuft', kind, lean].join('_'), () => {
-      const G = this.GR, spec = [[4, 5, 3], [6, 7, 4], [7, 9, 5], [9, 11, 6], [5, 7, 7]][kind], n = spec[0], h = spec[1], spread = spec[2];
+      const G = this.GRP, bl = this.TUFTS[kind]; let lo = 99, hi = -99;
       return this.draw(26, 16, 12, 14, put => {
-        for (let b = 0; b < n; b++) {
-          const f = n === 1 ? 0 : b / (n - 1) * 2 - 1, bh = Math.round(h * (1 - Math.abs(f) * 0.42) - ((b * 7 + kind) % 3 === 1 ? 2 : 0)), rx = 12 + f * spread * 0.4;
-          for (let j = 0; j <= bh; j++) {
-            const u = j / bh, x = rx + (f * spread * 0.45 + lean * 1.3) * u * u + f * 0.7 * u;
-            put(x, 14 - j, u > 0.82 ? (b % 3 === 1 ? G[4] : G[3]) : u > 0.45 ? G[b % 2 ? 3 : 2] : u > 0.15 ? G[2] : G[1]);
+        for (const [bx, bh, ls] of bl) {
+          lo = Math.min(lo, bx); hi = Math.max(hi, bx);
+          for (let j = 0; j < bh; j++) {
+            const u = bh > 1 ? j / (bh - 1) : 1, x = 12 + bx + Math.round(u * u * (ls * Math.min(2, bh / 4) + lean * 1.4 * Math.min(1, bh / 5)));
+            put(x, 14 - j, j === bh - 1 ? (bh >= 6 ? G.h : G.l) : j === 0 ? G.d : u > 0.6 ? G.l : G.m);
           }
         }
-        for (let i = -Math.round(spread * 0.5); i <= Math.round(spread * 0.5); i++) put(12 + i, 15, G[0]);
+        for (let x = lo - 1; x <= hi + 1; x++) put(12 + x, 15, G.o);
+        put(12 + lo, 14, G.d); put(12 + hi, 14, G.d);
       }, false);
     });
   },
-  // a fern: fronds arching out and down from the crown, leaflets in pairs shrinking to the tip, lit on their upper side
+  // fern fronds, each a run of points out from the crown; mirrored for the right
+  FRONDS: {
+    side: [[-1, -1], [-2, -2], [-3, -2], [-4, -3], [-5, -3], [-6, -3], [-7, -3], [-8, -2], [-9, -2], [-10, -1]],
+    high: [[-1, -1], [-1, -2], [-2, -3], [-2, -4], [-3, -5], [-4, -6], [-5, -6], [-6, -7], [-7, -7]],
+    up: [[0, -1], [0, -2], [-1, -3], [-1, -4], [-1, -5], [-1, -6], [-1, -7], [0, -8]],
+    low: [[-1, 0], [-2, -1], [-3, -1], [-4, -1], [-5, -1], [-6, 0], [-7, 0], [-8, 1]],
+  },
+  // a fern: fronds arching out from the crown, leaflets in pairs shrinking to the tip, lit on the upper side
   fern(kind, lean) {
     return this.get(['fern', kind, lean].join('_'), () => {
-      const G = this.GR, fr = kind ? [-2.7, -2.2, -1.8, -1.35, -0.95, -0.45] : [-2.65, -2.05, -1.57, -1.1, -0.5];
+      const G = this.GRP, F = this.FRONDS, set = kind ? [['low', 1], ['low', -1], ['side', 1], ['side', -1], ['high', 1], ['high', -1], ['up', 1]] : [['side', 1], ['side', -1], ['high', 1], ['high', -1], ['up', -1]];
       return this.draw(34, 20, 16, 18, put => {
-        for (let i = -6; i <= 6; i++) put(16 + i, 19, G[0]);
-        fr.forEach((a, q) => {
-          const L = (Math.abs(a + 1.57) < 0.3 ? 10 : 12) + kind, ca = Math.cos(a), sa = Math.sin(a), back = q % 2 === 0;
-          const pts = [];
-          for (let j = 0; j <= L; j++) { const u = j / L; pts.push([16 + ca * j * 1.05 + lean * u * u * 1.6, 18 + sa * j * 1.2 + u * u * 4]); }
-          pts.forEach(([x, y], j) => {
-            const u = j / L;
-            if (j >= 2 && j < L && j % 2 === 1) { const s = Math.max(1, Math.round((1 - u) * 3.2)); for (let k = 1; k <= s; k++) { put(x - sa * k, y + ca * k * 0.5 - 1, back ? G[2] : G[3]); put(x + sa * k, y - ca * k * 0.5 + 1, back ? G[1] : G[2]); } }
+        for (let x = -4; x <= 4; x++) put(16 + x, 19, G.o);
+        for (const [name, sx] of set) {
+          const pts = F[name], n = pts.length, flat = name === 'side' || name === 'low';
+          pts.forEach(([px, py], j) => {
+            const u = (j + 1) / n, x = 16 + px * sx + Math.round(lean * u * u * 1.6 * (name === 'up' ? 1.4 : 1)), y = 18 + py;
+            put(x, y, j === n - 1 ? G.l : j < 2 ? G.d : G.m);
+            if (j >= 2 && j < n - 1 && j % 2 === 0) {
+              if (flat) { put(x, y - 1, G.l); if (j < n * 0.6) put(x - sx, y - 2, G.l); put(x, y + 1, G.d); }
+              else { put(x - 1, y, G.l); if (j < n * 0.6) put(x - 2, y + 1, G.l); put(x + 1, y + 1, G.d); }
+            }
           });
-          pts.forEach(([x, y], j) => put(x, y, j / L < 0.25 ? G[1] : back ? G[2] : G[3]));
-          const [ex, ey] = pts[L]; put(ex + Math.sign(ca), ey + 1, G[4]);
-        });
+        }
+        put(16, 18, G.d); put(15, 18, G.d); put(17, 18, G.o);
       }, false);
     });
   },
   // a small fern growing out of a crack in a wall: fronds fanning down and out (anchored at its root)
   wallFern(k) {
     return this.get('wfern' + k, () => {
-      const G = this.GR, fr = [[-2.6, 6], [-1.9, 5], [-0.6, 6], [0.2, 5], [2.9, 4]].slice(0, 3 + k);
-      return this.draw(16, 12, 8, 4, put => {
-        for (const [a, L] of fr) for (let j = 0; j <= L; j++) { const u = j / L, x = 8 + Math.cos(a) * j, y = 4 + Math.sin(a) * j * 0.7 + u * u * 4; put(x, y, u < 0.3 ? G[1] : u > 0.8 ? G[4] : G[3]); if (j % 2 === 1 && j < L) put(x, y + 1, G[2]); }
-        put(8, 4, G[0]); put(8, 5, G[0]);
+      const G = this.GRP, fr = [[[1, 0], [2, 1], [3, 1], [4, 2], [5, 3], [5, 4]], [[-1, 0], [-2, 0], [-3, 1], [-4, 1], [-5, 2], [-6, 3]], [[0, 1], [1, 2], [1, 3], [1, 4], [2, 5]], [[-1, 1], [-1, 2], [-2, 3], [-2, 4]], [[2, -1], [3, -1], [4, -1], [5, 0]]].slice(0, 3 + k);
+      return this.draw(16, 12, 8, 3, put => {
+        for (const pts of fr) pts.forEach(([px, py], j) => {
+          const x = 8 + px, y = 3 + py; put(x, y, j === pts.length - 1 ? G.l : j < 1 ? G.d : G.m);
+          if (j >= 1 && j % 2 === 1 && j < pts.length - 1) { put(x, y - 1, G.l); put(x + (px > 0 ? -1 : 1), y + 1, G.d); }
+        });
+        put(8, 3, G.o); put(8, 2, G.d);
       }, false);
     });
   },
-  // a clump of mushrooms. kind: 'tan' | 'red' | 'pale' | 'glow'; n caps of uneven height. Each cap a dome lit from the
-  // upper left over a dark rim of gills, on a pale stem
+  // mushroom caps (H highlight, L light, M mid, D shade, G the gills' dark rim) and their stems (S lit, T shaded)
+  CAPS: { 7: ['..HLL..', '.HLLLM.', 'HLLLMMD', 'GGGGGGG'], 5: ['.HLM.', 'HLLMD', 'GGGGG'], 3: ['HLM', 'GGG'] },
+  SPOTS: { 7: [[2, 1], [4, 2], [1, 2]], 5: [[1, 1], [3, 1]], 3: [] },
+  CLUSTERS: { 1: [[0, 5, 2]], 2: [[-2, 5, 3], [3, 3, 1]], 3: [[-1, 7, 4], [-6, 3, 1], [5, 5, 2]], 4: [[0, 7, 5], [-6, 5, 2], [6, 3, 2], [2, 3, 0]], 5: [[0, 7, 5], [-6, 5, 3], [7, 5, 2], [-3, 3, 0], [3, 3, 0]] },
+  SHROOMP: {
+    tan: { H: '#d8bc8a', L: '#bc9864', M: '#906c48', D: '#644a36', G: '#3a2a28', S: '#c4b8a0', T: '#8a7e72' },
+    red: { H: '#cc7a5c', L: '#a44e3e', M: '#7a3632', D: '#56242a', G: '#341a20', S: '#ccc0a8', T: '#8c8278', spot: '#dcd0b8' },
+    pale: { H: '#dcd2bc', L: '#c0b49c', M: '#948a7a', D: '#686068', G: '#383036', S: '#bcb2a0', T: '#827870' },
+    glow: { H: '#b4ccb8', L: '#8aa496', M: '#627c72', D: '#425854', G: '#24343a', S: '#9aac9e', T: '#5e6e6a', spot: '#c8dcc8' },
+  },
+  // a clump of mushrooms. kind: 'tan' | 'red' | 'pale' | 'glow'; n caps, the tallest at the back, each on its stem
   shroom(kind, n) {
     return this.get(['shroom', kind, n].join('_'), () => {
-      const P = { tan: ['#c8a676', '#a07c50', '#6e5034', '#3e2c22', '#d0c4a8', '#968a78'], red: ['#b86650', '#8e4234', '#5e2a26', '#341a1c', '#d4c8ae', '#968a78'],
-        pale: ['#d8ceb6', '#aca088', '#7a6e66', '#3e3436', '#c4baa6', '#8a8076'], glow: ['#98d4bc', '#58a490', '#2e6c62', '#1a3836', '#84bcac', '#46807a'] }[kind];
-      const caps = [[8, 3, 7], [14, 1, 5], [3, 0, 5], [18, 2, 5], [11, 0, 3]].slice(0, n);
-      return this.layers(22, 14, 9, 13, caps.map(([cx, sh, w]) => put => {
-        const hw = (w - 1) / 2, top = 13 - sh - 3 - (w >= 5 ? 1 : 0), g = top + (w >= 5 ? 3 : 2);
-        for (let j = g; j <= 13; j++) { put(cx, j, P[4]); if (w >= 7) put(cx + 1, j, P[5]); }
-        for (let i = -hw + 1; i <= hw - 1; i++) put(cx + i, top, i < 0 ? P[0] : i < hw - 1 ? P[1] : P[2]);
-        for (let r = top + 1; r < g; r++) for (let i = -hw; i <= hw; i++) put(cx + i, r, i < -hw + 2 && r === top + 1 ? P[0] : i < hw - 1 - (r - top - 1) ? P[1] : P[2]);
-        for (let i = -hw + 1; i <= hw - 1; i++) put(cx + i, g, i === 0 ? P[5] : P[3]);
-        if (kind === 'red' && w >= 5) { put(cx - 1, top + 1, P[4]); put(cx + 1, top, P[4]); }
-        if (kind === 'glow') { put(cx - 1, top, '#c8f2e2'); if (w >= 5) put(cx + 1, top + 1, '#bff4e0'); }
-        if (w >= 7) for (let i = -hw + 2; i <= hw - 2; i++) put(cx + i, top - 1, i < 1 ? P[0] : P[1]);
+      const P = this.SHROOMP[kind], caps = this.CLUSTERS[clamp(n, 1, 5)];
+      return this.layers(24, 14, 11, 13, caps.map(([cx, sz, st]) => put => {
+        const rows = this.CAPS[sz], top = 13 - st - rows.length, x0 = 11 + cx - (sz >> 1);
+        for (let j = 0; j <= st; j++) { put(11 + cx, 13 - j, P.S); if (sz >= 5) put(12 + cx, 13 - j, P.T); }
+        this.rows(put, x0, top, rows, P);
+        if (P.spot) for (const [sx, sy] of this.SPOTS[sz]) if (kind === 'red' || sz === 7) put(x0 + sx, top + sy, P.spot);
       }));
     });
   },
@@ -342,7 +364,378 @@ class PropPaint {
   commit() { this.g.putImageData(this.im, this.x0, this.y0); this.t.putImageData(this.top, this.x0, this.y0); }
   // a sprite stamped onto the picture (after commit)
   stamp(s, x, y) { this.g.drawImage(s.cv, Math.round(x) - s.ax, Math.round(y) - s.ay); }
+  // set pixel i of the window (a colour, hard)
+  seti(i, c) { const o = i * 4; for (const d of this.K && this.K[i] === 2 ? [this.d, this.top.data] : [this.d]) { d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; } }
+  // read the stone (see Stone.read): kinds, brightness, mortar, blocks
+  read() { if (!this.K) Object.assign(this, Stone.read(this.w, this.h, (x, y) => this.kind(this.x0 + x, this.y0 + y), i => { const o = i * 4, d = this.d; return d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11; })); return this; }
 }
+
+// ------------------------------------------------------------------ the stone grid, read off the baked pictures
+// Shared with src/corrupt.js. Everything that grows on the stone follows this: the mortar (joints between flags, blocks and
+// capstones), the edges where floor meets wall, the blocks themselves. K: what each pixel is (0 floor, 1 wall face, 2 wall
+// top, 3 pit, 9 nothing: the black rock beyond the tops); Lm: its brightness; J: 1 on mortar; E: mortar or the seam where one
+// kind of stone meets another; lab: which block a stone pixel belongs to (-1 on mortar), B: the blocks.
+const Stone = {
+  read(w, h, kindAt, lumAt) {
+    const n = w * h, K = new Uint8Array(n), Lm = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let k = kindAt(i % w, (i / w) | 0); Lm[i] = lumAt(i); if (k < 0 || k > 3) k = 9; K[i] = k; }
+    // the black rock beyond the wall tops is nothing to grow on (but the dark line round a top's edge is still its edge)
+    for (let i = 0; i < n; i++) if (K[i] === 2 && Lm[i] < 34) {
+      const x = i % w, y = (i / w) | 0; let near = false;
+      for (let d = 1; d <= 2 && !near; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < w && b < h && K[b * w + a] < 2) near = true; }
+      if (!near) K[i] = 9;
+    }
+    const J = new Uint8Array(n), E = new Uint8Array(n), Adj = new Uint8Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = K[i]; if (k > 2) continue; const l = Lm[i];
+      // a joint: clearly darker than the stone either side of it, across a line one or two pixels wide
+      if (l < 72) for (let d = 2; d <= 3 && !J[i]; d++) {
+        if (x >= d && x + d < w && K[i - d] === k && K[i + d] === k && l < 0.7 * Math.min(Lm[i - d], Lm[i + d])) J[i] = 1;
+        else if (y >= d && y + d < h && K[i - d * w] === k && K[i + d * w] === k && l < 0.7 * Math.min(Lm[i - d * w], Lm[i + d * w])) J[i] = 1;
+      }
+    }
+    // where a stone's lit edge starts with no mortar before it (a plinth under a course), the pixel before it is the seam
+    for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+      const i = y * w + x, k = K[i], l = Lm[i]; if (k > 2 || J[i]) continue;
+      if ((K[i + w] === k && Lm[i + w] > l * 1.45 && Lm[i + w] > l + 30) || (K[i + 1] === k && Lm[i + 1] > l * 1.45 && Lm[i + 1] > l + 30)) J[i] = 2;
+    }
+    // close the gaps in a joint (a speck of moss, a chipped corner over it) so each stone is shut in by its mortar: a gap of up
+    // to six pixels in a straight run of mortar
+    const run = (i, s) => J[i] && J[i - s];
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x; if (J[i] || K[i] > 2) continue;
+      for (const s of [1, w]) {
+        let a = 1; while (a <= 6 && !J[i - a * s] && (s === 1 ? x - a > 0 : y - a > 0)) a++;
+        let b = 1; while (b <= 6 && !J[i + b * s] && (s === 1 ? x + b < w - 1 : y + b < h - 1)) b++;
+        if (a + b - 1 <= 6 && (s === 1 ? x - a - 1 >= 0 && x + b + 1 < w : y - a - 1 >= 0 && y + b + 1 < h) && run(i - a * s, s) && J[i + b * s] && J[i + (b + 1) * s]) { for (let q = -a + 1; q < b; q++) if (K[i + q * s] === K[i]) J[i + q * s] = 1; break; }
+      }
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = K[i]; if (k > 2) continue;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && K[j] <= 2 && K[j] !== k) { Adj[i] = 1; break; }
+      E[i] = J[i] ? 1 : Adj[i] ? 2 : 0;
+    }
+    const lab = new Int32Array(n).fill(-1), B = [], st = [];
+    for (let s = 0; s < n; s++) {
+      if (lab[s] >= 0 || J[s] || K[s] > 2) continue;
+      const b = { id: B.length, k: K[s], x0: 1e9, y0: 1e9, x1: -1, y1: -1, n: 0 }; B.push(b); lab[s] = b.id; st.push(s);
+      while (st.length) {
+        const i = st.pop(), x = i % w, y = (i / w) | 0; b.n++; if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && lab[j] < 0 && !J[j] && K[j] === b.k) { lab[j] = b.id; st.push(j); }
+      }
+    }
+    return { K, Lm, J, E, Adj, lab, B };
+  },
+  // the cost of reaching every pixel from the seeds ([index, cost]): step(i) is what stepping onto pixel i costs (0: it can't
+  // be entered). A bucket queue; costs up to max
+  spread(w, h, seeds, step, max) {
+    const n = w * h, D = new Uint16Array(n).fill(65535), Q = [];
+    for (let c = 0; c <= max; c++) Q.push([]);
+    for (const [i, c0] of seeds) { const c = Math.max(0, Math.round(c0)); if (c <= max && c < D[i]) { D[i] = c; Q[c].push(i); } }
+    for (let c = 0; c < max; c++) for (const i of Q[c]) {
+      if (D[i] !== c) continue; const x = i % w;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) { if (j < 0 || j >= n) continue; const s = step(j), cc = c + s; if (s && cc < D[j] && cc <= max) { D[j] = cc; Q[cc].push(j); } }
+    }
+    return D;
+  },
+  // for every pixel, how far (up to m) to the nearest pixel of E in one direction (dx, dy), and which: { d, at }
+  reach(w, h, E, K, dx, dy, m) {
+    const n = w * h, d = new Uint8Array(n).fill(255), at = new Int32Array(n).fill(-1), step = dy * w + dx;
+    const xs = dx > 0 ? [w - 1, -1, -1] : [0, w, 1], ys = dy > 0 ? [h - 1, -1, -1] : [0, h, 1];
+    for (let y = ys[0]; y !== ys[1]; y += ys[2]) for (let x = xs[0]; x !== xs[1]; x += xs[2]) {
+      const i = y * w + x; if (K[i] > 2) continue;
+      if (E[i]) { d[i] = 0; at[i] = i; continue; }
+      const px = x + dx, py = y + dy; if (px < 0 || py < 0 || px >= w || py >= h) continue;
+      const j = i + step; if (K[j] !== K[i] && !E[j]) continue;
+      if (d[j] < m) { d[i] = d[j] + 1; at[i] = at[j]; }
+    }
+    return { d, at };
+  },
+};
+
+// ------------------------------------------------------------------ growth on stone
+// Not sampled from noise: the moisture is reckoned along the mortar from where water stands (the foot of every wall, wettest
+// in the corners and in stretches chosen block by block; dry by the doorways), and the growth follows it. Moss fills the
+// joints and swells out of them over the stones' edges in mounds cut from a few designed stair-step profiles; in the greener
+// rooms it takes whole stones and blocks, so its edge runs along the grid; grass comes out of the joints and the wall feet as
+// rows of blades and, in a garden, covers whole flags but for the ways worn between the doors. Then it is shaded like a
+// sprite: lit along its upper left, shaded under, a dark line where it overhangs the stone, a cluster texture inside.
+const Grow = {
+  MOSS: { o: [24, 28, 32], d: [38, 52, 46], m: [56, 74, 52], l: [80, 98, 60], h: [110, 120, 72] },
+  GRASS: { o: [26, 32, 30], d: [40, 56, 42], m: [56, 76, 48], l: [82, 100, 56], h: [112, 122, 72] },
+  // mound profiles: how far a clump swells out of its joint, column by column (pixel-art arcs: one-pixel steps, flat crowns)
+  MOUNDS: [[1, 1], [1, 2, 1], [1, 2, 2, 1], [1, 2, 3, 3, 2, 1], [2, 3, 3, 2], [1, 2, 3, 3, 3, 2, 1], [1, 2, 3, 4, 4, 3, 2, 1], [1, 1, 2, 2, 1], [1, 2, 3, 4, 4, 4, 3, 3, 2, 1], [1, 2, 2, 1, 1, 2, 3, 2, 1]],
+  // clumps of moss: [rows, the row that lies on the joint]; small to big. Stair-stepped lumps, flat crowns, ragged undersides
+  CLUMPS: [
+    [['.xx.', 'xxxx', '.x..'], 1],
+    [['.xxx.', 'xxxxx', '.xx..'], 1],
+    [['..xx...', '.xxxxx.', 'xxxxxxx', '.xxxx..', '..x....'], 2],
+    [['...xxx...', '.xxxxxxx.', 'xxxxxxxxx', 'xxxxxxxx.', '.xx..xxx.'], 2],
+    [['....xxxx....', '..xxxxxxxx..', '.xxxxxxxxxxx', 'xxxxxxxxxxxx', '.xxxxxxxxxx.', '..xxx..xxx..', '...x....x...'], 3],
+    [['.....xxx......', '...xxxxxxx....', '.xxxxxxxxxxxx.', 'xxxxxxxxxxxxxx', 'xxxxxxxxxxxxx.', '.xxxxx.xxxxx..', '..xx....xxx...'], 3],
+  ],
+  // mounds of moss against the foot of a wall (row 0 against the wall, growing away from it), small to big
+  FOOT: [
+    ['xxxxxx', 'xxxxx.', '.xxx..'],
+    ['xxxxxxxxx', 'xxxxxxxxx', '.xxxxxxx.', '..xxxx...'],
+    ['xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', '.xxxxxxxxxxxx', '.xxxxxxxxxxx.', '..xxxxxxxxx..', '....xxx.xx...'],
+    ['xxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxxx.', '.xxxxxxxxxxxxxxxx.', '..xxxxxxxxxxxxxx..', '...xxxxx..xxxxx...', '.....xx.....xx....'],
+    ['xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxxxxxxx.', '..xxxxxxxxxxxxxxxxxx..', '...xxxxxxx.xxxxxxx....', '....xxxx....xxxxx.....', '......xx.....xx.......'],
+  ],
+  // blades: grass along an edge, tip by tip (0 a gap)
+  BLADES: [[1, 3, 1], [2, 0, 1], [1, 4, 2], [3, 1], [1, 2, 0, 3, 1], [2, 5, 3, 1], [1, 0, 2], [4, 2, 1]],
+  // the insides: moss in little leafy clusters (a lit stroke over a shaded one), grass as clusters of two or three blades
+  // (a lit tip over a dark root). '.' is the body tone
+  MOSS_TEX: ['............', '..ll........', '...dd....l..', '........ld..', '............', '.....l......', '....ld...ll.', '..........dd', '.l..........', '.dl.........', '............', '......ld....'],
+  GRASS_TEX: ['................', '...h............', '..lld.....l.....', '..d.d....hd.l...', '.........d..d...', '................', '.....l.......h..', '.l..ldl.....ld..', '.d..d.d.....d...', '................', '..........l.....', '...h.....lhl....', '..ld.....d.d....', '..d.............', '...........d....', '................'],
+  tex(T, X, Y) { const r = T[((Y % T.length) + T.length) % T.length]; return r[((X % r.length) + r.length) % r.length]; },
+  // a run of n heights cut from designed pieces with small gaps between
+  profile(n, pieces, rng, gap) {
+    const o = new Uint8Array(n); let x = rng.int(-3, 2);
+    while (x < n) { const p = rng.pick(pieces); for (let j = 0; j < p.length; j++) if (x + j >= 0 && x + j < n) o[x + j] = Math.max(o[x + j], p[j]); x += p.length + rng.int(gap[0], gap[1]); }
+    return o;
+  },
+
+  // P: a PropPaint round the room (read). o: { growth, lush, kind, rng, seed, pathD(x, y), nearDoor(x, y, m), skip(x, y) }.
+  // Paints into P; returns the wet places (for ferns, mushrooms and tufts): [{ x, y, wet (0 soaking .. 1 damp), k: kind }]
+  paint(P, R, o) {
+    const g = o.growth, rng = o.rng, w = P.w, h = P.h, n = w * h, X0 = P.x0, Y0 = P.y0, { K, J, E, Adj, lab, B } = P.read();
+    const hash = (a, b, s) => Props.hash(a, b, o.seed + s), fy = R.y0 + 48;
+    // ---- where water stands: the foot of each wall, by 16 px stretch (aligned with the stone): soaking, damp or dry. Corners
+    // soak, doorways stay dry
+    const wallNear = (x, y, dx, dy, m) => { for (let k = 1; k <= m; k++) { const q = K[(y + dy * k) * w + x + dx * k]; if (q === 1 || q === 2) return true; if (q !== 0) return false; } return false; };
+    const footCost = (x, y) => {
+      const X = X0 + x, Y = Y0 + y;
+      if (o.nearDoor(X, Y, 6)) return 60;
+      const inX = x > 14 && x < w - 14 && y > 14 && y < h - 14;
+      if (inX && (wallNear(x, y, -1, 0, 14) || wallNear(x, y, 1, 0, 14)) && (wallNear(x, y, 0, -1, 14) || wallNear(x, y, 0, 1, 14))) return 0;
+      const c = hash(X >> 4, Y >> 4, 1);
+      return c < 0.3 ? 0 : c < 0.65 ? 7 : 22;
+    };
+    const seeds = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, k = K[i]; if (!Adj[i]) continue;
+      const up = K[i - w], dn = K[i + w], lf = K[i - 1], rt = K[i + 1];
+      if (k === 0) seeds.push([i, footCost(x, y)]);
+      else if (k === 1 && dn === 0) seeds.push([i, footCost(x, y + 1) + 1]);
+      else if (k === 2 && (dn === 0 || lf === 0 || rt === 0 || up === 0)) seeds.push([i, footCost(x + (lf === 0 ? -1 : rt === 0 ? 1 : 0), y + (dn === 0 ? 1 : up === 0 ? -1 : 0)) + 4]);
+      else if (k === 2 && dn === 1) seeds.push([i, 10 + hash(X0 + x >> 4, 0, 2) * 10]);
+    }
+    const D = Stone.spread(w, h, seeds, j => K[j] > 2 ? 0 : E[j] ? 1 : 4, 220);       // (along the mortar; across a stone, slowly)
+    // ---- the moss: how far each kind of stone reaches from the wet, and how far it swells over a stone's edge
+    const BUD = [[0, 12, 24, 44], [0, 12, 28, 110], [0, 8, 18, 44]], STEP = [4, 5, 4], MAXH = [[0, 3, 5, 6], [0, 2, 4, 6], [0, 2, 4, 5]];
+    const cap = (k, c) => Math.max(0, Math.min(MAXH[k][g], Math.floor((BUD[k][g] - c) / STEP[k]) + 1));
+    const M = new Uint8Array(n);                                       // 1 moss, 2 grass
+    // the joints nearest the wet filled with it
+    for (let i = 0; i < n; i++) if (E[i] && K[i] <= 2 && D[i] < BUD[K[i]][g] * 0.25 && !o.skip(X0 + i % w, Y0 + ((i / w) | 0)) && (K[i] || o.pathD(X0 + i % w, Y0 + ((i / w) | 0)) > 10)) M[i] = 1;
+    // clumps swelling out of the mortar: designed lumps set along the wet joints, the wettest first and biggest, each kept a
+    // little apart from the next, laid along the joint it sits on (across it at a crossing), only on its own kind of stone
+    const sites = [];
+    for (let i = 0; i < n; i++) {
+      const k = K[i]; if (!E[i] || k > 2 || D[i] >= BUD[k][g]) continue;
+      const X = X0 + i % w, Y = Y0 + ((i / w) | 0); if (o.skip(X, Y) || (k === 0 && o.pathD(X, Y) < 12)) continue;
+      sites.push([D[i] + hash(X, Y, 7) * 6, i]);
+    }
+    sites.sort((a, b) => a[0] - b[0]);
+    const placed = [];
+    for (const [c, i] of sites) {
+      const k = K[i], si = Math.min(6, cap(k, c) + (Adj[i] ? 1 : 0)); if (!si) continue;
+      const x = i % w, y = (i / w) | 0, sp = [0, 4, 5, 7, 9, 11, 13][si] * (0.8 + hash(x, y, 11) * 0.9);
+      if (placed.some(([px, py, ps, pk]) => pk === k && Math.abs(px - x) < Math.max(sp, ps) && Math.abs(py - y) < Math.max(sp, ps) * 0.7)) continue;
+      placed.push([x, y, sp, k]);
+      const horiz = Adj[i] ? (K[i - w] !== k || K[i + w] !== k) : (E[i - 1] && E[i + 1]) || !(E[i - w] && E[i + w]) || (E[i - 1] && rng.chance(0.5));
+      // (at the seam where wall meets floor, the clump folds onto its own side: a mound against the wall)
+      const own = !Adj[i] ? 0 : horiz ? (K[i - w] !== k ? 1 : -1) : (K[i - 1] !== k ? 1 : -1);
+      const [rows, ar] = own ? [this.FOOT[Math.min(this.FOOT.length - 1, Math.max(0, si - 2))], -1] : this.CLUMPS[Math.min(this.CLUMPS.length - 1, si - 1 + (hash(x, y, 8) < 0.3 ? 1 : 0))], flip = hash(x, y, 9) < 0.5, up = k === 1 && hash(x, y, 10) < 0.7;
+      for (let r = 0; r < rows.length; r++) for (let q = 0; q < rows[r].length; q++) {
+        if (rows[r][q] !== 'x') continue;
+        const a_ = (flip ? rows[r].length - 1 - q : q) - (rows[r].length >> 1), b_ = own ? r * own : (up ? rows.length - 1 - r - (rows.length - 1 - ar) : r - ar);
+        const tx = horiz ? x + a_ : x + b_, ty = horiz ? y + b_ : y + a_;
+        if (tx < 1 || ty < 1 || tx >= w - 1 || ty >= h - 1) continue;
+        const j = ty * w + tx; if (K[j] !== k || M[j] || o.skip(X0 + tx, Y0 + ty) || (k === 0 && o.pathD(X0 + tx, Y0 + ty) < 9)) continue;
+        M[j] = 1;
+      }
+    }
+    // ---- whole stones taken: by how wet the joints round them are (blocks of the far wall from its foot up, capstones from the
+    // lip in, flags in the wettest corners); a garden's floor goes under grass but for the worn ways
+    const bw = new Uint16Array(B.length).fill(65535);
+    for (let i = 0; i < n; i++) if (E[i] && D[i] < 65535) { const x = i % w; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && lab[j] >= 0 && D[i] < bw[lab[j]]) bw[lab[j]] = D[i]; }
+    const cover = new Uint8Array(B.length);
+    for (const b of B) {
+      const bwid = b.x1 - b.x0 + 1, bht = b.y1 - b.y0 + 1; if (bwid > 48 || bht > 40 || b.n < 12) continue;     // (not the long plinths and cornices)
+      const r = hash(b.x0 + X0, b.y0 + Y0, 3), c = bw[b.id];
+      if (b.k === 1) cover[b.id] = g >= 3 && c < 80 && r < 0.86 ? 1 : 0;
+      else if (b.k === 2) cover[b.id] = g >= 3 && c < 34 && r < 0.75 ? 1 : 0;
+      else if (b.k === 0) {
+        const cx = X0 + (b.x0 + b.x1) / 2, cy = Y0 + (b.y0 + b.y1) / 2;
+        if (o.lush >= 3) cover[b.id] = o.pathD(cx, cy) > 12 + r * 14 && r < 0.92 ? 2 : (c < 4 && r < 0.5 ? 1 : 0);
+      }
+      if (cover[b.id] && o.skip(X0 + (b.x0 + b.x1) / 2, Y0 + (b.y0 + b.y1) / 2)) cover[b.id] = 0;
+    }
+    for (let i = 0; i < n; i++) if (lab[i] >= 0 && cover[lab[i]]) M[i] = cover[lab[i]];
+    // mortar between two taken stones goes under too
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x; if (!J[i]) continue;
+      const a = lab[i - 1] >= 0 && lab[i + 1] >= 0 ? [lab[i - 1], lab[i + 1]] : lab[i - w] >= 0 && lab[i + w] >= 0 ? [lab[i - w], lab[i + w]] : null;
+      if (a && cover[a[0]] && cover[a[1]]) M[i] = Math.max(cover[a[0]], cover[a[1]]);
+      else if (J[i - 1] && J[i + 1] && J[i - w] && J[i + w]) { /* a crossing */ }
+    }
+    // ---- grass out of the edges: blades from the wall feet (growth 2 and up) and round a garden's lawns, never over the
+    // ways worn through it
+    if (g >= 2) {
+      const G2 = new Uint8Array(n);
+      for (let i = 0; i < n; i++) if (K[i] === 0 && (M[i] === 2 || (Adj[i] && D[i] < (o.lush >= 3 ? 30 : 8)))) G2[i] = 1;
+      const bl = {}, brun = (key, len) => bl[key] || (bl[key] = this.profile(len, this.BLADES, rng, [0, 2]));
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const Rc = Stone.reach(w, h, G2, K, dx, dy, 6), pr = brun(dx + ',' + dy, dx ? h : w);
+        for (let i = 0; i < n; i++) {
+          if (K[i] !== 0 || G2[i] || Rc.d[i] > 6) continue;
+          const along = dx ? (i / w) | 0 : i % w, hgt = Math.min(dy < 0 ? 4 : dy > 0 ? 3 : 2, pr[along]);
+          if (Rc.d[i] <= hgt && !o.skip(X0 + i % w, Y0 + ((i / w) | 0)) && o.pathD(X0 + i % w, Y0 + ((i / w) | 0)) > 9) M[i] = 3 + (Rc.d[i] === hgt ? 1 : 0);   // 3 a blade, 4 its tip
+        }
+      }
+    }
+    this.shade(P, M);
+    // the wet places, for what stands: soaking feet of walls and corners first
+    const wet = [];
+    for (let y = 2; y < h - 2; y += 2) for (let x = 2; x < w - 2; x += 2) {
+      const i = y * w + x; if (K[i] !== 0 || !Adj[i] || D[i] >= 14 || o.nearDoor(X0 + x, Y0 + y, 8)) continue;
+      const wl = q => q === 1 || q === 2, dx = wl(K[i - 1]) ? 1 : wl(K[i + 1]) ? -1 : 0, dy = wl(K[i - w]) ? 1 : wl(K[i + w]) ? -1 : 0;
+      wet.push({ x: X0 + x, y: Y0 + y, wet: (D[i] + hash(X0 + x, Y0 + y, 12) * 4) / 18, dx, dy, corner: !!(dx && dy) });
+    }
+    return { wet, D, M, x0: X0, y0: Y0, w, h };
+  },
+  // ---- what hangs on the far wall: ivy from the cornice in clumps of strands, roots let down over it (a garden), ferns in the
+  // mortar crossings low on the wall. Stamped as sprites after the stone is painted
+  IVY: { o: [20, 28, 30], D: [36, 58, 46], M: [58, 88, 58], L: [92, 120, 68], s: [52, 56, 40] },
+  // leaves (the stem joins at the leaf's '+' column, row 1): right of the stem, left of it; big, middling, small
+  LEAF: {
+    R5: ['.LM..', 'LMMD.', '.MDDD', '..DD.'], L5: ['..LM.', '.LMMD', 'LMMD.', '.DD..'],
+    R4: ['LM.', 'MMD', '.DD'], L4: ['.LM', 'LMD', 'DD.'], R3: ['LM', 'MD'], L3: ['LM', 'MD'], T: ['L', 'M', 'D'],
+  },
+  ROOT: { o: [26, 20, 24], D: [60, 44, 38], M: [88, 66, 48], L: [120, 94, 62] },
+  hangers(P, R, PR, g, rng, stamps) {
+    const w = P.w, h = P.h, { K, J } = P, X0 = P.x0, Y0 = P.y0;
+    const torchAt = (x, y0, y1) => PR.torches.some(t => Math.abs(t.x - x) < 8 && y1 > t.y - PropRoom.TORCH - 18 && y0 < t.y - PropRoom.TORCH + 22);
+    // a strand of ivy hanging from (x, y) for len px: the stem steps aside now and then, leaves either side every three pixels,
+    // big at the top and small at the end, a few bunched over the cornice where it starts
+    const ivy = (x, y, len) => {
+      if (!(len >= 3)) return;                                      // (no room to hang: a wall too short under the cornice)
+      const px = new Map(), leaf = new Set(), put = (a, b, c, lf) => { px.set(a + ',' + b, c); if (lf) leaf.add(a + ',' + b); else leaf.delete(a + ',' + b); };
+      const I = this.IVY, L = this.LEAF, dir = rng.chance(0.5) ? 1 : -1, stepEvery = rng.int(5, 9);
+      const draw = (name, ax, ay) => { const g_ = L[name], right = name[0] !== 'L'; g_.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') put(ax + (right ? i + 1 : i - row.length), ay + j - 1, I[row[i]], true); }); };
+      let cx = x, side = rng.chance(0.5) ? 1 : -1;
+      const pts = [];
+      for (let j = 0; j < len; j++) { if (j && j % stepEvery === 0 && rng.chance(0.7)) cx += dir; pts.push([cx, y + j]); }
+      for (const [a, b] of pts) put(a, b, I.s, false);
+      for (let j = 2; j < len; j += 3) {
+        const u = j / len, [a, b] = pts[j]; side = -side;
+        draw(j >= len - 2 ? 'T' : u < 0.45 ? (side > 0 ? 'R5' : 'L5') : u < 0.8 ? (side > 0 ? 'R4' : 'L4') : (side > 0 ? 'R3' : 'L3'), side > 0 ? a : a + (j >= len - 2 ? 1 : 0), b);
+      }
+      const [ex, ey] = pts[pts.length - 1]; draw('T', ex - 1, ey + 1);
+      draw('R4', x, y - 1); draw('L4', x, y); if (rng.chance(0.6)) draw(rng.chance(0.5) ? 'R3' : 'L3', x, y - 2);
+      // the dark edge round the leaves (not round the stem)
+      const edge = [];
+      for (const k of leaf) { const [a, b] = k.split(',').map(Number); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = (a + dx) + ',' + (b + dy); if (!leaf.has(q)) edge.push([a + dx, b + dy, px.has(q)]); } }
+      for (const [a, b, onStem] of edge) if (!onStem || b > y) { const q = a + ',' + b; if (!leaf.has(q)) px.set(q, I.o); }
+      for (const [k, c] of px) { const [a, b] = k.split(',').map(Number), q = P.kind(a, b); if (q === 1 || q === 2) P.set(a, b, c, 1); }
+    };
+    // a root let down over the wall's head: four pixels thick on the capstones, tapering to one, its left side lit; at the foot
+    // it splits into rootlets that run off along the floor's joints
+    const RT = this.ROOT;
+    const root = (x, yTop, yFoot) => {
+      const px = new Map(), put = (a, b, c) => { if (!px.has(a + ',' + b) || c !== RT.o) px.set(a + ',' + b, c); };
+      const limb = pts => {
+        pts.forEach(([a, b, wd]) => {
+          const cols = wd >= 5 ? [RT.L, RT.L, RT.M, RT.M, RT.D] : wd === 4 ? [RT.L, RT.M, RT.M, RT.D] : wd === 3 ? [RT.L, RT.M, RT.D] : wd === 2 ? [RT.L, RT.D] : [RT.M];
+          for (let i = 0; i < cols.length; i++) put(a + i - (cols.length >> 1), b, cols[i]);
+          put(a - (cols.length >> 1) - 1, b, RT.o); put(a - (cols.length >> 1) + cols.length, b, RT.o);
+          if (wd >= 4 && ((b * 7) % 11) < 2) put(a + 1 - (cols.length >> 1) + ((b >> 2) & 1), b, RT.D);          // creases in the bark
+        });
+        const [a, b] = pts[pts.length - 1]; put(a, b + 1, RT.o);
+      };
+      let cx = x; const dir = rng.chance(0.5) ? 1 : -1, pts = [], H = yFoot - yTop;
+      for (let y = yTop; y <= yFoot; y++) { const u = (y - yTop) / H; if (y > yTop && (y - yTop) % rng.int(6, 11) === 0) cx += rng.chance(0.75) ? dir : -dir; pts.push([cx, y, u < 0.25 ? 5 : u < 0.7 ? 4 : 3]); }
+      limb(pts);
+      // rootlets: from the foot along the nearest floor joint, either way, thinning
+      const fx = cx - X0, fy = yFoot - Y0;
+      for (const sd of [-1, 1]) {
+        if (rng.chance(0.25)) continue;
+        let a = fx, b = fy, seen = new Set(), lp = [];
+        for (let k = 0; k < 6 && b < h - 1 && !J[b * w + a]; k++) b++;
+        if (!J[b * w + a]) { b = fy + 1; }
+        let last = [sd, 0];
+        for (let k = 0, m = rng.int(8, 20); k < m; k++) {
+          lp.push([a + X0, b + Y0, k < m * 0.4 ? 2 : 1]); seen.add(b * w + a);
+          const opts = [last, [last[1], last[0]], [-last[1], -last[0]]].filter(([dx, dy]) => { const q = (b + dy) * w + a + dx; return a + dx > 0 && a + dx < w - 1 && b + dy > 0 && b + dy < h - 1 && K[q] === 0 && J[q] && !seen.has(q) && !(dy < 0 && b + dy < fy); });
+          if (!opts.length) { if (K[b * w + a + last[0]] === 0 && a + last[0] > 0 && a + last[0] < w - 1) { a += last[0]; continue; } break; }
+          last = opts[0]; a += last[0]; b += last[1];
+        }
+        if (lp.length > 3) limb(lp);
+      }
+      for (const [k, c] of px) { const [a, b] = k.split(',').map(Number), q = P.kind(a, b); if (q >= 0 && q !== 3) P.set(a, b, c, 1); }
+    };
+    // the far walls: clumps of ivy where it has caught (the ends of a wall, and here and there along it), roots in a garden
+    for (const s of R.wallN || []) {
+      const top = x => { let t = s.y - 1; while (t > s.y - 300 && P.kind(x, t - 1) === 1) t--; return t; }, L = s.x1 - s.x0;
+      const clumps = [], every = [0, 150, 80, 46][g];
+      if (g >= 1 && rng.chance(g >= 2 ? 0.9 : 0.6)) clumps.push(s.x0 + rng.int(4, 12));
+      if (g >= 2 && rng.chance(0.8)) clumps.push(s.x1 - rng.int(4, 12));
+      for (let x = s.x0 + every * rng.range(0.4, 0.9); x < s.x1 - 24; x += every * rng.range(0.7, 1.3)) if (g >= 2 || rng.chance(0.5)) clumps.push(Math.round(x));
+      for (const cx of clumps) {
+        const n = g === 1 ? rng.int(1, 2) : g === 2 ? rng.int(2, 3) : rng.int(3, 5), long = [0, 10, 20, 34][g];
+        let x = cx - (n - 1) * 2;
+        for (let k = 0; k < n; k++, x += rng.int(3, 6)) {
+          if (x < s.x0 + 2 || x > s.x1 - 3) continue;
+          const t = top(x), mid = 1 - Math.abs(k - (n - 1) / 2) / Math.max(1, n / 2), len = Math.round(long * (0.45 + 0.55 * mid) * rng.range(0.7, 1.15));
+          if (torchAt(x, t, t + len)) continue;
+          ivy(x, t, Math.min(len, s.y - t - 3));
+        }
+      }
+      if (g >= 3) for (let k = 0, m = Math.max(1, Math.round(L / 110)); k < m; k++) {
+        const x = Math.round(s.x0 + (k + rng.range(0.25, 0.75)) * L / m); if (torchAt(x, top(x) - 8, s.y)) continue;
+        root(x, top(x) - rng.int(5, 9), s.y);
+      }
+      // ferns where the mortar crosses low on a damp wall
+      if (g >= 2) {
+        const spots = [];
+        for (let x = s.x0 + 4; x < s.x1 - 4; x++) for (let y = s.y - 26; y < s.y - 6; y++) {
+          const i = (y - Y0) * w + (x - X0); if (K[i] !== 1 || !J[i] || !J[i - 1] && !J[i + 1] || !J[i - w] && !J[i + w]) continue;
+          if (J[i - 1] + J[i + 1] + J[i - w] + J[i + w] >= 3) spots.push([x, y]);
+        }
+        for (let k = 0, m = Math.round(L / (g >= 3 ? 60 : 130)); k < m && spots.length; k++) {
+          const [x, y] = spots.splice(rng.int(0, spots.length - 1), 1)[0];
+          if (!torchAt(x, y - 6, y + 6)) stamps.push([PropArt.wallFern(rng.int(0, 2)), x, y]);
+        }
+      }
+    }
+  },
+  // shade the growth mask like a sprite. M: 1 moss, 2 grass, 3 a grass blade, 4 a blade's tip
+  shade(P, M) {
+    const w = P.w, h = P.h, { K, J } = P, MO = this.MOSS, GR = this.GRASS;
+    const out = new Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, m = M[i], X = P.x0 + x, Y = P.y0 + y;
+      if (!m) {
+        // the stone under an overhang: a dark line where growth sits above it or to its left (light from the upper left)
+        if (K[i] > 2) continue;
+        const a = M[i - w] && K[i - w] === K[i], l = M[i - 1] && K[i - 1] === K[i];
+        if (a || l) out[i] = [(M[i - w] || M[i - 1]) >= 2 ? GR.o : MO.o, a ? 0.75 : 0.5];
+        continue;
+      }
+      if (m >= 3) { out[i] = [m === 4 ? (Props.hash(X, Y, 5) < 0.3 ? GR.h : GR.l) : GR.m, 1]; continue; }
+      const Pl = m === 2 ? GR : MO, top = !M[i - w], left = !M[i - 1], bot = !M[i + w], right = !M[i + 1];
+      let t;
+      if (top && left) t = 'h'; else if (top) t = 'l'; else if (left) t = 'l';
+      else if (bot) t = 'd'; else if (right) t = 'd';
+      else if (J[i]) t = m === 2 ? '.' : 'd';                                    // the joints still show under moss
+      else if (J[i - w] && m === 1) t = 'l'; else if (J[i + w] && m === 1) t = 'd';  // and each block's edges under it
+      else t = this.tex(m === 2 ? this.GRASS_TEX : this.MOSS_TEX, X, Y);
+      out[i] = [Pl[t === '.' ? 'm' : t], 1];
+    }
+    for (let i = 0; i < w * h; i++) if (out[i]) { if (out[i][1] >= 1) P.seti(i, out[i][0]); else P.set(P.x0 + i % w, P.y0 + ((i / w) | 0), out[i][0], out[i][1]); }
+  },
+};
 
 // ------------------------------------------------------------------ a dressed room
 // One per room, in Game.hazards: it keeps what moves (flames, embers, grass that parts, spores, debris), what breaks
@@ -461,14 +854,8 @@ const Props = {
     for (const h of G.hazards) if (h instanceof PropRoom) for (const b of h.breaks) if (!b.gone && Math.abs(x - b.x) <= b.r + 1 && y <= b.y + 2 && y >= b.y - b.h && (!best || b.y > best.b.y)) best = { b, h: clamp(b.y - y, 2, b.h - 2) };
     return best;
   },
-  // a small repeatable noise: 0..1 for a whole-number point and a seed
+  // a small repeatable hash: 0..1 for a whole-number point and a seed (to choose, never to draw with)
   hash(x, y, s) { let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2147483647); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; },
-  // smooth noise at a scale (bilinear between hashed corners)
-  noise(x, y, sc, s) {
-    const gx = Math.floor(x / sc), gy = Math.floor(y / sc), fx = x / sc - gx, fy = y / sc - gy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-    const a = this.hash(gx, gy, s), b = this.hash(gx + 1, gy, s), c = this.hash(gx, gy + 1, s), d = this.hash(gx + 1, gy + 1, s);
-    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-  },
   // A room described only by the rectangle cut out of the rock (as the generator and dungeonArena give it: its top edge is
   // the top of the far wall's face, the floor starts 48 px lower), measured off the arena: where the far wall runs unbroken,
   // the side walls, the corners, the doorways (gaps in the walls), the free floor. For rooms made by hand (tests, the fixed
@@ -576,148 +963,16 @@ const Props = {
     }
 
     // ---- 2. growth painted into the stone, level by level
-    const G = PropArt.GREEN, paths = spans.map(s => [s.x, s.y, R.cx, R.cy]).concat(spans.slice(1).map((s, i) => [spans[i].x, spans[i].y, s.x, s.y]));
+    const out = s => s.ns ? [s.x, s.edge + (s.top ? -60 : 60)] : [s.edge + (s.west ? -60 : 60), s.y];
+    const paths = spans.map(s => [s.x, s.y, R.cx, R.cy]).concat(spans.slice(1).map((s, i) => [spans[i].x, spans[i].y, s.x, s.y]), spans.map(s => [s.x, s.y].concat(out(s))));
     const pathD = (x, y) => { let m = 1e9; for (const [ax, ay, bx, by] of paths) { const vx = bx - ax, vy = by - ay, t = clamp(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1), 0, 1); m = Math.min(m, Math.hypot(x - ax - vx * t, (y - ay - vy * t) * 1.15)); } return paths.length ? m : 99; };
-    const wallD = (x, y) => Math.min(x - R.x0, R.x1 - 1 - x, y - fy, R.y1 - 1 - y);
     const bare = kind === 'traps' || kind === 'chasm' || kind === 'crusher' || kind === 'boss';
     const lush = bare ? Math.min(growth, 2) : growth;            // (floors that must stay readable keep their middle bare)
     const skip = (x, y) => avoided(x, y, 2) && kind !== 'garden' && kind !== 'entry';
+    let grown = { wet: [] };
     if (growth >= 1) {
-      // moss in the joints between the flags: thickest near the walls, in patches
-      const reach = [0, 0.34, 0.6, 0.9][growth];
-      for (let y = fy; y < R.y1; y++) for (let x = R.x0; x < R.x1; x++) {
-        if (P.kind(x, y) !== 0 || skip(x, y)) continue;
-        const l = P.lum(x, y), joint = l < Math.max(P.lum(Math.min(R.x1 - 1, x + 3), y), P.lum(Math.max(R.x0, x - 3), y), P.lum(x, Math.min(R.y1 - 1, y + 3)), P.lum(x, Math.max(fy, y - 3))) - 9;
-        if (!joint || this.noise(x, y, 6, seed + 11) < 0.42) continue;
-        const k = this.noise(x, y, 26, seed) * 0.75 + clamp(1 - wallD(x, y) / 34, 0, 1) * (growth > 1 ? 0.5 : 0.36);
-        if (k > 1 - reach) P.set(x, y, G[k > 1.12 - reach * 0.5 ? 2 : 1], growth > 1 ? 0.8 : 0.6);
-      }
-    }
-    if (lush >= 2) {
-      // grass: flat patches over the flags in two tones, hard edged, lit along their upper edge and shaded along the lower;
-      // short blade strokes on a loose grid. Level 2 keeps to the walls' feet; the garden covers the floor but for the ways
-      // worn between its doorways
-      const gw = R.x1 - R.x0, gh = R.y1 - fy, cov = new Float32Array(gw * gh);
-      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-        const X = R.x0 + x, Y = fy + y; if (P.kind(X, Y) !== 0 || skip(X, Y)) continue;
-        const wd = wallD(X, Y), n = this.noise(X, Y, 23, seed + 7) * 0.85 + this.noise(X, Y, 9, seed + 9) * 0.15;
-        cov[y * gw + x] = lush >= 3 ? clamp((pathD(X, Y) - 10) / 10, 0, 1) * (0.42 + n * 0.8) + clamp(1 - wd / 18, 0, 1) * 0.3 : 0.1 + n * 1.3 - wd / 28 + (wd < 5 ? 0.15 : 0);
-      }
-      const C = (x, y) => x < 0 || y < 0 || x >= gw || y >= gh ? 0 : cov[y * gw + x];
-      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-        const c = cov[y * gw + x]; if (c < 0.6) continue;
-        const X = R.x0 + x, Y = fy + y, hi = c > 0.82;
-        let col = hi ? G[3] : G[2];
-        if (C(x, y + 1) < 0.6 || C(x, y + 2) < 0.6 && !hi) col = G[1];                                 // the lower edge in shade
-        else if (C(x, y - 1) < 0.6 || C(x - 1, y) < 0.6) col = G[hi ? 4 : 3];                          // the upper and left edges lit
-        else if (hi && (C(x, y - 1) <= 0.82 || C(x - 1, y) <= 0.82)) col = G[4];                       // the inner tone's own lit rim
-        P.set(X, Y, col, 0.86);
-      }
-      for (let y = 2; y < gh - 3; y += 4) for (let x = 2 + ((y >> 2) % 2) * 3; x < gw - 2; x += 6) {    // blade strokes, a few
-        const h = this.hash(x, y, seed + 3); if (h < 0.55) continue;
-        const sx = x + Math.floor(h * 13) % 3, c = C(sx, y), c2 = C(sx, y + 3); if (c < 0.72 || c2 < 0.7) continue;
-        const X = R.x0 + sx, Y = fy + y, d = h > 0.78 ? 1 : -1;
-        P.set(X, Y, G[4], 0.9); P.set(X, Y + 1, G[c > 0.82 ? 4 : 3], 0.8); P.set(X + d, Y + 1, G[4], 0.6); P.set(X, Y + 2, G[1], 0.6);
-      }
-    }
-    // vines down the far wall (from level 2), thicker and with roots in the garden; creepers over the side and near walls' tops
-    const vine = (x, y, len, thick) => {
-      let cx = x, side = rng.chance(0.5) ? 1 : -1;
-      for (let j = 0; j < len; j++) {
-        const q = P.kind(cx, y + j); if (q !== 1 && q !== 2) break;
-        if (PR.torches.some(t => Math.abs(t.x - cx) < 9 && y + j > t.y - 54)) break;
-        P.set(cx, y + j, G[1], 1); if (thick) P.set(cx + 1, y + j, G[0], 1);
-        if (j % 3 === 1) { side = -side; P.set(cx + side * (thick && side > 0 ? 2 : 1), y + j, G[3], 1); P.set(cx + side * (thick && side > 0 ? 3 : 2), y + j + (thick ? 0 : 1), G[2], 1); if (thick && j % 6 === 1) P.set(cx + side * 2, y + j - 1, G[4], 1); }
-        if (rng.chance(0.3)) cx += rng.chance(0.5) ? 1 : -1;
-      }
-    };
-    // ---- the walls grow too. On the far wall's face: moss creeping up from the plinth (a little at level 1, a band at 2, at
-    // 3 over most of the face with patches of stone showing) and into the mortar above it, its tone taken from the stone's
-    // own light and shade so the blocks still read under it; ivy hanging from the cornice; ferns in the cracks; leaves
-    // spilling over onto the capstones above
-    const faceTop = (x, y) => { let t = y - 1; while (t > y - 300 && P.kind(x, t - 1) === 1) t--; return t; };
-    const mossTone = l => l > 112 ? G[4] : l > 84 ? G[3] : l > 58 ? G[2] : G[1];
-    const ivy = (x, y, len, big) => {                             // a stem hanging from (x, y) with leaves either side, bigger toward the top
-      let cx = x;
-      for (let j = 0; j < len; j++) {
-        const yy = y + j, q = P.kind(cx, yy); if (q !== 1 && q !== 2) break;
-        if (PR.torches.some(t => Math.abs(t.x - cx) < 9 && yy > t.y - 52 && yy < t.y - 8)) break;
-        P.set(cx, yy, G[1], 1);
-        if (j % 2 === 0) {
-          const sd = (j >> 1) % 2 ? 1 : -1, w = big && j < len * 0.7 ? 2 : 1;
-          for (let i = 1; i <= w + 1; i++) P.set(cx + sd * i, yy, i === 1 ? G[3] : G[2], 1);
-          P.set(cx + sd, yy - 1, G[4], 1); P.set(cx + sd * (w + 1), yy + 1, G[1], 1); if (w > 1) P.set(cx + sd * 2, yy + 1, G[2], 1);
-        }
-        if (j > 2 && rng.chance(0.22)) cx += rng.chance(0.5) ? 1 : -1;
-      }
-      P.set(cx, y + len, G[3], 1);
-    };
-    if (growth >= 1) {                                            // moss up every face in the room (the walls', the pillars')
-      const span = [0, 8, 28, 56][growth], lift = [0, 0, 0.16, 0.44][growth];
-      for (let x = R.x0; x < R.x1; x++) for (let y = P.y0 + P.h - 1; y >= P.y0; y--) {
-        if (P.kind(x, y) !== 1 || P.kind(x, y + 1) !== 0 || y + 1 < fy - 4) continue;
-        const foot = y + 1, top = faceTop(x, foot), H = foot - top;
-        for (let yy = foot - 1; yy >= top; yy--) {
-          const u = foot - 1 - yy, n = this.noise(x, yy, 13, seed + 21) * 0.8 + this.noise(x, yy, 5, seed + 23) * 0.3;
-          const c = n * (growth >= 2 ? 1.3 : 1) + lift - u / span - (growth >= 3 ? Math.max(0, (u - H + 10) / 10) * 0.3 : 0);
-          const l = P.lum(x, yy);
-          if (c > 0.42) P.set(x, yy, mossTone(l), c > 0.55 ? 0.85 : 0.7);
-          else if (growth >= 2 && c > 0.42 - 0.12 * growth && l < 62 && this.noise(x, yy, 4, seed + 25) > 0.45) P.set(x, yy, G[2], 0.8);    // moss in the mortar above
-        }
-        y = top;
-      }
-    }
-    if (growth >= 1) for (const s of R.wallN || []) {
-      const n = Math.round((s.x1 - s.x0) / [1e9, 56, 18, 10][growth] * rng.range(0.8, 1.2));
-      for (let k = 0; k < n; k++) { const x = Math.round(rng.range(s.x0 + 3, s.x1 - 3)), top = faceTop(x, s.y); ivy(x, top - (growth >= 2 ? rng.int(0, 3) : 0), rng.int([0, 5, 10, 18][growth], [0, 14, 30, 46][growth]), growth >= 3 || (growth === 2 && rng.chance(0.3))); }
-      // leaves over the cornice onto the capstones above
-      for (let x = s.x0 + 2; x < s.x1 - 2; x += rng.int(2, [99, 22, 9, 4][growth])) {
-        const top = faceTop(x, s.y), m = rng.int(1, growth + 2);
-        for (let i = 0; i < m; i++) { const px = x + rng.int(-1, 1), py = top - 1 - i; if (P.kind(px, py) !== 2) break; P.set(px, py, G[i === m - 1 ? 4 : i % 2 ? 2 : 3], 1); if (rng.chance(0.5)) P.set(px + 1, py, G[2], 1); }
-      }
-      if (growth >= 2) for (let k = 0, m = Math.round((s.x1 - s.x0) / (growth >= 3 ? 40 : 90)); k < m; k++) {     // ferns in the cracks
-        const x = Math.round(rng.range(s.x0 + 6, s.x1 - 6)), top = faceTop(x, s.y), y = Math.round(rng.range(top + 12, s.y - 6));
-        if (P.kind(x, y) === 1 && !PR.torches.some(t => Math.abs(t.x - x) < 12)) stamps.push([PropArt.wallFern(rng.int(0, 2)), x, y]);
-      }
-    }
-    if (growth >= 1) {
-      // moss over the capstones round the room: patches reaching in from the edge, further the greener the room
-      const reach = [0, 5, 11, 22][growth], near = (x, y) => { for (let d = 1; d <= reach; d += 2) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = P.kind(x + dx * d, y + dy * d); if (q === 0 || q === 1) return d; } return 0; };
-      for (let y = P.y0; y < P.y0 + P.h; y++) for (let x = P.x0; x < P.x0 + P.w; x++) {
-        if (P.kind(x, y) !== 2) continue; const d = near(x, y); if (!d) continue;
-        const c = this.noise(x, y, 11, seed + 31) * 0.85 + this.noise(x, y, 4, seed + 33) * 0.3 - d / (reach + 2) + [0, 0.04, 0.3, 0.58][growth];   // (a garden's capstones mostly mossed over, the stone showing in patches)
-        const l = P.lum(x, y); if (l < 30) continue;                                                // (not the black rock beyond the tops)
-        if (c > 0.5) P.set(x, y, mossTone(l), c > 0.62 ? 0.82 : 0.65);
-      }
-    }
-    if (growth >= 3) {
-      // roots: thick brown limbs let down over the wall's head and face, splaying out over the floor at its foot. Each is a
-      // swaying line three pixels thick (lit, mid, shade) inside a dark edge, thinning to one at the end
-      const RT = [[52, 40, 36], [80, 62, 46], [108, 88, 62]], EDGE = [22, 16, 20];
-      const root = (x0, yTop, yEnd) => {
-        const ph = rng.range(0, 6), amp = rng.range(0.8, 2.2), pts = [];
-        for (let y = yTop; y < yEnd; y++) pts.push([Math.round(x0 + Math.sin(y * 0.12 + ph) * amp + Math.sin(y * 0.31 + ph * 2) * 0.7), y, (y - yTop) / (yEnd - yTop)]);
-        const end = pts[pts.length - 1], lets = [];
-        for (const d of [-1, 1]) if (rng.chance(0.8)) { let yy = end[1]; const n = rng.int(4, 9); for (let i = 1; i <= n; i++) { if (i % 3 === 0) yy++; lets.push([end[0] + d * i, yy, 1]); } }
-        const ok = (x, y) => { const q = P.kind(x, y); return q >= 0 && q !== 3; };
-        for (const [x, y, t] of pts.concat(lets)) { const w = t < 0.8 ? 1 : 0; if (ok(x - w - 1, y)) P.set(x - w - 1, y, EDGE, 0.75); if (ok(x + w + 1, y)) P.set(x + w + 1, y, EDGE, 0.75); }
-        for (const [x, y] of lets) if (ok(x, y + 1)) P.set(x, y + 1, EDGE, 0.6);
-        for (const [x, y, t] of pts.concat(lets)) { if (!ok(x, y)) continue; if (t < 0.8) { P.set(x - 1, y, RT[2], 1); P.set(x, y, RT[1], 1); P.set(x + 1, y, RT[0], 1); } else P.set(x, y, RT[1], 1); }
-        for (let k = 0, n = rng.int(0, 2); k < n; k++) { const q = pts[rng.int(4, pts.length - 4)]; vine(q[0] + 2, q[1], rng.int(5, 11), false); }
-      };
-      for (const s of R.wallN || []) for (let k = 0, n = Math.round((s.x1 - s.x0) / 80 + rng() * 0.8); k < n; k++) {
-        const x = Math.round(rng.range(s.x0 + 6, s.x1 - 6)); if (PR.torches.some(t => Math.abs(t.x - x) < 14)) continue;
-        let top = s.y - 1; while (top > s.y - 300 && P.kind(x, top - 1) === 1) top--;
-        root(x, top - rng.int(4, 10), s.y + rng.int(3, 9));
-      }
-    }
-    if (growth >= 1) {
-      // creepers: leaves spilling from the floor's edge up onto the tops of the side walls and the near wall
-      const leafy = (x, y, dx, dy) => { const n = rng.int(growth > 1 ? 2 : 1, growth >= 3 ? 7 : growth > 1 ? 4 : 2); for (let i = 0; i < n; i++) { const px = x + dx * i + (dy ? rng.int(-1, 1) : 0), py = y + dy * i + (dx ? rng.int(-1, 1) : 0); P.set(px, py, G[i === n - 1 ? 3 : i % 2 ? 2 : 1], 1, 2); if (rng.chance(0.5)) P.set(px + (dy ? 1 : 0), py + (dx ? 1 : 0), G[2], 1, 2); } };
-      const every = [0, 40, 19, 7][growth];
-      for (const s of R.wallW || []) for (let y = s.y0 + 4; y < s.y1 - 2; y += rng.int(3, every)) leafy(s.x - 1, y, -1, 0);
-      for (const s of R.wallE || []) for (let y = s.y0 + 4; y < s.y1 - 2; y += rng.int(3, every)) leafy(s.x, y, 1, 0);
-      for (let x = R.x0 + 3; x < R.x1 - 3; x += rng.int(3, every)) if (!nearDoor(x, R.y1, 0)) leafy(x, R.y1, 0, 1);
+      grown = Grow.paint(P, R, { growth, lush, kind, rng, seed, pathD, nearDoor, skip });
+      Grow.hangers(P, R, PR, growth, rng, stamps);
     }
     P.commit();
 
@@ -793,28 +1048,39 @@ const Props = {
     // ---- 4. growth that stands: tufts at the walls' feet, then grass along the edges and small mushrooms, then the garden
     const tuft = (x, y, k, fern) => { x = Math.round(x); y = Math.round(y); if (!floorAt(x, y) || !floorAt(x, y - 3) || !clear(x, y, fern ? 5 : 2) || skip(x, y)) return; PR.tufts.push({ x, y, kind: k, fern: !!fern, lean: 0, v: 0, ph: rng.range(0, 6), side: rng.chance(0.5) ? 1 : -1, in: 0 }); if (fern) used.push({ x, y, r: 5 }); };
     const shroom = (x, y, k, n) => { x = Math.round(x); y = Math.round(y); if (!floorAt(x - 4, y) || !floorAt(x + 6, y) || !clear(x, y, 5) || nearDoor(x, y, 10) || skip(x, y)) return; PR.stand.push({ x, y, s: PropArt.shroom(k, n) }); used.push({ x, y, r: 5 });
-      if (k === 'glow') PR.glows.push({ ph: rng.range(0, 6), f: { x, y: y - 4, r: 26 + n * 3, col: '40,120,104', life: 1, max: 1 } }); };
-    const edge = () => {                                         // a point along the foot of a wall
-      const k = rng();
-      if (k < 0.5 && R.wallN && R.wallN.length) { const s = rng.pick(R.wallN), x = rng.range(s.x0 + 2, s.x1 - 2); return [x, footAt(Math.round(x)) + rng.range(2, 6 + growth * 2)]; }
-      if (k < 0.7) return [R.x0 + rng.range(3, 6 + growth * 2), rng.range(fy + 6, R.y1 - 4)];
-      if (k < 0.9) return [R.x1 - rng.range(3, 6 + growth * 2), rng.range(fy + 6, R.y1 - 4)];
-      return [rng.range(R.x0 + 6, R.x1 - 6), R.y1 - rng.range(2, 5 + growth * 2)];
-    };
-    const per = (R.x1 - R.x0 + R.y1 - fy) / 100;
-    if (growth >= 1) for (let k = 0, n = Math.round(per * [0, 1.8, 5, 8][growth]); k < n; k++) { const [x, y] = edge(); if (!nearDoor(x, y, 2)) tuft(x, y, growth === 1 ? rng.int(0, 1) : rng.int(0, 3)); }
-    if (growth >= 2) for (let k = 0, n = Math.round(per * (growth >= 3 ? 2.4 : 1.2)); k < n; k++) { const [x, y] = edge(); shroom(x, y + 2, rng.pick(['tan', 'tan', 'pale', 'red']), rng.int(1, 3)); }
-    if (growth >= 2 && !bare) for (let k = 0, n = Math.round(per * (growth >= 3 ? 1.5 : 0.5)); k < n; k++) { const [x, y] = edge(); tuft(x, y + 3, rng.int(0, 1), true); }
-    if (lush >= 3) {
-      const area = (R.x1 - R.x0) * (R.y1 - fy) / 1000;
-      for (let k = 0, n = Math.round(area * 1.5); k < n; k++) {
-        const x = rng.range(R.x0 + 6, R.x1 - 6), y = rng.range(fy + 8, R.y1 - 4), pd = pathD(x, y); if (pd < 15) continue;
-        const dense = this.noise(x, y, 19, seed + 7); if (dense < 0.3 && wallD(x, y) > 18) continue;
-        if (rng.chance(0.2)) tuft(x, y, rng.int(0, 1), true); else tuft(x, y, rng.int(1, 4));
+      if (k === 'glow') PR.glows.push({ ph: rng.range(0, 6), f: { x, y: y - 4, r: 18 + n * 3, col: '46,80,70', life: 1, max: 1 } }); };
+    // nooks: the wettest places at the walls' feet and in the corners, kept apart. Each gets a little cluster: a mushroom clump
+    // against the wall, a fern, tufts round them; in a garden the darkest corners get the pale glowing caps
+    const wet = grown.wet.slice().sort((a, b) => (a.corner ? -0.3 : 0) + a.wet - (b.corner ? -0.3 : 0) - b.wet), nooks = [];
+    const want = growth === 1 ? rng.int(1, 2) : Math.round((R.x1 - R.x0 + R.y1 - fy) / (growth >= 3 ? 70 : 110));
+    for (const q of wet) { if (nooks.length >= want) break; if (nooks.every(o => Math.hypot(o.x - q.x, o.y - q.y) > 44)) nooks.push(q); }
+    let glows = 0;
+    nooks.forEach((q, k) => {
+      const ox = q.dx || 0, oy = q.dy || 0, at = (d, s) => [q.x + ox * d - oy * s, q.y + oy * d + ox * s + (oy > 0 ? 2 : 0)];
+      if (growth >= 2 && rng.chance(growth >= 3 ? 0.85 : 0.7)) {
+        const glow = growth >= 3 && glows < 3 && (q.corner || k < 2) && rng.chance(0.7); if (glow) glows++;
+        const [x, y] = at(oy > 0 ? 6 : 7, rng.int(-3, 3)); shroom(x, y, glow ? 'glow' : rng.pick(['tan', 'tan', 'pale', 'red']), glow ? rng.int(3, 5) : rng.int(growth >= 3 ? 2 : 1, growth >= 3 ? 5 : 3));
       }
-      for (let k = 0, n = Math.round(area * 0.16) + 2; k < n; k++) { const x = rng.range(R.x0 + 14, R.x1 - 14), y = rng.range(fy + 16, R.y1 - 8); if (pathD(x, y) > 18) shroom(x, y, rng.chance(0.45) ? 'glow' : rng.pick(['tan', 'red', 'pale']), rng.int(2, 5)); }
+      if (growth >= 2 && !bare && rng.chance(0.6)) { const [x, y] = at(oy > 0 ? 7 : 8, rng.chance(0.5) ? 11 : -11); tuft(x, y, rng.int(0, 1), true); }
+      for (let j = 0, m = growth === 1 ? rng.int(1, 2) : rng.int(2, 4); j < m; j++) { const [x, y] = at(rng.int(3, 9), rng.int(-14, 14)); tuft(x, y, rng.int(0, Math.min(3, growth)) ); }
+    });
+    // a few more tufts along the damp feet (from growth 2), in twos and threes
+    if (growth >= 2) for (let k = 0, n = Math.round(wet.length / (growth >= 3 ? 30 : 60)); k < n; k++) {
+      const q = wet[rng.int(0, Math.max(0, Math.floor(wet.length * 0.6) - 1))]; if (!q) break;
+      for (let j = 0, m = rng.int(1, 3); j < m; j++) tuft(q.x + (q.dx || 0) * rng.int(3, 7) + rng.int(-5, 5) * (q.dx ? 0 : 1), q.y + (q.dy || 0) * rng.int(3, 7) + (q.dy > 0 ? 2 : 0) + rng.int(-5, 5) * (q.dy ? 0 : 1), rng.int(0, 2));
+    }
+    if (lush >= 3) {
+      // the lawns: tufts in clumps, tallest where the grass meets a worn way or a wall, short ones scattered in the middle
+      const Mg = grown.M, lawn = (x, y) => { const a = x - grown.x0, b = y - grown.y0; return a >= 0 && b >= 0 && a < grown.w && b < grown.h && Mg[b * grown.w + a] === 2; };
+      const area = (R.x1 - R.x0) * (R.y1 - fy) / 1000;
+      for (let k = 0, n = Math.round(area * 0.7); k < n; k++) {
+        const x = Math.round(rng.range(R.x0 + 8, R.x1 - 8)), y = Math.round(rng.range(fy + 10, R.y1 - 6)); if (!lawn(x, y)) continue;
+        const edgeNear = !lawn(x, y + 8) || !lawn(x - 8, y) || !lawn(x + 8, y) || !lawn(x, y - 8);
+        for (let j = 0, m = edgeNear ? rng.int(2, 4) : rng.int(1, 2); j < m; j++) { const tx = x + rng.int(-6, 6), ty = y + rng.int(-4, 4); if (lawn(tx, ty)) tuft(tx, ty, edgeNear ? rng.int(2, 4) : rng.int(0, 2)); }
+        if (edgeNear && rng.chance(0.12)) tuft(x + 3, y + 2, rng.int(0, 1), true);
+      }
       for (let k = 0; k < Math.min(26, Math.round(area * 0.22)); k++) PR.spores.push(Object.assign(PR.sporeAt(), { t: rng.range(0, 5) }));
-    } else if (growth >= 3) for (let k = 0; k < 2; k++) { const [x, y] = edge(); shroom(x, y + 3, 'glow', rng.int(2, 4)); }
+    }
 
     for (const [s, x, y] of stamps) P.stamp(s, x, y);
     // what the room was planned with must still be reachable: free floor under a prop is dropped, a sleeper moved off one

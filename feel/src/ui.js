@@ -20,6 +20,7 @@ const UI = {
     h: '#3c2416', H: '#6e4526', I: '#9a6a3a',
     x: '#566680', y: '#93a2b6', z: '#dbe2ea',
     m: '#3a1c5e', M: '#8a5ad0',
+    f: '#c88e6c', F: '#8a5a44', e: '#28181e',
   },
 
   // ---------------------------------------------------------------- text
@@ -226,6 +227,9 @@ const UI = {
       sword: this.art(['........zz', '.......zzy', '......zzy.', '.....zzy..', '.c..zzy...', '..czzy....', '...cb.....', '..hIcb....', '.hI...c...', 'cb........'], true),
       flail: this.art(['......4.4.', '.....4334.', '....I.333.', '...I..4.4.', '..I.......', '..I.......', '.I........', 'cI........', 'h.........', '..........'], true),
       halberd: this.art(['...z....z.', '..zyz..zy.', '..zyyxIy..', '...yyIhx..', '....Ih....', '...Ih.....', '..Ih......', '.Ih.......', 'Ih........', 'c.........'], true),
+      // what he wears: the great helm (eye slit, gilt cross) or the nasal helm over a mail coif round his face
+      plate: this.art(['.zzzzzzy.', 'zzyyyyyyx', 'zyyycyyyx', '0000c0000', 'yyyycyyyx', 'yyyycyyxx', 'xyyycyyxx', 'xyyyyyxxx', '.xxxxxxx.', '.........'], true),
+      mail: this.art(['....z....', '...zyx...', '..zyyxx..', '.zyyyxxx.', 'x2222222x', '43eezee34', '34ffyfF43', '43fFFfF34', '3434F4343', '.4343434.'], true),
       spear: this.art(['.......zz.', '......zzy.', '......zyx.', '.....Iy...', '....Ih....', '...Ih.....', '..cb......', '.Ih.......', 'Ih........', 'h.........'], true),
     };
     A.medal = this.medallion(false); A.medalHot = this.medallion(true);
@@ -332,6 +336,7 @@ const UI = {
     this.hpLast = P.hp;
     this.low = damp(this.low, P.alive ? clamp((0.34 - P.hp / P.maxHp) / 0.16, 0, 1) : 0, 6, dt);
     if (P.weapon !== this.wpn) { this.wpn = P.weapon; this.wpnT = 0; }
+    this.armT = (this.armT === undefined ? 9 : this.armT) + dt; if (P.armour !== this.arm) { if (this.arm !== undefined) this.armT = 0; this.arm = P.armour; }
     if (typeof P.spears === 'number') this.spearMax = Math.max(this.spearMax, P.spears);
     const cd = P.alive ? P.cooldown().f : 1; if (cd >= 1 && this.strikeWas < 1) this.strikeT = 0; this.strikeWas = cd;
     [Items.cd, Items.cd, 0, Items.wellCd].forEach((v, i) => { if (!(v > 0) && this.slotCd[i] > 0) this.slotFlash[i] = 0; this.slotCd[i] = v; this.slotFlash[i] += dt; });
@@ -375,7 +380,7 @@ const UI = {
       D.t += dt; P.hp = 0;
       for (const g of D.gibs) g.restT = 0;
       const g = D.gibs[0]; if (g) { P.x = damp(P.x, g.x, 2.5, dt); P.y = damp(P.y, g.y, 2.5, dt); }
-      if (D.t >= 1.9 && !D.tolled) { D.tolled = true; try { if (Audio2.ready) { Audio2.tone({ dur: 2.2, f0: 73, f1: 69, type: 'sine', vol: 0.5, a: 0.02, verb: 0.7 }); Audio2.tone({ dur: 1.6, f0: 146.5, f1: 145, type: 'triangle', vol: 0.12, a: 0.02, verb: 0.8 }); } } catch (e) {} }
+      if (D.t >= 1.9 && !D.tolled) D.tolled = true;     // (no second toll here: src/sfx.js sounds the death's sting the moment he falls)
     }
   },
 
@@ -424,7 +429,8 @@ const UI = {
   drawHealth(c, G, ox, oy) {
     const P = G.player, A = this.A, L = this.PAL, R = (col, x, y, w, h) => this.R(c, col, x, y, w, h);
     if (this.hpHit < 0.16) ox += Math.floor(this.hpHit * 40) % 2 ? 1 : -1;                    // it jolts when he's struck
-    const cw = 76, bx = ox + 22, by = oy + 3, cx = bx + 6, f = clamp(P.hp / P.maxHp, 0, 1), g = clamp(this.hpGhost / P.maxHp, 0, 1);
+    // (in mail, with less to lose, the bar is shorter)
+    const cw = Math.round(76 * clamp((P.maxHp || 100) / 100, 0.6, 1.3)), bx = ox + 22, by = oy + 3, cx = bx + 6, f = clamp(P.hp / P.maxHp, 0, 1), g = clamp(this.hpGhost / P.maxHp, 0, 1);
     const hitF = this.hpHit < 0.1, beat = this.low > 0.02 ? this.beat(this.t) * this.low : 0, hot = beat > 0.45;
     // the strike meter: fills as a blow recovers, gold while a heavy charges, a blink when the next is ready
     const sw = 50, cd = P.alive ? P.cooldown() : { f: 0 };
@@ -442,6 +448,15 @@ const UI = {
     c.drawImage(A.hpCap, cx + cw, by - 2);
     // what he carries, under the bar: javelins when the spear's in hand, then the key
     let ix = ox + 29; const iy = oy + 19;
+    // what he wears, on a plate of its own (in a run, or in the lab once he has changed it): iron rim, the helm in it
+    if ((G.run || P.armourSeen) && P.armour) {
+      const y = iy - 1, mail = P.armour === 'mail';
+      R(L.k, ix, y, 14, 14); R(L[3], ix + 1, y + 1, 12, 1); R(L[3], ix + 1, y + 1, 1, 12); R(L[1], ix + 1, y + 12, 12, 1); R(L[1], ix + 12, y + 1, 1, 12);
+      R(L[4], ix + 1, y + 1, 1, 1); R(mail ? '#1a1820' : L[0], ix + 2, y + 2, 10, 10);
+      c.drawImage(A.mini[mail ? 'mail' : 'plate'], ix + 1, y + 1);
+      if (this.armT !== undefined && this.armT < 0.3) { c.globalAlpha = 0.6 * (1 - this.armT / 0.3); R('#fff6dc', ix + 2, y + 2, 10, 10); c.globalAlpha = 1; }
+      ix += 18;
+    }
     // in a run: a plate for each weapon he has found, the one in hand lit
     if (G.run && P.has) {
       for (const wk of ['sword', 'flail', 'halberd', 'spear']) {

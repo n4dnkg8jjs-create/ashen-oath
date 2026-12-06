@@ -1,0 +1,2831 @@
+{
+ "weapon": "book",
+ "sheet": {
+  "image": "knight_mail_book_sheet.png",
+  "frame": {
+   "w": 96,
+   "h": 96
+  },
+  "feet": {
+   "x": 48,
+   "y": 72
+  },
+  "shadow": "../../knight/knight_shadow.png"
+ },
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "idle 1",
+  "idle 2",
+  "idle 3",
+  "idle 4",
+  "idle 5",
+  "idle 6",
+  "idle 7",
+  "idle 8",
+  "idle 9",
+  "idle 10",
+  "idle 11",
+  "idle 12",
+  "walk 1",
+  "walk 2",
+  "walk 3",
+  "walk 4",
+  "walk 5",
+  "walk 6",
+  "walk 7",
+  "walk 8",
+  "walk 9",
+  "walk 10",
+  "walk 11",
+  "walk 12",
+  "walk 13",
+  "walk 14",
+  "walk 15",
+  "walk 16",
+  "run 1",
+  "run 2",
+  "run 3",
+  "run 4",
+  "run 5",
+  "run 6",
+  "run 7",
+  "run 8",
+  "run 9",
+  "run 10",
+  "run 11",
+  "run 12",
+  "run 13",
+  "run 14",
+  "run 15",
+  "run 16",
+  "roll 1",
+  "roll 2",
+  "roll 3",
+  "roll 4",
+  "roll 5",
+  "roll 6",
+  "roll 7",
+  "attack 1",
+  "attack 2",
+  "attack 3",
+  "attack 4",
+  "attack 5",
+  "attack 6"
+ ],
+ "animations": {
+  "idle": {
+   "from": 0,
+   "frames": 12,
+   "ms": 90,
+   "loop": true
+  },
+  "walk": {
+   "from": 12,
+   "frames": 16,
+   "ms": 50,
+   "loop": true
+  },
+  "run": {
+   "from": 28,
+   "frames": 16,
+   "ms": 35,
+   "loop": true
+  },
+  "roll": {
+   "from": 44,
+   "frames": 7,
+   "ms": [
+    70,
+    55,
+    50,
+    50,
+    50,
+    60,
+    100
+   ],
+   "loop": false
+  },
+  "attack": {
+   "from": 51,
+   "frames": 6,
+   "ms": [
+    110,
+    45,
+    55,
+    70,
+    90,
+    110
+   ],
+   "loop": false
+  }
+ },
+ "strike": {
+  "animation": "attack",
+  "frame": 2,
+  "column": 53,
+  "note": "the cut passes in front of him"
+ },
+ "weapon_per_frame": {
+  "note": "where the main hand grips the weapon (native frame pixels) and the angle it points on screen (0 = up, clockwise); hidden: no weapon in hand; released: the javelin has just left the hand",
+  "frames": {
+   "S/idle0": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle1": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle2": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle3": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle4": {
+    "grip_x": 46,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle5": {
+    "grip_x": 46,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle6": {
+    "grip_x": 46,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle7": {
+    "grip_x": 46,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle8": {
+    "grip_x": 46,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle9": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle10": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/idle11": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk0": {
+    "grip_x": 46,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk1": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk2": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk3": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk4": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk5": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk6": {
+    "grip_x": 44,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk7": {
+    "grip_x": 44,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk8": {
+    "grip_x": 44,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk9": {
+    "grip_x": 44,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk10": {
+    "grip_x": 44,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk11": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk12": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk13": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk14": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/walk15": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run0": {
+    "grip_x": 46,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run1": {
+    "grip_x": 46,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run2": {
+    "grip_x": 46,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run3": {
+    "grip_x": 45,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run4": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run5": {
+    "grip_x": 44,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run6": {
+    "grip_x": 44,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run7": {
+    "grip_x": 44,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run8": {
+    "grip_x": 44,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run9": {
+    "grip_x": 44,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run10": {
+    "grip_x": 44,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run11": {
+    "grip_x": 44,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run12": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run13": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run14": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/run15": {
+    "grip_x": 46,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/roll0": {
+    "grip_x": 43,
+    "grip_y": 62,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/roll1": {
+    "grip_x": 45,
+    "grip_y": 69,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/roll2": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/roll3": {
+    "grip_x": 45,
+    "grip_y": 61,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/roll4": {
+    "grip_x": 45,
+    "grip_y": 66,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/roll5": {
+    "grip_x": 42,
+    "grip_y": 64,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/roll6": {
+    "grip_x": 45,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "S/attack0": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": -0.0
+   },
+   "S/attack1": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "S/attack2": {
+    "grip_x": 44,
+    "grip_y": 59,
+    "angle": 180.0
+   },
+   "S/attack3": {
+    "grip_x": 48,
+    "grip_y": 61,
+    "angle": 116.6
+   },
+   "S/attack4": {
+    "grip_x": 46,
+    "grip_y": 61,
+    "angle": 153.4
+   },
+   "S/attack5": {
+    "grip_x": 41,
+    "grip_y": 62,
+    "angle": 180.0
+   },
+   "SE/idle0": {
+    "grip_x": 52,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle1": {
+    "grip_x": 52,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle2": {
+    "grip_x": 52,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle3": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle4": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle5": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle6": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle7": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle8": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle9": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle10": {
+    "grip_x": 52,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/idle11": {
+    "grip_x": 52,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk0": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk1": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk2": {
+    "grip_x": 52,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk3": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk4": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk5": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk6": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk7": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk8": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk9": {
+    "grip_x": 51,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk10": {
+    "grip_x": 51,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk11": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk12": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk13": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk14": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/walk15": {
+    "grip_x": 52,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run0": {
+    "grip_x": 53,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run1": {
+    "grip_x": 53,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run2": {
+    "grip_x": 53,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run3": {
+    "grip_x": 53,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run4": {
+    "grip_x": 52,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run5": {
+    "grip_x": 52,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run6": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run7": {
+    "grip_x": 51,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run8": {
+    "grip_x": 51,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run9": {
+    "grip_x": 51,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run10": {
+    "grip_x": 51,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run11": {
+    "grip_x": 52,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run12": {
+    "grip_x": 52,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run13": {
+    "grip_x": 53,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run14": {
+    "grip_x": 53,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/run15": {
+    "grip_x": 53,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/roll0": {
+    "grip_x": 50,
+    "grip_y": 63,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/roll1": {
+    "grip_x": 46,
+    "grip_y": 70,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/roll2": {
+    "grip_x": 46,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/roll3": {
+    "grip_x": 48,
+    "grip_y": 61,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/roll4": {
+    "grip_x": 51,
+    "grip_y": 66,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/roll5": {
+    "grip_x": 48,
+    "grip_y": 65,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/roll6": {
+    "grip_x": 52,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SE/attack0": {
+    "grip_x": 42,
+    "grip_y": 52,
+    "angle": -26.6
+   },
+   "SE/attack1": {
+    "grip_x": 44,
+    "grip_y": 57,
+    "angle": -63.4
+   },
+   "SE/attack2": {
+    "grip_x": 52,
+    "grip_y": 59,
+    "angle": 135.0
+   },
+   "SE/attack3": {
+    "grip_x": 53,
+    "grip_y": 59,
+    "angle": 116.6
+   },
+   "SE/attack4": {
+    "grip_x": 52,
+    "grip_y": 60,
+    "angle": 135.0
+   },
+   "SE/attack5": {
+    "grip_x": 47,
+    "grip_y": 63,
+    "angle": 153.4
+   },
+   "E/idle0": {
+    "grip_x": 55,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle1": {
+    "grip_x": 55,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle2": {
+    "grip_x": 55,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle3": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle4": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle5": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle6": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle7": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle8": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle9": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle10": {
+    "grip_x": 55,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/idle11": {
+    "grip_x": 55,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk0": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk1": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk2": {
+    "grip_x": 55,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk3": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk4": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk5": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk6": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk7": {
+    "grip_x": 53,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk8": {
+    "grip_x": 53,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk9": {
+    "grip_x": 53,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk10": {
+    "grip_x": 54,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk11": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk12": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk13": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk14": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/walk15": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run0": {
+    "grip_x": 56,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run1": {
+    "grip_x": 56,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run2": {
+    "grip_x": 56,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run3": {
+    "grip_x": 56,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run4": {
+    "grip_x": 55,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run5": {
+    "grip_x": 55,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run6": {
+    "grip_x": 55,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run7": {
+    "grip_x": 54,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run8": {
+    "grip_x": 54,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run9": {
+    "grip_x": 54,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run10": {
+    "grip_x": 55,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run11": {
+    "grip_x": 55,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run12": {
+    "grip_x": 55,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run13": {
+    "grip_x": 56,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run14": {
+    "grip_x": 56,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/run15": {
+    "grip_x": 56,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/roll0": {
+    "grip_x": 53,
+    "grip_y": 62,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/roll1": {
+    "grip_x": 49,
+    "grip_y": 70,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/roll2": {
+    "grip_x": 50,
+    "grip_y": 60,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/roll3": {
+    "grip_x": 53,
+    "grip_y": 62,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/roll4": {
+    "grip_x": 55,
+    "grip_y": 67,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/roll5": {
+    "grip_x": 51,
+    "grip_y": 65,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/roll6": {
+    "grip_x": 54,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "E/attack0": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": -26.6
+   },
+   "E/attack1": {
+    "grip_x": 46,
+    "grip_y": 57,
+    "angle": -63.4
+   },
+   "E/attack2": {
+    "grip_x": 53,
+    "grip_y": 58,
+    "angle": 116.6
+   },
+   "E/attack3": {
+    "grip_x": 54,
+    "grip_y": 58,
+    "angle": 116.6
+   },
+   "E/attack4": {
+    "grip_x": 53,
+    "grip_y": 59,
+    "angle": 135.0
+   },
+   "E/attack5": {
+    "grip_x": 49,
+    "grip_y": 63,
+    "angle": 153.4
+   },
+   "NE/idle0": {
+    "grip_x": 55,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle1": {
+    "grip_x": 55,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle2": {
+    "grip_x": 55,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle3": {
+    "grip_x": 55,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle4": {
+    "grip_x": 55,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle5": {
+    "grip_x": 55,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle6": {
+    "grip_x": 55,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle7": {
+    "grip_x": 55,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle8": {
+    "grip_x": 55,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle9": {
+    "grip_x": 55,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle10": {
+    "grip_x": 55,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/idle11": {
+    "grip_x": 55,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk0": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk1": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk2": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk3": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk4": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk5": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk6": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk7": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk8": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk9": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk10": {
+    "grip_x": 56,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk11": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk12": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk13": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk14": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/walk15": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run0": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run1": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run2": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run3": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run4": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run5": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run6": {
+    "grip_x": 57,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run7": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run8": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run9": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run10": {
+    "grip_x": 57,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run11": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run12": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run13": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run14": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/run15": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/roll0": {
+    "grip_x": 56,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/roll1": {
+    "grip_x": 51,
+    "grip_y": 70,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/roll2": {
+    "grip_x": 51,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/roll3": {
+    "grip_x": 53,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/roll4": {
+    "grip_x": 56,
+    "grip_y": 61,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/roll5": {
+    "grip_x": 56,
+    "grip_y": 61,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/roll6": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NE/attack0": {
+    "grip_x": 55,
+    "grip_y": 54,
+    "angle": -45.0
+   },
+   "NE/attack1": {
+    "grip_x": 58,
+    "grip_y": 56,
+    "angle": 63.4
+   },
+   "NE/attack2": {
+    "grip_x": 57,
+    "grip_y": 54,
+    "angle": 116.6
+   },
+   "NE/attack3": {
+    "grip_x": 55,
+    "grip_y": 55,
+    "angle": -153.4
+   },
+   "NE/attack4": {
+    "grip_x": 56,
+    "grip_y": 56,
+    "angle": -153.4
+   },
+   "NE/attack5": {
+    "grip_x": 57,
+    "grip_y": 60,
+    "angle": 153.4
+   },
+   "N/idle0": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle1": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle2": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle3": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle4": {
+    "grip_x": 50,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle5": {
+    "grip_x": 50,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle6": {
+    "grip_x": 50,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle7": {
+    "grip_x": 50,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle8": {
+    "grip_x": 50,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle9": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle10": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/idle11": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk0": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk1": {
+    "grip_x": 51,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk2": {
+    "grip_x": 51,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk3": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk4": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk5": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk6": {
+    "grip_x": 52,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk7": {
+    "grip_x": 52,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk8": {
+    "grip_x": 52,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk9": {
+    "grip_x": 52,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk10": {
+    "grip_x": 52,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk11": {
+    "grip_x": 51,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk12": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk13": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk14": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/walk15": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run0": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run1": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run2": {
+    "grip_x": 50,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run3": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run4": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run5": {
+    "grip_x": 52,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run6": {
+    "grip_x": 52,
+    "grip_y": 48,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run7": {
+    "grip_x": 52,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run8": {
+    "grip_x": 52,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run9": {
+    "grip_x": 52,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run10": {
+    "grip_x": 52,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run11": {
+    "grip_x": 52,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run12": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run13": {
+    "grip_x": 51,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run14": {
+    "grip_x": 50,
+    "grip_y": 48,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/run15": {
+    "grip_x": 50,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/roll0": {
+    "grip_x": 53,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/roll1": {
+    "grip_x": 51,
+    "grip_y": 68,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/roll2": {
+    "grip_x": 51,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/roll3": {
+    "grip_x": 51,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/roll4": {
+    "grip_x": 51,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/roll5": {
+    "grip_x": 54,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/roll6": {
+    "grip_x": 51,
+    "grip_y": 48,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "N/attack0": {
+    "grip_x": 58,
+    "grip_y": 52,
+    "angle": -0.0
+   },
+   "N/attack1": {
+    "grip_x": 60,
+    "grip_y": 53,
+    "angle": 63.4
+   },
+   "N/attack2": {
+    "grip_x": 54,
+    "grip_y": 53,
+    "angle": 116.6
+   },
+   "N/attack3": {
+    "grip_x": 50,
+    "grip_y": 55,
+    "angle": -116.6
+   },
+   "N/attack4": {
+    "grip_x": 52,
+    "grip_y": 55,
+    "angle": -153.4
+   },
+   "N/attack5": {
+    "grip_x": 57,
+    "grip_y": 58,
+    "angle": 180.0
+   },
+   "NW/idle0": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle1": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle2": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle3": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle4": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle5": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle6": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle7": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle8": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle9": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle10": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/idle11": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk0": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk1": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk2": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk3": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk4": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk5": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk6": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk7": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk8": {
+    "grip_x": 45,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk9": {
+    "grip_x": 45,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk10": {
+    "grip_x": 45,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk11": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk12": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk13": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk14": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/walk15": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run0": {
+    "grip_x": 43,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run1": {
+    "grip_x": 43,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run2": {
+    "grip_x": 43,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run3": {
+    "grip_x": 43,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run4": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run5": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run6": {
+    "grip_x": 45,
+    "grip_y": 48,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run7": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run8": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run9": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run10": {
+    "grip_x": 45,
+    "grip_y": 50,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run11": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run12": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run13": {
+    "grip_x": 43,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run14": {
+    "grip_x": 43,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/run15": {
+    "grip_x": 43,
+    "grip_y": 49,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/roll0": {
+    "grip_x": 46,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/roll1": {
+    "grip_x": 50,
+    "grip_y": 67,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/roll2": {
+    "grip_x": 50,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/roll3": {
+    "grip_x": 48,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/roll4": {
+    "grip_x": 45,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/roll5": {
+    "grip_x": 48,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/roll6": {
+    "grip_x": 44,
+    "grip_y": 48,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "NW/attack0": {
+    "grip_x": 50,
+    "grip_y": 50,
+    "angle": 63.4
+   },
+   "NW/attack1": {
+    "grip_x": 48,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "NW/attack2": {
+    "grip_x": 44,
+    "grip_y": 52,
+    "angle": -116.6
+   },
+   "NW/attack3": {
+    "grip_x": 41,
+    "grip_y": 55,
+    "angle": -153.4
+   },
+   "NW/attack4": {
+    "grip_x": 43,
+    "grip_y": 54,
+    "angle": -135.0
+   },
+   "NW/attack5": {
+    "grip_x": 46,
+    "grip_y": 56,
+    "angle": -153.4
+   },
+   "W/idle0": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle1": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle2": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle3": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle4": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle5": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle6": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle7": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle8": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle9": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle10": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/idle11": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk0": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk1": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk2": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk3": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk4": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk5": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk6": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk7": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk8": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk9": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk10": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk11": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk12": {
+    "grip_x": 40,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk13": {
+    "grip_x": 39,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk14": {
+    "grip_x": 39,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/walk15": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run0": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run1": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run2": {
+    "grip_x": 38,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run3": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run4": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run5": {
+    "grip_x": 38,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run6": {
+    "grip_x": 38,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run7": {
+    "grip_x": 38,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run8": {
+    "grip_x": 38,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run9": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run10": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run11": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run12": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run13": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run14": {
+    "grip_x": 38,
+    "grip_y": 53,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/run15": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/roll0": {
+    "grip_x": 40,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/roll1": {
+    "grip_x": 47,
+    "grip_y": 69,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/roll2": {
+    "grip_x": 49,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/roll3": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/roll4": {
+    "grip_x": 40,
+    "grip_y": 61,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/roll5": {
+    "grip_x": 41,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/roll6": {
+    "grip_x": 39,
+    "grip_y": 52,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "W/attack0": {
+    "grip_x": 44,
+    "grip_y": 47,
+    "angle": 26.6
+   },
+   "W/attack1": {
+    "grip_x": 40,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "W/attack2": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": -116.6
+   },
+   "W/attack3": {
+    "grip_x": 40,
+    "grip_y": 59,
+    "angle": 153.4
+   },
+   "W/attack4": {
+    "grip_x": 39,
+    "grip_y": 58,
+    "angle": 180.0
+   },
+   "W/attack5": {
+    "grip_x": 40,
+    "grip_y": 57,
+    "angle": -153.4
+   },
+   "SW/idle0": {
+    "grip_x": 41,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle1": {
+    "grip_x": 41,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle2": {
+    "grip_x": 41,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle3": {
+    "grip_x": 41,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle4": {
+    "grip_x": 41,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle5": {
+    "grip_x": 41,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle6": {
+    "grip_x": 41,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle7": {
+    "grip_x": 41,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle8": {
+    "grip_x": 41,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle9": {
+    "grip_x": 41,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle10": {
+    "grip_x": 41,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/idle11": {
+    "grip_x": 41,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk0": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk1": {
+    "grip_x": 40,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk2": {
+    "grip_x": 40,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk3": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk4": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk5": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk6": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk7": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk8": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk9": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk10": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk11": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk12": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk13": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk14": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/walk15": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run0": {
+    "grip_x": 40,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run1": {
+    "grip_x": 40,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run2": {
+    "grip_x": 40,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run3": {
+    "grip_x": 40,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run4": {
+    "grip_x": 39,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run5": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run6": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run7": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run8": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run9": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run10": {
+    "grip_x": 39,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run11": {
+    "grip_x": 39,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run12": {
+    "grip_x": 39,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run13": {
+    "grip_x": 40,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run14": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/run15": {
+    "grip_x": 40,
+    "grip_y": 56,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/roll0": {
+    "grip_x": 40,
+    "grip_y": 60,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/roll1": {
+    "grip_x": 45,
+    "grip_y": 68,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/roll2": {
+    "grip_x": 45,
+    "grip_y": 57,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/roll3": {
+    "grip_x": 43,
+    "grip_y": 59,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/roll4": {
+    "grip_x": 40,
+    "grip_y": 64,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/roll5": {
+    "grip_x": 40,
+    "grip_y": 61,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/roll6": {
+    "grip_x": 40,
+    "grip_y": 54,
+    "angle": 0.0,
+    "hidden": true
+   },
+   "SW/attack0": {
+    "grip_x": 41,
+    "grip_y": 48,
+    "angle": 26.6
+   },
+   "SW/attack1": {
+    "grip_x": 38,
+    "grip_y": 52,
+    "angle": -45.0
+   },
+   "SW/attack2": {
+    "grip_x": 39,
+    "grip_y": 57,
+    "angle": -135.0
+   },
+   "SW/attack3": {
+    "grip_x": 41,
+    "grip_y": 60,
+    "angle": 135.0
+   },
+   "SW/attack4": {
+    "grip_x": 40,
+    "grip_y": 59,
+    "angle": 180.0
+   },
+   "SW/attack5": {
+    "grip_x": 39,
+    "grip_y": 58,
+    "angle": 180.0
+   }
+  }
+ },
+ "note": "the knight in mail holding an open book in both hands, the sword put away: idle, walk and run only. weapon_per_frame gives his right hand; the book lies across both hands."
+}

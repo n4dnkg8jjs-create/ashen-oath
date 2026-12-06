@@ -504,7 +504,7 @@ const Game = {
 // What happens in the dungeon: the key in the side room, the iron gate it opens, the stairway that comes down, the traps and
 // the chasm (the pieces themselves are in src/traps.js).
 const DunLogic = {
-  // d: { key, door, collapse (each may be missing on a generated floor), spikes: [], jets: [], crushers: [], ports: [] }
+  // d: { key, door, collapse (each may be missing on a generated floor), spikes: [], jets: [], crushers: [], ports: [], crumbles: [], shrines: [] }
   init(G, d) {
     this.s = { key: d.key ? Object.assign({ taken: false }, d.key) : { taken: true, none: true, x: -1e5, y: -1e5 },
       door: d.door ? Object.assign({ open: 0, unlocked: false, t: 0, ang: 0 }, d.door) : { open: 1, unlocked: true, none: true, t: 9, ang: 0, x: -1e5, y: -1e5 },
@@ -512,7 +512,7 @@ const DunLogic = {
     const D = this.s.door, A = G.arena; if (!D.none) A.blockRect(D.x, D.y - 48, D.x + 64, D.y, 3); this.falling = false;
     this.fields = (d.spikes || []).map(o => new SpikeField(G, o)); this.jets = (d.jets || []).map(o => new FlameRow(G, o)); this.crushers = (d.crushers || []).map(o => new Crusher(G, o));
     for (const h of this.fields.concat(this.jets, this.crushers)) G.hazards.push(h);
-    Pits.init(G); if (!this.s.col.none) Rockfall.init(G, this.s.col); Ports.init(G, d.ports);
+    Pits.init(G); if (!this.s.col.none) Rockfall.init(G, this.s.col); Ports.init(G, d.ports); Crumble.init(G, d.crumbles); Shrines.init(G, d.shrines);
     // blood doesn't lie on nothing: what lands over the chasm is gone
     if (A.pitM) { const M = A.mask, PM = A.pitM; Blood.floor.canHold = i => !M[i] && !PM[i]; }
   },
@@ -528,21 +528,21 @@ const DunLogic = {
     // the short stair: it comes down as he makes for it, and stays down
     if (!C.none) {
       const mx = (C.x0 + C.x1) / 2;
-      if (!C.done && C.t < 0 && Math.abs(P.x - mx) < 66 && P.y < C.y + 56 && P.y > C.y - 60) { C.t = 0; Rockfall.start(G); }
+      if (!C.done && C.t < 0 && P.alive && Math.abs(P.x - mx) < 70 && P.y < C.y + 104 && P.y > C.y - 64) { C.t = 0; Rockfall.start(G); }     // (far enough out that the stone comes down before he is through)
       Rockfall.update(G, dt);
       if (C.t >= 0 && !C.done) { C.t += dt; if (Rockfall.settled) C.done = true; }
     }
-    Pits.update(G, dt); Ports.update(G, dt);
+    Pits.update(G, dt); Ports.update(G, dt); Crumble.update(G, dt); Shrines.update(G, dt);
     // the traps keep time even when a boss or a spell has cleared the hazards list
     for (const h of this.fields.concat(this.jets, this.crushers)) if (!G.hazards.includes(h)) G.hazards.push(h);
   },
-  ground(G, c) { if (!this.s.col.none) Rockfall.ground(G, c); },
+  ground(G, c) { if (!this.s.col.none) Rockfall.ground(G, c); Crumble.ground(G, c); },
   items(G, c, list) {
     const S = this.s, K = S.key, D = S.door, P = Pack.dungeon;
     if (!D.none) Gate.items(G, c, list, D);
     Ports.items(G, c, list);
     if (!K.taken) list.push([K.y, () => { const b = Math.round(Math.sin(G.time * 3) * 2); c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(K.x - 5, K.y, 10, 2); c.drawImage(P.key, K.x - 7, K.y - 14 + b); if (Math.floor(G.time * 2) % 3 === 0) { c.fillStyle = '#fff6d0'; c.fillRect(K.x - 5, K.y - 13 + b, 1, 1); } }]);
-    if (!S.col.none) Rockfall.items(G, c, list); Pits.items(G, c, list);
+    if (!S.col.none) Rockfall.items(G, c, list); Pits.items(G, c, list); Crumble.items(G, c, list); Shrines.items(G, c, list);
   },
   hud(G, c) {
     const S = this.s;

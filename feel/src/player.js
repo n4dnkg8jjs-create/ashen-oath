@@ -60,8 +60,22 @@ class Knight {
     this.has = { sword: true, flail: true, halberd: true, javelin: true };
     if (Knight.inRun()) { this.has = { sword: true, flail: false, halberd: false, javelin: false }; this.spears = 0; if (weapon !== 'sword') weapon = 'sword'; }
     this.crackK = 0;
+    this.armour = 'plate';                  // 'plate' | 'mail' (see wear): which sheets he is drawn from, his health, his legs
     this.setWeapon(weapon);
   }
+  // the sheets for what he wears: Pack.knight (plate) or Pack.knightMail (the same layout, the same poses)
+  kit() { return this.armour === 'mail' && Pack.knightMail ? Pack.knightMail : Pack.knight; }
+  arm() { return Knight.ARMOUR[this.armour] || Knight.ARMOUR.plate; }
+  // put on 'plate' or 'mail': the sheets change at once, his health is scaled to the new maximum (keep: carried over a floor as it was)
+  wear(kind, keep) {
+    if (!Knight.ARMOUR[kind]) return false;
+    const was = this.maxHp, k = this.hp / Math.max(1, was);
+    this.armour = kind; this.maxHp = Knight.ARMOUR[kind].maxHp;
+    if (!keep) this.hp = this.alive ? Math.max(1, Math.min(this.maxHp, Math.round(k * this.maxHp * 10) / 10)) : this.hp;
+    this.setWeapon(this.weapon);
+    return true;
+  }
+  runSpeed() { return TUNE.runSpeed * this.arm().run; }
   static inRun() { return typeof Game !== 'undefined' && !!Game.run && !Game.lab && !Game.manual; }
   // does he have this weapon? (the javelin's key is 'spear')
   owns(w) { return !!this.has[w === 'spear' ? 'javelin' : w]; }
@@ -74,7 +88,7 @@ class Knight {
     return true;
   }
   setWeapon(w) {
-    this.weapon = w; this.W = WEAPONS[w]; this.S = Pack.knight[w];
+    this.weapon = w; this.W = WEAPONS[w]; this.S = this.kit()[w] || Pack.knight[w];
     // an Anim for every hit: the sheet's attack strip with that hit's timing
     const base = this.S.json.animations.attack;
     for (const A of [...this.W.combo, this.W.heavy]) A.anim = new Anim(Object.assign({}, base, { ms: A.ms }));
@@ -88,6 +102,8 @@ class Knight {
     // the strength draught's cracks: they open over the first seconds and close as it wears off
     const st = typeof Items !== 'undefined' ? Items.strT || 0 : 0, want = st > 0 ? clamp((Items.STR_TIME - st) / 2.6, 0, 1) * clamp(st / 1.6, 0, 1) : 0;
     this.crackK = approach(this.crackK || 0, want, dt * (want > this.crackK ? 0.6 : 0.9));
+    // the lab: H changes his armour, plate to mail and back (the old one isn't left lying: this is for trying them)
+    if (Input.pressed.has('KeyH') && Game.lab && !Game.manual && this.alive) { this.wear(this.armour === 'mail' ? 'plate' : 'mail'); this.armourSeen = true; FX.puff(this.x, this.y, 5, 22, null, '#6a6470'); Audio2.play('clang', 0.4); if (typeof UI !== 'undefined' && UI.toast) UI.toast(this.armour, LootInfo[this.armour].name, LootInfo[this.armour].hint); }
     const mv = Input.move(), moving = Math.hypot(mv.x, mv.y) > 0.15;
     if (moving) this.moveDir = Math.atan2(mv.y, mv.x);
     const aw = Input.aimWorld();
@@ -153,7 +169,7 @@ class Knight {
   updateMove(dt, mv, moving, G) {
     this.bonus = null; this.wide = false;
     if (this.bookOut) { Input.consume('attack'); Input.consume('heavy'); }     // with the book out, attack fires the beam; no swings
-    const S = TUNE.runSpeed * (this.slow > 0 ? 0.6 : 1), tx = mv.x * S, ty = mv.y * S;
+    const S = this.runSpeed() * (this.slow > 0 ? 0.6 : 1), tx = mv.x * S, ty = mv.y * S;
     const dot = this.vx * tx + this.vy * ty, sp = Math.hypot(this.vx, this.vy);
     let acc = moving ? S / TUNE.accelTime : S / TUNE.decelTime;
     if (moving && dot < 0) {                       // reversing: skid + turn boost
@@ -242,7 +258,7 @@ class Knight {
       if (Input.consume('attack')) { this.endRoll(); this.startAttack(0, G); return this.thrust(); }
       if (Input.consume('heavy')) { this.endRoll(); return this.startHeavy(G); }
     }
-    if (rec > TUNE.rollRecover || (rec > 0.04 && has)) {
+    if (rec > TUNE.rollRecover * this.arm().recover || (rec > 0.04 * this.arm().recover && has)) {
       this.endRoll();
       if (has) { this.vx = Math.cos(this.rollDir) * TUNE.runSpeed * 0.6; this.vy = Math.sin(this.rollDir) * TUNE.runSpeed * 0.6; }
     }
@@ -254,7 +270,7 @@ class Knight {
     this.bonus = { dmg: 1.6, kb: 1.6 }; this.vx = Math.cos(this.atk) * v; this.vy = Math.sin(this.atk) * v;
     FX.ring(this.x, this.y - 10, 2, 16, 0.18, '#eef4f8'); FX.puff(this.x, this.y, 3, 40, this.atk + Math.PI);
   }
-  endRoll() { this.state = 'move'; this.invuln = false; this.rollCd = TUNE.rollCooldown; this.landed = false; this.sliding = false; }
+  endRoll() { this.state = 'move'; this.invuln = false; this.rollCd = TUNE.rollCooldown * this.arm().recover; this.landed = false; this.sliding = false; }
 
   // ---------------------------------------------------------------- attacks
   pickTarget(G, dir) {
@@ -532,10 +548,11 @@ class Knight {
   // ---------------------------------------------------------------- draw
   // the sheet he is drawn from: his weapon's; the empty-handed one (the pack's book pose: every animation with nothing in
   // his hands) while he holds the book, or while the javelin is out and he has none left
-  sheetNow() {
-    const swinging = this.state === 'attack' || this.state === 'heavy';
-    if ((this.bookOut && this.state === 'move') || (this.weapon === 'spear' && this.spears <= 0 && !swinging)) return Pack.knight.book.sheet;
-    return this.S.sheet;
+  // (plate: the plate sheets whatever he wears; the body moves the same in both, so the bob is read off the plate's gold band)
+  sheetNow(plate) {
+    const swinging = this.state === 'attack' || this.state === 'heavy', K = plate ? Pack.knight : this.kit();
+    if ((this.bookOut && this.state === 'move') || (this.weapon === 'spear' && this.spears <= 0 && !swinging)) return (K.book || Pack.knight.book).sheet;
+    return plate ? Pack.knight[this.weapon].sheet : this.S.sheet;
   }
   // (the last frame of a throw brings a fresh javelin up to the poise: with none left, his hand stays empty)
   colNow() { return this.weapon === 'spear' && this.spears <= 0 && this.anim === 'attack' && this.col === this.S.anim.attack.from + 5 ? this.col - 1 : this.col; }
@@ -562,7 +579,7 @@ class Knight {
     const px = this.x + jx, py = this.y - this.z, crack = this.crackK > 0.01 ? { k: this.crackK, bob: bob || { dx: 0, dy: 0 } } : null;
     const paint = q => {
       if (!B && !crack) return SH.draw(ctx, col, this.row, px, py, q);
-      const cv = Knight.withBundle(SH, col, this.row, B, bob, q && q.tint, crack);
+      const cv = Knight.withBundle(SH, col, this.row, B, bob, q && q.tint, crack && Object.assign(crack, { mail: this.armour === 'mail' }));
       if (q && q.alpha !== undefined) ctx.globalAlpha = q.alpha;
       ctx.drawImage(cv, Math.round(px) - SH.ax, Math.round(py) - SH.ay);
       ctx.globalAlpha = 1;
@@ -578,7 +595,7 @@ class Knight {
   bob(col) {
     const A = this.S.anim, row = this.row, bk = Pack.knight.book.sheet;
     if (col > A.roll.from && col < A.roll.from + 5) return null;
-    const ref = Knight.helm(bk, 0, row), h = Knight.helm(col >= A.attack.from ? this.sheetNow() : bk, col, row);
+    const ref = Knight.helm(bk, 0, row), h = Knight.helm(col >= A.attack.from ? this.sheetNow(true) : bk, col, row);
     if (!ref || !h || Math.abs(h.x - ref.x) > 7 || Math.abs(h.y - ref.y) > 8) return { dx: 0, dy: 0 };
     return { dx: Math.round(h.x - ref.x), dy: h.y - ref.y };
   }
@@ -608,7 +625,7 @@ class Knight {
     const bx = B ? S.ax - B.ox + bob.dx : 0, by = B ? S.ay - B.oy + bob.dy : 0;
     if (B && !B.front) x.drawImage(B.cv, bx, by);
     x.drawImage(S.img, col * S.fw, S.oy + row * S.fh, S.fw, S.fh, 0, 0, S.fw, S.fh);
-    if (crack) Knight.drawCracks(x, S, col, row, crack.k, crack.bob);
+    if (crack) (crack.mail ? Knight.drawTears : Knight.drawCracks)(x, S, col, row, crack.k, crack.bob);
     if (B && B.front) x.drawImage(B.cv, bx, by);
     if (tint) { x.globalCompositeOperation = 'source-in'; x.fillStyle = tint; x.fillRect(0, 0, S.fw, S.fh); x.globalCompositeOperation = 'source-over'; }
     return cv;
@@ -618,20 +635,20 @@ class Knight {
   // started and where they fork, and close up again as it wears off. The cracks are a fixed pattern per facing, laid on the
   // body (riding the head's bob), and only ever drawn on the armour's own pixels in the frame shown, so they keep to the
   // steel through every frame and turn.
-  static armour(S, col, row) {
+  static armour(S, col, row, set) {
     const M = S._arm || (S._arm = {}), k = col + ',' + row;
     if (M[k]) return M[k];
-    const fw = S.fw, fh = S.fh, d = S.frame(col, row).getContext('2d').getImageData(0, 0, fw, fh).data, m = new Uint8Array(fw * fh), A = Knight.STEEL;
+    const fw = S.fw, fh = S.fh, d = S.frame(col, row).getContext('2d').getImageData(0, 0, fw, fh).data, m = new Uint8Array(fw * fh), A = set || Knight.STEEL;
     for (let i = 0; i < fw * fh; i++) if (d[i * 4 + 3] > 200 && A.has((d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2])) m[i] = 1;
     return (M[k] = m);
   }
   // the pattern for a facing: pixels { x, y (from his feet), t (when it opens, 0..1), g (a glowing point) }. Laid on the
   // steel of his standing pose seen from that side: seeds on the dome of the helm, the pauldrons, the arms and the greaves,
   // each crack a jagged walk over the steel from there, now and then forking
-  static crackPattern(row) {
-    const C = Knight._crk || (Knight._crk = {}); if (C[row]) return C[row];
-    let sd = 7919 * (row + 3); const r = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-    const S = Pack.knight.book.sheet, m = Knight.armour(S, 0, row), fw = S.fw, fh = S.fh, on = (x, y) => x >= 0 && y >= 0 && x < fw && y < fh && m[y * fw + x] === 1;
+  static crackPattern(row, mail) {
+    const C = mail ? (Knight._tear || (Knight._tear = {})) : (Knight._crk || (Knight._crk = {})); if (C[row]) return C[row];
+    let sd = 7919 * (row + 3) + (mail ? 104729 : 0); const r = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+    const S = (mail ? Pack.knightMail.book : Pack.knight.book).sheet, m = Knight.armour(S, 0, row, mail ? Knight.MAIL : null), fw = S.fw, fh = S.fh, on = (x, y) => x >= 0 && y >= 0 && x < fw && y < fh && m[y * fw + x] === 1;
     const px = []; for (let i = 0; i < fw * fh; i++) if (m[i]) px.push([i % fw, (i / fw) | 0]);
     const out = [], seen = new Set(), put = (x, y, t, g) => { const k = x + ',' + y; if (seen.has(k)) return false; seen.add(k); out.push({ x: x - S.ax, y: y - S.ay, t, g, i: out.length }); return true; };
     if (!px.length) return (C[row] = out);
@@ -669,6 +686,31 @@ class Knight {
       const fresh = K - p.t < 0.08;                                                                     // (the very end of a growing crack: a hairline)
       const ember = p.g || (p.i % 3 === 1 && k > 0.6);                                                    // the glow deep in it, where it started and here and there along it
       c.fillStyle = ember ? (p.g ? (pulse > 0.5 ? '#962818' : '#781e16') : '#4e1416') : fresh ? '#4a3a48' : '#160e14'; c.fillRect(x, y, 1, 1);
+    }
+  }
+  // TORN MAIL. On the mail the draught does not crack plate: it bursts rings. Along the same kind of path over his mail (laid on
+  // the mail's own pixels, frame by frame, so they keep to it through every turn) the rings tear open: a black hole where the
+  // links are gone, edged with the bright ends of broken rings bent outward, the red glow deep in the tear, and here and there
+  // a ring sprung loose beside it. Seeds are chosen on the mail (coif, shoulders, sleeves, the hauberk's skirt), not the helm.
+  static drawTears(c, S, col, row, k, bob) {
+    const m = Knight.armour(S, col, row, Knight.MAIL), P = Knight.crackPattern(row, true), fw = S.fw, fh = S.fh, ox = S.ax + bob.dx, oy = S.ay + Math.round(bob.dy);
+    const pulse = 0.5 + Math.sin(Game.time * 5) * 0.5, K = k * 1.15 - 0.05, on = (x, y) => x >= 0 && y >= 0 && x < fw && y < fh && m[y * fw + x];
+    const shown = new Set();
+    for (const p of P) {
+      if (p.t > K) continue;
+      const x = ox + p.x, y = oy + p.y; if (!on(x, y)) continue;
+      shown.add(x + y * fw);
+      const ember = p.g || (p.i % 3 === 1 && k > 0.6);
+      c.fillStyle = ember ? (p.g ? (pulse > 0.5 ? '#962818' : '#781e16') : '#4e1416') : '#0c080e'; c.fillRect(x, y, 1, 1);
+    }
+    // the broken ends: a bright pixel beside the tear, above it where there is mail (the light catches them), every other one
+    for (const p of P) {
+      if (p.t > K - 0.1 || p.i % 2) continue;
+      const x = ox + p.x, y = oy + p.y; if (!shown.has(x + y * fw)) continue;
+      for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+        const X = x + dx, Y = y + dy; if (!on(X, Y) || shown.has(X + Y * fw)) continue;
+        c.fillStyle = (p.i >> 1) % 3 === 0 ? '#e2e6ee' : '#a4abba'; c.fillRect(X, Y, 1, 1); break;
+      }
     }
   }
   // THE BUNDLE. His spare javelins ride on his back, bound with two leather ties and slung on a strap: shafts in the
@@ -746,6 +788,13 @@ Knight.BUNDLE = {
   rows: { 2: { front: false }, 4: { strap: true }, 5: { strap: true, foot: [-4, 5, 8], tip: [-5, 12, 40] }, 6: { front: true } },
 };
 Knight.PICK = true;
+// what he can wear: health, run speed, and how quickly a roll gives him back (recovery and cooldown, against TUNE's)
+Knight.ARMOUR = {
+  plate: { maxHp: 100, run: 1, recover: 1, name: 'PLATE' },
+  mail: { maxHp: 80, run: 1.07, recover: 0.4, name: 'MAIL' },
+};
+// the mail's rings, as the mail sheets have them (the helm's iron and his face are left alone)
+Knight.MAIL = new Set([[25, 27, 31], [55, 58, 67], [85, 90, 102], [115, 122, 138], [141, 148, 158], [166, 172, 178]].map(([r, g, b]) => (r << 16) | (g << 8) | b));
 // the steel of his armour, as the sheets have it (the weapons' own steel is a different set, so a blade never cracks)
 Knight.STEEL = new Set([[138, 152, 178], [188, 198, 207], [222, 228, 234], [92, 102, 128], [113, 127, 149], [139, 151, 166], [59, 70, 92]].map(([r, g, b]) => (r << 16) | (g << 8) | b));       // the cursor on a body aims at that spot on it (false: every throw comes down on the ground under the cursor)
 

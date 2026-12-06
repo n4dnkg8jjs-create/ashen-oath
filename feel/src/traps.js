@@ -308,32 +308,47 @@ const Pits = {
 };
 
 // ------------------------------------------------------------------ THE COLLAPSE
-// The short stairway: its mouth has a lintel across it, already cracked. As the knight makes for it dust runs from the crack,
-// the roof groans, and then it comes down: dressed blocks drop out of the dark one after another, land, knock and settle
-// into a heap that chokes the mouth between its two walls (each block its own piece, sorted with everything else, so the
-// knight, the walls and the lintel hide it and are hidden by it as they should be). The dust hangs, then clears.
+// The short stairway: its mouth has a lintel across it, already cracked, and now and then a grain of grit runs from the crack.
+// As the knight makes for it, it gives way in stages: the crack ticks further and grit trickles, a chip drops off the face,
+// the roof groans and the lintel sags a pixel while grit pours, the ground shakes harder all the while; then it breaks. Dressed
+// blocks drop out of the dark, heavy and fast (a smear behind the big ones), slam down, bounce, and knock chips off themselves
+// that skitter out over the floor; they pile into a heap that chokes the mouth between its two walls, deepest in the middle,
+// with stones spilled forward onto the room's floor. The blast of it shoves him back the way he came. A thick cloud of dust
+// rolls out along the floor, hangs, and thins; what settles of it greys the tops of the stones and the flags in front.
+// Every block, chip and grain is its own piece, sorted with everything else, so the knight, the walls and the lintel hide them
+// and are hidden by them as they should be; the cloud is drawn as one mass (lobes lit from the upper left over a shaded skirt),
+// in two layers: what is in the mouth, and what has rolled out into the room.
 // m: { x0, x1, top (the wall's edge over the mouth), y (the floor line the wall stands on) }
 const Rockfall = {
+  BREAK: 1.05,
+  DUST: ['rgb(56,50,62)', 'rgb(104,98,108)', 'rgb(146,140,144)', 'rgb(160,154,156)'],
   init(G, m) {
-    this.m = m; this.blocks = []; this.dust = []; this.t = -1; this.cracked = 0; this.blocked = false; this.settled = false;
+    this.m = m; this.blocks = []; this.chips = []; this.grains = []; this.dust = []; this.t = -1; this.cracked = 0.18; this.sag = 0; this.stage = 0;
+    this.blocked = false; this.settled = false; this.settleT = 0; this.from = 1; this.G = G;
     // the heap, planned before it falls: big blocks first and deepest in, each resting on what is already under it
-    const plane = m.y, w0 = m.x0, w1 = m.x1, top = [], N = 38;
+    const plane = m.y, w0 = m.x0, w1 = m.x1, mx = (w0 + w1) / 2, top = [], N = 46;
     for (let k = 0; k < N; k++) {
-      const stair = k >= 32, cls = k < 10 ? 0 : k < 22 ? 1 : k < 32 ? 2 : (k % 2 ? 1 : 2);
+      const stair = k >= N - 3, cls = k < 11 ? 0 : k < 25 ? 1 : k < N - 3 ? 2 : 1;
       const w = Math.round([rr(18, 25), rr(11, 16), rr(6, 9)][cls]), d = Math.round([rr(9, 12), rr(6, 8), rr(4, 5)][cls]), h = Math.round([rr(11, 15), rr(7, 10), rr(4, 6)][cls]);
       let best = null;
       for (let q = 0; q < 24; q++) {
-        const spill = !stair && cls > 0 && rnd() < (cls === 2 ? 0.4 : 0.2);
-        const y = Math.round(stair ? plane - rr(60, 116) : spill ? plane + d + rr(0, 5) : plane - rr(0, 1) * rr(0, 40)), x = Math.round(spill ? rr(w0 - 2, w1 + 2) : rr(w0 + w / 2 + 1, w1 - w / 2 - 1));
+        const spill = !stair && cls > 0 && rnd() < (cls === 2 ? 0.45 : 0.22);
+        const y = Math.round(stair ? plane - rr(64, 112) : spill ? plane + d + rr(0, 7) : plane - rr(0, 1) * rr(0, 40)), x = Math.round(spill ? rr(w0 - 4, w1 + 4) : rr(w0 + w / 2 + 1, w1 - w / 2 - 1));
         let z = 0; for (const b of top) if (Math.min(b.x + b.w / 2, x + w / 2) - Math.max(b.x - b.w / 2, x - w / 2) > 2 && Math.min(b.y, y) - Math.max(b.y - b.d, y - d) > 1) z = Math.max(z, b.rz + b.h);
-        const cap = spill ? 0 : stair ? 8 : 45 - (plane - y) * 0.5;                 // the heap stands highest in the mouth, under the lintel
+        const cap = spill ? 0 : stair ? 8 : 46 - (plane - y) * 0.5 - Math.abs(x - mx) * 0.12;        // the heap stands highest in the middle of the mouth, under the lintel
         if (z + h > cap && q < 23) continue;
-        const sc = z + Math.abs(x - (w0 + w1) / 2) * 0.06 + (cls === 0 && z > 0 ? 8 : 0);
+        const sc = z + Math.abs(x - mx) * 0.06 + (cls === 0 && z > 0 ? 8 : 0);
         if (!best || sc < best.sc) best = { x, y, z, sc };
       }
-      const b = { x: best.x, y: best.y, w, d, h, rz: best.z, z: 170 + rr(0, 90) + k * 2, vz: 0, t0: 0.72 + (stair ? rr(0.1, 0.9) : k * 0.042 + rr(0, 0.05)), landed: false, rest: false, spr: null,
-        shade: clamp(0.8 + (best.y - (plane - 50)) / 60 * 0.24 + rr(-0.05, 0.05), 0.66, 1.06), chip: rnd() < 0.4 ? (rnd() < 0.5 ? 1 : 2) : 0, crack: rnd() < 0.3, tilt: cls === 0 ? 0 : Math.round(rr(-1.4, 1.4)) };
+      const b = { x: best.x, y: best.y, w, d, h, rz: best.z, z: 150 + rr(0, 110) + k * 2, vz: -rr(40, 120), t0: this.BREAK + (stair ? rr(0.15, 0.9) : 0.02 + k * 0.034 + rr(0, 0.05)), landed: false, rest: false, spr: null, cls,
+        shade: stair ? rr(0.62, 0.72) : clamp(0.8 + (best.y - (plane - 50)) / 60 * 0.24 + rr(-0.06, 0.06), 0.66, 1.06), chip: rnd() < 0.4 ? (rnd() < 0.5 ? 1 : 2) : 0, crack: rnd() < 0.3, tilt: cls === 0 ? 0 : Math.round(rr(-1.4, 1.4)) };
       top.push(b); this.blocks.push(b);
+    }
+    // the talus: stones that roll off the heap and come to rest out on the room's floor
+    for (let k = 0; k < 9; k++) {
+      const s = rnd() < 0.5, w = Math.round(s ? rr(3, 5) : rr(5, 8)), d = Math.round(s ? 2 : rr(3, 4)), h = Math.round(s ? rr(2, 3) : rr(3, 5)), y = Math.round(plane + d + 2 + rr(0, 20));
+      const x = Math.round(mx + rr(-1, 1) * (w1 - w0) * (0.5 + (y - plane) / 40));
+      this.blocks.push({ x, y, w, d, h, rz: 0, z: 40 + rr(0, 50), vz: -rr(20, 60), t0: this.BREAK + 0.45 + rr(0, 0.7), landed: false, rest: false, spr: null, cls: 3, shade: rr(0.86, 1.02), chip: 0, crack: false, tilt: 0 });
     }
   },
   // a dressed block seen from the front and above: its top lit, its face a step darker with a pale upper edge, the right
@@ -354,84 +369,183 @@ const Rockfall = {
     if (b.chip) { const r = b.chip === 1; for (let j = 0; j < 4; j++) c.clearRect(r ? W_ + 1 - (3 - j) : 0, yo + j, r ? 5 : 4 - j, 1); c.fillStyle = col(0); for (let j = 0; j < 4; j++) c.fillRect(r ? W_ - (3 - j) : 4 - j, yo + j + 1, 1, 1); }
     return (b.spr = cv);
   },
-  start(G) { this.t = 0; Audio2.play('bossRoar', 0.5); },
+  start(G) { this.t = 0; this.from = G.player.y > this.m.y - 30 ? 1 : -1; Audio2.play('rumble', 0.8); Audio2.play('bossRoar', 0.5); },
+  // how high the heap stands at a ground point (what a chip lands on)
+  floorAt(x, y) { let z = 0; for (const b of this.blocks) if (b.landed && x >= b.x - b.w / 2 && x < b.x + b.w / 2 && y >= b.y - b.d && y <= b.y + 1) z = Math.max(z, b.rz + b.h); return z; },
   update(G, dt) {
-    const m = this.m, plane = m.y, mx = (m.x0 + m.x1) / 2, P = G.player;
-    for (const d of this.dust) { d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; const f = Math.pow(0.12, dt); d.vx *= f; d.vy *= f; d.vz *= Math.pow(0.3, dt); }
+    const m = this.m, plane = m.y, mx = (m.x0 + m.x1) / 2, P = G.player, see = TrapArt.onCam(mx, plane, 120);
+    for (const d of this.dust) {
+      d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z = Math.max(0, d.z + d.vz * dt);
+      const f = Math.pow(d.drag, dt); d.vx *= f; d.vy *= f; d.vz *= Math.pow(0.4, dt);
+      d.x += Math.sin(G.time * 0.7 + d.ph) * dt * 2.5;                                                  // hanging: a slow stir
+      if (d.y < plane - 2 && (d.x < m.x0 + 2 || d.x > m.x1 - 2)) { d.y = plane - 1; d.vy = Math.abs(d.vy); }      // (not into the walls either side of the mouth)
+    }
     this.dust = this.dust.filter(d => d.life > 0);
-    if (this.t < 0) {                               // before: now and then a thread of dust from the crack
-      if (TrapArt.onCam(mx, plane) && rnd() < dt * 1.2) FX.dust.push({ x: mx + 3 + rr(-2, 2), y: plane - 2, z: 36, vx: 0, vy: 0, vz: -22, r: 1.2, life: 0.9, max: 0.9, col: '#8a8490' });
+    for (const g of this.grains) { g.vz -= 520 * dt; g.z += g.vz * dt; if (g.z <= 0) g.dead = true; }
+    this.grains = this.grains.filter(g => !g.dead);
+    this.chipStep(dt);
+    if (this.t < 0) {                               // before: now and then a grain of grit from the crack
+      if (see && rnd() < dt * 1.3) this.grain(mx + 3 + rr(-2, 2));
       return;
     }
-    if (this.settled) return;
-    this.t += dt; const t = this.t;
-    if (t < 2.3) Cam.shake(t < 0.7 ? 0.1 + t * 0.3 : 0.16);
-    // the warning: dust and grit pour from the lintel, the crack runs across it
-    if (t < 0.9 && G.frame % 2 === 0) { const x = rr(m.x0 + 4, m.x1 - 4); FX.dust.push({ x, y: plane - rr(0, 6), z: 38, vx: rr(-4, 4), vy: 0, vz: -rr(40, 90), r: rr(1, 1.8), life: 0.5, max: 0.5, col: '#9a94a0' }); }
-    if (t < 0.9 && G.frame % 5 === 0) this.grit(rr(m.x0 + 6, m.x1 - 6), plane - rr(2, 20));
-    this.cracked = Math.max(this.cracked, clamp(t / 0.6, 0, 1));
-    if (t >= 0.66 && !this.blocked) {
-      this.blocked = true; G.arena.blockRect(m.x0, plane - 66, m.x1, plane + 13, 4); G.navs = {};
-      Cam.shake(1); Cam.kick(Math.PI / 2, 6); G.hitstop = Math.max(G.hitstop, 5); Audio2.play('slam'); Audio2.play('hitHeavy');
-      if (P.x > m.x0 - 8 && P.x < m.x1 + 8 && P.y > plane - 70 && P.y < plane + 18) { const up = P.y < plane - 28; P.y = up ? plane - 74 : plane + 22; P.hurt(G, 8, up ? -Math.PI / 2 : Math.PI / 2); }      // caught under it: thrown clear, to whichever side he was nearer
-      for (const e of G.enemies) if (!e.dead && e.x > m.x0 - 6 && e.x < m.x1 + 6 && e.y > plane - 70 && e.y < plane + 10) { if (e.boss) e.y = plane + 14; else e.hurt(G, { dmg: 999, kb: 60, heavy: true, death: 'crush', weapon: 'rockfall' }, Math.PI / 2, Math.PI / 2); }
+    if (this.settled) { this.settleT += dt; return; }
+    this.t += dt; const t = this.t, B = this.BREAK;
+    // ---- the build-up: the crack runs in stages, grit trickles then pours, a groan, the shaking grows
+    if (t < B) {
+      const u = t / B; Cam.trauma = Math.max(Cam.trauma, 0.2 + 0.4 * u * u);          // (a level the shaking is held at, rising)
+      const st = t < 0.35 ? 1 : t < 0.7 ? 2 : 3;
+      if (st !== this.stage) {
+        this.stage = st;
+        if (st === 1) { this.cracked = 0.45; Audio2.play('rock', 0.8); }
+        if (st === 2) { this.cracked = 0.75; Audio2.play('rock', 0.65); this.chipOff(G); }
+        if (st === 3) { this.cracked = 1; this.sag = 1; Audio2.play('rumble', 1.1); Audio2.play('rock', 0.5); Cam.kick(Math.PI / 2, 2); this.chipOff(G); }
+      }
+      if (see && rnd() < dt * [0, 10, 22, 60][st]) this.grain(st < 3 ? mx + 3 + rr(-3, 3) : rr(m.x0 + 4, m.x1 - 4));
+      if (see && st === 3 && rnd() < dt * 5) for (let k = 0; k < 4; k++) this.grain(rr(m.x0 + 6, m.x1 - 6));
     }
+    // ---- it breaks: the way shut, the blast shoves him back the way he came
+    if (t >= B && !this.blocked) {
+      this.blocked = true; this.sag = 2; G.arena.blockRect(m.x0, plane - 66, m.x1, plane + 13, 4); G.navs = {};
+      Cam.shake(1.3); Cam.kick(Math.PI / 2 * this.from, 7); G.hitstop = Math.max(G.hitstop, 6); Audio2.play('caveIn', 1); Audio2.play('slam'); Audio2.play('hitHeavy');
+      if (P.alive && !(G.dl && G.dl.falling)) {
+        const caught = P.x > m.x0 - 8 && P.x < m.x1 + 8 && P.y > plane - 70 && P.y < plane + 18, dn = Math.hypot(P.x - mx, (P.y - plane) * 1.3);
+        if (caught) { const up = this.from < 0; P.x = clamp(P.x, m.x0 + 8, m.x1 - 8); P.y = up ? plane - 74 : plane + 22; P._px = P.x; P._py = P.y; P.hurt(G, 8, up ? -Math.PI / 2 : Math.PI / 2); }      // caught under it: thrown clear, back the way he came
+        else if (dn < 96 && P.state !== 'roll') { const a = Math.atan2((P.y - plane) || this.from, P.x - mx), k = 1 - dn / 96; P.state = 'hurt'; P.t = 0; P.vx = Math.cos(a) * (90 + 150 * k); P.vy = Math.sin(a) * (120 + 180 * k); }
+      }
+      for (const e of G.enemies) if (!e.dead && e.x > m.x0 - 6 && e.x < m.x1 + 6 && e.y > plane - 70 && e.y < plane + 10) { if (e.boss) e.y = plane + 14; else e.hurt(G, { dmg: 999, kb: 60, heavy: true, death: 'crush', weapon: 'rockfall' }, Math.PI / 2, Math.PI / 2); }
+      // the lintel's two halves come apart: shards of it, and the first of the dust thrown out
+      for (let k = 0; k < 7; k++) this.chips.push(this.chipAt(mx + rr(-10, 10), plane + rr(-2, 2), rr(30, 40), rr(-60, 60), rr(10, 70), rr(-20, 80), Math.round(rr(2, 4))));
+      for (let k = 0; k < 9; k++) this.cloud(rr(m.x0 + 4, m.x1 - 4), plane + rr(-10, 2), rr(2, 12), rr(5, 8), rr(-40, 40), rr(20, 70) * (this.from > 0 ? 1 : 0.4), rr(2.8, 4.4), rr(1.8, 2.3));
+    }
+    // ---- the blocks: they drop, slam, bounce and settle
     let all = true, n = 0;
     for (const b of this.blocks) {
       if (t < b.t0) { all = false; continue; }
       if (b.rest) continue; all = false;
-      b.vz -= 900 * dt; b.z += b.vz * dt;
+      b.vz -= 1350 * dt; b.z += b.vz * dt;
       if (b.z <= b.rz) {
         b.z = b.rz;
-        if (-b.vz > 70) {
-          const hard = -b.vz > 260; b.vz = -b.vz * (hard ? 0.26 : 0.2); b.z += 0.01;
-          if (!b.landed) {
-            b.landed = true; const big = b.w > 15;
-            Cam.shake(big ? 0.5 : 0.2); if (n++ < 2) Audio2.play(big ? 'slam' : 'step', big ? 1.2 : 0.5);
-            for (let k = 0; k < (big ? 5 : 2); k++) this.cloud(b.x + rr(-b.w / 2, b.w / 2), b.y + rr(-2, 3), b.rz + rr(0, 6), big ? rr(3.5, 6.5) : rr(2, 3.5), rr(-26, 26), rr(-4, 12), rr(1.4, 2.8));
-            if (big) for (let k = 0; k < 2; k++) this.grit(b.x + rr(-8, 8), b.y + rr(-2, 4));
-            if (b.rz === 0 && TrapArt.onCam(b.x, b.y)) FX.puff(b.x, b.y, 4, 34, Math.PI / 2, '#8a8490');
+        if (-b.vz > 90) {
+          const hard = -b.vz > 280, first = !b.landed; b.vz = -b.vz * (hard ? 0.24 : 0.17); b.z += 0.01;
+          if (first) {
+            b.landed = true; const big = b.cls === 0, mid = b.cls === 1;
+            Cam.shake(big ? 0.35 : mid ? 0.14 : 0.05); if (n++ < 2 && b.cls < 3) Audio2.play(big ? 'slam' : 'step', big ? 1.2 : 0.5);
+            if (b.cls === 3 && rnd() < 0.5) Audio2.play('rock', 0.4);
+            // a slam knocks chips off it, and throws the dust up and out along the floor
+            for (let k = 0, nc = big ? Math.round(rr(3, 5)) : mid ? Math.round(rr(1, 2)) : 0; k < nc; k++) this.chips.push(this.chipAt(b.x + rr(-b.w / 2, b.w / 2), b.y + rr(-1, 2), b.rz + rr(2, b.h), rr(-55, 55), rr(8, 60), rr(50, 140), Math.round(rr(2, big ? 4 : 3))));
+            if (b.cls < 3) for (let k = 0; k < (big ? 3 : mid ? 1 : 0); k++) this.cloud(b.x + rr(-b.w / 2, b.w / 2), b.y + rr(-2, 3), Math.min(10, b.rz) + rr(0, 4), big ? rr(5, 7) : rr(3.5, 5), rr(-34, 34), rr(6, 46), rr(2.4, 4.2), big ? rr(1.8, 2.3) : 1.8);
+            if (big && b.rz === 0 && TrapArt.onCam(b.x, b.y)) for (let k = 0; k < 2; k++) this.grain(b.x + rr(-6, 6), b.y, rr(4, 10), rr(40, 90));
           }
         } else { b.vz = 0; b.rest = true; }
       }
     }
-    if (t > 0.66 && t < 2.2 && G.frame % 4 === 0) this.cloud(rr(m.x0, m.x1), plane + rr(-30, 8), rr(6, 34), rr(3, 6), rr(-10, 10), rr(0, 10), rr(1.6, 3));
-    if (all && t > 1) { this.settled = true; for (let k = 0; k < 6; k++) this.cloud(rr(m.x0 - 6, m.x1 + 6), plane + rr(-10, 12), rr(2, 30), rr(4, 7), rr(-8, 8), rr(2, 8), rr(2.4, 3.6)); }
+    // the cloud keeps rolling out of the mouth while the heap settles
+    if (t > B && t < B + 1.5 && G.frame % 4 === 0) this.cloud(rr(m.x0 + 4, m.x1 - 4), plane + rr(-18, 4), rr(2, 12), rr(4.5, 7), rr(-24, 24), rr(10, 50) * (this.from > 0 ? 1 : 0.5), rr(2.6, 4.2), rr(1.7, 2.2));
+    if (all && t > B + 0.5 && !this.chips.some(c => !c.rest)) {
+      this.settled = true;
+      for (let k = 0; k < 6; k++) this.cloud(rr(m.x0 - 6, m.x1 + 6), plane + rr(-4, 18), rr(0, 6), rr(5, 7), rr(-14, 14), rr(2, 12), rr(3, 4.6), rr(1.4, 1.8));
+    }
   },
-  cloud(x, y, z, r, vx, vy, life) { this.dust.push({ x, y, z, vx, vy, vz: rr(2, 9), r, life, max: life, col: rnd() < 0.5 ? '#8a8490' : '#6e6874' }); },
-  // grit and small stones knocked loose (they bounce on the flags as sparks of pale stone do)
-  grit(x, y) { FX.spark(x, y, Math.PI / 2, 2, 90, '#b8b2b0'); },
+  // a grain of grit dropping from under the lintel
+  grain(x, y = this.m.y + 1, z = rr(34, 38), vz = -rr(0, 30)) { if (this.grains.length < 90) this.grains.push({ x: Math.round(x), y, z, vz, l: rnd() < 0.4 ? 2 : 1, c: rnd() < 0.5 ? 'rgb(178,170,166)' : 'rgb(140,134,138)' }); },
+  // a chip off the lintel's face, falling in front of it
+  chipOff(G) { const m = this.m, x = (m.x0 + m.x1) / 2 + rr(-6, 8); this.chips.push(this.chipAt(x, m.y + 1, 34, rr(-15, 15), rr(4, 16), 10, 3)); for (let k = 0; k < 6; k++) this.grain(x + rr(-3, 3)); },
+  chipAt(x, y, z, vx, vy, vz, s) { return { x, y, z, vx, vy, vz, s, w: s + (rnd() < 0.5 ? 1 : 0), shade: rr(0.75, 1.05), rest: false }; },
+  // the chips skitter, bounce and come to rest: on the heap if they land on it, else on the floor (never into a wall)
+  chipStep(dt) {
+    const m = this.m, plane = m.y;
+    for (const c of this.chips) {
+      if (c.rest) continue;
+      c.vz -= 720 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+      if (c.y < plane + 1) { if (c.x < m.x0 + 2 || c.x > m.x1 - 2) { if (c.y > plane - 4) { c.y = plane + 2; c.vy = Math.abs(c.vy) * 0.4; } else c.x = clamp(c.x, m.x0 + 2, m.x1 - 2); } }
+      if (c.y < plane - 70) { c.y = plane - 70; c.vy = 0; }
+      const g = this.floorAt(c.x, c.y);
+      if (c.z <= g) { c.z = g; if (c.vz < -50) { c.vz = -c.vz * 0.34; c.vx *= 0.55; c.vy *= 0.55; } else { c.vz = c.vx = c.vy = 0; c.rest = true; } }
+    }
+    if (this.chips.length > 90) this.chips.splice(0, this.chips.length - 90);
+  },
+  cloud(x, y, z, r, vx, vy, life, grow = 1.8) { if (this.dust.length < 150) this.dust.push({ x, y, z, r0: r, r1: r * grow, vx, vy, vz: rr(1, 6), life, max: life, drag: rr(0.12, 0.3), ph: rr(0, 6) }); },
+  // a stepped disc of one tone (a lobe of the cloud)
+  disc(c, x, y, R, col) {
+    if (R < 0.8) return; c.fillStyle = col; x = Math.round(x); y = Math.round(y);
+    for (let j = -Math.floor(R); j <= R; j++) { const hw = Math.floor(Math.sqrt(Math.max(0, R * R - j * j)) + 0.25); c.fillRect(x - hw, y + j, hw * 2 + 1, 1); }
+  },
+  // the cloud, one layer: every lobe's shaded skirt, then their bodies, then the lit sides, drawn into a buffer as one mass
+  // and laid over the scene see-through
+  drawCloud(c, list) {
+    if (!list.length) return;
+    if (!this.buf) { this.buf = makeCanvas(300, 260); this.bx = this.buf.getContext('2d'); }
+    const m = this.m, ox = Math.round((m.x0 + m.x1) / 2) - 150, oy = m.y - 170, X = this.bx, D = this.DUST;
+    X.clearRect(0, 0, 300, 260);
+    const R = d => { const u = 1 - d.life / d.max, k = d.life < d.max * 0.3 ? Math.sqrt(d.life / (d.max * 0.3)) : 1; return (d.r0 + (d.r1 - d.r0) * (1 - (1 - u) * (1 - u))) * k; };
+    // (one mass: the skirt in shade shows only along its lower right, the lit rim only along its upper left, the body flat)
+    const L = list.map(d => [d.x - ox, d.y - d.z - oy, R(d)]).filter(q => q[2] >= 3);
+    for (const [x, y, r] of L) this.disc(X, x + 1, y + 2, r, D[0]);
+    for (const [x, y, r] of L) this.disc(X, x - 1, y - 1, r, D[2]);
+    for (const [x, y, r] of L) this.disc(X, x + 0.5, y + 0.5, r - 1, D[1]);
+    for (const [x, y, r] of L) if (r >= 6) this.disc(X, x - r * 0.25, y - r * 0.3, r * 0.5, D[1]);
+    c.globalAlpha = 0.82; c.drawImage(this.buf, ox, oy); c.globalAlpha = 1;
+  },
   ground(G, c) {
     if (!TrapArt.onCam((this.m.x0 + this.m.x1) / 2, this.m.y, 120)) return;
-    const m = this.m;
+    const m = this.m, mx = (m.x0 + m.x1) / 2;
     // the lintel's shade on the floor under it
     c.fillStyle = 'rgba(8,6,12,0.4)'; c.fillRect(m.x0, m.top + 10, m.x1 - m.x0, 3); c.fillStyle = 'rgba(8,6,12,0.2)'; c.fillRect(m.x0, m.top + 13, m.x1 - m.x0, 3);
+    // the dust that has settled on the flags in front: a pale fan, thickest at the heap's foot
+    if (this.blocked) {
+      const k = clamp((this.t - this.BREAK) / 3, 0, 1) * 0.16, w = m.x1 - m.x0;
+      c.fillStyle = this.DUST[3];
+      for (const [dy, hw, a] of [[3, w / 2 + 16, 1], [9, w / 2 + 26, 0.8], [16, w / 2 + 30, 0.55], [24, w / 2 + 24, 0.35], [31, w / 2 + 12, 0.2]]) { c.globalAlpha = k * a; c.fillRect(Math.round(mx - hw), m.y + dy - 3, Math.round(hw * 2), 7); }
+      c.globalAlpha = 1;
+    }
     for (const b of this.blocks) {
-      if (this.t < b.t0 || b.rz > 0) continue;
+      if (this.t < b.t0) continue;
       const k = clamp(1 - (b.z - b.rz) / 120, 0, 1), inside = b.y - b.d < m.y, x0 = Math.round(b.x - b.w / 2), x1 = x0 + b.w + 3;
+      if (b.rz > 0 && b.landed) continue;
       c.fillStyle = `rgba(8,6,12,${(0.5 * k).toFixed(2)})`;
       const a = inside ? Math.max(m.x0, x0) : x0, e = inside ? Math.min(m.x1, x1) : x1; if (e > a) { c.fillRect(a, b.y - 1, e - a, 3); c.fillRect(a + 1, b.y + 2, e - a - 1, 1); }
     }
+    for (const q of this.chips) if (q.z < 30) { c.fillStyle = `rgba(8,6,12,${(0.35 * (1 - q.z / 30)).toFixed(2)})`; c.fillRect(Math.round(q.x - q.w / 2), Math.round(q.y), q.w + 1, 1); }
   },
   items(G, c, list) {
     const m = this.m, plane = m.y; if (!TrapArt.onCam((m.x0 + m.x1) / 2, plane, 260)) return;
     list.push([plane - 0.5, () => this.lintel(c)]);
-    if (this.t < 0) return;
+    for (const g of this.grains) list.push([g.y + 0.3, () => { c.fillStyle = g.c; c.fillRect(g.x, Math.round(g.y - g.z) - g.l, 1, g.l); }]);
+    const dustK = clamp(this.settleT / 2.5, 0, 1);
     for (const b of this.blocks) {
       if (this.t < b.t0) continue;
       const S = this.sprite(b), inside = b.y - b.d < plane && b.z < 46;
       // in the air above the walls it is in front of everything it crosses; lower, it belongs to the row it will land in
       list.push([b.z > 46 ? Math.max(b.y, plane) + 30 + b.rz * 0.01 : b.y + b.rz * 0.01, () => {
         const x = Math.round(b.x - b.w / 2) - 1, y = Math.round(b.y - b.z) - b.h - b.d - 3;
-        if (inside) { c.save(); c.beginPath(); c.rect(m.x0, y - 4, m.x1 - m.x0, S.height + 8); c.clip(); c.drawImage(S, x, y); c.restore(); } else c.drawImage(S, x, y);
+        if (inside) { c.save(); c.beginPath(); c.rect(m.x0, y - 24, m.x1 - m.x0, S.height + 30); c.clip(); }
+        // falling fast: a smear of its faces above it
+        if (!b.landed && b.vz < -220 && b.cls < 3) {
+          const L = Math.min(18, Math.round(-b.vz * 0.02)), T = this.sprite(b);
+          c.globalAlpha = 0.3; c.drawImage(T, 0, b.d + 2, T.width, 3, x, y - L, T.width, L); c.globalAlpha = 0.5; c.drawImage(T, 0, 2, T.width, 2, x, y - Math.ceil(L / 3), T.width, Math.ceil(L / 3)); c.globalAlpha = 1;
+        }
+        c.drawImage(S, x, y);
+        // dust settling on its top
+        if (dustK > 0 && b.rest) { c.globalAlpha = 0.45 * dustK; c.fillStyle = this.DUST[3]; c.fillRect(x + 2, y + 3, b.w - 2, Math.max(1, b.d - 1)); c.globalAlpha = 1; }
+        if (inside) c.restore();
       }]);
     }
-    for (const d of this.dust) list.push([d.y + 24, () => TrapArt.puff(c, d.x, d.y - d.z, d.r * (1.6 - 0.6 * d.life / d.max), d.col, 0.5 * Math.min(1, d.life / d.max * 1.6))]);
+    for (const q of this.chips) list.push([q.y + 0.2, () => {
+      const x = Math.round(q.x - q.w / 2), y = Math.round(q.y - q.z) - q.s, v = q.shade;
+      c.fillStyle = 'rgb(34,28,40)'; c.fillRect(x + 1, y + q.s, q.w, 1); c.fillRect(x + q.w, y + 1, 1, q.s);           // its shade side and foot
+      c.fillStyle = `rgb(${Math.round(160 * v)},${Math.round(154 * v)},${Math.round(155 * v)})`; c.fillRect(x, y, q.w, Math.max(1, q.s - 1));
+      if (q.s > 1) { c.fillStyle = `rgb(${Math.round(104 * v)},${Math.round(99 * v)},${Math.round(106 * v)})`; c.fillRect(x, y + q.s - 1, q.w, 1); c.fillRect(x + q.w - 1, y + 1, 1, q.s - 1); }
+    }]);
+    // the cloud: what is still in the mouth, and what has rolled out into the room
+    const inM = this.dust.filter(d => d.y < plane), out = this.dust.filter(d => d.y >= plane);
+    if (inM.length) list.push([plane - 0.3, () => this.drawCloud(c, inM)]);
+    if (out.length) list.push([plane + 18, () => this.drawCloud(c, out)]);
   },
   // the beam over the mouth: capstones on top like the walls either side, the cornice carried across its face, its
-  // underside in shade. Cracked before; broken through after, the two halves dropped a little toward the break
+  // underside in shade. Cracked before (the crack runs further at each stage, a branch at the third, the halves sag a pixel
+  // just before it goes); broken through after, the two halves dropped toward the break
   lintel(c) {
-    const m = this.m, D = Pack.dungeon, J = D.json, dep = J.wall_top.depth, w = m.x1 - m.x0, k = this.cracked, cx = Math.round(w * 0.56), sag = this.t >= 0.66 ? 2 : 0;
+    const m = this.m, D = Pack.dungeon, J = D.json, dep = J.wall_top.depth, w = m.x1 - m.x0, k = this.cracked, cx = Math.round(w * 0.56), sag = this.sag === 2 ? 2 : 0;
     const half = (sx, sw, dy) => {
       if (sw <= 0) return; const x = m.x0 + sx, y = m.top - dep + dy;
       c.drawImage(D.top, (x % 64 + 64) % 64, ((m.top - dep) % 64 + 64) % 64, Math.min(sw, 64 - (x % 64 + 64) % 64), dep, x, y, Math.min(sw, 64 - (x % 64 + 64) % 64), dep);
@@ -443,18 +557,20 @@ const Rockfall = {
       c.fillStyle = TrapArt.WALL[1]; c.fillRect(x, y + dep + 6, sw, 3); c.fillStyle = TrapArt.WALL[0]; c.fillRect(x, y + dep + 9, sw, 1);
     };
     half(0, cx, 0); half(cx, w - cx, 0);
+    if (this.sag === 1) { half(cx - 6, 6, 1); half(cx, 7, 1); c.fillStyle = TrapArt.INK; c.fillRect(m.x0 + cx - 6, m.top + 10, 13, 1); }
     if (sag) {                                     // broken through: both halves hang toward the break, a bite gone from the edge
       half(cx - 12, 12, 1); half(cx, 14, 2); half(cx - 4, 4, 2);
       c.fillStyle = 'rgb(7,6,10)'; c.fillRect(m.x0 + cx - 2, m.top + 7, 4, 5); c.fillRect(m.x0 + cx - 4, m.top + 10, 8, 2);
     }
     // the crack: a jagged dark line from the back edge down across the top and the face, a pale lip beside it
-    const n = Math.round((dep + 10) * (0.45 + 0.55 * k)); let x = m.x0 + cx;
+    const n = Math.round((dep + 10) * k); let x = m.x0 + cx;
     for (let j = 0; j < n; j++) {
       const y = m.top - dep + j + (sag && j > 4 ? 1 : 0);
       c.fillStyle = TrapArt.INK; c.fillRect(x, y, sag ? 2 : 1, 1); if (j % 2 === 0 && j < dep) { c.fillStyle = 'rgb(206,200,192)'; c.fillRect(x + (sag ? 2 : 1), y, 1, 1); }
       x += [0, 1, 0, -1, -1, 0, 1, 1, 0, -1][j % 10];
     }
-    if (k > 0.5) { let x2 = m.x0 + cx - 9; for (let j = 0; j < 9; j++) { c.fillStyle = TrapArt.INK; c.fillRect(x2 + j, m.top - 8 + [0, 0, 1, 1, 1, 2, 2, 3, 3][j], 1, 1); } }
+    if (k > 0.6) { const nb = Math.round(9 * clamp((k - 0.6) / 0.4, 0, 1)); let x2 = m.x0 + cx - 9; for (let j = 9 - nb; j < 9; j++) { c.fillStyle = TrapArt.INK; c.fillRect(x2 + j, m.top - 8 + [0, 0, 1, 1, 1, 2, 2, 3, 3][j], 1, 1); } }
+    if (k > 0.9) { let x3 = m.x0 + cx + 2; for (let j = 0; j < 7; j++) { c.fillStyle = TrapArt.INK; c.fillRect(x3 + j, m.top + 2 + [0, 1, 1, 2, 2, 3, 4][j], 1, 1); } }
   },
 };
 
@@ -724,6 +840,195 @@ const Ports = {
   },
 };
 
+// ------------------------------------------------------------------ THE CRUMBLING WALL
+// A vault walled up: the passage into it is filled with stone and looks like the rest of the side wall, but for the cracks
+// across its capstones, a stone or two fallen at its foot and now and then a grain of grit. Three blows (or a roll into it)
+// bring it down: each knocks chips and dust off it and opens the cracks further; the third drops it in a tumble of blocks
+// and dust, and the way is open. The fill is drawn the way the painter would have drawn the wall had the passage never been
+// cut (capstones within reach of open floor, ink beyond, black rock beyond that), only where that differs from what is
+// painted, in 16 px rows sorted with the other wall tops.
+// list: [{ x0, x1 (the passage between the two rooms), y (its floor line), s (1: the vault lies east of the host), room, host }]
+const Crumble = {
+  V: 5,
+  init(G, list) {
+    this.G = G; this.list = (list || []).map(o => Object.assign({ hits: 0, cd: 0, broken: false, t: 0, debris: [], spr: null }, o));
+    for (const c of this.list) { this.block(G, c, true); c.spr = this.fill(G, c); c.hm = c.s > 0 ? c.x0 : c.x1; }
+  },
+  block(G, c, on) {
+    const A = G.arena, M = A.mask, w = A.w;
+    for (let y = c.y - 96; y < c.y; y++) for (let x = c.x0; x < c.x1; x++) { const i = y * w + x; if (on) { if (!M[i]) M[i] = this.V; } else if (M[i] === this.V) M[i] = 0; }
+    G.navs = {};
+  },
+  // the wall as it would have been painted: { cv, x, y }
+  fill(G, c) {
+    const A = G.arena, dun = A.dun, D = Pack.dungeon, J = D.json, dep = J.wall_top.depth, pad = dep + 4;
+    const rx = c.x0 - 24, ry = c.y - 96 - 24, rw = c.x1 - c.x0 + 48, rh = 96 + 48, ex = rx - pad, ey = ry - pad, ew = rw + pad * 2, eh = rh + pad * 2;
+    if (!Crumble.TP) { const cv = makeCanvas(D.top.width, D.top.height), x = cv.getContext('2d'); x.drawImage(D.top, 0, 0); Crumble.TP = { d: x.getImageData(0, 0, D.top.width, D.top.height).data, w: D.top.width, h: D.top.height }; }
+    const TP = Crumble.TP, blkS = (x, y) => dun.solid(((x / 16) | 0) * 16 + 8, ((y / 16) | 0) * 16 + 8);
+    const real = new Uint8Array(ew * eh), now = new Uint8Array(ew * eh);
+    for (let j = 0; j < eh; j++) for (let i = 0; i < ew; i++) { const x = ex + i, y = ey + j, s = x < 0 || y < 0 || x >= A.w || y >= A.h || blkS(x, y) ? 1 : 0; real[j * ew + i] = s; now[j * ew + i] = s || (x >= c.x0 && x < c.x1 && y >= c.y - 96 && y < c.y) ? 1 : 0; }
+    const dist = S => {
+      const d = new Uint16Array(ew * eh); for (let k = 0; k < d.length; k++) d[k] = S[k] ? 999 : 0;
+      for (let j = 0; j < eh; j++) for (let i = 0; i < ew; i++) { const k = j * ew + i; if (!d[k]) continue; let v = d[k]; if (i > 0) v = Math.min(v, d[k - 1] + 1); if (j > 0) v = Math.min(v, d[k - ew] + 1); d[k] = v; }
+      for (let j = eh - 1; j >= 0; j--) for (let i = ew - 1; i >= 0; i--) { const k = j * ew + i; if (!d[k]) continue; let v = d[k]; if (i < ew - 1) v = Math.min(v, d[k + 1] + 1); if (j < eh - 1) v = Math.min(v, d[k + ew] + 1); d[k] = v; }
+      return d;
+    };
+    const dR = dist(real), dN = dist(now), cv = makeCanvas(rw, rh), g = cv.getContext('2d'), im = g.createImageData(rw, rh);
+    const rim = J.wall_top.rim, ink = J.wall_top.ink, vd = J.wall_top.void, S = (i, j) => i < 0 || j < 0 || i >= ew || j >= eh || now[j * ew + i];
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) {
+      const I = i + pad, Jj = j + pad, k = Jj * ew + I; if (!now[k]) continue;
+      const cap = v => v > dep + 1 ? 2 : v > dep ? 1 : 0;
+      if (real[k] && cap(dR[k]) === cap(dN[k]) && cap(dN[k]) === 2) continue;
+      if (real[k] && dR[k] === dN[k]) continue;                                                   // (unchanged: leave what is painted, moss and all)
+      const x = rx + i, y = ry + j, d = dN[k]; let col;
+      if (d > dep + 1) col = vd; else if (d > dep) col = ink;
+      else {
+        const t = ((y % TP.h) * TP.w + (x % TP.w)) * 4; col = [TP.d[t], TP.d[t + 1], TP.d[t + 2]];
+        if (!S(I, Jj + 1)) col = rim[0]; else if (!S(I, Jj - 1) || !S(I - 1, Jj) || !S(I + 1, Jj)) col = ink; else if (d === dep) col = [col[0] * 0.72, col[1] * 0.72, col[2] * 0.76];
+      }
+      const o = (j * rw + i) * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    return { cv, x: rx, y: ry, dep };
+  },
+  // a blow: does it reach the wall's face on the host's side?
+  struck(G, test, dir) {
+    let n = 0;
+    for (const c of this.list) {
+      if (c.broken || c.cd > 0) continue;
+      const x = c.hm - c.s * 3; let hit = false;
+      for (let y = c.y - 44; y <= c.y - 4 && !hit; y += 8) if (test(x, y, 7)) hit = true;
+      if (hit) { this.hit(G, c); n++; }
+    }
+    return n;
+  },
+  hit(G, c) {
+    c.hits++; c.cd = 0.25; const x = c.hm - c.s * 2, y = c.y - 20;
+    Cam.shake(0.25); Cam.kick(c.s > 0 ? 0 : Math.PI, 2); G.hitstop = Math.max(G.hitstop, 4);
+    FX.spark(x, y - 10, c.s > 0 ? Math.PI : 0, 6, 120, '#c8c0b8'); for (let k = 0; k < 4; k++) FX.dust.push({ x: x - c.s * rr(2, 8), y: y + rr(-14, 14), z: rr(8, 30), vx: -c.s * rr(10, 30), vy: rr(-4, 4), vz: rr(-10, 10), r: rr(2, 3.5), life: 0.8, max: 0.8, col: '#8a8490' });
+    for (let k = 0; k < 2 + c.hits; k++) c.debris.push(this.stone(c, rr(2, 3)));
+    Audio2.play('rock', 0.9); Audio2.play('hit', 0.5);
+    if (c.hits >= 3) this.collapse(G, c);
+  },
+  stone(c, s) { return { x: c.hm + c.s * rr(0, 10), y: c.y - rr(4, 44), z: rr(10, 40), vx: -c.s * rr(20, 80), vy: rr(-14, 20), vz: rr(20, 80), s: Math.round(s), w: Math.round(s + rr(0, 2)), shade: rr(0.75, 1.05), rest: false }; },
+  collapse(G, c) {
+    c.broken = true; c.t = 0; this.block(G, c, false);
+    Cam.shake(0.7); Audio2.play('caveIn', 0.7); Audio2.play('slam', 0.8);
+    for (let k = 0; k < 11; k++) { const d = this.stone(c, rr(2, 6)); d.vx *= 0.6; c.debris.push(d); }
+    for (let k = 0; k < 14; k++) FX.dust.push({ x: c.hm + c.s * rr(-10, 30), y: c.y - rr(2, 46), z: rr(0, 20), vx: -c.s * rr(10, 50), vy: rr(-6, 10), vz: rr(0, 12), r: rr(3, 6), life: rr(1.2, 2.2), max: 2.2, col: rnd() < 0.5 ? '#8a8490' : '#6e6874' });
+    Light.flash(c.hm, c.y - 30, 50, '200,190,170', 0.2);
+    const F = Gen.floor, q = F && F.rooms[c.room]; if (q && Gen.wake) Gen.wake(G, q, 'quiet');
+  },
+  update(G, dt) {
+    if (!this.list.length) return;
+    // the blows come in through the barrels' and crates' door (Props.hitBy): taken over once Props is there
+    if (typeof Props !== 'undefined' && Props.hitBy && !Props.hitBy._crumble) { const o = Props.hitBy, f = function (G2, test, dir) { return (o.apply(this, arguments) || 0) + Crumble.struck(G2, test, dir); }; f._crumble = true; Props.hitBy = f; }
+    const P = G.player;
+    for (const c of this.list) {
+      c.cd -= dt; if (c.broken) c.t += dt;
+      // a roll into it does it too
+      if (!c.broken && c.cd <= 0 && P.state === 'roll' && Math.abs(P.x - c.hm) < 12 && P.y > c.y - 50 && P.y < c.y + 4 && Math.sign(Math.cos(P.rollDir || 0)) === c.s) this.hit(G, c);
+      if (!c.broken && TrapArt.onCam(c.hm, c.y) && rnd() < dt * 0.6) FX.dust.push({ x: c.hm - c.s * 2, y: c.y - rr(6, 40), z: rr(20, 40), vx: 0, vy: 0, vz: -26, r: 1, life: 0.8, max: 0.8, col: '#8a8490' });
+      for (const d of c.debris) {
+        if (d.rest) continue;
+        d.vz -= 700 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+        if (c.s > 0 ? d.x > c.x0 + 40 : d.x < c.x1 - 40) d.vx = -Math.abs(d.vx) * c.s;
+        if (d.y > c.y - 2) { d.y = c.y - 2; d.vy = -Math.abs(d.vy) * 0.3; } if (d.y < c.y - 46) { d.y = c.y - 46; d.vy = Math.abs(d.vy) * 0.3; }
+        if (d.z <= 0) { d.z = 0; if (d.vz < -50) { d.vz = -d.vz * 0.3; d.vx *= 0.5; d.vy *= 0.5; } else { d.vz = d.vx = d.vy = 0; d.rest = true; } }
+      }
+    }
+  },
+  ground(G, c) {
+    for (const q of this.list) {
+      if (!TrapArt.onCam(q.hm, q.y, 80)) continue;
+      // a few stones fallen at its foot, and its cracks' grit on the flags
+      if (!q.broken) { const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+        for (const [dx, dy, w] of [[-4, -6, 3], [-8, -22, 2], [-3, -31, 4], [-11, -12, 2]]) { const x = q.hm + q.s * dx - (q.s < 0 ? w : 0); R('rgb(34,28,40)', x, q.y + dy + 2, w + 1, 1); R('rgb(150,144,146)', x, q.y + dy, w, 2); R('rgb(100,95,102)', x, q.y + dy + 1, w, 1); } }
+      for (const d of q.debris) if (d.z < 20) { c.fillStyle = `rgba(8,6,12,${(0.35 * (1 - d.z / 20)).toFixed(2)})`; c.fillRect(Math.round(d.x - d.w / 2), Math.round(d.y), d.w + 1, 1); }
+    }
+  },
+  items(G, c, list) {
+    for (const q of this.list) {
+      if (!TrapArt.onCam(q.hm, q.y, 120)) continue;
+      if (!q.broken || q.t < 0.12) {
+        const F = q.spr;
+        for (let y = Math.floor(F.y / 16) * 16; y < F.y + F.cv.height; y += 16) {
+          const a = Math.max(y, F.y), b = Math.min(y + 16, F.y + F.cv.height); if (b <= a) continue;
+          list.push([y + 15.52, () => { c.drawImage(F.cv, 0, a - F.y, F.cv.width, b - a, F.x, a, F.cv.width, b - a); }]);
+        }
+        // the cracks across its capstones, opening with each blow
+        list.push([q.y - 0.4, () => this.cracks(c, q)]);
+      }
+      for (const d of q.debris) list.push([d.y + 0.2, () => {
+        const x = Math.round(d.x - d.w / 2), y = Math.round(d.y - d.z) - d.s, v = d.shade;
+        c.fillStyle = 'rgb(34,28,40)'; c.fillRect(x + 1, y + d.s, d.w, 1); c.fillRect(x + d.w, y + 1, 1, d.s);
+        c.fillStyle = `rgb(${Math.round(160 * v)},${Math.round(154 * v)},${Math.round(155 * v)})`; c.fillRect(x, y, d.w, Math.max(1, d.s - 1));
+        if (d.s > 1) { c.fillStyle = `rgb(${Math.round(104 * v)},${Math.round(99 * v)},${Math.round(106 * v)})`; c.fillRect(x, y + d.s - 1, d.w, 1); }
+      }]);
+    }
+  },
+  cracks(c, q) {
+    const dep = q.spr.dep, R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, s = q.s, k = q.hits;
+    const X = i => s > 0 ? q.hm + i : q.hm - 1 - i;                    // i: pixels into the wall top from its edge on the host's side
+    const INK = TrapArt.INK, LIP = 'rgb(206,200,192)', VOID = 'rgb(7,6,10)';
+    // a stone of the capstones pushed out toward the room, its shadow under it
+    const py = q.y - 64; R('rgba(8,6,12,0.45)', s > 0 ? X(-3) : X(-1), py + 2, 3, 12); R(INK, s > 0 ? X(-2) : X(9), py - 1, 12, 13);
+    R('rgb(150,144,147)', s > 0 ? X(-1) : X(8), py, 10, 4); R('rgb(108,103,109)', s > 0 ? X(-1) : X(8), py + 4, 10, 7); R(LIP, s > 0 ? X(-1) : X(8), py, 10, 1);
+    // cracks running across the band, two pixels wide where they open, a pale lip on the lit side; each blow opens them further
+    const runs = [[q.y - 90, [0, 1, 1, 0, -1, 0, 1, 1, 0, 0, -1, 0, 1, 1]], [q.y - 44, [0, -1, 0, 1, 1, 0, -1, -1, 0, 1, 0, 1, 1, 0]], [q.y - 22, [1, 0, 0, -1, 0, 1, 1, 0, -1, 0, 0, 1, 0, 0]], [q.y - 74, [0, 1, 0, 0, -1, -1, 0, 1, 0, 1, 0, 0, -1, 0]]];
+    runs.forEach(([y0, d], n) => {
+      if (n === 3 && k < 1) return;
+      let y = y0; const len = n === 3 ? Math.min(dep, 6 + k * 3) : dep + 1;
+      for (let i = 0; i < len; i++) { const w = i < len - 3 && (k >= 1 || i % 2) ? 2 : 1; R(INK, X(i), y, 1, w); if (i % 2 === 0) R(LIP, X(i), y - 1, 1, 1); y += d[i % d.length]; }
+      if (k >= 2) { const yy = y0 + 1; R(VOID, s > 0 ? X(2) : X(5), yy, 4, 3); R(INK, s > 0 ? X(2) : X(5), yy + 3, 4, 1); }
+    });
+    // its joint with the wall either side: a dark seam down the edge it is set into
+    R('rgba(20,16,26,0.55)', X(0), q.y - 94, 1, 92);
+    if (k >= 1) for (let y = q.y - 92; y < q.y - 2; y += 11) R(INK, X(1 + (y % 3)), y, 2, 1);
+  },
+};
+
+// ------------------------------------------------------------------ THE SHRINE
+// A low stone altar against the far wall of a small room off the way, a basin of still water in its top and a candle at each
+// end. The water heals him once, all the way: it flares, the candles gutter, and it is dark and dry after.
+// list: [{ x, y (the altar's foot), room }]
+const Shrines = {
+  init(G, list) {
+    this.list = (list || []).map(o => Object.assign({ used: false, t: 0, ph: rr(0, 6) }, o));
+    for (const s of this.list) { G.arena.blockRect(s.x - 15, s.y - 12, s.x + 15, s.y + 1, 2); s.light = { x: s.x, y: s.y - 46, r: 58, ph: s.ph, shrine: true }; G.arena.lights.push(s.light); }
+  },
+  update(G, dt) {
+    const P = G.player;
+    for (const s of this.list) {
+      if (s.used) { s.t += dt; if (s.light && s.t > 0.8) { const L = G.arena.lights, i = L.indexOf(s.light); if (i >= 0) L.splice(i, 1); s.light = null; } continue; }
+      if (P.alive && P.hp < P.maxHp && Math.abs(P.x - s.x) < 30 && P.y > s.y - 2 && P.y < s.y + 20) {
+        s.used = true; s.t = 0; P.hp = P.maxHp;
+        Audio2.play('heal', 1); Audio2.play('pickup', 0.7); Light.flash(s.x, s.y - 14, 90, '160,200,255', 0.6);
+        FX.ring(s.x, s.y - 12, 3, 22, 0.5, '#b8d8ff'); FX.ring(P.x, P.y - 12, 2, 18, 0.4, '#d8e8ff');
+        for (let k = 0; k < 8; k++) FX.spark(s.x + rr(-8, 8), s.y - 14, -Math.PI / 2 + rr(-0.5, 0.5), 1, 70, '#cfe4ff');
+      }
+    }
+  },
+  items(G, c, list) { for (const s of this.list) if (TrapArt.onCam(s.x, s.y, 60)) list.push([s.y, () => this.draw(c, s, G.time)]); },
+  // the altar: a plinth, a block with a carved sun on its face (lit left, shade right), a slab on top with the basin let into
+  // it, a candle stub at each end
+  draw(c, s, t) {
+    const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, W_ = TrapArt.WALL, x = s.x, y = s.y, I = TrapArt.INK;
+    R('rgba(8,6,12,0.35)', x - 15, y, 31, 2);
+    R(I, x - 15, y - 5, 30, 5); R(W_[2], x - 14, y - 4, 28, 3); R(W_[3], x - 14, y - 4, 28, 1); R(W_[1], x + 12, y - 4, 2, 3);                 // the plinth
+    R(I, x - 12, y - 18, 24, 14); R(W_[2], x - 11, y - 17, 22, 13); R(W_[3], x - 11, y - 17, 2, 13); R(W_[1], x + 8, y - 17, 3, 13);          // the block
+    R(W_[1], x - 3, y - 14, 6, 6); R(W_[3], x - 2, y - 13, 4, 4); R(W_[1], x - 1, y - 12, 2, 2); R(W_[1], x - 1, y - 16, 2, 1); R(W_[1], x - 1, y - 7, 2, 1); R(W_[1], x - 6, y - 11, 1, 2); R(W_[1], x + 5, y - 11, 1, 2);   // a sun cut in it
+    R(I, x - 14, y - 25, 28, 8); R(W_[4], x - 13, y - 24, 26, 3); R(W_[5], x - 13, y - 24, 26, 1); R(W_[3], x - 13, y - 21, 26, 3); R(W_[1], x - 13, y - 19, 26, 1);  // the slab
+    const lit = !s.used || s.t < 0.6, k = s.used ? clamp(1 - s.t / 0.6, 0, 1) : 1;
+    R(I, x - 8, y - 24, 16, 3); R(lit ? 'rgb(52,78,112)' : 'rgb(30,28,36)', x - 7, y - 23, 14, 2);                                                  // the basin
+    if (lit) { R('rgb(120,170,220)', x - 5, y - 23, 4, 1); if (Math.floor(t * 1.5 + s.ph) % 3 === 0) R('rgb(200,230,255)', x + 2, y - 23, 1, 1); }
+    for (const cx of [x - 11, x + 9]) {                                                                                                           // the candles
+      R(I, cx - 1, y - 30, 4, 6); R('rgb(206,196,170)', cx, y - 29, 2, 5); R('rgb(150,140,120)', cx + 1, y - 29, 1, 5);
+      if (lit) { const f = Math.floor(t * 8 + cx) % 3; R('rgb(255,200,110)', cx, y - 32 - (f === 0 ? 1 : 0), 2, 2); if (k > 0.5) R('rgb(255,246,210)', cx, y - 31, 1, 1); }
+    }
+  },
+};
+
 // ------------------------------------------------------------------ tests
 // the trap room: the knight waits out the spike wave and crosses behind it, then the fire; then a demon comes after him
 // over the plates and is run through
@@ -780,7 +1085,7 @@ TESTS.collapse = function ({ S, press, aimAt, goTo, at }) {
   const C = this.dungeonArena().logic.collapse, mx = (C.x0 + C.x1) / 2;
   this.enterDungeon({ px: mx - 96, py: C.y + 70 }); this.player.invuln = true;
   this.label = 'TEST 23  the collapse'; this.sub = 'the cracked lintel, dust, blocks dropping and settling into the mouth; seen from the left, the right and below';
-  const path = [[mx - 50, C.y + 30], ['wait'], [mx - 46, C.y + 12], ['hold', 1.2], [mx + 46, C.y + 12], ['hold', 1.2], [mx, C.y + 30], [mx, C.y - 20], ['hold', 1.0], [mx - 20, C.y + 40]];
+  const path = [[mx - 50, C.y + 30], ['wait'], [mx - 46, C.y + 12], ['hold', 1.2], [mx - 30, C.y + 34], [mx + 30, C.y + 34], [mx + 46, C.y + 12], ['hold', 1.2], [mx, C.y + 30], [mx, C.y - 20], ['hold', 1.0], [mx - 20, C.y + 40]];
   let k = 0, t1 = 0;
   this.scriptTick = t => {
     const P = this.player, p = path[k]; S.move = { x: 0, y: 0 }; aimAt(mx, C.y - 20);
@@ -803,5 +1108,24 @@ TESTS.gate = function ({ S, press, aimAt, goTo, at }) {
     if (p[0] === 'open') { if (this.dl.s.door.open >= 1) { k++; t1 = t; } }
     else if (p[0] === 'hold') { if (t > t1 + p[1]) k++; }
     else if (goTo(p[0], p[1], 3)) { k++; t1 = t; }
+  };
+};
+// a vault walled up behind a crumbling wall: three blows bring it down and he walks in; then a shrine's water heals him
+TESTS.walls = function ({ S, press, aimAt, goTo, at }) {
+  let seed = null; for (let k = 0; k < 120 && !seed; k++) { const d = Gen.build(3, 'walls-' + k); if (!Gen.check(d) && d.logic.crumbles.length && d.logic.shrines.length) seed = 'walls-' + k; }
+  this.level = null; this.enterFloor(3, seed); this.player.invuln = true;
+  for (const e of this.enemies) { e.asleep = true; e.dummy = true; } Gen.wake = () => 0;           // (no fight: the walls are the point)
+  const c = Crumble.list[0], F = Gen.floor, host = F.rooms[c.host], sh = Shrines.list[0], P = this.player;
+  P.x = c.hm - c.s * 40; P.y = c.y - 22; P._px = P.x; P._py = P.y; Cam.snap(P.x, P.y - 14);
+  this.label = 'TEST 32  a crumbling wall, a shrine'; this.sub = 'three blows bring the walled-up passage down; the shrine\'s water heals him once';
+  let step = 0, t1 = 0;
+  this.scriptTick = t => {
+    S.move = { x: 0, y: 0 }; aimAt(c.hm + c.s * 20, c.y - 22);
+    if (step === 0) { if (goTo(c.hm - c.s * 14, c.y - 22, 2)) { step = 1; t1 = t; } }
+    else if (step === 1) { at(t1 + 0.3, 'a1', () => press('attack')); at(t1 + 1.1, 'a2', () => press('attack')); at(t1 + 1.9, 'a3', () => press('attack')); at(t1 + 2.7, 'a4', () => press('attack')); if (c.broken && t > t1 + 4.2) { step = 2; t1 = t; } if (t > t1 + 6) step = 2; }
+    else if (step === 2) { if (goTo(c.hm + c.s * 60, c.y - 22, 3) || t > t1 + 3) { step = 3; t1 = t; } }
+    else if (step === 3) { at(t1 + 0.6, 'tp', () => { P.x = sh.x + 30; P.y = sh.y + 40; P._px = P.x; P._py = P.y; Cam.snap(P.x, P.y - 14); P.invuln = false; P.hp = 40; this.hpBefore = P.hp; }); if (t > t1 + 0.7 && goTo(sh.x + 26, sh.y + 8, 2)) { step = 4; t1 = t; } }
+    else if (step === 4) { aimAt(sh.x, sh.y - 20); this.hpAfter = P.hp; }
+    this.broken = c.broken; this.hits = c.hits;
   };
 };

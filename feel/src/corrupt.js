@@ -1,12 +1,15 @@
 // FEEL — corrupt: deep down the rooms rot. Black growth on the walls, and tentacles in it that come out and whip.
-//   room.theme.rot 1  a few veined patches of black growth on the wall faces and along the foot of the walls, pustules
-//                  2  thick ropes of it over the faces with dark membranes slung between (the ropes pump: a swelling runs down
-//                     each, slowly), a band along the lip of the wall, growth creeping along every wall's foot
-//                  3  the room half swallowed: the far wall gone under it, lobes of it across the floor from every wall and
-//                     corner, eyes open in it that follow the knight, round toothed mouths that work and drool
-//   Everything static is painted once into the floor's baked layers (Gen.hooks.paint; for a hand-made room, Corrupt.dress paints
-//   straight into the arena), from a layout drawn from the floor's seed. What lives (the pumping ropes, eyes, mouths, the
-//   tentacles) is one RotRoom per room in Game.hazards (Gen.hooks.build), drawn on the ground layer, and the tentacles.
+//   room.theme.rot 1  it has broken through in a few places at the foot of the walls: small heaps of it there, black roots
+//                     along the nearest joints, veins in the mortar running on from them, a cluster of pustules
+//                  2  heaps along the walls' feet, roots and veins out across the floor's joints, ropes of it down the far
+//                     faces (they pump: a swelling runs down each, slowly) with dark film slung between, membranes across
+//                     the corners
+//                  3  the room half swallowed: the far faces gone under it block by block, big heaps at every foot and
+//                     corner, the floor's mortar black with it far out
+//   All of it follows the stone grid (Stone, in src/props.js) and is drawn as flat pixel art: a body tone, a shade under, a
+//   dull violet rim along the top, an ink outline. Everything static is painted once into the floor's baked layers
+//   (Gen.hooks.paint; for a hand-made room, Corrupt.dress paints straight into the arena), from a layout drawn from the floor's
+//   seed. What lives (the pumping ropes, the tentacles) is one RotRoom per room in Game.hazards (Gen.hooks.build).
 // Wall tentacles (WallWhip, a Tentacle from blob.js): dormant, a bulge in the growth. When the knight comes near it swells and
 //   tears, and the tentacle slides out and rears like a snake, swaying, its mouth puckered shut. To strike it pulls back over its
 //   root with the mouth wide (a ring of hooked teeth round a sucker, turned to him: the tell) while a mark comes up on the floor,
@@ -143,95 +146,37 @@ const Corrupt = {
     return { fc, feet };
   },
   layout(A, R, rng) {
-    const rot = (R.theme && R.theme.rot) || 0, P = new RotPaint(A, R.x0 - 20, R.y0 - 28, R.x1 + 20, R.y1 + 20), S = this.survey(P, R), L = { rot, P, blobs: [], pus: [], ropes: [], films: [], roots: [], eyes: [], mouths: [] };
-    const doors = (R.doors || []).map(d => ({ x: d.x + (d.dir === 'N' || d.dir === 'S' || d.dir === 'n' || d.dir === 's' ? 0 : 0), y: d.y }));
+    const rot = (R.theme && R.theme.rot) || 0, P = new RotPaint(A, R.x0 - 20, R.y0 - 28, R.x1 + 20, R.y1 + 20), S = this.survey(P, R), L = { rot, P, ropes: [], films: [], roots: [], breaks: [] };
+    const doors = (R.doors || []).map(d => ({ x: d.x, y: d.y }));
     const nearDoor = (x, y, m) => doors.some(d => Math.hypot(d.x - x, d.y - y) < m);
-    const blob = (x, y, rx, ry, zc = 0) => L.blobs.push([x, y, rx, ry, zc]);
-    const byX = {}; for (const f of S.fc) (byX[f.x] = byX[f.x] || []).push(f);
+    L.nearDoor = nearDoor;
     // stretches of face with one top (the far wall, and the south faces of pillars)
     const runs = []; let cur = null;
     for (const f of S.fc.slice().sort((a, b) => a.top - b.top || a.x - b.x)) { if (cur && f.x === cur.x1 && Math.abs(f.top - cur.top) <= 2) { cur.x1 = f.x + 1; cur.cols.push(f); } else { cur = { x0: f.x, x1: f.x + 1, top: f.top, foot: f.foot, cols: [f] }; runs.push(cur); } }
     const far = runs.filter(r => r.x1 - r.x0 >= 24), footAt = (r, x) => r.cols[clamp(Math.round(x) - r.x0, 0, r.cols.length - 1)].foot;
-    const feet = S.feet, pick = a => a[Math.floor(rng() * a.length)], into = f => f.side === 'w' ? [1, 0] : f.side === 'e' ? [-1, 0] : f.side === 's' ? [0, -1] : [0, 1];
-    const pustules = (x, y, n, sp, rmax) => { for (let k = 0; k < n; k++) L.pus.push([x + (rng() - 0.5) * sp * 2, y + (rng() - 0.5) * sp * 1.4, rng() < 0.25 ? Math.min(3, rmax) : rng() < 0.6 ? 2 : 1]); };
-    const bumps = (x, y, n, sp, z) => { for (let k = 0; k < n; k++) blob(x + (rng() - 0.5) * sp * 2, y + (rng() - 0.5) * sp, 1.6 + rng() * 2.2, 1.5 + rng() * 2, z + rng()); };
-    // a patch at the foot of a face: a heap where wall meets floor, runs of it climbing the stone, a lip of it on the floor
-    const facePatch = (r, x, s) => {
-      const foot = footAt(r, x), H = foot - r.top;
-      blob(x, foot - 4 * s, 8 * s, 6.5 * s, 0); blob(x - 7 * s, foot - 2, 5 * s, 4 * s, 0.3); blob(x + 6 * s, foot - 1, 5.5 * s, 4.5 * s, 0.2);
-      for (let j = 0, n = 1 + Math.floor(rng() * 2); j < n; j++) { const cx = x + (rng() - 0.5) * 14 * s, up = H * (0.25 + rng() * 0.45), sl = (rng() - 0.5) * 1.1, ph = rng() * 6; for (let y = foot - 8; y > foot - up; y -= 2) blob(cx + (foot - y) * sl + Math.sin(y * 0.25 + ph) * 1.5, y, Math.max(1.6, (2.6 + rng() * 1.4) * s * (1 - (foot - y) / (up * 1.6))), 3.2, 0.6); }
-      blob(x + (rng() - 0.5) * 8, foot + 2, 6 * s, 3 * s, 0.1);
-      bumps(x, foot - 5 * s, 2 + Math.floor(rng() * 2), 7 * s, 1.2); pustules(x, foot - 6 * s, 2 + Math.floor(rng() * 3), 11 * s, 2);
-    };
-    // a patch on a side or near wall: over the lip of its top and out onto the floor
-    const footPatch = (f, s) => {
-      const [ix, iy] = into(f), ax = Math.abs(iy) ? 1 : 0, ay = Math.abs(ix) ? 1 : 0;
-      blob(f.x - ix * 2, f.y - iy * 2, (ax ? 8 : 5.5) * s, (ay ? 8 : 4.5) * s, 0);
-      for (let j = 0; j < 3; j++) { const o = (rng() - 0.5) * 18 * s; blob(f.x + ix * (2 + rng() * 4) * s + ax * o, f.y + iy * (2 + rng() * 3) * s + ay * o, (3 + rng() * 3) * s, (2.6 + rng() * 2.4) * s, 0.4); }
-      bumps(f.x + ix * 2, f.y + iy * 2, 3, 6 * s, 1.2); pustules(f.x + ix * 3, f.y + iy * 3, 2 + Math.floor(rng() * 3), 8 * s, 2);
-    };
+    const feet = S.feet;
     if (rot <= 0) return L;
-    if (rot === 1) {
-      const n = 3 + Math.floor(rng() * 3);
-      for (let k = 0; k < n; k++) {
-        if (far.length && (k < 2 || rng() < 0.4)) { const r = pick(far), x = r.x0 + 10 + rng() * (r.x1 - r.x0 - 20); if (!nearDoor(x, footAt(r, x), 40)) facePatch(r, x, 0.8 + rng() * 0.5); }
-        else if (feet.length) { const f = pick(feet.filter(f => f.side !== 'n')); if (f && !nearDoor(f.x, f.y, 40)) footPatch(f, 0.8 + rng() * 0.5); }
-      }
-    } else {
+    // where it broke through: a few places at the foot of the walls (the corners first), more the deeper the rot
+    const breaks = [], corners = (R.corners || []).filter(c => !nearDoor(c.x, c.y, 40));
+    for (const c of corners) if (rot >= 2 || rng() < 0.5) breaks.push({ x: c.x - c.sx * 12, y: c.y - c.sy * (c.sy > 0 ? 12 : 8), k: 0 });
+    for (let k = 0, n = [0, 3, 5, 8][rot]; k < n * 3 && breaks.length < n + corners.length; k++) {
+      const f = feet[Math.floor(rng() * feet.length)]; if (!f || nearDoor(f.x, f.y, 40) || breaks.some(b => Math.hypot(b.x - f.x, b.y - f.y) < 50)) continue;
+      breaks.push({ x: f.x, y: f.y, k: 1 });
+    }
+    L.breaks = breaks;
+    if (rot >= 2) {
+      // ropes from the lip to the foot of the far faces, and the film slung between them
       for (const r of far) {
-        // a band of it along the foot of every face, heaped here and there; along the lip, with drips hanging from it
-        for (let x = r.x0 - 3; x < r.x1 + 3; x += 4 + rng() * 3) {
-          if (nearDoor(x, footAt(r, x), 30)) continue;
-          const foot = footAt(r, x), big = rng() < 0.18;
-          blob(x, foot - 2 - rng() * 2, big ? 7 + rng() * 3 : 3.5 + rng() * 2.5, big ? 6 + rng() * 2 : 3 + rng() * 2, big ? 0.3 : 0);
-          if (rng() < 0.55) blob(x, r.top + 1.5, 3 + rng() * 2.5, 2.2 + rng() * 1.2, 0.2);
-          if (rng() < 0.16) { const len = 5 + rng() * 10; blob(x, r.top + 2 + len / 2, 1.4 + rng() * 0.7, len / 2 + 1, 0.5); blob(x, r.top + 2 + len, 1.8, 1.8, 0.7); }
-        }
-        if (rng() < 0.7 && r.x1 - r.x0 > 60) facePatch(r, r.x0 + 12 + rng() * (r.x1 - r.x0 - 24), 1 + rng() * 0.4);
-        // ropes from the lip to the foot, and the film slung between them
         let last = null;
-        for (let x = r.x0 + 6 + rng() * 10; x < r.x1 - 6; x += 12 + rng() * 22) {
+        for (let x = r.x0 + 6 + rng() * 10; x < r.x1 - 6; x += 14 + rng() * 24) {
           if (nearDoor(x, r.foot, 30)) { last = null; continue; }
-          const H = r.foot - r.top, x2 = x + (rng() - 0.5) * 26, sag = (rng() - 0.5) * 14, d = rot >= 3 ? 4 + rng() * 2 : 3 + rng() * 2;
+          const H = r.foot - r.top, x2 = x + (rng() - 0.5) * 22, sag = (rng() - 0.5) * 12, d = rot >= 3 ? 4 + rng() * 2 : 3 + rng() * 2;
           const rope = { a: [x, r.top + 2], b: [clamp(x2, r.x0 + 2, r.x1 - 2), footAt(r, x2) - 2 + rng() * 4], c: [x + sag + (x2 - x) * 0.5, r.top + H * (0.45 + rng() * 0.2)], d, ph: rng() };
           L.ropes.push(rope);
-          if (last && rope.a[0] - last.a[0] < 46 && rng() < (rot >= 3 ? 0.8 : 0.6)) L.films.push([last, rope, rng()]);
+          if (last && rope.a[0] - last.a[0] < 46 && rng() < (rot >= 3 ? 0.7 : 0.5)) L.films.push([last, rope, rng()]);
           last = rope;
         }
       }
-      // creeping along the foot of every other wall: a seam of it, thickening into heaps
-      const ph1 = rng() * 9, ph2 = rng() * 9;
-      for (const f of feet) {
-        const along = f.side === 's' ? f.x : f.y; if (f.side === 'n' || nearDoor(f.x, f.y, 30) || along % 3) continue;
-        const th = Math.sin(along * 0.045 + ph1 + (f.side === 'e' ? 3 : 0)) + 0.7 * Math.sin(along * 0.13 + ph2) + (rot >= 3 ? 0.5 : 0);       // thick in places, gone in others
-        if (th < 0.15) continue;
-        const [ix, iy] = into(f), r = 1.6 + th * 2.6;
-        blob(f.x - ix * 2, f.y - iy * 2, iy ? r * 1.5 : r, ix ? r * 1.5 : r * 0.9, th > 1.1 ? 0.3 : 0);
-        if (th > 1.2 && rng() < 0.25) { bumps(f.x + ix * 2, f.y + iy * 2, 2, 4, 1.2); pustules(f.x + ix * 2, f.y + iy * 2, 1, 4, 2); }
-      }
-      for (const C of R.corners || []) if (!nearDoor(C.x, C.y, 40)) { const s = rot >= 3 ? 1.8 : 1.1; blob(C.x - C.sx * 3, C.y - C.sy * 3, 11 * s, 8 * s, 0); for (let j = 0; j < 4; j++) blob(C.x + C.sx * rng() * 18 * s, C.y + C.sy * rng() * 12 * s, (4 + rng() * 4) * s, (3 + rng() * 3) * s, 0.4); bumps(C.x + C.sx * 4, C.y + C.sy * 3, 4, 10 * s, 1.4); }
-      const np = rot >= 3 ? 40 : 20; for (let k = 0; k < np; k++) { const b = pick(L.blobs); if (b) pustules(b[0], b[1], 1, b[2] * 1.1, rot >= 3 ? 3 : 2); }
-    }
-    if (rot >= 3) {
-      // the far faces gone under it, and tongues of it out across the floor from every wall
-      for (const r of far) for (let x = r.x0 - 2; x < r.x1 + 2; x += 7 + rng() * 5) {
-        if (nearDoor(x, footAt(r, x), 30)) continue;
-        const foot = footAt(r, x);
-        for (let y = r.top + 5; y < foot - 2; y += 9 + rng() * 6) { const R_ = 6 + rng() * 5; blob(x + (rng() - 0.5) * 5, y, R_, R_ * (0.8 + rng() * 0.3), rng() * 0.8); if (rng() < 0.4) bumps(x, y, 1, 6, 1.4); }
-        if (rng() < 0.4) { const len = 10 + rng() * 26, wob = rng() * 6; for (let j = 0; j < len; j += 2.5) blob(x + Math.sin(j * 0.2 + wob) * 2.5, foot + j, Math.max(2.5, 7 - j * 0.16), Math.max(2.6, 4.5 - j * 0.06), 0.1); }
-      }
-      for (let k = 0; k < 10; k++) {
-        const f = pick(feet); if (!f || nearDoor(f.x, f.y, 44)) continue;
-        const [ix, iy] = into(f), len = 14 + rng() * 26, wob = rng() * 6, base = 8 + rng() * 4;
-        for (let j = 0; j < len; j += 2.5) { const w = Math.max(2.4, base * (1 - j / (len * 1.15))), o = Math.sin(j * 0.1 + wob) * 2; blob(f.x + ix * j + (iy ? o : 0), f.y + iy * j * 0.8 + (ix ? o : 0), w * 1.1, w * 0.72, 0.1); }
-        bumps(f.x + ix * len * 0.4, f.y + iy * len * 0.3, 3, 8, 1.3);
-      }
-      // eyes and mouths in it: on the far faces, and out in the tongues
-      for (const r of far) {
-        const n = Math.max(1, Math.round((r.x1 - r.x0) / 64));
-        for (let k = 0; k < n; k++) { const x = r.x0 + (k + 0.3 + rng() * 0.4) * (r.x1 - r.x0) / n, foot = footAt(r, x); if (nearDoor(x, foot, 40)) continue; const ey = r.top + (foot - r.top) * (0.3 + rng() * 0.3); if (rng() < 0.62) L.eyes.push({ x, y: ey, R: rng() < 0.4 ? 6.5 : 5 + rng() }); else L.mouths.push({ x, y: ey, R: 4.5 + rng() * 1.5, sq: 0, foot }); }
-      }
-      for (let k = 0; k < 6; k++) { const b = L.blobs[Math.floor(rng() * L.blobs.length)]; if (!b || P.kind(b[0], b[1]) !== 0 || b[2] < 5.5 || L.eyes.concat(L.mouths).some(e => Math.hypot(e.x - b[0], e.y - b[1]) < 30)) continue; if (rng() < 0.55) L.eyes.push({ x: b[0], y: b[1] - 1, R: 4.5 + rng() * 1.5, flat: true }); else L.mouths.push({ x: b[0], y: b[1], R: 4 + rng(), sq: 1 }); }
     }
     // where the tentacles root: in the foot of the far wall, or a side wall's foot; none near a door; spread apart
     let want = rot === 1 ? 1 : rot === 2 ? 2 + (rng() < 0.5 ? 1 : 0) : 3 + Math.floor(rng() * 3); const spots = [];
@@ -243,91 +188,149 @@ const Corrupt = {
       if (nearDoor(s.x, s.y, 56) || L.roots.some(q => Math.hypot(q.x - s.x, q.y - s.y) < 70)) continue;
       if (s.side !== 'n' && rng() < 0.5 && far.length) continue;                                    // (the far wall first)
       L.roots.push(s);
-      blob(s.x, s.y - (s.side === 'n' ? 4 : 0), 8, 6.5, 0.2); blob(s.x + (rng() - 0.5) * 10, s.y + (s.side === 'n' ? 1 : 0), 5, 4, 0.4); bumps(s.x, s.y - 3, 3, 7, 1.3);
     }
     return L;
   },
 };
 
 // ------------------------------------------------------------------ painting it
+// The growth is laid over the stone grid (Stone, in src/props.js) the way the moss is: it spreads from where it broke through
+// (cracks at the foot of the walls, the corners, the tentacles' roots) along the mortar. Far out it is only veins in the
+// joints; nearer, the joints swell into black roots; at the breaks it heaps into masses cut from designed lobed shapes (on a
+// far wall swallowed at rot 3, block by block). Shaded flat: a body tone, a shade under, a dull violet rim along the top, a
+// clean ink outline and a cast shadow on the stone; a few creases inside, never a highlight per lump. Membranes span the
+// corners; pustules sit in small clusters at the edges of the masses.
 Object.assign(Corrupt, {
+  ROT: { ink: [6, 5, 9], sh: [14, 11, 20], body: [26, 20, 36], lit: [40, 32, 54], rim: [84, 64, 108], vein: [26, 18, 34], film: [16, 12, 22], filmHi: [52, 40, 70] },
+  // masses: lobed heaps, [rows]; folded onto their own side at a wall's foot (row 0 against the wall). Small to big
+  LOBES: [
+    ['xxxxxx', 'xxxxx.', '.xxx..'],
+    ['xxxxxxxxx', 'xxxxxxxxx', '.xxxxxxx.', '..xxxx...'],
+    ['xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', '.xxxxxxxxxxx.', '.xxxxx.xxxxx.', '..xxx...xxx..'],
+    ['xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxx.', '.xxxxxxx.xxxxxxx.', '..xxxxx...xxxxx..', '...xxx.....xxx...'],
+    ['xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxxxxxxx.', '..xxxxxxxxx.xxxxxxxx..', '..xxxxxxx....xxxxxx...', '...xxxxx......xxxx....', '....xxx........xx.....'],
+  ],
+  // pustules in clusters ('b' the skin, 'p' the pus, 'P' the one bright point on the biggest)
+  PUS: [
+    ['.pp...', 'pPbb.p', 'pbb.pb', '.bb...'],
+    ['..pp.', '.pPbp', '.pbbb', 'pb.b.', 'b....'],
+    ['pp.pp', 'pbbPb', '.b.bb'],
+    ['.pp..p', 'pPbbpb', 'pbb.b.', '.b.pp.', '...bb.'],
+  ],
+  // creases inside a mass
+  FOLDS: ['................', '..rr............', '.r..s...........', '.s..........rr..', '...........r..s.', '.......rrr......', '......r...s.....', '......s.........', '................', '.rr.............', 'r..s......rr....', '.........r..s...', '................', '................'],
   paintRoom(A, R, L, rng) {
     if (R._rotPainted) return; R._rotPainted = true;
     const Y = R._rot || (R._rot = this.layout(A, R, rng)); if (Y.rot <= 0) return;
-    const P = Y.P, w = P.w, h = P.h, n = w * h, ok = i => P.k[i] !== 3 && !(P.k[i] === 2 && P.dist[i] > 9);
-    // the growth as the monoliths' flesh is drawn: lumps into a depth buffer, the nearest surface keeps its light, a crease where
-    // two meet. Big lumps are lit flatter (a broad wet back with a rim), small ones round
-    const zb = new Float32Array(n), z2 = new Float32Array(n), lm = new Float32Array(n), Fd = new Float32Array(n);
-    for (const [bx, by, rx, ry, zc] of Y.blobs) {
-      const x0 = Math.floor(bx - rx), x1 = Math.ceil(bx + rx), y0 = Math.floor(by - ry), y1 = Math.ceil(by + ry), mr = Math.min(rx, ry), k = clamp(4.5 / mr, 0.45, 1), rz = (rx + ry) * 0.3, spec = mr > 4.5 ? 0.97 : 9;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const i = P.idx(x, y); if (i < 0 || !ok(i)) continue;
-        const u = (x - bx) / rx, v = (y - by) / ry, d2 = u * u + v * v; if (d2 >= 1) continue;
-        const nz = Math.sqrt(1 - d2), z = 1 + zc * 4 + nz * rz, l0 = -u * 0.5 - v * 0.62 + nz * 0.6; Fd[i] = Math.max(Fd[i], 1 - d2);
-        if (z > zb[i]) { z2[i] = zb[i]; zb[i] = z; lm[i] = l0 > spec ? 2 : l0 * k + (1 - k) * 0.62; }
-        else if (z > z2[i]) z2[i] = z;
-      }
+    const P = Y.P, w = P.w, h = P.h, n = w * h, rot = Y.rot, X0 = P.x0, Y0 = P.y0, C = this.ROT;
+    const ST = Stone.read(w, h, (x, y) => P.k[y * w + x], i => P.base[i * 3] * 0.3 + P.base[i * 3 + 1] * 0.59 + P.base[i * 3 + 2] * 0.11), { K, J, E, Adj, lab, B } = ST;
+    const ok = i => K[i] <= 2 && !(K[i] === 2 && P.dist[i] > 9);
+    const hash = (a, b, s) => Props.hash(a, b, (R.x0 | 0) * 7 + s);
+    const doorAt = (x, y, m) => Y.nearDoor(x, y, m);
+    // ---- the spread: from the breaks and the tentacles' roots; at rot 2 and 3 also from every wall's foot, unevenly
+    const seeds = [], idx = (x, y) => { x = Math.round(x) - X0; y = Math.round(y) - Y0; return x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x; };
+    const near = (x, y, m, f) => { for (let d = 0; d <= m; d++) for (let a = -d; a <= d; a++) for (const [px, py] of [[x + a, y - d], [x + a, y + d], [x - d, y + a], [x + d, y + a]]) { const i = idx(px, py); if (i >= 0 && f(i)) return i; } return -1; };
+    for (const b of (Y.breaks || []).concat(Y.roots)) { const i = near(b.x, b.y, 6, i => E[i] && K[i] <= 2); if (i >= 0) seeds.push([i, 0]); }
+    if (rot >= 2) for (let i = 0; i < n; i++) if (Adj[i] && K[i] <= 1) {
+      const X = X0 + i % w, Yy = Y0 + ((i / w) | 0); if (doorAt(X, Yy, 34)) continue;
+      const c = hash(X >> 4, Yy >> 4, 3); seeds.push([i, rot >= 3 ? (c < 0.45 ? 0 : c < 0.75 ? 8 : 20) : c < 0.25 ? 4 : c < 0.5 ? 16 : 60]);
     }
-    const M = new Uint8Array(n); for (let i = 0; i < n; i++) if (zb[i] > 0) M[i] = 1;
-    // the veins first, crawling out over the stone from the edge of the growth
-    const vr = Gen.rng((R.id || 0) + ':veins:' + (R.x0 | 0));
-    const edges = []; for (let i = w; i < n - w; i++) if (M[i] && (!M[i - 1] || !M[i + 1] || !M[i - w] || !M[i + w])) edges.push(i);
-    const nv = Math.min(edges.length, Math.round(edges.length * (Y.rot === 1 ? 0.06 : 0.05)));
-    for (let k = 0; k < nv; k++) {
-      let i = edges[Math.floor(vr() * edges.length)], x = P.x0 + i % w, y = P.y0 + ((i / w) | 0);
-      let a = Math.atan2(Fd[i - w] - Fd[i + w], Fd[i - 1] - Fd[i + 1]) + (vr() - 0.5) * 0.8, len = 5 + vr() * (Y.rot === 1 ? 14 : 20), br = vr() < 0.5 ? 2 + vr() * 5 : 99;
-      const walk = (x, y, a, len, thick) => {
-        for (let j = 0; j < len; j++) {
-          x += Math.cos(a); y += Math.sin(a); a += (vr() - 0.5) * 0.7;
-          const q = P.idx(x, y); if (q < 0 || M[q]) break;
-          const f = 1 - j / len; P.put(q, ROTC.vein, 0.35 + 0.5 * f);
-          if (thick && j < len * 0.4) { const q2 = P.idx(x + Math.sin(a), y - Math.cos(a)); if (q2 >= 0 && !M[q2]) P.put(q2, ROTC.vein, 0.5 * f); }
-          if (j === Math.round(br)) walk(x, y, a + (vr() < 0.5 ? 0.9 : -0.9), len * 0.5, false);
-        }
-      };
-      walk(x, y, a, len, Y.rot >= 2);
-    }
-    // the stone round the growth: a shadow under it to the lower right, a damp stain a little way out
-    const near = new Uint8Array(n);
-    for (let i = w * 3; i < n - w * 3; i++) {
-      if (M[i] || !ok(i)) continue;
-      if (M[i - w - 1] || M[i - 2 * w - 1] || M[i - w - 2] || M[i - w]) P.put(i, ROTC.ink, 0.45);
-      else for (let q = -3; q <= 3 && !near[i]; q++) if (M[i + q] || M[i + q * w]) near[i] = 1;
-      if (near[i]) P.put(i, ROTC.vein, 0.2);
-    }
-    const C = ROTC.mass;
+    const D = Stone.spread(w, h, seeds, j => K[j] > 2 ? 0 : E[j] ? 1 : 5, 240);
+    const VEIN = [0, 24, 38, 60][rot], ROOT = [0, 12, 20, 30][rot], MASS = [0, 12, 18, 30][rot];
+    const M = new Uint8Array(n);                                       // 1 flesh, 2 a vein in the mortar, 3 membrane
+    // veins far out, in the mortar only, in runs with gaps; roots near: the joint and a pixel either side of it
+    const runH = Grow.profile(w, Grow.MOUNDS, rng, [1, 7]), runV = Grow.profile(h, Grow.MOUNDS, rng, [1, 7]);
     for (let i = w; i < n - w; i++) {
-      if (!M[i]) { if (ok(i) && (M[i - 1] || M[i + 1] || M[i - w] || M[i + w])) P.put(i, ROTC.ink); continue; }
-      const l = lm[i]; let t = l >= 2 ? 4 : l > 0.84 ? 3 : l > 0.5 ? 2 : l > 0.06 ? 1 : 0;
-      if (t < 4 && z2[i] > 0 && zb[i] - z2[i] < 1.6) t = Math.max(0, t - 1);
-      if (!M[i + w] && t > 1) t = 1;
-      P.put(i, C[t]);
+      if (!E[i] || !ok(i) || D[i] >= VEIN) continue;
+      const X = X0 + i % w, Yy = Y0 + ((i / w) | 0); if (doorAt(X, Yy, 26)) continue;
+      const along = E[i - 1] || E[i + 1] ? runH[i % w] : runV[(i / w) | 0];
+      if (D[i] < ROOT * 0.35) { M[i] = 1; const hz = E[i - 1] || E[i + 1]; for (const j of hz ? [i - w, i + w] : [i - 1, i + 1]) if (ok(j) && K[j] === K[i] && !M[j]) M[j] = 1; }
+      else if (D[i] < ROOT) M[i] = 5;
+      else if (along || D[i] < VEIN * 0.5) M[i] = 2;
     }
-    // film slung between neighbouring ropes over the face: a dark skin you half see the stone through, wet along its top
+    // masses at the breaks and wherever the spread is thickest, biggest first, a little apart
+    const sites = [];
+    for (let i = w; i < n - w; i++) { if (!E[i] || !ok(i) || D[i] >= (Adj[i] ? MASS : MASS * 0.4)) continue; const X = X0 + i % w, Yy = Y0 + ((i / w) | 0); if (doorAt(X, Yy, 30)) continue; sites.push([D[i] + hash(X, Yy, 4) * 5, i]); }
+    sites.sort((a, b) => a[0] - b[0]);
+    const placed = [], LO = this.LOBES;
+    for (const [c, i] of sites) {
+      const k = K[i], si = Math.min(LO.length - 1, Math.floor((MASS - c) / 6) + (Adj[i] ? 1 : 0) + (rot >= 3 ? 1 : 0)); if (si < 0) continue;
+      const x = i % w, y = (i / w) | 0, sp = [5, 8, 12, 16, 20][si] * (1 + hash(x, y, 5) * 0.9) * (rot >= 3 ? 0.8 : 1);
+      if (placed.some(([px, py, ps, pk]) => pk === k && Math.abs(px - x) < Math.max(sp, ps) && Math.abs(py - y) < Math.max(sp, ps) * 0.7)) continue;
+      placed.push([x, y, sp, k]);
+      const horiz = Adj[i] ? (K[i - w] !== k || K[i + w] !== k) : (E[i - 1] && E[i + 1]) || !(E[i - w] && E[i + w]);
+      const own = Adj[i] ? (horiz ? (K[i - w] !== k ? 1 : -1) : (K[i - 1] !== k ? 1 : -1)) : 0, rows = LO[si], flip = hash(x, y, 6) < 0.5;
+      for (let r = 0; r < rows.length; r++) for (let q = 0; q < rows[r].length; q++) {
+        if (rows[r][q] !== 'x') continue;
+        const a_ = (flip ? rows[r].length - 1 - q : q) - (rows[r].length >> 1), rr_ = own ? r * own : r - (rows.length >> 1) + (r % 2 ? 0 : 0);
+        const tx = horiz ? x + a_ : x + rr_, ty = horiz ? y + rr_ : y + a_; if (tx < 1 || ty < 1 || tx >= w - 1 || ty >= h - 1) continue;
+        const j = ty * w + tx; if (K[j] === k && ok(j) && !doorAt(X0 + tx, Y0 + ty, 24)) M[j] = 1;
+      }
+    }
+    // rot 3: the far faces go under, block by block from the foot up, with a block or two of stone still showing
+    if (rot >= 3) {
+      const bw = new Uint16Array(B.length).fill(65535);
+      for (let i = 0; i < n; i++) if (E[i] && D[i] < 65535) for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < n && lab[j] >= 0 && D[i] < bw[lab[j]]) bw[lab[j]] = D[i];
+      for (let i = 0; i < n; i++) { const b = lab[i] >= 0 ? B[lab[i]] : null; if (!b || b.k !== 1 || b.x1 - b.x0 > 48 || b.y1 - b.y0 > 30 || bw[b.id] > 40 || hash(b.x0 + X0, b.y0 + Y0, 7) > 0.8 || doorAt(X0 + i % w, Y0 + ((i / w) | 0), 30)) continue; M[i] = 1; }
+      for (let i = w; i < n - w; i++) if (J[i] && K[i] === 1 && ((M[i - 1] === 1 && M[i + 1] === 1) || (M[i - w] === 1 && M[i + w] === 1))) M[i] = 1;
+    }
+    // membranes across the corners: a skin stretched from wall to wall (over the far wall's corners, down from the cornice), taut
+    // strands of it, a wet rim along its free edge
+    if (rot >= 2) for (const cn of R.corners || []) {
+      if (doorAt(cn.x, cn.y, 44)) continue;
+      let wx = Math.round(cn.x); while (Math.abs(wx - cn.x) < 40 && P.kind(wx - cn.sx, cn.y) === 0) wx -= cn.sx;
+      let wy = Math.round(cn.y); while (Math.abs(wy - cn.y) < 80 && [0, 1].includes(P.kind(wx + cn.sx, wy - cn.sy))) wy -= cn.sy;
+      const S_ = rot >= 3 ? 22 : 16, SY = cn.sy > 0 ? S_ * 1.7 : S_;
+      for (let dy = 0; dy < SY; dy++) for (let dx = 0; dx < S_; dx++) {
+        const u = dx / S_ + dy / SY; if (u > 1) continue;
+        const j = idx(wx + dx * cn.sx, wy + dy * cn.sy); if (j < 0 || K[j] > 1 || M[j] === 1) continue;
+        const strand = u > 0.25 && (Math.abs(dx / S_ - dy / SY * 0.6) < 0.5 / S_ || Math.abs(dx / S_ * 0.5 - dy / SY) < 0.6 / SY);
+        M[j] = strand ? 1 : u > 1 - 1.3 / S_ ? 4 : 3;
+      }
+    }
+    // ---- shade it
+    const tex = (X, Yy) => { const F = this.FOLDS, r = F[((Yy % F.length) + F.length) % F.length]; return r[((X % r.length) + r.length) % r.length]; };
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, m = M[i]; if (!ok(i)) continue;
+      const fl = j => M[j] === 1;
+      if (m === 1) {
+        const top = !fl(i - w), left = !fl(i - 1), bot = !fl(i + w), right = !fl(i + 1);
+        const tc = tex(X0 + x, Y0 + y);
+        let c = top ? C.rim : left ? C.lit : bot ? C.sh : right ? C.sh : J[i] ? C.sh : tc === 's' ? C.sh : tc === 'r' ? C.lit : C.body;
+        if (top && (!fl(i - w + 1) && !fl(i - w - 1)) && bot) c = C.lit;                       // (a thin root: no rim on its one row)
+        P.put(i, c);
+      } else if (m === 2) P.put(i, C.vein, 0.9);
+      else if (m === 3 || m === 4) P.put(i, m === 4 ? C.filmHi : C.film, m === 4 ? 0.85 : 0.72);
+      else {
+        // the ink round the flesh, and its shadow on the stone under and to the right of it
+        if (fl(i - 1) || fl(i + 1) || fl(i - w) || fl(i + w)) P.put(i, C.ink);
+        else if (fl(i - w - 1) || fl(i - 2 * w) || fl(i - w)) P.put(i, C.ink, 0.45);
+      }
+    }
+    // pustules in small clusters at the edges of the masses
+    const pusAt = []; for (let i = 2 * w; i < n - 2 * w; i++) if (M[i] === 1 && M[i - w] !== 1 && M[i + w] === 1 && M[i + 2 * w] === 1 && M[i - 1] === 1 && M[i + 1] === 1) pusAt.push(i);
+    const np = Math.round(pusAt.length * [0, 0.05, 0.035, 0.03][rot]), U = ROTC.pus, PC = { b: U[1], p: U[2], P: U[3] }, put = [];
+    for (let k = 0; k < np; k++) {
+      const i = pusAt[Math.floor(rng() * pusAt.length)], x = i % w, y = (i / w) | 0; if (put.some(([a, b]) => Math.abs(a - x) < 9 && Math.abs(b - y) < 7)) continue; put.push([x, y]);
+      const g = this.PUS[Math.floor(rng() * this.PUS.length)], ox = x - 2, oy = y - 1, cells = new Set();
+      g.forEach((row, r) => { for (let q = 0; q < row.length; q++) if (row[q] !== '.') cells.add((oy + r) * w + ox + q); });
+      for (const c of cells) for (const j of [c - 1, c + 1, c - w, c + w]) if (!cells.has(j) && ok(j)) P.put(j, C.ink);
+      g.forEach((row, r) => { for (let q = 0; q < row.length; q++) if (row[q] !== '.') { const j = (oy + r) * w + ox + q; if (ok(j)) P.put(j, PC[row[q]]); } });
+    }
+    // film slung between neighbouring ropes over the face: a flat dark skin from their tops, sagging between them, wet along its
+    // top edge and dark along its sagging hem
     for (const [ra, rb, ph] of Y.films) {
-      const pa = bez(ra, 24), pb = bez(rb, 24);
-      for (let j = 2; j < 22; j++) {
-        const a = pa[j], b = pb[j], L_ = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
-        for (let q = 0; q <= L_; q++) {
-          const u = q / Math.max(1, L_), x = lerp(a[0], b[0], u), y = lerp(a[1], b[1], u) + Math.sin(u * Math.PI) * (5 + ph * 6), i = P.idx(x, y);
-          if (i < 0 || P.k[i] !== 1 || M[i]) continue;
-          const hole = Math.sin(x * 0.7 + ph * 9) * Math.cos(y * 0.5 + ph * 4) > 0.82;
-          if (hole) continue;
-          P.put(i, j < 4 ? ROTC.filmHi : ROTC.film, j < 4 ? 0.7 : 0.62);
-          const i2 = P.idx(x, y + 1); if (i2 >= 0 && P.k[i2] === 1 && !M[i2]) P.put(i2, ROTC.film, 0.55);
+      const pa = bez(ra, 48), pb = bez(rb, 48), xAt = (pts, y) => { let best = pts[0]; for (const p_ of pts) if (Math.abs(p_[1] - y) < Math.abs(best[1] - y)) best = p_; return best[0]; };
+      const y0 = Math.round(Math.max(ra.a[1], rb.a[1])) + 1, y1 = Math.round(Math.min(ra.b[1], rb.b[1]) - (ra.b[1] - ra.a[1]) * (0.35 + ph * 0.2));
+      const xa = xAt(pa, y0), xb = xAt(pb, y0), lx = Math.min(xa, xb), rx = Math.max(xa, xb);
+      for (let y = y0; y <= y1 + 6; y++) {
+        const a = Math.round(Math.min(xAt(pa, y), xAt(pb, y))) + 2, b = Math.round(Math.max(xAt(pa, y), xAt(pb, y))) - 2;
+        for (let x = a; x <= b; x++) {
+          const u = (x - lx) / Math.max(1, rx - lx), hem = y1 + Math.round(Math.sin(clamp(u, 0, 1) * Math.PI) * 6); if (y > hem) continue;
+          const i = P.idx(x, y); if (i < 0 || P.k[i] !== 1 || M[i] === 1) continue;
+          P.put(i, y === y0 ? C.filmHi : y === hem ? C.ink : C.film, y === y0 ? 0.85 : y === hem ? 0.8 : 0.66);
         }
       }
-    }
-    // pustules: small domes on and round it
-    const U = ROTC.pus;
-    for (const [px, py, r] of Y.pus) {
-      for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) {
-        const d = Math.hypot(x, y * 1.1), i = P.idx(px + x, py + y); if (i < 0 || !ok(i)) continue;
-        if (d > r + 0.6) { if (d < r + 1.4) P.put(i, ROTC.ink); continue; }
-        const l = (-x * 0.6 - y * 0.75) / Math.max(1, r);
-        P.put(i, r >= 2 && x === -Math.ceil(r / 2) && y === -Math.ceil(r / 2) ? U[3] : l > 0.35 ? U[2] : l > -0.3 ? U[1] : U[0]);
-      }
-      if (r === 1) { const i = P.idx(px - 1, py - 1); if (i >= 0 && ok(i)) P.put(i, U[2]); }
     }
     P.commit(L);
     Y.P = null;                                                                  // (the window's pixels are not needed again)
@@ -519,6 +522,27 @@ class WallWhip extends Tentacle {
   }
 }
 
+// the bulge a sleeping tentacle makes in the growth: a heap drawn like the rest of it (flat tones, the violet rim, ink round
+// it), in three swells; split along a raw seam when it is about to tear. Cached
+const BULGES = {}, BULGE_ROWS = [
+  ['...xxxx....', '.xxxxxxxx..', 'xxxxxxxxxx.', 'xxxxxxxxxxx', '.xxxxxxxxx.', '..xxxxxxx..'],
+  ['....xxxxx....', '..xxxxxxxxx..', '.xxxxxxxxxxx.', 'xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', '.xxxxxxxxxxx.', '..xxxxxxxxx..', '....xxxxx....'],
+  ['.....xxxxx.....', '...xxxxxxxxx...', '.xxxxxxxxxxxxx.', 'xxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxx', '.xxxxxxxxxxxxx.', '..xxxxxxxxxxx..', '....xxxxxxx....'],
+];
+function bulgeCanvas(k, split) {
+  const key = k + (split ? 's' : ''); if (BULGES[key]) return BULGES[key];
+  const rows = BULGE_ROWS[k], h = rows.length, w = rows[0].length, cv = makeCanvas(w + 2, h + 2), c = cv.getContext('2d'), C = Corrupt.ROT;
+  const in_ = (x, y) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] === 'x', px = (x, y, col) => { c.fillStyle = hexOf(col); c.fillRect(x + 1, y + 1, 1, 1); };
+  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (!in_(x, y) && (in_(x - 1, y) || in_(x + 1, y) || in_(x, y - 1) || in_(x, y + 1))) px(x, y, C.ink);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (in_(x, y)) {
+    let col = !in_(x, y - 1) ? C.rim : !in_(x - 1, y) ? C.lit : !in_(x, y + 1) || !in_(x + 1, y) ? C.sh : C.body;
+    if (y === (h >> 1) + 1 && x > 2 && x < w - 4 && (x + y) % 5 === 0) col = C.sh;                       // a crease or two
+    px(x, y, col);
+  }
+  if (split) { const y = h >> 1; for (let x = 3; x < w - 3; x++) px(x, y + ((x * 7) % 3 === 0 ? 1 : 0), x % 3 ? ROTC.raw[1] : ROTC.raw[2]); }
+  return (BULGES[key] = cv);
+}
+
 // where a tentacle roots: the bulge in the growth it sleeps in, the hole it leaves, the next one it grows
 class WallRoot {
   constructor(room, s, cfg) {
@@ -526,7 +550,6 @@ class WallRoot {
     this.out = s.side === 'n' ? Math.PI / 2 : s.side === 'w' ? 0 : Math.PI;
     if (s.side === 'n') { this.ax = s.x; this.ay = s.y + 1; this.az = 9; } else { this.ax = s.x + (s.side === 'w' ? 2 : -2); this.ay = s.y; this.az = 4; }
     this.hx = 1; this.hy = 1; this.oy = 0; this.whip = null;
-    this.skin = new BlobSkin(26, 22);
   }
   get y_() { return this.ay; }
   grow(G, now) { const T = this.whip = new WallWhip(this, this.cfg); if (now !== false) T.register(G); return T; }
@@ -541,11 +564,9 @@ class WallRoot {
     const T = this.whip, st = T ? T.state : 'gone', on = this.side === 'n', bx = on ? this.ax : this.ax + (this.side === 'w' ? 1 : -1), by = on ? this.ay - 1 - this.az : this.ay - 3;
     const out = T && st !== 'dormant' && st !== 'stir' && T.ext > 0.15, t = Game.time;
     if (!out && (T || this.hole < 0.3)) {
-      const stir = st === 'stir' ? T.t / 0.6 : 0, grow = T ? 1 : clamp(1 - this.hole / 0.3, 0, 1), sw = (1 + 0.06 * Math.sin(t * 2.2 + this.ph) + stir * 0.35) * (0.4 + 0.6 * grow), S = this.skin;
-      const jx = stir > 0 ? Math.round(Math.sin(t * 60) * stir * 1.2) : 0;
-      S.clear(); S.ball(13 + jx, 12, 7 * sw, 5.6 * sw, 0); S.ball(10 + jx, 14, 4 * sw, 3.4 * sw, 2); S.ball(16 + jx, 9, 3.4 * sw, 3 * sw, 3); S.shade(SKIN32, 99);
-      if (stir > 0.45) { const w = S.w; for (let x = 9; x <= 17; x++) { const y = 12 + ((x * 7) % 3) - 1, i = y * w + x + jx; if (S.zb[i]) S.px[i] = P32(x % 3 ? ROTC.raw[1] : ROTC.raw[2]); } }    // it splits
-      S.outline(INK32); S.flush(0); c.drawImage(S.cv, Math.round(bx) - 13, Math.round(by) - 12);
+      const stir = st === 'stir' ? T.t / 0.6 : 0, grow = T ? 1 : clamp(1 - this.hole / 0.3, 0, 1), sw = (1 + 0.06 * Math.sin(t * 2.2 + this.ph) + stir * 0.35) * (0.4 + 0.6 * grow);
+      const jx = stir > 0 ? Math.round(Math.sin(t * 60) * stir * 1.2) : 0, cv = bulgeCanvas(sw < 0.7 ? 0 : sw < 1.04 ? 1 : 2, stir > 0.45);
+      c.drawImage(cv, Math.round(bx) - (cv.width >> 1) + jx, Math.round(by) - cv.height + 5);
     } else if (out || this.hole > 0) {
       const r = out ? 4 : 4 * Math.min(1, this.hole / 0.6) + 1, x = Math.round(bx), y = Math.round(by);
       for (let oy = -5; oy <= 5; oy++) for (let ox = -6; ox <= 6; ox++) { const q = (ox / (r + 1)) ** 2 + (oy / (r * 0.75 + 1)) ** 2; if (q > 1) continue; c.fillStyle = hexOf(q > 0.7 ? ROTC.ink : q > 0.4 ? ROTC.raw[1] : ROTC.raw[0]); c.fillRect(x + ox, y + oy, 1, 1); }
@@ -560,8 +581,6 @@ class RotRoom {
     this.ground = true; this.R = R; this.Y = Y; this.rot = Y.rot; this.y = R.y0; this.cd = 0; this.clock = bv(0, 9);
     const rot = this.rot, cfg = { rot, n: 11 + rot * 2, len: [0, 72, 94, 118][rot], d0: 7 + Math.min(2, rot), d1: 4, hp: 2, mouth: 4.5 + rot * 0.5, reach: [0, 72, 94, 118][rot] * 0.9, dmg: 8 + rot * 2, rear: [0, 0.66, 0.6, 0.54][rot], crack: 0.24, lie: [0, 0.95, 0.8, 0.7][rot], latch: 0.55 };
     this.roots = Y.roots.map(s => new WallRoot(this, s, cfg));
-    this.eyes = Y.eyes.map(e => Object.assign({ lx: 0, ly: 0, oT: 0.6, oB: 0.8, pw: 1, blink: bv(0.5, 4), bt: -1, veins: makeVeins(6), skin: null, wide: 0 }, e));
-    this.mouths = Y.mouths.map(m => Object.assign({ open: 0, t: bv(0, 9), sp: bv(0.6, 1.1), gn: 0 }, m));
     // the ropes, as tubes a pixel apart, and the frames of their pumping (made as they are first needed)
     this.ropes = Y.ropes.map(r => { const p = bez(r, Math.ceil(Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) * 1.3)); return { p, d: r.d, ph: r.ph }; });
     if (this.ropes.length) {
@@ -579,17 +598,6 @@ class RotRoom {
     for (const r of this.roots) r.update(dt, G);
     if (!this.near(140)) return true;
     const P = G.player;
-    for (const e of this.eyes) {                                                  // the eyes follow him, blink, stare when he is close
-      const d = Math.hypot(P.x - e.x, P.y - 12 - e.y), mx = e.R * 0.42, my = e.R * 0.3; e.wide = damp(e.wide, d < 70 ? 1 : 0, 4, dt);
-      e.lx = damp(e.lx, (P.x - e.x) / (d || 1) * mx * Math.min(1, d / 30), 10, dt); e.ly = damp(e.ly, (P.y - 12 - e.y) / (d || 1) * my * Math.min(1, d / 30), 10, dt);
-      e.blink -= dt; if (e.blink <= 0) { e.bt = 0; e.blink = bv(1.5, 5); } if (e.bt >= 0) { e.bt += dt; if (e.bt > 0.22) e.bt = -1; }
-    }
-    for (const m of this.mouths) {                                                // the mouths work, slowly; when he is near they gnash
-      m.t += dt * m.sp; const d = Math.hypot(P.x - m.x, P.y - m.y);
-      const want = d < 60 ? (Math.sin(m.t * 9) > 0 ? 1 : 0.3) : Math.max(0, Math.sin(m.t * 1.3)) ** 2;
-      m.open = damp(m.open, want, d < 60 ? 20 : 4, dt);
-      if (m.open > 0.5 && rnd() < dt * 1.2) Bile.drop(m.x + rr(-1, 1), m.sq ? m.y + 1 : (m.foot || m.y + 20), m.sq ? 2 : Math.max(2, (m.foot || m.y + 20) - m.y - 2), rr(-6, 6), rr(0, 8), 0, 0.25);
-    }
     return true;
   }
   ropeFrame(k) {
@@ -601,7 +609,12 @@ class RotRoom {
         const s = j / (n - 1), pu = ((u + r.ph) % 1) * 1.3 - 0.15, bump = Math.exp(-(((s - pu) / 0.07) ** 2)), taper = Math.min(1, s * 6, (1 - s) * 6);
         S.x.push(r.p[j][0] - b.x); S.y.push(r.p[j][1] - b.y); S.d.push(Math.max(2, Math.round(r.d * (0.65 + 0.35 * taper) + bump * 2.2))); S.q.push(s * n);
       }
-      S.m = n; drawTube(c, S, 0, n, ROPEPAL, 1, WHIPDECO);
+      // flat: the ink round it, a dull violet rim on its upper left, the body; no tube shading
+      const C = Corrupt.ROT;
+      for (let j = 0; j < n; j++) { const d = S.d[j]; c.drawImage(stamp(d + 2, hexOf(C.ink)), Math.round(S.x[j] - d / 2) - 1, Math.round(S.y[j] - d / 2) - 1); }
+      for (let j = 0; j < n; j++) { const d = S.d[j]; c.drawImage(stamp(d, hexOf(C.rim)), Math.round(S.x[j] - d / 2), Math.round(S.y[j] - d / 2)); }
+      for (let j = 0; j < n; j++) { const d = S.d[j]; c.drawImage(stamp(d - 1, hexOf(d >= 4 ? C.body : C.lit)), Math.round(S.x[j] - d / 2) + 1, Math.round(S.y[j] - d / 2) + 1); }
+      S.m = n;
     }
     return (this.frames[k] = cv);
   }
@@ -609,30 +622,8 @@ class RotRoom {
     if (!this.near()) return;
     const t = Game.time;
     if (this.ropes.length) { const k = Math.floor((t / 2.4 * this.NF) % this.NF); c.drawImage(this.ropeFrame(k), this.rb.x, this.rb.y); }
-    for (const e of this.eyes) this.drawEye(c, e);
-    for (const m of this.mouths) { const cv = mouthCanvas(m.R, m.open, 0, m.sq || 0, false); c.drawImage(cv, Math.round(m.x - cv.c0), Math.round(m.y - cv.c0)); }
     for (const r of this.roots) r.draw(c);
     for (const r of this.roots) if (r.whip) r.whip.drawShadow(c);
-  }
-  // an eye open in the growth: the monolith's eye, small, in a lump of its own with heavy lids
-  drawEye(c, e) {
-    const R = e.R, sz = Math.ceil(R) * 2 + 12, S = e.skin || (e.skin = new BlobSkin(sz, sz)), cx = sz / 2 - 0.5, cy = sz / 2 - 0.5, w = sz, px = S.px;
-    let oT = 0.5 + 0.48 * e.wide, oB = 0.62 + 0.36 * e.wide; if (e.bt >= 0) { const b = e.bt < 0.08 ? e.bt / 0.08 : 1 - (e.bt - 0.08) / 0.14; oT *= 1 - b; oB *= 1 - b * 0.9; }
-    S.clear(); S.ball(cx, cy, R + 3, (R + 3) * (e.flat ? 0.72 : 0.88), 0); S.ball(cx - 1, cy - R * 0.5, R + 0.5, R * 0.5, 3); S.shade(SKIN32, 99);
-    const ry = R * (e.flat ? 0.62 : 0.74), ir = Math.max(1.6, R * 0.52), ix = cx + e.lx, iy = cy + e.ly * (e.flat ? 0.6 : 1), C = BLOBC, I = C.iris.map(P32), E = EYE32;
-    for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
-      const u = (x - cx) / R, v = (y - cy) / ry, q = u * u + v * v, i = y * w + x; if (q > 1.3 || !S.zb[i]) continue;
-      if (q > 1) { px[i] = INK32; continue; }
-      const arc = Math.sqrt(Math.max(0, 1 - u * u)), top = -oT * arc, bot = oB * arc;
-      if (v < top) { px[i] = v > top - 1.1 / ry ? INK32 : u + v < -0.7 ? SKIN32[3] : SKIN32[2]; continue; }        // the heavy upper lid
-      if (v > bot) { px[i] = v < bot + 1.1 / ry ? INK32 : SKIN32[1]; continue; }
-      const d = Math.hypot(x - ix, y - iy);
-      if (d <= ir) { px[i] = Math.abs(x - ix) <= (e.wide > 0.6 ? 0.5 : 0.6) && Math.abs(y - iy) <= ir * 0.85 ? E.pupil : d > ir - 1 ? I[0] : (y < iy ? I[2] : I[1]); continue; }
-      px[i] = q > 0.72 ? E.scleraR : v > 0.3 ? E.scleraS : E.sclera;
-      if (v > top && v < top + 1.3 / ry) px[i] = E.scleraS;                                            // the lid's shadow on it
-    }
-    const gx = Math.round(ix - ir * 0.5), gy = Math.round(iy - ir * 0.5), gi = gy * w + gx; if (gi > 0 && S.zb[gi] && (gy - cy) / ry > -oT) px[gi] = E.glint;
-    S.outline(INK32); S.flush(0); c.drawImage(S.cv, Math.round(e.x - cx - 0.5), Math.round(e.y - cy - 0.5));
   }
 }
 
@@ -649,8 +640,6 @@ Object.assign(Corrupt, {
   grow(A, R, rng) {
     if (!R._rotPainted) this.paintRoom(A, R, null, rng);
     const Y = R._rot; if (!Y || Y.rot <= 0) return null;
-    // a mouth on the face drools down to the foot of it
-    for (const m of Y.mouths) if (!m.sq) m.foot = Math.round(m.y + 16);
     const RR = new RotRoom(A, R, Y); for (const r of RR.roots) r.grow(Game, false);
     Game.hazards.push(RR); RR.register(Game); R.rotRoom = RR;
     return RR;
@@ -665,7 +654,7 @@ Gen.hooks.build.push((A, F, rng) => Corrupt.build(A, F, rng));
 // The entry hall at rot 2, the pillar room at 3, the long hall at 1 (it has side walls only). The knight walks up through them; the tentacles stir, strike,
 // one latches on, and he cuts them as they lie.
 TESTS.rot = function ({ S, press, aimAt, goTo, at }) {
-  this.enterDungeon({ px: 480, py: 2860 }); this.label = 'TEST  rot'; this.sub = 'entry hall II ropes and film;  pillar room III swallowed, eyes and mouths;  long hall I veins and pustules;  wall tentacles';
+  this.enterDungeon({ px: 480, py: 2860 }); this.label = 'TEST  rot'; this.sub = 'entry hall II ropes, film and membranes;  pillar room III swallowed;  long hall I veins, roots and pustules;  wall tentacles';
   const A = this.arena;
   const rooms = [[2, 336, 2736, 624, 2928], [3, 288, 2352, 672, 2640], [1, 416, 2000, 544, 2256]].map(([rot, x0, y0, x1, y1]) => Corrupt.dress(A, Props.survey(A, { x0, y0, x1, y1, id: 'r' + rot }), rot));
   this.rotRooms = rooms;
