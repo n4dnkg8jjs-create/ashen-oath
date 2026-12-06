@@ -35,7 +35,7 @@ const Game = {
     Blood.init(this.arena); FX.reset(); Light.flashes = [];
     this.player = new Knight(o.px || 160, o.py || 200, o.weapon || 'sword');
     this.enemies = []; this.javelins = []; this.decals = []; this.hazards = []; this.navs = {};
-    this.hitstop = 0; this.slow = 0; this.frame = 0; this.time = 0;
+    this.hitstop = 0; this.slow = 0; this.frame = 0; this.time = 0; this.dl = null;
     Cam.snap(this.player.x, this.player.y - 14);
   },
   // a ruined clearing sunk between dirt cliffs, with a raised outcrop in the middle
@@ -54,30 +54,41 @@ const Game = {
       chest: [420, 170],
     };
   },
-  // The dungeon, climbing north: a square hall; a doorway and a flight of stairs up to a round room; another flight up to
-  // the boss chamber, a great round room whose far wall stands very tall, with half pillars, under the roof light.
+  // The dungeon, climbing north. From the bottom: the entry hall; a room of four square pillars with a small side room off
+  // its west wall (the key is there); a long hall; a room that forks into two stairways (the left one comes down as you
+  // near it, so you take the right); an antechamber shut by a black iron door (the key opens it); the round room; and the
+  // boss chamber, its far wall very tall, under the roof light.
   dungeonArena() {
     const R = (x0, y0, x1, y1) => (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1, C = (cx, cy, r) => (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r;
-    const X = 480, hall = R(304, 1424, 656, 1680), st1 = R(448, 1280, 512, 1424), round = C(X, 1112, 180), st2 = R(440, 800, 520, 944), boss = C(X, 448, 368);
-    const open = [hall, st1, round, st2, boss];
+    const X = 480, pillar = (x, y) => R(x, y, x + 32, y + 32);
+    const open = [R(336, 2416, 624, 2608), R(448, 2320, 512, 2416), R(288, 2032, 672, 2320), R(208, 2128, 288, 2224), R(96, 2112, 208, 2256), R(448, 1936, 512, 2032),
+      R(416, 1552, 544, 1936), R(320, 1376, 640, 1552), R(352, 1232, 416, 1376), R(544, 1232, 608, 1376), R(336, 1120, 624, 1232), R(448, 1064, 512, 1120),
+      C(X, 908, 158), R(432, 656, 528, 770), C(X, 352, 306)];
+    const pillars = [pillar(368, 2096), pillar(560, 2096), pillar(368, 2224), pillar(560, 2224)];
     return {
-      cols: 30, rows: 54, px: X, py: 1590,
+      cols: 30, rows: 83, px: X, py: 2540,
+      logic: { key: { x: 150, y: 2204 }, door: { x: 448, y: 1168 }, collapse: { x0: 352, y0: 1300, x1: 416, y1: 1378 } },
       arena: {
         ambient: 'rgb(88,86,92)', torches: [], trees: [], rocks: [], bones: [], decor: [], flat: 0, tufts: 0,
-        mat: (vx, vy) => { const x = vx * 32, y = vy * 32; return (y > 1270 && y < 1430) || (y > 790 && y < 950) ? 1 : 0; },   // flagstones; brick on the stair landings
+        mat: (vx, vy) => { const x = vx * 32, y = vy * 32; return y > 1540 && y < 1950 ? 1 : 0; },        // flagstones; the long hall in brick
         dungeon: {
-          solid: (x, y) => !open.some(f => f(x, y)),
-          wallH: (x, y) => y < 760 ? 128 : 48,
-          stairs: [{ x: 448, y: 1296, w: 64, h: 112 }, { x: 440, y: 816, w: 80, h: 112 }],
-          pilasters: [-250, -170, -90, 90, 170, 250].map(dx => [X + dx, 448 - Math.sqrt(368 * 368 - dx * dx)]),
-          sky: [{ x: X, y: 500, r: 250, k: 1.0 }, { x: X, y: 1130, r: 120, k: 0.7 }, { x: X, y: 1570, r: 130, k: 0.55 }],
+          solid: (x, y) => !open.some(f => f(x, y)) || pillars.some(f => f(x, y)),
+          wallH: (x, y) => y < 560 ? 190 : 48,
+          stairs: [{ x: 448, y: 2320, w: 64, h: 96 }, { x: 448, y: 1936, w: 64, h: 96 }, { x: 352, y: 1232, w: 64, h: 144 }, { x: 544, y: 1232, w: 64, h: 144 }, { x: 432, y: 656, w: 96, h: 112 }],
+          pilasters: [-230, -150, -76, 76, 150, 230].map(dx => [X + dx, 352 - Math.sqrt(306 * 306 - dx * dx)]),
+          sky: [{ x: X, y: 400, r: 230, k: 1.0 }, { x: X, y: 914, r: 110, k: 0.7 }, { x: X, y: 1460, r: 110, k: 0.5 }, { x: X, y: 2180, r: 150, k: 0.6 }, { x: X, y: 2510, r: 120, k: 0.55 }, { x: 150, y: 2204, r: 60, k: 0.5 }],
         },
       },
     };
   },
+  enterDungeon(o = {}) {
+    const d = this.dungeonArena();
+    this.setup(Object.assign({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, seed: 31 }, o));
+    this.dl = DunLogic; DunLogic.init(this, d.logic);
+  },
   sandbox() {
     const wpn = this.player ? this.player.weapon : 'sword';
-    if (this.map === 'dungeon') { const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, weapon: wpn, seed: 31 }); }
+    if (this.map === 'dungeon') this.enterDungeon({ weapon: wpn });
     else { const cols = 26, rows = 17; this.setup({ cols, rows, arena: this.sandboxArena(cols, rows), px: 420, py: 300, weapon: wpn }); }
     this.wave = 0; this.spawnWave();
   },
@@ -170,6 +181,7 @@ const Game = {
     if (this.slow > 0) { this.slow -= dt; sdt = dt * this.slowScale; }
     this.time += sdt;
     this.player.update(sdt, this);
+    if (this.dl) this.dl.update(this, sdt);
     for (const k in this.navs) this.navs[k].update(sdt, this.player.x, this.player.y);
     for (const e of this.enemies) if (!e.dead) e.update(sdt, this);
     this.enemies = this.enemies.filter(e => !e.dead);
@@ -251,10 +263,12 @@ const Game = {
     for (const h of this.hazards) if (!h.ground) list.push([h.y, () => h.draw(c)]);
     // the dungeon's wall tops, in 16 px rows, sorted with the bodies: a wall nearer the camera hides what stands behind it
     if (A.dun) for (let y = Math.max(0, cy - (cy % 16)); y < Math.min(A.h, cy + SH); y += 16) list.push([y + 15.5, () => c.drawImage(A.topC, cx, y, SW, 16, cx, y, SW, 16)]);
+    if (this.dl) this.dl.items(this, c, list);
     for (const r of FX.rakes) { list.push([r.y - 0.5, () => FX.drawRake(c, r, false)]); list.push([r.y + 0.5, () => FX.drawRake(c, r, true)]); }
     list.push([this.player.y, () => this.player.draw(c)]);
     list.sort((a, b) => a[0] - b[0]);
     for (const [, d] of list) d(c);
+    if (A.dun) this.behindOutline(c);
     Blood.drawAir(c);
     // dust drifting down through the roof light: it's what makes the pool read as light falling from above
     for (const s of A.sky) for (let i = 0; i < 16; i++) {
@@ -290,6 +304,22 @@ const Game = {
     if (this.killFlash > 0) { c.fillStyle = 'rgba(255,240,220,0.06)'; c.fillRect(0, 0, W, H); }
     this.hud(c);
   },
+  // the knight's outline, shown through whatever wall stands in front of him, so he's never lost behind one
+  behindOutline(c) {
+    const P = this.player, S = P.S.sheet, A = this.arena, fw = S.fw, fh = S.fh;
+    const yS = Math.max(0, Math.ceil((P.y - 15.5) / 16) * 16), x0 = Math.round(P.x) - S.ax, y0 = Math.round(P.y - P.z) - S.ay;
+    if (yS >= y0 + fh) return;
+    if (!this.oc) { this.oc = makeCanvas(fw + 2, fh + 2); this.ox = this.oc.getContext('2d'); }
+    const o = this.ox, T = S.tinted('#cfe6ff'), sx = P.col * fw, sy = S.oy + P.row * fh;
+    o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, fw + 2, fh + 2);
+    for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) o.drawImage(T, sx, sy, fw, fh, dx, dy, fw, fh);
+    o.globalCompositeOperation = 'destination-out'; o.drawImage(T, sx, sy, fw, fh, 1, 1, fw, fh);
+    o.globalCompositeOperation = 'destination-in';
+    const top = Math.max(yS, y0 - 1), hh = y0 - 1 + fh + 2 - top; if (hh <= 0) return;
+    o.drawImage(A.topC, x0 - 1, top, fw + 2, hh, 0, top - (y0 - 1), fw + 2, hh);
+    o.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 0.85; c.drawImage(this.oc, x0 - 1, y0 - 1); c.globalAlpha = 1;
+  },
   hud(c) {
     c.font = '8px monospace';
     if (this.label) { c.fillStyle = '#d8cfb4'; c.fillText(this.label, 6, 12); c.fillStyle = '#8a8090'; if (this.sub) c.fillText(this.sub, 6, 22); }
@@ -305,6 +335,7 @@ const Game = {
       c.fillStyle = '#d8cfb4'; c.fillText(this.player.weapon.toUpperCase(), 92, 11);
       this.hudCooldown(c);
     }
+    if (this.dl) this.dl.hud(this, c);
     const boss = this.enemies.find(e => e.boss && !e.dead);
     if (boss) {                             // the boss's health: its name, three stages marked off, the bar hotter each stage
       const w = 260, x0 = Math.round(W / 2 - w / 2), y0 = H - 24, f = Math.max(0, boss.hp) / boss.maxHp, st = boss.stage || 1;
@@ -356,6 +387,61 @@ const Game = {
     const once = {}; const at = (t0, key, fn) => { if (this.t >= t0 && !once[key]) { once[key] = 1; fn(); } };
     const T = TESTS[name]; if (!T) throw new Error('no test ' + name);
     T.call(this, { S, press, aimAt, goTo, at });
+  },
+};
+
+// What happens in the dungeon: the key in the side room, the iron door it opens, the stairway that comes down.
+const DunLogic = {
+  init(G, d) {
+    this.s = { key: Object.assign({ taken: false }, d.key), door: Object.assign({ open: 0, unlocked: false }, d.door), col: Object.assign({ t: -1, done: false }, d.collapse), hint: 0 };
+    const D = this.s.door; G.arena.blockRect(D.x, D.y - 48, D.x + 64, D.y, 3); this.rub = null;
+  },
+  update(G, dt) {
+    const S = this.s, P = G.player, K = S.key, D = S.door, C = S.col;
+    if (!K.taken && Math.hypot(P.x - K.x, P.y - K.y) < 16) { K.taken = true; Audio2.play('pickup'); FX.ring(K.x, K.y - 8, 2, 16, 0.3, '#ffe08a'); Light.flash(K.x, K.y - 8, 40, '255,220,140', 0.3); }
+    const near = Math.abs(P.x - (D.x + 32)) < 44 && P.y > D.y - 6 && P.y < D.y + 34;
+    S.hint = !D.unlocked && near && !K.taken ? 1 : 0;
+    if (!D.unlocked && near && K.taken) { D.unlocked = true; Audio2.play('chest'); Audio2.play('clang', 0.6); FX.spark(D.x + 32, D.y - 26, Math.PI / 2, 8, 120, '#ffd27a'); }
+    if (D.unlocked && D.open < 1) { D.open = Math.min(1, D.open + dt / 0.8); if (G.frame % 5 === 0) Cam.shake(0.05); if (D.open >= 1) { G.arena.unblock(3); G.navs = {}; Audio2.play('slam'); FX.puff(D.x + 32, D.y, 6, 30); } }
+    // the left stairway: dust trickles as he nears it, the roof groans, then it comes down and stays down
+    if (!C.done && C.t < 0 && P.x < 448 && P.y < C.y1 + 70 && P.y > C.y0 - 60 && Math.abs(P.x - (C.x0 + C.x1) / 2) < 70) { C.t = 0; Audio2.play('bossRoar', 0.5); }
+    if (!C.done && C.t >= 0) {
+      C.t += dt; Cam.shake(0.12 + C.t * 0.4);
+      if (G.frame % 3 === 0) FX.puff(rr(C.x0, C.x1), rr(C.y0, C.y1), 2, 30, Math.PI / 2, '#8a8490');
+      if (C.t > 0.75) {
+        C.done = true; Cam.shake(1); Cam.kick(Math.PI / 2, 6); G.hitstop = Math.max(G.hitstop, 6); Audio2.play('slam'); Audio2.play('hitHeavy');
+        G.arena.blockRect(C.x0, C.y0, C.x1, C.y1 + 4, 4); G.navs = {}; this.rub = this.rubble(C.x1 - C.x0 + 12, 70);
+        for (let k = 0; k < 26; k++) FX.puff(rr(C.x0 - 6, C.x1 + 6), rr(C.y0, C.y1 + 12), 2, 70, Math.PI / 2 + rr(-1.2, 1.2), '#9a94a0');
+        if (P.x > C.x0 - 8 && P.x < C.x1 + 8 && P.y > C.y0 - 10 && P.y < C.y1 + 12) { P.y = C.y1 + 14; P.hurt(G, 8, Math.PI / 2); }
+        for (const e of G.enemies) if (e.x > C.x0 - 6 && e.x < C.x1 + 6 && e.y > C.y0 - 6 && e.y < C.y1 + 8) e.y = C.y1 + 12;
+      }
+    }
+  },
+  // a heap of fallen blocks: dressed stones and broken ones, lit from the upper left, the big ones at the bottom
+  rubble(w, h) {
+    const cv = makeCanvas(w, h), c = cv.getContext('2d'), T = [[30, 26, 36], [60, 55, 65], [84, 79, 88], [108, 103, 109], [138, 133, 134]], col = t => `rgb(${T[t]})`;
+    const rocks = []; for (let k = 0; k < 22; k++) { const fy = rr(0.25, 1), r = 4 + fy * 7 + rr(-1, 2); rocks.push({ x: rr(r, w - r), y: 12 + fy * (h - 20), r, sq: rnd() < 0.5 }); }
+    rocks.sort((a, b) => a.y - b.y);
+    for (const k of rocks) {
+      const x0 = Math.round(k.x - k.r), y0 = Math.round(k.y - k.r * 0.8), ww = Math.round(k.r * 2), hh = Math.round(k.r * 1.5);
+      for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) {
+        const u = (i + 0.5) / ww * 2 - 1, v = (j + 0.5) / hh * 2 - 1, e = k.sq ? Math.max(Math.abs(u), Math.abs(v)) : Math.hypot(u, v);
+        if (e > 1 || (k.sq && Math.abs(u) + Math.abs(v) > 1.7)) continue;
+        c.fillStyle = col(e > 0.86 ? 0 : v < -0.55 ? 4 : u < -0.5 ? 3 : v > 0.45 || u > 0.55 ? 1 : 2); c.fillRect(x0 + i, y0 + j, 1, 1);
+      }
+    }
+    return cv;
+  },
+  items(G, c, list) {
+    const S = this.s, K = S.key, D = S.door, C = S.col, P = Pack.dungeon;
+    if (D.open < 1) list.push([D.y, () => { const lift = Math.round(D.open * 52); c.save(); c.beginPath(); c.rect(D.x, D.y - 58, 64, 58); c.clip(); c.drawImage(P.door, D.x, D.y - 58 - lift); c.restore(); }]);
+    if (!K.taken) list.push([K.y, () => { const b = Math.round(Math.sin(G.time * 3) * 2); c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(K.x - 5, K.y, 10, 2); c.drawImage(P.key, K.x - 7, K.y - 14 + b); if (Math.floor(G.time * 2) % 3 === 0) { c.fillStyle = '#fff6d0'; c.fillRect(K.x - 5, K.y - 13 + b, 1, 1); } }]);
+    if (this.rub) list.push([C.y1 + 6, () => c.drawImage(this.rub, C.x0 - 6, C.y1 + 8 - this.rub.height)]);
+  },
+  hud(G, c) {
+    const S = this.s;
+    if (S.key.taken && !S.door.unlocked) c.drawImage(Pack.dungeon.key, 180, 4);
+    if (S.hint) { c.fillStyle = '#d8cfb4'; c.textAlign = 'center'; c.fillText('LOCKED.  IT NEEDS A KEY.', W / 2, H - 40); c.textAlign = 'left'; }
   },
 };
 
@@ -526,33 +612,33 @@ const TESTS = {
   },
   // the dungeon: a walk from the hall up the stairs, through the round room and down the passage into the boss room
   dungeon({ S, press, aimAt, goTo, at }) {
-    const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, seed: 31 });
-    this.label = 'TEST 15  dungeon'; this.sub = 'the hall, stairs up to the round room, stairs up to the boss chamber';
-    const path = [[480, 1500], [480, 1300], [480, 1130], [480, 960], [480, 820], [480, 640], [480, 520]]; let k = 0;
+    this.enterDungeon(); this.player.invuln = true;
+    this.label = 'TEST 15  dungeon'; this.sub = 'pillar room, the key in the side room, the long hall, the collapse, the iron door, the boss chamber';
+    const path = [[480, 2380], [480, 2190], [300, 2200], [150, 2204], [300, 2200], [480, 2190], [480, 1990], [480, 1600], [470, 1470], [400, 1438], [480, 1470], [576, 1440], [576, 1300], [576, 1200], [480, 1198], [480, 1188], [480, 1090], [480, 910], [480, 700], [480, 500]]; let k = 0;
     this.scriptTick = t => {
       aimAt(this.player.x + 40, this.player.y - 20);
+      if (k === 10 && !this.dl.s.col.done) { S.move = { x: 0, y: 0 }; return; }
+      if (k === 16 && this.dl.s.door.open < 1) { S.move = { x: 0, y: 0 }; return; }
       if (k < path.length) { if (goTo(path[k][0], path[k][1], 6)) k++; } else S.move = { x: 0, y: 0 };
-      at(12.5, 'ram', () => { this.enemies.push(new Demon(560, 470), new Demon(540, 580), new Demon(400, 480)); });
-      if (t > 13.5) { const e = this.enemies[0]; if (e) { aimAt(e.x, e.y - 14); if (Math.floor(t * 3) % 2 === 0) press('attack'); } }
     };
   },
   // the blood slide: a pool is spilled, the knight rolls into it and slides through, bowling a demon over
   slide({ S, press, aimAt, goTo, at }) {
-    const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: 380, py: 520, seed: 31 });
+    this.enterDungeon({ px: 380, py: 420 });
     this.label = 'TEST 17  blood slide'; this.sub = 'a roll that lands in wet blood becomes a slide: speed kept, a red wake, demons bowled over';
-    for (let x = 430; x < 640; x += 5) { Blood.spray(x, 520 + Math.sin(x * 0.05) * 6, 6, 0, 3, 5, 40); Blood.splat(x, 520 + Math.sin(x * 0.05) * 6, 3); }
-    const e = new Demon(600, 522, { dummy: true, hp: 60 }); this.enemies.push(e);
+    for (let x = 430; x < 640; x += 5) { Blood.spray(x, 420 + Math.sin(x * 0.05) * 6, 6, 0, 3, 5, 40); Blood.splat(x, 420 + Math.sin(x * 0.05) * 6, 3); }
+    const e = new Demon(600, 422, { dummy: true, hp: 60 }); this.enemies.push(e);
     this.scriptTick = t => {
-      aimAt(700, 520); S.move = t > 1.2 && t < 3.2 ? { x: 1, y: 0 } : { x: 0, y: 0 };
+      aimAt(700, 420); S.move = t > 1.2 && t < 3.2 ? { x: 1, y: 0 } : { x: 0, y: 0 };
       at(1.5, 'r', () => press('roll'));
       if (this.player.sliding) this.slid = true;
     };
   },
   // the ram in the boss chamber, through its three stages (the knight can't be hurt here, so the fight runs its course)
   bossfight({ S, press, aimAt, goTo, at }) {
-    const d = this.dungeonArena(); this.setup({ cols: d.cols, rows: d.rows, arena: d.arena, px: 480, py: 600, seed: 31 });
+    this.enterDungeon({ px: 480, py: 520 });
     this.label = 'TEST 16  boss stages'; this.sub = 'smash; stage II adds the charge and chained smashes; stage III shockwaves';
-    this.player.invuln = true; this.enemies.push(new Ram(480, 420, { hp: 330 }));
+    this.player.invuln = true; this.enemies.push(new Ram(480, 380, { hp: 330 }));
     TESTS.bot.call(this, S, press, aimAt, goTo, { range: 30 });
   },
   // javelins stuck in the ground after throws in all eight directions

@@ -237,11 +237,16 @@ const Blood = {
     }
   },
   // bloody footprint / drag mark
+  // a boot print, not a blob: a rounded sole, a gap under the arch, a square heel, pointing the way he walks; left and right
+  // feet fall either side of his line, and the toe prints fainter than the heel as the blood wears off the boot
   print(x, y, ang, a) {
-    const c = Math.cos(ang), s = Math.sin(ang);
-    for (const [u, v] of [[-1, 0], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [2, 1]]) {
-      const px = x + u * c - v * s, py = y + u * s + v * c;
-      this.floor.deposit(Math.round(px), Math.round(py), a * (u === 2 ? 0.6 : 1), this.time - TUNE.dryTime * 0.3);
+    const c = Math.cos(ang), s = Math.sin(ang), side = (this.footSide = -(this.footSide || 1)) * 2.2;
+    const SOLE = [[1, -1], [1, 0], [1, 1], [2, -1], [2, 0], [2, 1], [3, -1], [3, 0], [3, 1], [4, 0], [0, 0], [0, 1], [0, -1]], HEEL = [[-2, -1], [-2, 0], [-2, 1], [-3, -1], [-3, 0], [-3, 1]];
+    const seen = new Set();
+    for (const [u, v] of SOLE.concat(HEEL)) {
+      const px = Math.round(x + u * c - (v + side) * s), py = Math.round(y + (u * s + (v + side) * c) * 0.8), k = px + ',' + py;
+      if (seen.has(k)) continue; seen.add(k);
+      this.floor.deposit(px, py, a * 1.7 * (u >= 3 ? 0.55 : u <= -2 ? 1 : 0.8), this.time - TUNE.dryTime * 0.3);
     }
   },
   // walking through blood: pick some up, then print it back out over the next steps

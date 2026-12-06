@@ -195,9 +195,6 @@ def wall_face():
             if x % 32 == 31: c = J if j > 0 else c
             if x % 32 == 0 and 1 < j < PLINTH - 1: c = L
             g[y0 + j][x] = c
-    for cx, hh in ((5, 2), (21, 3), (38, 2), (52, 3)):                      # a little moss at the foot
-        for i in range(-2, 3):
-            for j in range(max(0, hh - abs(i))): g[H - 2 - j][(cx + i) % 64] = MOSS[1] if j == hh - abs(i) - 1 else MOSS[0]
     return g
 
 
@@ -271,6 +268,45 @@ def curb():
     return g
 
 
+IRON = [(8, 8, 12), (22, 22, 28), (38, 38, 46), (62, 62, 72), (96, 98, 110)]              # black cast iron: outline .. glint
+BRASS = [(70, 46, 16), (150, 104, 36), (212, 164, 64), (246, 220, 130)]
+
+
+def door():
+    """a black cast-iron barred door, 64 x 58: a heavy frame, seven round bars, two flat cross bars riveted to them, and one
+    lock: a plate with a brass-rimmed keyhole on the middle bar. Lit from the upper left like everything else."""
+    g = grid(64, 58, None); K, D, B, L, H = IRON
+    for y in range(58):
+        for x in range(64):
+            fr = x < 4 or x >= 60 or y < 5
+            if fr: g[y][x] = K if x in (0, 63) or y == 0 else L if (x == 1 or y == 1) else D if (x in (3, 62) or y == 4) else B
+    for bx in range(7, 58, 8):                                                  # bars: a glint down the left of each
+        for y in range(5, 58):
+            g[y][bx - 1] = K; g[y][bx] = L if y % 11 else H; g[y][bx + 1] = B; g[y][bx + 2] = D; g[y][bx + 3] = K
+    for cy in (16, 42):                                                         # cross bars, riveted where they meet the bars
+        for x in range(4, 60):
+            g[cy - 1][x] = K; g[cy][x] = L; g[cy + 1][x] = B; g[cy + 2][x] = D; g[cy + 3][x] = K
+        for bx in range(7, 58, 8): g[cy][bx + 1] = H; g[cy + 1][bx + 1] = L; g[cy + 2][bx + 1] = K
+    for y in range(23, 38):                                                     # the lock plate
+        for x in range(25, 39):
+            e = x in (25, 38) or y in (23, 37)
+            g[y][x] = K if e else L if (x == 26 or y == 24) else D if (x == 37 or y == 36) else B
+    for (x, y) in ((27, 25), (36, 25), (27, 35), (36, 35)): g[y][x] = H                          # its rivets
+    for (x, y, c) in ((31, 28, 1), (32, 28, 2), (30, 29, 1), (33, 29, 3), (30, 30, 1), (33, 30, 2), (31, 31, 1), (32, 31, 2)): g[y][x] = BRASS[c]
+    for (x, y) in ((31, 29), (32, 29), (31, 30), (32, 30), (31, 32), (32, 32), (31, 33), (32, 33)): g[y][x] = K       # the keyhole
+    return g
+
+
+def key():
+    """the key, 14 x 8: a brass ring bow, a long shank, two teeth"""
+    g = grid(14, 8, None); O = (40, 26, 10)
+    art = ["..OOO.........", ".OhbO.........", "OhO.bOOOOOOOO.", "Ob..bhhbbbbbbO", "ObO.bOOOObObO.", ".ObbO...ObObO.", "..OOO....O.O..", ".............."]
+    for y, r in enumerate(art):
+        for x, ch in enumerate(r):
+            if ch != '.': g[y][x] = O if ch == 'O' else BRASS[3] if ch == 'h' else BRASS[2]
+    return g
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     base = grid(TS * 4, TS * 3, None)
@@ -290,12 +326,14 @@ if __name__ == '__main__':
         save(g, name)
     save(wall_face(), 'dungeon_wall_face.png'); save(wall_top(), 'dungeon_wall_top.png'); save(pilaster(), 'dungeon_pilaster.png')
     save(stairs(), 'dungeon_stairs.png'); save(curb(), 'dungeon_stairs_curb.png')
+    save(door(), 'dungeon_door.png'); save(key(), 'dungeon_key.png')
     json.dump({'tile': TS, 'view': 'top down with a slight 3/4 tilt; light from the upper left; 1x pixel art; no props',
                'floor': {'image': 'dungeon_floor.png', 'rows': ['flagstones', 'bricks', 'damp'], 'variants': 4},
                'edges': {'flags_bricks': 'dungeon_flags_bricks.png', 'bricks_damp': 'dungeon_bricks_damp.png'},
                'wall_face': {'image': 'dungeon_wall_face.png', 'period': 64, 'cornice': CORNICE, 'courses': COURSES, 'plinth': PLINTH},
                'wall_top': {'image': 'dungeon_wall_top.png', 'period': 64, 'depth': 18, 'rim': [list(CP[4]), list(CP[3])], 'ink': [20, 16, 26], 'void': [7, 6, 10]},
                'pilaster': {'image': 'dungeon_pilaster.png', 'w': 16, 'capital': CAPITAL, 'shaft': SHAFT, 'base': BASE},
+               'door': {'image': 'dungeon_door.png', 'w': 64, 'h': 58, 'note': 'stands in a 64 px doorway, its foot on the floor line; opening, it lifts into the lintel'}, 'key': {'image': 'dungeon_key.png'},
                'stairs': {'north': 'dungeon_stairs.png', 'curb': 'dungeon_stairs_curb.png', 'step': STEP},
                'notes': ['walls are extruded by the game: every pixel of floor within H px below a wall edge shows the face, the '
                          'row of the face chosen by its distance below the edge (cornice at the top, plinth at the foot)']},

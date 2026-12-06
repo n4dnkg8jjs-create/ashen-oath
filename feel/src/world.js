@@ -160,6 +160,15 @@ class Arena {
         set(face, i, all.data[i * 4], all.data[i * 4 + 1], all.data[i * 4 + 2]);
       }
     }
+    // moss at the foot of the walls, grown not tiled: clumps of chance width and height at chance gaps, a blade or two higher
+    const MS = [[30, 62, 54], [44, 92, 60], [64, 122, 62]];
+    for (let y = 1; y < h - 1; y++) { let run = 0, hgt = 0, w0 = 1;
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (!(fd[i] >= 0 && fd[i] === fH[i] - 1)) { run = 0; continue; }
+        if (run <= 0) { if (rnd() < 0.06) { w0 = run = 3 + Math.floor(rnd() * 9); hgt = 1 + Math.floor(rnd() * 4); } else continue; }
+        const t = 1 - Math.abs((run - w0 / 2) / (w0 / 2)), hh = Math.max(1, Math.round(hgt * (0.4 + 0.6 * t) + (rnd() < 0.2 ? 1 : 0))); run--;
+        for (let j = 0; j < hh; j++) { const q = i - j * w; if (fd[q] < 0) break; const m = MS[j === hh - 1 ? (rnd() < 0.5 ? 2 : 1) : j === 0 ? 0 : 1]; set(all, q, m[0], m[1], m[2]); set(face, q, m[0], m[1], m[2]); }
+      } }
     cc.putImageData(all, 0, 0); tc.putImageData(top, 0, 0); fc.putImageData(face, 0, 0);
     // half pillars standing against the faces: capital under the lip, shaft, base a little proud of the plinth
     const pj = J.pilaster;
@@ -272,6 +281,9 @@ class Arena {
       if (Math.hypot(xx - x, (yy - y) * 1.3) <= r && !this.mask[yy * w + xx]) this.mask[yy * w + xx] = 2;
     }
   }
+  // close off (or reopen) a stretch of floor after the map is built: a locked door, a fallen roof
+  blockRect(x0, y0, x1, y1, v) { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * this.w + x; if (!this.mask[i]) this.mask[i] = v; } }
+  unblock(v) { for (let i = 0; i < this.mask.length; i++) if (this.mask[i] === v) this.mask[i] = 0; }
   free(x, y, r) { return !this.blocked(x, y, r + 4) && !this.props.some(p => !p.flat && Math.hypot(p.x - x, p.y - y) < (p.r || 6) + r + 6); }
 
   // ---------------------------------------------------------------- standing props

@@ -68,7 +68,11 @@ Laid out the way top-down dungeon games do it (Enter the Gungeon was the referen
 - **Stairs** are a flight between two stone curbs: broad treads with a pale nose, risers in shade, darker toward the foot. They only climb north. A flight climbing east or west shows no risers in this view and reads as a flat texture.
 - **Roof light** (`dungeon.sky`): daylight falling straight down, shown only as a soft pool where it lands.
 - **Floors** (flagstones, bricks, damp flags) are dark and quiet; they use the nature layouts, so the ground code lays them unchanged.
-- The sandbox dungeon climbs north: a hall, stairs to a round room, stairs to the boss chamber.
+- **Rooms** in the sandbox dungeon, climbing north: the entry hall; a room with four square stone pillars and a small side room off it; a long brick hall; a room that forks into two stairways; an antechamber; the round room; the boss chamber (far wall 190 px).
+- **The collapse.** As the knight nears the left stairway the roof groans, dust falls, and it comes down in a heap of blocks. The right one is the way on.
+- **The iron door** (`dungeon_door.png`, drawn by `make_dungeon.py`): black cast iron, seven bars, two riveted cross bars, one lock with a brass keyhole. It shuts the antechamber until the knight brings the key (`dungeon_key.png`) from the side room; then it lifts into the lintel.
+- **Moss** at the foot of the walls is grown by chance (clump width, height and spacing), not tiled.
+- **Behind a wall** the knight's outline shows through it.
 
 ## The blood slide (src/player.js, `updateSlide`)
 Spilled blood is slick. A roll that comes down in wet blood turns into a slide: he keeps his speed (and gains a little) while there is blood under him, steers in a slow arc, throws a red wake, bowls over any demon in the way (10 damage, knocked up and aside), and can cut out of it with an attack. On dry floor he scrubs to a stop. `TUNE.slideMax` caps the speed.
@@ -77,7 +81,7 @@ Spilled blood is slick. A roll that comes down in wet blood turns into a slide: 
 - Three stages each, at two thirds and one third of their health (ram 1500, monolith 1600). A blow can't carry past a stage line. Between stages the boss can't be hurt: it roars, throws the knight back and calls in lesser things.
 - **Ram.** Stage II adds a charge (a tell, then a straight run; into a wall it's dazed and takes half again as much) and chains two smashes. Stage III is faster, chains three, and each smash sends a shockwave along the ground to roll through.
 - **Monolith.** Stage II spits a spread of three and attacks sooner. Stage III spits five and chains a lash into a spit.
-- The ram sinks before a smash, stretches into it and flattens on landing; it leans into the charge and sways when dazed. The sprite frames themselves are the pack's, unchanged.
+- The ram's idle and walk are drawn with an in-between after every key (12 and 16 frames). It sinks before a smash, stretches into it and flattens on landing; it leans into the charge and sways when dazed. Its attack and roar frames are the pack's, unchanged.
 
 ## Look and feel
 - **Post shader** (`src/post.js`, WebGL; `?post=0` for plain 2D).

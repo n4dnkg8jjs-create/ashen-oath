@@ -1181,9 +1181,10 @@ def fx_layer(fr):
 
 DIRS = {'S': 0, 'SE': 45, 'E': 90, 'NE': 135, 'N': 180, 'NW': -135, 'W': -90, 'SW': -45}
 ROWS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW']                       # rows of the sheet; S faces the camera
-COLS = [('idle', i) for i in range(6)] + [('walk', i) for i in range(8)] + [('attack', i) for i in range(8)] + [('roar', i) for i in range(6)]
-ANIMS = {'idle': {'from': 0, 'frames': 6, 'ms': 200}, 'walk': {'from': 6, 'frames': 8, 'ms': 130},
-         'attack': {'from': 14, 'frames': 8, 'ms': ATTACK_MS}, 'roar': {'from': 22, 'frames': 6, 'ms': ROAR_MS}}
+# the loops are drawn with an in-between after every key (fractional phases): twice as smooth at the same speed
+COLS = [('idle', i / 2) for i in range(12)] + [('walk', i / 2) for i in range(16)] + [('attack', i) for i in range(8)] + [('roar', i) for i in range(6)]
+ANIMS = {'idle': {'from': 0, 'frames': 12, 'ms': 100}, 'walk': {'from': 12, 'frames': 16, 'ms': 65},
+         'attack': {'from': 28, 'frames': 8, 'ms': ATTACK_MS}, 'roar': {'from': 36, 'frames': 6, 'ms': ROAR_MS}}
 
 
 def shadow_img():
@@ -1253,15 +1254,15 @@ if __name__ == '__main__':
             sheet.paste(compose(fr), (c * W, r * H)); body.paste(fr['body'], (c * W, r * H))
             if fr['smear'] is not None or fr['burst'] is not None:
                 fxs.paste(fx_layer(fr), (c * W, r * H))
-                fxmeta['%s/%s%d' % (d, k, i)] = {kk: ('front' if fr[kk + '_front'] else 'behind') for kk in ('smear', 'burst') if fr[kk] is not None}
+                fxmeta['%s/%s%s' % (d, k, i)] = {kk: ('front' if fr[kk + '_front'] else 'behind') for kk in ('smear', 'burst') if fr[kk] is not None}
     sheet.save(os.path.join(OUT, 'boss_sheet.png')); body.save(os.path.join(OUT, 'boss_body.png')); fxs.save(os.path.join(OUT, 'boss_fx.png'))
     sh = shadow_img(); sh.save(os.path.join(OUT, 'boss_shadow.png'))
     json.dump({'image': 'boss_sheet.png', 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS,
-               'columns': ['idle %d' % (i + 1) for i in range(6)] + ['walk %d' % (i + 1) for i in range(8)] + ['attack %d' % (i + 1) for i in range(8)] + ['roar %d' % (i + 1) for i in range(6)],
+               'columns': ['idle %d' % (i + 1) for i in range(12)] + ['walk %d' % (i + 1) for i in range(16)] + ['attack %d' % (i + 1) for i in range(8)] + ['roar %d' % (i + 1) for i in range(6)],
                'animations': ANIMS, 'shadow': 'boss_shadow.png',
                'layers': {'body': 'boss_body.png', 'fx': 'boss_fx.png', 'fx_order': fxmeta,
                           'note': 'boss_sheet.png has the body and its effects put together already. The layers are there for an engine that wants to draw the swing (smear) and the ground burst itself; fx_order says, frame by frame, whether each goes in front of the body or behind it.'},
-               'strike': {'animation': 'attack', 'frame': 4, 'column': 18},
+               'strike': {'animation': 'attack', 'frame': 4, 'column': ANIMS['attack']['from'] + 4},
                'notes': ['every direction is the figure turned, not mirrored', 'boss_shadow.png goes under every frame', 'the claws strike the ground on attack 5 (index 4): time the hit to it']},
               open(os.path.join(OUT, 'boss_sheet.json'), 'w'), indent=1)
     # previews: all eight at 3x on dark ground, cycling walk, attack, roar, idle; the knight beside them for scale
