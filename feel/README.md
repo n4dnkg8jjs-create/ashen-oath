@@ -78,8 +78,10 @@ Laid out the way top-down dungeon games do it (Enter the Gungeon was the referen
 Spilled blood is slick. A roll that comes down in wet blood turns into a slide: he keeps his speed (and gains a little) while there is blood under him, steers in a slow arc, throws a red wake, bowls over any demon in the way (10 damage, knocked up and aside), and can cut out of it with an attack. On dry floor he scrubs to a stop. `TUNE.slideMax` caps the speed.
 
 ## Inventory (src/items.js)
-Four dark slots along the bottom edge (no numbers on them): `5` a healing draught (one use, +45), `6` a strength draught (one use: 12 s of 1.6x damage under a black aura while his health drains), `7` hold for the Book of the Beam, `8` empty for a second book. The draughts share a 6 s cooldown. R refills them in the lab.
+Four dark slots along the bottom edge (no numbers on them): `5` a healing draught (one use, +45), `6` a strength draught (one use: 12 s of 1.6x damage under a black aura while his health drains), `7` takes the Book of the Beam out or puts it away (out, a line of motes shows the aim and holding attack fires), `8` empty for a second book. The draughts share a 6 s cooldown. R refills them in the lab.
 - **Holding the book** is a real pose: `KNIGHT_BOOK=1 python3 make_knight.py sword` renders `sprites/knight/book/` (idle, walk, run with both hands out at the chest and nothing in them). The game lays the open book across his hands (drawn from above and turned the way he faces), draws the sheathed sword at his left hip, and turns him with the beam.
+- The book turns to the exact aim angle, and the beam leaves from the page itself under an eight-pointed star.
+- **Icons** are drawn with shading (`flask`, `tome` in src/items.js), 20 px in 30 px slots.
 - **The beam** is a broad violet shaft (about 18 px) with a white heart, running pulses, a flare where it lands and its glow on the floor. It follows the aim slowly, burns what it crosses, lasts about 3 s and refills when the book is shut.
 
 ## Bosses (src/boss.js)

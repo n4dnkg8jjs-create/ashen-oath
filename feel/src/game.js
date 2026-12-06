@@ -627,16 +627,17 @@ const TESTS = {
   // the inventory: the strength draught, the healing draught, then the Book of the Beam swept across three demons
   items({ S, press, aimAt, goTo, at }) {
     this.enterDungeon({ px: 420, py: 440 }); this.showItems = true; this.player.hp = 55;
-    this.label = 'TEST 18  inventory'; this.sub = '6 strength (black aura, health drains), 5 heal, 7 the Book of the Beam';
+    this.label = 'TEST 18  inventory'; this.sub = '6 strength, 5 heal, 7 takes the book out (aim motes), hold attack to fire';
     for (const [x, y] of [[560, 400], [570, 450], [550, 500]]) this.enemies.push(new Demon(x, y, { dummy: true, hp: 60 }));
     const key = (c, on) => { if (on) { Input.keys.add(c); Input.pressed.add(c); } else Input.keys.delete(c); };
     this.scriptTick = t => {
-      S.move = { x: 0, y: 0 }; aimAt(560, 400 + Math.max(0, t - 9.5) * 45);
+      S.move = { x: 0, y: 0 }; aimAt(560, 400 + Math.max(0, t - 10.3) * 45);
       if (t > 13 && t < 17.4) { const a = (t - 13) * 1.5; aimAt(this.player.x + Math.cos(a) * 120, this.player.y + Math.sin(a) * 120); }   // then the book swung right round
       at(1, 's', () => key('Digit6', true)); at(1.2, 's2', () => key('Digit6', false));
       at(8, 'h', () => key('Digit5', true)); at(8.2, 'h2', () => key('Digit5', false));
-      at(9.5, 'b', () => key('Digit7', true)); at(12.4, 'b2', () => key('Digit7', false));
-      at(13, 'c', () => { Items.beam = 1; key('Digit7', true); }); at(14.9, 'c1', () => { Items.beam = 1; }); at(17.4, 'c2', () => key('Digit7', false));
+      at(9.0, 'b', () => key('Digit7', true)); at(9.1, 'b1', () => key('Digit7', false));                 // the book comes out: aim motes
+      at(10.3, 'f', () => S.held.add('attack')); at(13, 'f2', () => S.held.delete('attack'));               // hold attack: the beam
+      at(13.2, 'c', () => { Items.beam = 1; S.held.add('attack'); }); at(15, 'c1', () => { Items.beam = 1; }); at(17.4, 'c2', () => S.held.delete('attack'));
     };
   },
   // the blood slide: a pool is spilled, the knight rolls into it and slides through, bowling a demon over
