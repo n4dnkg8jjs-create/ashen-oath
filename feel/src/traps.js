@@ -531,6 +531,199 @@ const Gate = {
   },
 };
 
+// ------------------------------------------------------------------ THE CRUSHERS
+// A hall with stone rams housed in its side walls. Each is a dressed block as deep as its lane, shod in iron at the head, lying
+// in a slot in the wall with its head just showing. It shivers (grit from the joint, a grinding), shoots across the hall,
+// slams into the far wall, holds, and grinds back. Whatever is in the lane as the head goes by is struck and thrown out of it
+// (a demon is crushed). The way through is behind one as it draws back.
+// o: { x0, x1 (the hall's two walls), y (the lane's south edge on the floor), d (the lane's depth), side (0: out of the west
+//   wall), phase (s), rest (s between strokes) }
+class Crusher {
+  constructor(G, o) {
+    this.o = o; this.x0 = o.x0; this.x1 = o.x1; this.y = o.y; this.d = o.d || 34; this.side = o.side ? 1 : 0; this.H = 24; this.REST_OUT = 6;
+    this.TELL = 0.6; this.OUT = 0.2; this.HOLD = 0.45; this.BACK = 1.1; this.REST = o.rest || 1.4;
+    this.T = this.TELL + this.OUT + this.HOLD + this.BACK + this.REST; this.off = o.phase || 0;
+    this.ext = 0; this.tell = 0; this.was = 9; this.hit = new Set(); this.kills = 0; this.blood = 0; this.ground = true; this.mk = 0;
+    this.wall(G);
+  }
+  phase() { return (((Game.time + this.off) % this.T) + this.T) % this.T; }
+  // seconds until the ram next stirs (0 while it is shivering, out, or not yet home)
+  clearFor() { const q = this.phase(), t4 = this.TELL + this.OUT + this.HOLD + this.BACK; return q < t4 ? 0 : this.T - q; }
+  // seconds the lane stays clear for a walker crossing it (the head nearly home counts as clear)
+  safeFor() { const q = this.phase(), t3 = this.TELL + this.OUT + this.HOLD; return q < t3 + this.BACK * 0.7 ? 0 : this.T - q; }
+  // where its head is: the block runs from its wall to here (it always shows a little, at rest)
+  head(ext = this.ext) { const L = this.REST_OUT + ext * (this.x1 - this.x0 - this.REST_OUT); return this.side ? this.x1 - L : this.x0 + L; }
+  span(ext = this.ext) { const h = Math.round(this.head(ext)); return this.side ? [h, this.x1] : [this.x0, h]; }
+  // the block is solid: the stretch of the lane it fills is walled off in the collision mask (and opened as it draws back)
+  wall(G) {
+    const A = G.arena, M = A.mask, w = A.w, [a, b] = this.span(), y0 = this.y - this.d + 3, y1 = this.y - 1, V = 6;
+    if (this.mk && this.mk[0] === a && this.mk[1] === b) return;
+    if (this.mk) for (let y = y0; y < y1; y++) for (let x = this.mk[0]; x < this.mk[1]; x++) { const i = y * w + x; if (M[i] === V) M[i] = 0; }
+    for (let y = y0; y < y1; y++) for (let x = a; x < b; x++) { const i = y * w + x; if (!M[i]) M[i] = V; }
+    this.mk = [a, b];
+  }
+  inLane(o) { return o.y > this.y - this.d - 3 && o.y < this.y + 6 && !(o.z > 30); }
+  // thrown out of the lane, north or south, whichever side it was nearer
+  throwOut(G, o, r) {
+    const up = o.y < this.y - this.d / 2, ny = up ? this.y - this.d - r - 2 : this.y + r + 3;
+    if (!G.arena.blocked(o.x, ny, r)) o.y = ny;
+    return up ? -Math.PI / 2 : Math.PI / 2;
+  }
+  update(dt, G) {
+    const q = this.phase(), t1 = this.TELL, t2 = t1 + this.OUT, t3 = t2 + this.HOLD, t4 = t3 + this.BACK, P = G.player;
+    const ph = q < t1 ? 0 : q < t2 ? 1 : q < t3 ? 2 : q < t4 ? 3 : 4, was = this.was, e0 = this.ext; this.was = ph;
+    this.ext = ph === 1 ? Math.pow((q - t1) / this.OUT, 1.6) : ph === 2 ? 1 : ph === 3 ? 1 - easeInOutQuad((q - t3) / this.BACK) : 0;
+    this.tell = ph === 0 ? q / t1 : 0;
+    const hx = this.head(), my = this.y - this.d / 2, see = TrapArt.onCam(hx, my, 60), near = TrapArt.nearPlayer(G, (this.x0 + this.x1) / 2, my, 240);
+    if (ph === 0 && was !== 0) { this.hit.clear(); if (near) Audio2.play('step', 0.45); }
+    if (ph === 0 && see && rnd() < dt * (4 + 14 * this.tell)) FX.dust.push({ x: this.head() + (this.side ? -2 : 2), y: this.y - rr(2, this.d - 4), z: rr(2, this.H), vx: (this.side ? -1 : 1) * rr(4, 14), vy: 0, vz: rr(-6, 6), r: rr(0.9, 1.6), life: 0.5, max: 0.5, col: '#8a8490' });
+    if (ph === 1 && was === 0 && near) Audio2.play('swingHeavy', 0.55);
+    if (ph === 2 && was === 1) {                                   // home: it meets the far wall
+      if (near) { Audio2.play('slam', 0.9); Cam.shake(see ? 0.45 : 0.15); }
+      if (see) { const fx = this.side ? this.x0 : this.x1; for (let k = 0; k < 5; k++) FX.dust.push({ x: fx + (this.side ? rr(2, 10) : -rr(2, 10)), y: this.y - rr(0, this.d), z: rr(2, this.H + 4), vx: (this.side ? 1 : -1) * rr(10, 40), vy: rr(-8, 8), vz: rr(4, 24), r: rr(1.6, 3.2), life: 0.8, max: 0.8, col: '#8a8490' }); FX.spark(fx, this.y - this.d / 2, this.side ? 0 : Math.PI, 6, 150, '#d8d0c4'); }
+    }
+    if (ph === 3 && was === 2 && near) Audio2.play('step', 0.4);
+    // the sweep: what the head passes over this step
+    if (this.ext > e0) {
+      const a = Math.min(this.head(e0), hx), b = Math.max(this.head(e0), hx), dir = this.side ? Math.PI : 0;
+      const struck = (o, r) => this.inLane(o) && o.x + r > a - 2 && o.x - r < b + 2 && !this.hit.has(o);
+      if (struck(P, P.r || 6) && !(G.dl && G.dl.falling)) {
+        this.hit.add(P); const ang = this.throwOut(G, P, P.r || 6);
+        if (P.hurt(G, 22, ang)) { this.blood = Math.min(1, this.blood + 0.5); Blood.spray(P.x, P.y, 10, dir, 1.1, 14, 120); }
+        P.vx = Math.cos(dir) * 120; P.vy = Math.sin(ang) * 160;
+      }
+      for (const e of G.enemies) {
+        if (e.dead || e.untargetable || !struck(e, e.r || 6)) continue;
+        this.hit.add(e);
+        const ang = e.boss ? this.throwOut(G, e, e.r || 6) : (e.y < this.y - this.d / 2 ? -Math.PI / 2 : Math.PI / 2);
+        const killed = e.boss ? false : e.hurt(G, { dmg: 70, kb: 90 * (e.mass || 1), heavy: true, death: 'crush', weapon: 'crusher', z: 10 }, dir, dir);
+        if (!killed && !e.dead) { this.throwOut(G, e, e.r || 6); e.vx = Math.cos(dir) * 140; e.vy = Math.sin(ang) * 140; }
+        else this.kills++;
+        this.blood = 1; Blood.spray(e.x, e.y, 10, dir, 1.2, 20, 140); Blood.splat(e.x, e.y, 2);
+        if (TrapArt.onCam(e.x, e.y)) { G.hitstop = Math.max(G.hitstop, killed ? 6 : 3); Cam.shake(0.35); Audio2.play(killed ? 'hitHeavy' : 'hit'); }
+      }
+    }
+    if (ph === 4 && was === 3) this.blood *= 0.8;
+    this.wall(G);
+    return true;
+  }
+  // on the floor: its shadow, while it is out
+  draw(c) {
+    const [a, b] = this.span(); if (b - a < 2 || !TrapArt.onCam((a + b) / 2, this.y, (b - a) / 2 + 40)) return;
+    c.fillStyle = 'rgba(8,6,12,0.42)'; c.fillRect(a, this.y, b - a, 2); c.fillStyle = 'rgba(8,6,12,0.2)'; c.fillRect(a + 1, this.y + 2, b - a - 1, 2);
+  }
+  items(G, c, list) {
+    const [a, b] = this.span(); if (!TrapArt.onCam((a + b) / 2, this.y - 30, (b - a) / 2 + 40)) return;
+    list.push([this.y - 0.2, () => this.drawRam(c)]);
+  }
+  // the ram: a dressed block seen from above and the front. Its top lit, joints every block; its front a step darker, a pale
+  // arris along the top, a dark foot; iron straps round it; the head shod in iron, rivets, blood on it when it has struck
+  drawRam(c) {
+    let [a, b] = this.span(); const sh = this.tell > 0.35 ? (Math.floor(Game.time * 30) % 2 ? 1 : 0) : 0, d = this.d, Hf = this.H, y = this.y, R = (col, x, y_, w, h) => { if (w > 0 && h > 0) { c.fillStyle = col; c.fillRect(x, y_, w, h); } };
+    if (this.tell > 0) { const poke = Math.round(this.tell * this.tell * 3); if (this.side) a -= poke + sh; else b += poke + sh; }
+    const top = y - d - Hf, mid = y - Hf, W_ = TrapArt.WALL, I = TrapArt.IRON, hx = this.side ? a : b, dir = this.side ? 1 : -1;
+    c.save(); c.beginPath(); c.rect(this.x0, top - 2, this.x1 - this.x0, d + Hf + 4); c.clip();
+    R(TrapArt.INK, a, top - 1, b - a, d + Hf + 1);
+    R(W_[4], a, top, b - a, d - 1); R(W_[5], a, top, b - a, 1); R(W_[3], a, top + d - 3, b - a, 2);    // the top, its far arris catching the light
+    R(W_[0], a, mid - 1, b - a, 1);
+    R(W_[2], a, mid, b - a, Hf - 1); R(W_[3], a, mid, b - a, 2); R(W_[1], a, y - 4, b - a, 2); R(W_[0], a, y - 2, b - a, 1);    // the front, a pale arris, a dark foot
+    // joints: the blocks it is built of, counted back from the head so they travel with it
+    for (let k = 1; k < 20; k++) {
+      const jx = hx + dir * (k * 44 - 8); if (jx <= a || jx >= b) continue;
+      R(W_[2], jx, top + 1, 1, d - 3); R(W_[5], jx + 1, top + 1, 1, d - 3); R(W_[1], jx, mid + 2, 1, Hf - 4); R(W_[3], jx + 1, mid + 2, 1, Hf - 5);
+      const sx = hx + dir * (k * 44 + 14); if (sx > a + 2 && sx < b - 6) { R(I[1], sx, top, 4, d + Hf - 2); R(I[3], sx, top, 4, 1); R(I[2], sx, mid, 4, 1); R(I[4], sx, top + 1, 1, d - 2); R(I[5], sx + 1, mid + 4, 1, 1); R(I[5], sx + 1, y - 6, 1, 1); }
+    }
+    R(W_[1], a, mid + Math.round(Hf / 2), b - a, 1);                                                // a course line across the front
+    // the head: iron, 7 px
+    const h0 = this.side ? a : b - 7;
+    R(I[2], h0, top, 7, d - 1); R(I[3], h0, top, 7, 1); R(I[1], h0, mid, 7, Hf - 1); R(I[3], h0, mid, 7, 1); R(I[0], h0, y - 2, 7, 1);
+    R(I[4], h0 + (this.side ? 0 : 6), top, 1, d + Hf - 2);
+    for (const ry of [top + 4, top + d - 6, mid + 5, y - 7]) R(I[5], h0 + 3, ry, 1, 1);
+    if (this.blood > 0.1) { const B = TrapArt.BLOOD, n = Math.round(this.blood * 9); for (let k = 0; k < n; k++) { const ry = mid + 2 + ((k * 7) % (Hf - 4)), rw = 2 + (k % 3); R(k % 2 ? B[1] : B[0], this.side ? h0 : h0 + 7 - rw, ry, rw, 1 + (k % 2)); } R(B[1], h0 + (this.side ? 0 : 5), mid + 3, 2, Math.round(Hf * 0.6 * this.blood)); }
+    c.restore();
+  }
+  // the static marks of it, painted once into the baked layers: its housing in the wall top, the scored lane, the far wall cracked
+  static paint(o, L, depth) {
+    const d = o.d || 34, Hf = 24, y = o.y, side = o.side ? 1 : 0, wx = side ? o.x1 : o.x0 - depth, top = y - d - Hf, g = L.ground, t = L.top, W_ = TrapArt.WALL, I = TrapArt.IRON;
+    const R = (c, col, x, y_, w, h) => { c.fillStyle = col; c.fillRect(x, y_, w, h); };
+    // the housing: a slot in the wall's top with the ram's back lying in it, in shade
+    R(t, TrapArt.INK, wx, top - 1, depth, d + Hf + 1);
+    R(t, 'rgb(46,41,52)', wx + 1, top, depth - 2, d - 2); R(t, 'rgb(64,59,70)', wx + 1, top, depth - 2, 1);
+    R(t, 'rgb(34,30,40)', wx + 1, top + d - 1, depth - 2, Hf - 1);
+    for (let k = 0; k < 3; k++) R(t, 'rgb(28,24,34)', wx + 3 + k * 5, top + 2, 1, d - 4);
+    // the lane: two worn grooves and the scrape between, and where it meets the far wall, scarred stone
+    for (const gy of [y - d + 2, y - 2]) { R(g, 'rgba(8,6,12,0.32)', o.x0, gy, o.x1 - o.x0, 1); R(g, 'rgba(150,146,150,0.08)', o.x0, gy + 1, o.x1 - o.x0, 1); }
+    for (let x = o.x0 + 6; x < o.x1 - 6; x += 9 + ((x * 7) % 5)) R(g, 'rgba(8,6,12,0.14)', x, y - d + 6 + ((x * 13) % (d - 12)), 4 + (x % 3), 1);
+    const fx = side ? o.x0 - depth : o.x1;
+    for (let k = 0; k < 7; k++) { const cx = fx + 2 + ((k * 5) % (depth - 4)), cy = top + 3 + ((k * 11) % (d + Hf - 8)); R(t, TrapArt.INK, cx, cy, 1, 3 + (k % 3)); R(t, 'rgb(206,200,192)', cx + 1, cy, 1, 1); }
+  }
+}
+
+// ------------------------------------------------------------------ PORTCULLISES
+// Iron grates set in slots across doorways. A shut one stands from the floor slot with its spear points up; one that opens
+// sinks back into its slot, grinding. An ambush room's grates spring up behind the knight once he is in (and the room's
+// sleepers rise); they sink again when the room is cleared. The boss chamber's are shut on the stair out until the boss is
+// dead, and spring shut behind him on the way in.
+// p: { x (left), y (the floor line its slot is cut along), w, room (id: it follows that room's fight), boss (open once the
+//   floor's boss is dead), shut (starts shut) }
+const Ports = {
+  HT: 44,
+  init(G, list) {
+    this.list = (list || []).map(o => Object.assign({ w: 64, lvl: o.shut ? 1 : 0, blocked: false, was: o.shut ? 1 : 0 }, o));
+    for (const p of this.list) if (p.lvl >= 1) this.block(G, p, true);
+  },
+  block(G, p, on) {
+    const A = G.arena, M = A.mask, w = A.w, V = 7;
+    for (let y = p.y - 7; y < p.y + 3; y++) for (let x = p.x; x < p.x + p.w; x++) { const i = y * w + x; if (on) { if (!M[i]) M[i] = V; } else if (M[i] === V) M[i] = 0; }
+    p.blocked = on; G.navs = {};
+  },
+  update(G, dt) {
+    const F = Gen.floor;
+    for (const p of this.list) {
+      let want = p.lvl >= 0.5 ? 1 : 0;
+      if (p.boss) want = G.enemies.some(e => e.boss && !e.dead) ? 1 : 0;
+      else if (F && p.room !== undefined) { const q = F.rooms[p.room]; want = q && q.fight ? 1 : 0; }
+      const lv = p.lvl;
+      p.lvl = want ? Math.min(1, p.lvl + dt / 0.2) : Math.max(0, p.lvl - dt / 1.1);
+      const near = TrapArt.nearPlayer(G, p.x + p.w / 2, p.y, 260);
+      if (want && lv <= 0) {                                       // it springs up: a clang, sparks off the slot
+        for (const e of G.enemies) if (!e.dead && e.x > p.x - 4 && e.x < p.x + p.w + 4 && Math.abs(e.y - p.y) < 8) e.y = p.y + (e.y < p.y ? -10 : 10);
+        if (near) { Audio2.play('clang', 0.7); Audio2.play('slam', 0.6); Cam.shake(0.3); }
+        if (TrapArt.onCam(p.x, p.y)) for (let k = 0; k < 3; k++) FX.spark(p.x + rr(4, p.w - 4), p.y - 2, -Math.PI / 2, 2, 110, '#d8dce8');
+      }
+      if (!want && lv >= 1 && near) Audio2.play('door', 0.8);
+      if (p.lvl >= 0.5 && !p.blocked) this.block(G, p, true);
+      if (p.lvl < 0.5 && p.blocked) this.block(G, p, false);
+      if (!want && p.lvl > 0 && G.frame % 6 === 0 && TrapArt.onCam(p.x, p.y)) FX.puff(p.x + rr(4, p.w - 4), p.y, 1, 8, null, '#5a5660');
+    }
+  },
+  items(G, c, list) {
+    for (const p of this.list) if (p.lvl > 0 && TrapArt.onCam(p.x + p.w / 2, p.y - 20, p.w)) list.push([p.y + 0.4, () => this.drawGrate(c, p)]);
+  },
+  // the grate: round bars three wide on an 8 px pitch, a 1 px outline, lit on the left; two flat straps riveted across;
+  // spear points at the top. lvl: how much of it stands out of the slot (it is drawn from its top down to the floor line)
+  drawGrate(c, p) {
+    const I = TrapArt.IRON, Hs = Math.round(this.HT * p.lvl), y0 = p.y - Hs, n = Math.floor(p.w / 8), R = (col, x, y, w, h) => { const yy = Math.max(y, y0), hh = Math.min(y + h, p.y) - yy; if (w > 0 && hh > 0) { c.fillStyle = col; c.fillRect(x, yy, w, hh); } };
+    if (Hs < 1) return;
+    for (const sy of [10, 27]) { R(TrapArt.INK, p.x, y0 + sy - 1, p.w, 5); R(I[2], p.x + 1, y0 + sy, p.w - 2, 3); R(I[4], p.x + 1, y0 + sy, p.w - 2, 1); R(I[1], p.x + 1, y0 + sy + 2, p.w - 2, 1); }
+    for (let k = 0; k < n; k++) {
+      const x = p.x + 3 + k * 8;
+      R(TrapArt.INK, x - 1, y0 + 4, 5, Hs);
+      R(I[4], x, y0 + 4, 1, Hs); R(I[3], x + 1, y0 + 4, 1, Hs); R(I[1], x + 2, y0 + 4, 1, Hs);
+      R(TrapArt.INK, x, y0, 3, 4); R(TrapArt.INK, x + 1, y0 - 1, 1, 1); R(I[5], x + 1, y0, 1, 2); R(I[4], x, y0 + 2, 1, 2); R(I[2], x + 2, y0 + 2, 1, 2);
+      for (const sy of [10, 27]) { R(I[5], x + 1, y0 + sy + 1, 1, 1); }
+    }
+    R('rgba(8,6,12,0.5)', p.x, p.y - 2, p.w, 2);                                                  // where it stands in the slot
+  },
+  // the slot it lives in, painted into the floor: an iron-lined groove with a hole for each bar
+  paint(p, g) {
+    const I = TrapArt.IRON, w = p.w || 64, R = (col, x, y, ww, h) => { g.fillStyle = col; g.fillRect(x, y, ww, h); };
+    R(TrapArt.INK, p.x, p.y - 3, w, 5); R(I[2], p.x, p.y - 3, w, 1); R(I[3], p.x, p.y + 1, w, 1);
+    for (let k = 0; k < Math.floor(w / 8); k++) { R(I[0], p.x + 3 + k * 8, p.y - 2, 3, 3); R(I[1], p.x + 3 + k * 8, p.y - 2, 3, 1); }
+    R(I[4], p.x, p.y + 2, w, 1); R('rgba(8,6,12,0.3)', p.x, p.y + 3, w, 1);
+  },
+};
+
 // ------------------------------------------------------------------ tests
 // the trap room: the knight waits out the spike wave and crosses behind it, then the fire; then a demon comes after him
 // over the plates and is run through

@@ -35,11 +35,14 @@ class Arena {
     this.matAt = (x, y) => { const vx = clamp(Math.round(x / T), 0, cols), vy = clamp(Math.round(y / T), 0, rows); return fix[vy * VW + vx]; };
     this.paint(o);
     this.buildMasks();
+    if (this.dun && this.dun.floor) this.cliffC = this.faceC = null;            // (a generated floor: only the floor and the tops are kept)
     this.placeProps(o);
     // blood flows over a hidden micro-height field: gentle bumps + a drain toward the bottom-right
+    // (nz is a sine in x times a cosine in y: the two are tabled once per column and per row, the same numbers, a lot faster)
     this.height = new Float32Array(this.w * this.h);
+    const F3 = [[0.045, 0.3, 0.6], [0.11, 1.9, 0.25], [0.27, 4.1, 0.08]], SX = F3.map(([f, p]) => Float64Array.from({ length: this.w }, (_, x) => Math.sin(x * f + p + seed))), CY = F3.map(([f, p]) => Float64Array.from({ length: this.h }, (_, y) => Math.cos(y * f * 0.87 - p * 1.3 + seed * 0.37)));
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      let v = nz(x, y, 0.045, 0.3) * 0.6 + nz(x, y, 0.11, 1.9) * 0.25 + nz(x, y, 0.27, 4.1) * 0.08;
+      let v = SX[0][x] * CY[0][y] * 0.6 + SX[1][x] * CY[1][y] * 0.25 + SX[2][x] * CY[2][y] * 0.08;
       v += (x / this.w) * 0.25 + (y / this.h) * 0.35;
       this.height[y * this.w + x] = v;
     }
@@ -62,7 +65,12 @@ class Arena {
       const v = rnd() < 0.5 ? 0 : 1;
       tile(g, hi === 1 ? P.grassDirt : P.dirtDecay, v * 4 + i % 4, Math.floor(i / 4), c, r);
     }
-    if (this.dun) { this.paintDungeon(g, cc, tc, fc); g.drawImage(this.cliffC, 0, 0); return; }
+    if (this.dun) {
+      this.paintDungeon(g, cc, tc, fc); g.drawImage(this.cliffC, 0, 0);
+      // what the generator's hooks hung on the faces, then the tops again (with anything laid on them) over it
+      if (this.decoF) { g.drawImage(this.decoF, 0, 0); g.drawImage(this.topC, 0, 0); this.decoF.width = this.decoF.height = 0; this.decoF = null; }
+      return;
+    }
     // flat decor and dead tufts straight onto the ground
     this.scatterFlat(g, o);
     // cliffs: row by row from the top; FACE[index of the cell above] then TOP[index of this cell]; variant = column % 2
@@ -191,6 +199,13 @@ class Arena {
         part(ctx, pj.capital + pj.shaft, pj.base, e + 1 + L - pj.base, pj.base);
       }
       g.fillStyle = 'rgba(8,6,12,0.34)'; g.fillRect(x - hw + 2, e + 1 + L, pw + 1, 2); g.fillRect(x + hw, e + 8, 4, L - 8);
+    }
+    // a generated floor: the other files' static decoration (Gen.hooks.paint), in world pixels. L.ground is the floor (walls are
+    // laid over it after), L.face a layer over the wall faces (kept out of the collision mask, so a thing hanging off a face
+    // doesn't wall off the floor under it), L.top the wall tops (drawn in depth order with the bodies)
+    if (dun.floor && typeof Gen !== 'undefined') {
+      this.decoF = makeCanvas(w, h); const L = { ground: g, face: this.decoF.getContext('2d'), top: tc };
+      for (const f of Gen.hooks.paint) { try { for (const c of [g, L.face, tc]) c.save(); f(this, dun.floor, L); } catch (e) { console.error('Gen.hooks.paint', e); } finally { for (const c of [g, L.face, tc]) c.restore(); } }
     }
   }
   // ---- pits. dun.pits: [{ x0, y0, x1, y1, land: [[x0, y0, x1, y1], ...], bridges: [[x0, y0, x1, y1], ...] }]: a rectangle of

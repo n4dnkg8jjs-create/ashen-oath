@@ -3,6 +3,9 @@
 
 const Game = {
   frame: 0, time: 0, hitstop: 0, slow: 0, slowScale: 0.3, hurtFlash: 0, killFlash: 0, manual: false, debug: false, sel: 0,
+  // run: the run being played, { seed, depth, kills, time } (null in the lab and in tests). lab: the old sandbox, everything
+  // unlocked (?lab=1, ?map=..., and every scripted test). level: the generated floor in play, { seed, depth } (null otherwise).
+  run: null, lab: false, level: null, trans: null,
   init() {
     this.cv = document.getElementById('screen'); this.cv.width = W; this.cv.height = H;
     // the post shader if WebGL is there (?post=0 turns it off), else plain 2D
@@ -13,8 +16,10 @@ const Game = {
     Pack.load(() => {
       const q = new URLSearchParams(location.search);
       this.map = q.get('map') || 'dungeon';
+      this.lab = !!q.get('test') || q.get('lab') === '1' || !!q.get('map');
       if (q.get('test')) { this.manual = true; this.test(q.get('test')); }
-      else this.sandbox();
+      else if (this.lab) this.sandbox();
+      else this.startRun(q.get('seed'), Math.max(1, parseInt(q.get('depth'), 10) || 1));
       this.ready = true;
       if (!this.manual) this.loop();
     });
@@ -30,7 +35,7 @@ const Game = {
   },
   // o: { cols, rows, seed, arena: {...Arena options}, px, py, weapon }
   setup(o = {}) {
-    srand(o.seed || 99);
+    srand(o.seed || 99); Gen.floor = (o.arena && o.arena.dungeon && o.arena.dungeon.floor) || null;      // (the floor in play: none but a generated one)
     this.arena = new Arena(o.cols || 20, o.rows || 12, Object.assign({ seed: o.seed || 7 }, o.arena || {}));
     Blood.init(this.arena); FX.reset(); Light.flashes = [];
     this.player = new Knight(o.px || 160, o.py || 200, o.weapon || 'sword');
@@ -99,16 +104,72 @@ const Game = {
       },
     };
   },
-  enterDungeon(o = {}) {
-    const d = this.dungeonArena();
-    this.setup(Object.assign({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, seed: 31 }, o));
-    this.dl = DunLogic; DunLogic.init(this, d.logic);
+  enterDungeon(o = {}) { this.level = null; this.enterLevel(this.dungeonArena(), o); },
+  // Build the arena a level describes and put the knight in it. Both the fixed dungeon (dungeonArena) and every generated floor
+  // (Gen.build: the same options plus `floor`) come through here. For a generated floor the other files' Gen.hooks.build run
+  // once the Arena exists, then the floor's sleepers are put in their rooms. o: setup options over the level's (px, py, weapon)
+  enterLevel(d, o = {}) {
+    const F = d.floor || null;
+    this.dropArena(); Gen.heard = [];
+    this.setup(Object.assign({ cols: d.cols, rows: d.rows, arena: d.arena, px: d.px, py: d.py, seed: F ? 1 + Math.floor(Gen.rng(F.seed + '/' + F.depth + '/paint')() * 9e5) : 31 }, o));
+    Gen.floor = F; this.dl = DunLogic; DunLogic.init(this, d.logic);
+    if (F) {
+      const rng = Gen.rng(F.seed + '/' + F.depth + '/build');
+      for (const f of Gen.hooks.build) { try { f(this.arena, F, rng); } catch (e) { console.error('Gen.hooks.build', e); } }
+      Gen.populate(this, d); this.navs = {};
+    }
     Cam.snap(this.player.x, this.player.y - 14);
   },
+  // one floor's baked layers at a time: the last arena's canvases are let go before the next is painted
+  dropArena() {
+    const A = this.arena; if (!A || !A.dun) return;
+    for (const k of ['floorC', 'cliffC', 'topC', 'faceC']) if (A[k]) { A[k].width = A[k].height = 0; A[k] = null; }
+    for (const p of A.pits || []) if (p.maskC) p.maskC.width = p.maskC.height = 0;
+    A.height = A.mask = A.faceM = A.foot = A.faceH = A.pitM = A.brM = null;
+  },
+  // a floor of the endless dungeon: built from the seed (a floor that fails Gen.check is built again from a derived seed, the
+  // same one every time), entered at its start
+  enterFloor(depth, seed, o = {}) {
+    let d = null;
+    for (let k = 0; k < 12; k++) { d = Gen.build(depth, k ? seed + '~' + k : seed); if (!Gen.check(d)) break; }
+    this.level = { depth, seed };
+    this.enterLevel(d, o);
+  },
+  // a new run: a generated floor (depth 1 unless asked), the knight with the sword only; everything else is found
+  startRun(seed, depth = 1) {
+    seed = seed === undefined || seed === null || seed === '' ? Math.random().toString(36).slice(2, 8) : String(seed);
+    this.run = { seed, depth, kills: 0, time: 0 }; this.trans = null;
+    this.enterFloor(depth, seed, { weapon: 'sword' });
+  },
+  // the stair out: the picture fades as he climbs into the dark, the next floor is built from the same seed (one deeper), and it
+  // fades in on him standing at its foot. What he carries comes with him: health, weapons, javelins, draughts and books.
+  nextFloor() {
+    if (this.trans || !this.level) return;
+    this.trans = { t: 0, built: false, OUT: 0.7, IN: 0.8 };
+    Audio2.play('step', 0.7);
+  },
+  transUpdate(dt) {
+    const T = this.trans; T.t += dt;
+    if (!T.built && T.t >= T.OUT) {
+      const P = this.player, keep = {};
+      for (const k of ['hp', 'maxHp', 'has', 'spears', 'maxSpears', 'endless']) if (P[k] !== undefined) keep[k] = P[k];
+      const depth = this.level.depth + 1, kills = this.run ? this.run.kills : 0, time = this.run ? this.run.time : 0;
+      if (this.run) this.run.depth = depth;
+      this.enterFloor(depth, this.level.seed, { weapon: P.weapon });
+      Object.assign(this.player, keep);
+      if (this.run && typeof UI !== 'undefined') { UI.kills = kills; UI.runT = time; UI.hpGhost = UI.hpLast = this.player.hp; }
+      T.built = true; T.t = T.OUT; this.snap();
+    }
+    if (T.built && T.t >= T.OUT + T.IN) this.trans = null;
+  },
+  // how far the picture is faded out by the stair (0 none .. 1 black)
+  transFade() { const T = this.trans; if (!T) return 0; return T.built ? clamp(1 - (T.t - T.OUT) / T.IN, 0, 1) : clamp(T.t / T.OUT, 0, 1); },
   sandbox() {
+    // outside the lab (the death screen's rise again): a fresh run from the first floor
+    if (!this.lab) { this.startRun(); return; }
     const wpn = this.player ? this.player.weapon : 'sword';
     if (this.map === 'dungeon') this.enterDungeon({ weapon: wpn });
-    else { const cols = 26, rows = 17; this.setup({ cols, rows, arena: this.sandboxArena(cols, rows), px: 420, py: 300, weapon: wpn }); }
+    else { const cols = 26, rows = 17; this.dropArena(); Gen.floor = null; this.level = null; this.setup({ cols, rows, arena: this.sandboxArena(cols, rows), px: 420, py: 300, weapon: wpn }); }
     this.wave = 0; this.spawnWave();
   },
   spawnAround(make, n, dmin = 90, dmax = 150) {
@@ -180,7 +241,10 @@ const Game = {
   },
   onKill(e) {
     this.killFlash = 0.06;
-    if (this.enemies.every(o => o.dead || o === e || o.untargetable)) { this.slow = Math.max(this.slow, 0.45); this.hitstop = Math.max(this.hitstop, 9); }
+    if (this.run) this.run.kills++;
+    // the last of them: a beat of slow motion (on a generated floor, the last of the room's)
+    const pool = Gen.floor && e.room ? e.room.enemies : this.enemies;
+    if (pool.every(o => o.dead || o === e || o.untargetable)) { this.slow = Math.max(this.slow, 0.45); this.hitstop = Math.max(this.hitstop, 9); }
   },
 
   // ---------------------------------------------------------------- update
@@ -201,6 +265,11 @@ const Game = {
     if (Input.pressed.has('F1')) this.debug = !this.debug;
     if (this.debug) this.debugKeys();
     if (!this.manual) this.sandboxKeys();
+    if (this.trans) {                         // on the stair between floors: nothing moves but the fade
+      this.transUpdate(dt); FX.update(dt);
+      Cam.update(dt, this.player.x, this.player.y - 14, this.camBounds());
+      return;
+    }
     if (this.hitstop > 0) {
       // the world freezes; only the camera keeps moving (shake/kick) and victims shudder
       this.hitstop--;
@@ -211,8 +280,10 @@ const Game = {
     let sdt = dt;
     if (this.slow > 0) { this.slow -= dt; sdt = dt * this.slowScale; }
     this.time += sdt;
+    if (this.run && this.player.alive) this.run.time += sdt;
     if (!(this.dl && this.dl.falling)) this.player.update(sdt, this);        // (gone over an edge, he's out of his own hands)
     if (this.dl) this.dl.update(this, sdt);
+    if (Gen.floor) Gen.update(this, sdt);
     Items.update(this, sdt);
     for (const k in this.navs) this.navs[k].update(sdt, this.player.x, this.player.y);
     for (const e of this.enemies) if (!e.dead) e.update(sdt, this);
@@ -224,7 +295,7 @@ const Game = {
     Blood.update(sdt); FX.update(sdt); Light.update(sdt);
     if (this.arena.chestP && this.arena.chestP.t >= 0) this.arena.chestP.t += sdt;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt); this.killFlash = Math.max(0, this.killFlash - dt);
-    if (!this.manual && !this.enemies.length) { this.waveT = (this.waveT || 0) + dt; if (this.waveT > 1.6) { this.waveT = 0; this.spawnWave(); } }
+    if (!this.manual && this.lab && !this.enemies.length) { this.waveT = (this.waveT || 0) + dt; if (this.waveT > 1.6) { this.waveT = 0; this.spawnWave(); } }
     const P = this.player, look = 16;
     Cam.update(dt, P.x + Math.cos(P.aim) * look, P.y - 14 + Math.sin(P.aim) * look * 0.6, this.camBounds());
   },
@@ -242,15 +313,16 @@ const Game = {
   },
   sandboxKeys() {
     const K = Input.pressed;
-    if (K.has('KeyR')) this.sandbox();
     if (K.has('KeyL')) Light.on = !Light.on;
+    if (K.has('KeyE') && this.arena.chestP && this.arena.chestP.t < 0 && Math.hypot(this.player.x - this.arena.chestP.x, this.player.y - this.arena.chestP.y) < 30) { this.arena.chestP.t = 0; Audio2.play('chest'); }
+    if (!this.lab) return;                    // the rest is the lab's: reset, the clearing, spawning
+    if (K.has('KeyR')) this.sandbox();
     if (K.has('KeyM')) { this.map = this.map === 'dungeon' ? 'clearing' : 'dungeon'; this.sandbox(); }
     if (K.has('KeyZ')) this.spawnAround((x, y) => new Demon(x, y), 3);
     if (K.has('KeyX')) this.spawnAround((x, y) => new Bloater(x, y), 2, 90, 150);
     if (K.has('KeyC')) this.spawnAround((x, y) => new Monolith(x, y), 1, 90, 140);
     if (K.has('KeyV')) this.spawnAround((x, y) => new Ram(x, y), 1, 140, 180);
     if (K.has('KeyB')) this.spawnAround((x, y) => new MonolithBoss(x, y), 1, 150, 190);
-    if (K.has('KeyE') && this.arena.chestP && this.arena.chestP.t < 0 && Math.hypot(this.player.x - this.arena.chestP.x, this.player.y - this.arena.chestP.y) < 30) { this.arena.chestP.t = 0; Audio2.play('chest'); }
   },
   camBounds() { return { x0: 0, y0: 0, x1: Math.max(W, this.arena.w), y1: Math.max(H, this.arena.h) }; },
 
@@ -331,7 +403,9 @@ const Game = {
       if (this.hurtFlash > 0) { h.fillStyle = `rgba(150,10,14,${this.hurtFlash})`; h.fillRect(0, 0, W, H); }
       if (this.killFlash > 0) { h.fillStyle = 'rgba(255,240,220,0.06)'; h.fillRect(0, 0, W, H); }
       this.hud(h);
+      const f0 = Post.fade, tf = this.transFade(); if (tf > 0) Post.fade = Math.max(Post.fade || 0, tf);
       Post.draw(Cam.fx - Math.floor(Cam.fx), Cam.fy - Math.floor(Cam.fy), this.time);
+      Post.fade = f0;
       return;
     }
     if (!this.vig) { this.vig = makeCanvas(W, H); const v = this.vig.getContext('2d'), g = v.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.9); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,2,6,0.55)'); v.fillStyle = g; v.fillRect(0, 0, W, H); }
@@ -339,6 +413,7 @@ const Game = {
     if (this.hurtFlash > 0) { c.fillStyle = `rgba(150,10,14,${this.hurtFlash})`; c.fillRect(0, 0, W, H); }
     if (this.killFlash > 0) { c.fillStyle = 'rgba(255,240,220,0.06)'; c.fillRect(0, 0, W, H); }
     this.hud(c);
+    const tf = this.transFade(); if (tf > 0) { c.fillStyle = `rgba(4,3,6,${tf.toFixed(3)})`; c.fillRect(0, 0, W, H); }
   },
   // the knight's outline, shown through whatever wall stands in front of him, so he's never lost behind one
   behindOutline(c) {
@@ -421,6 +496,7 @@ const Game = {
     const goTo = (x, y, tol = 3) => { const P = this.player, dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy); S.move = d > tol ? { x: dx / d, y: dy / d } : { x: 0, y: 0 }; return d <= tol; };
     const once = {}; const at = (t0, key, fn) => { if (this.t >= t0 && !once[key]) { once[key] = 1; fn(); } };
     const T = TESTS[name]; if (!T) throw new Error('no test ' + name);
+    this.lab = true; this.run = null;
     T.call(this, { S, press, aimAt, goTo, at });
   },
 };
@@ -428,37 +504,45 @@ const Game = {
 // What happens in the dungeon: the key in the side room, the iron gate it opens, the stairway that comes down, the traps and
 // the chasm (the pieces themselves are in src/traps.js).
 const DunLogic = {
+  // d: { key, door, collapse (each may be missing on a generated floor), spikes: [], jets: [], crushers: [], ports: [] }
   init(G, d) {
-    this.s = { key: Object.assign({ taken: false }, d.key), door: Object.assign({ open: 0, unlocked: false, t: 0, ang: 0 }, d.door), col: Object.assign({ t: -1, done: false }, d.collapse), hint: 0 };
-    const D = this.s.door, A = G.arena; A.blockRect(D.x, D.y - 48, D.x + 64, D.y, 3); this.falling = false;
-    this.fields = (d.spikes || []).map(o => new SpikeField(G, o)); this.jets = (d.jets || []).map(o => new FlameRow(G, o));
-    for (const h of this.fields.concat(this.jets)) G.hazards.push(h);
-    Pits.init(G); Rockfall.init(G, this.s.col);
+    this.s = { key: d.key ? Object.assign({ taken: false }, d.key) : { taken: true, none: true, x: -1e5, y: -1e5 },
+      door: d.door ? Object.assign({ open: 0, unlocked: false, t: 0, ang: 0 }, d.door) : { open: 1, unlocked: true, none: true, t: 9, ang: 0, x: -1e5, y: -1e5 },
+      col: d.collapse ? Object.assign({ t: -1, done: false }, d.collapse) : { t: -1, done: true, none: true, x0: -1e5, x1: -1e5, y: -1e5 }, hint: 0 };
+    const D = this.s.door, A = G.arena; if (!D.none) A.blockRect(D.x, D.y - 48, D.x + 64, D.y, 3); this.falling = false;
+    this.fields = (d.spikes || []).map(o => new SpikeField(G, o)); this.jets = (d.jets || []).map(o => new FlameRow(G, o)); this.crushers = (d.crushers || []).map(o => new Crusher(G, o));
+    for (const h of this.fields.concat(this.jets, this.crushers)) G.hazards.push(h);
+    Pits.init(G); if (!this.s.col.none) Rockfall.init(G, this.s.col); Ports.init(G, d.ports);
     // blood doesn't lie on nothing: what lands over the chasm is gone
     if (A.pitM) { const M = A.mask, PM = A.pitM; Blood.floor.canHold = i => !M[i] && !PM[i]; }
   },
   update(G, dt) {
     const S = this.s, P = G.player, K = S.key, D = S.door, C = S.col;
-    if (!K.taken && Math.hypot(P.x - K.x, P.y - K.y) < 16) { K.taken = true; Audio2.play('pickup'); FX.ring(K.x, K.y - 8, 2, 16, 0.3, '#ffe08a'); Light.flash(K.x, K.y - 8, 40, '255,220,140', 0.3); }
-    const near = Math.abs(P.x - (D.x + 32)) < 44 && P.y > D.y - 6 && P.y < D.y + 34;
-    S.hint = !D.unlocked && near && !K.taken ? 1 : 0;
-    if (!D.unlocked && near && K.taken) { D.unlocked = true; D.t = 0; Audio2.play('pickup', 0.7); }
-    Gate.update(G, D, dt);
+    if (!K.taken && P.alive && Math.hypot(P.x - K.x, P.y - K.y) < 16) { K.taken = true; Audio2.play('pickup'); FX.ring(K.x, K.y - 8, 2, 16, 0.3, '#ffe08a'); Light.flash(K.x, K.y - 8, 40, '255,220,140', 0.3); }
+    if (!D.none) {
+      const near = Math.abs(P.x - (D.x + 32)) < 44 && P.y > D.y - 6 && P.y < D.y + 34;
+      S.hint = !D.unlocked && near && !K.taken ? 1 : 0;
+      if (!D.unlocked && near && K.taken) { D.unlocked = true; D.t = 0; Audio2.play('pickup', 0.7); }
+      Gate.update(G, D, dt);
+    }
     // the short stair: it comes down as he makes for it, and stays down
-    const mx = (C.x0 + C.x1) / 2;
-    if (!C.done && C.t < 0 && Math.abs(P.x - mx) < 66 && P.y < C.y + 56 && P.y > C.y - 60) { C.t = 0; Rockfall.start(G); }
-    Rockfall.update(G, dt);
-    if (C.t >= 0 && !C.done) { C.t += dt; if (Rockfall.settled) C.done = true; }
-    Pits.update(G, dt);
+    if (!C.none) {
+      const mx = (C.x0 + C.x1) / 2;
+      if (!C.done && C.t < 0 && Math.abs(P.x - mx) < 66 && P.y < C.y + 56 && P.y > C.y - 60) { C.t = 0; Rockfall.start(G); }
+      Rockfall.update(G, dt);
+      if (C.t >= 0 && !C.done) { C.t += dt; if (Rockfall.settled) C.done = true; }
+    }
+    Pits.update(G, dt); Ports.update(G, dt);
     // the traps keep time even when a boss or a spell has cleared the hazards list
-    for (const h of this.fields.concat(this.jets)) if (!G.hazards.includes(h)) G.hazards.push(h);
+    for (const h of this.fields.concat(this.jets, this.crushers)) if (!G.hazards.includes(h)) G.hazards.push(h);
   },
-  ground(G, c) { Rockfall.ground(G, c); },
+  ground(G, c) { if (!this.s.col.none) Rockfall.ground(G, c); },
   items(G, c, list) {
     const S = this.s, K = S.key, D = S.door, P = Pack.dungeon;
-    Gate.items(G, c, list, D);
+    if (!D.none) Gate.items(G, c, list, D);
+    Ports.items(G, c, list);
     if (!K.taken) list.push([K.y, () => { const b = Math.round(Math.sin(G.time * 3) * 2); c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(K.x - 5, K.y, 10, 2); c.drawImage(P.key, K.x - 7, K.y - 14 + b); if (Math.floor(G.time * 2) % 3 === 0) { c.fillStyle = '#fff6d0'; c.fillRect(K.x - 5, K.y - 13 + b, 1, 1); } }]);
-    Rockfall.items(G, c, list); Pits.items(G, c, list);
+    if (!S.col.none) Rockfall.items(G, c, list); Pits.items(G, c, list);
   },
   hud(G, c) {
     const S = this.s;

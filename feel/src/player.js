@@ -40,6 +40,8 @@ const WEAPONS = {
   },
 };
 const WEAPON_ORDER = ['sword', 'flail', 'halberd', 'spear'];
+// (a number key asks for that weapon only; Q asks for the next one he has: the knight tells them apart by this)
+if (typeof addEventListener !== 'undefined') addEventListener('keydown', e => { const w = { Digit1: 'sword', Digit2: 'flail', Digit3: 'halberd', Digit4: 'spear' }[e.code]; if (w) Input._digit = w; else if (e.code === 'KeyQ') Input._digit = null; });
 
 class Knight {
   constructor(x, y, weapon = 'sword') {
@@ -53,7 +55,23 @@ class Knight {
     // javelins: he carries three. A throw uses one; the ones lying about or stuck in the ground can be picked up again.
     // (endless: tests that throw many in a row)
     this.spears = 3; this.maxSpears = 3; this.endless = false; this.emptyT = 0; this.pipT = 0;
+    // what he has: in the lab and the tests, everything; in a run he sets out with the sword alone and finds the rest
+    // (the floor change carries `has` and the javelins over)
+    this.has = { sword: true, flail: true, halberd: true, javelin: true };
+    if (Knight.inRun()) { this.has = { sword: true, flail: false, halberd: false, javelin: false }; this.spears = 0; if (weapon !== 'sword') weapon = 'sword'; }
+    this.crackK = 0;
     this.setWeapon(weapon);
+  }
+  static inRun() { return typeof Game !== 'undefined' && !!Game.run && !Game.lab && !Game.manual; }
+  // does he have this weapon? (the javelin's key is 'spear')
+  owns(w) { return !!this.has[w === 'spear' ? 'javelin' : w]; }
+  // a weapon found: 'flail' | 'halberd' | 'javelin' (a javelin bundle also fills his javelins to three; a later one refills)
+  give(kind) {
+    const k = kind === 'spear' ? 'javelin' : kind; if (!(k in this.has)) return false;
+    const fresh = !this.has[k]; this.has[k] = true;
+    if (k === 'javelin') { this.maxSpears = Math.max(this.maxSpears, 3); this.spears = Math.max(this.spears, this.maxSpears); this.pipT = 0.9; this.emptyT = 0; }
+    if (fresh && (this.state === 'move' || this.state === 'hurt') && !this.bookOut) Input.weapon = k === 'javelin' ? 'spear' : k;     // he takes it up
+    return true;
   }
   setWeapon(w) {
     this.weapon = w; this.W = WEAPONS[w]; this.S = Pack.knight[w];
@@ -67,11 +85,19 @@ class Knight {
   update(dt, G) {
     this.t += dt; this.animT += dt; this.iframes -= dt; this.flash -= dt; this.rollCd -= dt; this.slow -= dt;
     this.emptyT -= dt; this.pipT -= dt;
+    // the strength draught's cracks: they open over the first seconds and close as it wears off
+    const st = typeof Items !== 'undefined' ? Items.strT || 0 : 0, want = st > 0 ? clamp((Items.STR_TIME - st) / 2.6, 0, 1) * clamp(st / 1.6, 0, 1) : 0;
+    this.crackK = approach(this.crackK || 0, want, dt * (want > this.crackK ? 0.6 : 0.9));
     const mv = Input.move(), moving = Math.hypot(mv.x, mv.y) > 0.15;
     if (moving) this.moveDir = Math.atan2(mv.y, mv.x);
     const aw = Input.aimWorld();
     if (aw) this.aim = aw.dir !== undefined ? aw.dir : Math.atan2(aw.y - (this.y - 14), aw.x - this.x);
     else if (moving) this.aim = this.moveDir;
+    if (Input.weapon && !this.owns(Input.weapon)) {             // only what he has: a key for one he lacks does nothing; Q goes on to the next he has
+      const cyc = Input._digit !== Input.weapon, i0 = WEAPON_ORDER.indexOf(Input.weapon);
+      let to = null; if (cyc) for (let k = 0; k < 4 && !to; k++) { const w = WEAPON_ORDER[(i0 + k) % 4]; if (this.owns(w)) to = w; }
+      Input.weapon = to; Input._digit = null;
+    }
     if (Input.weapon) {                     // a switch asked for mid-swing or mid-roll waits for it to finish (it used to be dropped)
       if (Input.weapon === this.weapon) Input.weapon = null;
       else if (this.state === 'move' || this.state === 'hurt') { this.setWeapon(Input.weapon); FX.puff(this.x, this.y, 3, 14); Audio2.play('pickup'); Input.weapon = null; }
@@ -183,6 +209,7 @@ class Knight {
       if (!e.dead && e.mass < 50) e.vz = Math.max(e.vz || 0, 120);
       this.slideV *= e.mass >= 50 ? 0.3 : 0.88;
     }
+    if (typeof Props !== 'undefined' && Props.hitBy(G, (x, y, r) => Math.hypot(x - this.x - Math.cos(this.rollDir) * 4, (y - this.y - Math.sin(this.rollDir) * 3) * 1.2) < r + this.r + 4, this.rollDir)) this.slideV *= 0.7;
     const ahead = G.arena.blocked(this.x + Math.cos(this.rollDir) * (this.r + 3), this.y + Math.sin(this.rollDir) * (this.r + 3) * 0.8, 3);
     if (Input.consume('attack')) { this.sliding = false; this.endRoll(); this.startAttack(0, G); this.bonus = { dmg: 1.5, kb: 1.6 }; this.vx = Math.cos(this.rollDir) * 150; this.vy = Math.sin(this.rollDir) * 150; return; }   // COMBO: slide, attack
     if (Input.consume('heavy')) { this.sliding = false; this.endRoll(); return this.startHeavy(G); }
@@ -313,6 +340,7 @@ class Knight {
     this.hits(G, A, power);
     if (A.quake && this.charged) {
       FX.ring(ex, ey, 3, A.quake, 0.3, '#ffd28a'); FX.puff(ex, ey, 14, 70); Cam.shake(0.3);
+      if (typeof Props !== 'undefined') Props.hitBy(G, (x, y, r) => Math.hypot(x - ex, y - ey) < A.quake + r, this.atk);
       for (const e of G.enemies) if (!e.dead && !this.hitSet.has(e) && Math.hypot(e.x - ex, e.y - ey) < A.quake + e.r) {
         this.hitSet.add(e); const a = Math.atan2(e.y - ey, e.x - ex);
         G.hitEnemy(this, e, { dmg: 14, kb: 260, shake: 0.2, kick: 2, stop: 2, heavy: true, death: W.death }, a, a);
@@ -337,6 +365,7 @@ class Knight {
       gx = aw.x; gy = aw.y;
       const b = Knight.PICK ? Javelin.under(G, aw.x, aw.y) : null;
       if (b) { gy = b.e.y; hz = b.h; near = b.e.r + 4; }           // (the near face of the body, where it is first touched)
+      else if (Knight.PICK && typeof Props !== 'undefined') { const q = Props.under(G, aw.x, aw.y); if (q) { gx = q.b.x; gy = q.b.y; hz = q.h; near = q.b.r; } }   // (the cursor on a barrel or a crate: at it)
     } else {
       const d0 = aw && aw.dir !== undefined ? aw.dir : this.aim;
       gx = this.x + Math.cos(d0) * 130; gy = this.y + Math.sin(d0) * 130;
@@ -459,6 +488,14 @@ class Knight {
       const cut = W.hit === 'arc' ? a + Math.PI / 2 : a;
       G.hitEnemy(this, e, Object.assign({}, A, { dmg: Math.round(A.dmg * power), kb: A.kb * power, death: W.death, weapon: this.weapon, charged: this.charged }), cut, Math.atan2(dy, dx));
     }
+    // barrels and crates in the same reach go to pieces
+    if (typeof Props !== 'undefined') Props.hitBy(G, (x, y, r) => {
+      const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
+      if (W.hit === 'arc') return d - r <= W.reach + (power > 1.3 ? 4 : 0) && (Math.abs(angDiff(a, Math.atan2(dy, dx))) <= (this.wide ? 3.2 : W.half) + Math.atan2(r, Math.max(d, 1)) || d < r + 8);
+      if (W.hit === 'slam') return Math.hypot(x - (this.x + c * W.reach), y - (this.y + s * W.reach * 0.9)) <= W.radius * (power > 1.3 ? 1.25 : 1) + r;
+      if (W.hit === 'chop') { const u = dx * c + dy * s, v = -dx * s + dy * c; return u > -4 && u < W.reach + r && Math.abs(v) < W.width / 2 + r; }
+      return false;
+    }, a);
   }
 
   hurt(G, dmg, ang) {
@@ -521,11 +558,11 @@ class Knight {
     const o = white ? { tint: '#ffffff' } : blink && !(this.flash > 0) ? { alpha: 0.5 } : null;
     // the spare javelins, in a bundle on his back: drawn with him as one picture (behind his body when he faces us, over
     // his back when he faces away), so a flash or a blink takes the two together
-    const spare = Math.min(3, this.spears - (this.inHand() ? 1 : 0)), bob = spare > 0 ? this.bob(col) : null, B = bob && Knight.bundle(this.row, spare);
-    const px = this.x + jx, py = this.y - this.z;
+    const spare = Math.min(3, this.spears - (this.inHand() ? 1 : 0)), bob = spare > 0 || this.crackK > 0 ? this.bob(col) : null, B = spare > 0 && bob && Knight.bundle(this.row, spare);
+    const px = this.x + jx, py = this.y - this.z, crack = this.crackK > 0.01 ? { k: this.crackK, bob: bob || { dx: 0, dy: 0 } } : null;
     const paint = q => {
-      if (!B) return SH.draw(ctx, col, this.row, px, py, q);
-      const cv = Knight.withBundle(SH, col, this.row, B, bob, q && q.tint);
+      if (!B && !crack) return SH.draw(ctx, col, this.row, px, py, q);
+      const cv = Knight.withBundle(SH, col, this.row, B, bob, q && q.tint, crack);
       if (q && q.alpha !== undefined) ctx.globalAlpha = q.alpha;
       ctx.drawImage(cv, Math.round(px) - SH.ax, Math.round(py) - SH.ay);
       ctx.globalAlpha = 1;
@@ -563,15 +600,76 @@ class Knight {
     return (M[k] = null);
   }
   // him and his bundle as one picture (a frame-sized canvas, his feet where the sheet has them), optionally as a flat tint
-  static withBundle(S, col, row, B, bob, tint) {
+  // (and the cracks in his armour, when the strength draught has them open: crack = { k: 0..1, bob })
+  static withBundle(S, col, row, B, bob, tint, crack) {
     const cv = Knight._cv || (Knight._cv = makeCanvas(S.fw, S.fh)), x = cv.getContext('2d');
+    if (cv.width !== S.fw || cv.height !== S.fh) { cv.width = S.fw; cv.height = S.fh; }
     x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, S.fw, S.fh);
-    const bx = S.ax - B.ox + bob.dx, by = S.ay - B.oy + bob.dy;
-    if (!B.front) x.drawImage(B.cv, bx, by);
+    const bx = B ? S.ax - B.ox + bob.dx : 0, by = B ? S.ay - B.oy + bob.dy : 0;
+    if (B && !B.front) x.drawImage(B.cv, bx, by);
     x.drawImage(S.img, col * S.fw, S.oy + row * S.fh, S.fw, S.fh, 0, 0, S.fw, S.fh);
-    if (B.front) x.drawImage(B.cv, bx, by);
+    if (crack) Knight.drawCracks(x, S, col, row, crack.k, crack.bob);
+    if (B && B.front) x.drawImage(B.cv, bx, by);
     if (tint) { x.globalCompositeOperation = 'source-in'; x.fillStyle = tint; x.fillRect(0, 0, S.fw, S.fh); x.globalCompositeOperation = 'source-over'; }
     return cv;
+  }
+  // THE CRACKS. While the strength draught burns in him his armour splits: dark cracks run out over the steel of his helm,
+  // pauldrons, breastplate and limbs, growing over the first seconds, with a faint dark-red glow deep in them where they
+  // started and where they fork, and close up again as it wears off. The cracks are a fixed pattern per facing, laid on the
+  // body (riding the head's bob), and only ever drawn on the armour's own pixels in the frame shown, so they keep to the
+  // steel through every frame and turn.
+  static armour(S, col, row) {
+    const M = S._arm || (S._arm = {}), k = col + ',' + row;
+    if (M[k]) return M[k];
+    const fw = S.fw, fh = S.fh, d = S.frame(col, row).getContext('2d').getImageData(0, 0, fw, fh).data, m = new Uint8Array(fw * fh), A = Knight.STEEL;
+    for (let i = 0; i < fw * fh; i++) if (d[i * 4 + 3] > 200 && A.has((d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2])) m[i] = 1;
+    return (M[k] = m);
+  }
+  // the pattern for a facing: pixels { x, y (from his feet), t (when it opens, 0..1), g (a glowing point) }. Laid on the
+  // steel of his standing pose seen from that side: seeds on the dome of the helm, the pauldrons, the arms and the greaves,
+  // each crack a jagged walk over the steel from there, now and then forking
+  static crackPattern(row) {
+    const C = Knight._crk || (Knight._crk = {}); if (C[row]) return C[row];
+    let sd = 7919 * (row + 3); const r = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+    const S = Pack.knight.book.sheet, m = Knight.armour(S, 0, row), fw = S.fw, fh = S.fh, on = (x, y) => x >= 0 && y >= 0 && x < fw && y < fh && m[y * fw + x] === 1;
+    const px = []; for (let i = 0; i < fw * fh; i++) if (m[i]) px.push([i % fw, (i / fw) | 0]);
+    const out = [], seen = new Set(), put = (x, y, t, g) => { const k = x + ',' + y; if (seen.has(k)) return false; seen.add(k); out.push({ x: x - S.ax, y: y - S.ay, t, g, i: out.length }); return true; };
+    if (!px.length) return (C[row] = out);
+    const top = Math.min(...px.map(p => p[1])), bot = Math.max(...px.map(p => p[1]));
+    const pick = (y0, y1, side) => {                                    // an armour pixel in a band of rows: leftmost, rightmost or anywhere (side -1, 1, 0)
+      const c = px.filter(p => p[1] >= y0 && p[1] <= y1 && !seen.has(p[0] + ',' + p[1])); if (!c.length) return null;
+      if (side) { c.sort((a, b) => side * (b[0] - a[0])); return c[Math.min(c.length - 1, 2 + Math.floor(r() * 3))]; }
+      return c[Math.floor(r() * c.length)];
+    };
+    const grow = (x, y, L, t0, dir) => {                               // a walk over the steel, mostly down and out
+      put(x, y, t0, true); let dx = dir, dy = 1;
+      for (let i = 1; i <= L; i++) {
+        const pref = (i + (r() < 0.3 ? 1 : 0)) % 2 ? [[0, dy], [dx, 0]] : [[dx, 0], [0, dy]];
+        const opts = pref.concat([[-dx, 0]]).filter(([ax, ay]) => on(x + ax, y + ay) && !seen.has((x + ax) + ',' + (y + ay)));
+        if (!opts.length) break;
+        const [ax, ay] = opts[r() < 0.8 || opts.length === 1 ? 0 : 1]; x += ax; y += ay;
+        const t = t0 + i / L * 0.5; put(x, y, t, false);
+        if (r() < 0.12) dx = -dx;
+        if (i === Math.ceil(L / 2) && r() < 0.6) { out[out.length - 1].g = true; let bx = x, by = y; for (let j = 1; j <= 3; j++) { const q = [[-dir, 0], [0, 1], [dir, 0]].find(([qx, qy]) => on(bx + qx, by + qy) && !seen.has((bx + qx) + ',' + (by + qy))); if (!q) break; bx += q[0]; by += q[1]; put(bx, by, t + j * 0.06, false); } }
+      }
+    };
+    const H = bot - top, plan = [[top + 1, top + 3, 0, 7, 0, 1], [top + 1, top + 4, 0, 5, 0.2, -1], [top + 5, top + 8, 0, 4, 0.4, 1],
+      [top + Math.round(H * 0.38), top + Math.round(H * 0.5), -1, 5, 0.1, 1], [top + Math.round(H * 0.38), top + Math.round(H * 0.5), 1, 5, 0.3, -1],
+      [top + Math.round(H * 0.52), top + Math.round(H * 0.7), -1, 4, 0.35, -1], [top + Math.round(H * 0.52), top + Math.round(H * 0.7), 1, 4, 0.25, 1],
+      [bot - 6, bot - 2, -1, 4, 0.5, 1], [bot - 6, bot - 2, 1, 4, 0.6, -1]];
+    for (const [y0, y1, side, L, t0, dir] of plan) { const p = pick(y0, y1, side); if (p) grow(p[0], p[1], L, t0, dir); }
+    return (C[row] = out);
+  }
+  static drawCracks(c, S, col, row, k, bob) {
+    const m = Knight.armour(S, col, row), P = Knight.crackPattern(row), fw = S.fw, fh = S.fh, ox = S.ax + bob.dx, oy = S.ay + Math.round(bob.dy);
+    const pulse = 0.5 + Math.sin(Game.time * 5) * 0.5, K = k * 1.15 - 0.05;
+    for (const p of P) {
+      if (p.t > K) continue;
+      const x = ox + p.x, y = oy + p.y; if (x < 0 || y < 0 || x >= fw || y >= fh || !m[y * fw + x]) continue;
+      const fresh = K - p.t < 0.08;                                                                     // (the very end of a growing crack: a hairline)
+      const ember = p.g || (p.i % 3 === 1 && k > 0.6);                                                    // the glow deep in it, where it started and here and there along it
+      c.fillStyle = ember ? (p.g ? (pulse > 0.5 ? '#962818' : '#781e16') : '#4e1416') : fresh ? '#4a3a48' : '#160e14'; c.fillRect(x, y, 1, 1);
+    }
   }
   // THE BUNDLE. His spare javelins ride on his back, bound with two leather ties and slung on a strap: shafts in the
   // pack's javelin colours with their points up, one shaft for each spare. It is built once per facing and count from a
@@ -647,7 +745,9 @@ Knight.BUNDLE = {
   leather: ['#b98a56', '#7a5230'], strap: ['#8a5a30', '#5a3818'], gap: '#3c2014', edge: '#3b465c',
   rows: { 2: { front: false }, 4: { strap: true }, 5: { strap: true, foot: [-4, 5, 8], tip: [-5, 12, 40] }, 6: { front: true } },
 };
-Knight.PICK = true;       // the cursor on a body aims at that spot on it (false: every throw comes down on the ground under the cursor)
+Knight.PICK = true;
+// the steel of his armour, as the sheets have it (the weapons' own steel is a different set, so a blade never cracks)
+Knight.STEEL = new Set([[138, 152, 178], [188, 198, 207], [222, 228, 234], [92, 102, 128], [113, 127, 149], [139, 151, 166], [59, 70, 92]].map(([r, g, b]) => (r << 16) | (g << 8) | b));       // the cursor on a body aims at that spot on it (false: every throw comes down on the ground under the cursor)
 
 // ------------------------------------------------------------------ the thrown javelin
 // It flies its arc (nothing steers it), and then it is one of: stuck in the ground where it came down; lying on the floor
@@ -749,6 +849,12 @@ class Javelin {
       this.x += this.vx * d; this.y += this.vy * d; this.vh -= this.g * d; this.h += this.vh * d;
       const hit = Javelin.probe(G, this.x, this.y, this.h, this.hit);
       if (hit) { const r = this.strike(G, hit.e, hit.part === 2); if (r === 'gone') return false; if (r === 'loose') return true; }
+      const pb = typeof Props !== 'undefined' && this.h > 0 ? Props.at(G, this.x, this.y, this.h) : null;
+      if (pb) {                                                  // a barrel or a crate in its way: it bursts; a heavy throw flies on through it
+        pb.room.smash(G, pb.b, this.dir); Cam.shake(0.1);
+        if (--this.pierce > 0) { this.vx *= 0.85; this.vy *= 0.85; }
+        else { this.fall(this.dir, this.vx * 0.18, this.vy * 0.18, 45); return true; }
+      }
       if (Javelin.wall(G, this.x, this.y, this.h)) { this.knock(G); return true; }
     }
     // pointing along its on-screen direction of travel (ground motion plus the change in height), at its exact angle

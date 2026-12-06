@@ -5,15 +5,36 @@
 //      walks slowly); it burns what it crosses. Its pages hold about three seconds, and fill again when it's shut.
 //   8  the Book of Weight: a well opens where he aims, drags everything in, then closes with a crunch (9 s to read again)
 // The two draughts share a cooldown: one can't be drunk straight after the other. R (reset) refills them in the lab.
+// What he carries: `Items.heal` and `Items.str` are counts (up to three of each), `Items.books = { beam, weight }`. In the lab and in
+// tests he has one of each draught and both books, as ever. In a run (`Game.run`) he starts with nothing; what he finds
+// (src/loot.js calls `Items.add`) stays with him from floor to floor. A slot with nothing in it can't be used: it shudders.
 'use strict';
 
 const Items = {
-  reset() { this.well = null; this.wellCd = 0; this.out = false; this.aimEnd = null; this.heal = 1; this.str = 1; this.cd = 0; this.healT = 0; this.strT = 0; this.beam = 1; this.beaming = false; this.bang = 0; this.tick = 0; this.end = null; },
-  POTION_CD: 6, STR_TIME: 12, STR_MULT: 1.6,
+  reset() {
+    this.well = null; this.wellCd = 0; this.out = false; this.aimEnd = null; this.cd = 0; this.healT = 0; this.strT = 0; this.beam = 1; this.beaming = false; this.bang = 0; this.tick = 0; this.end = null; this.refuse = null; this.refused = 0;
+    const run = Game.run || null;
+    if (!run) { this.heal = 1; this.str = 1; this.books = { beam: true, weight: true }; this.carried = null; }                    // the lab, the tests
+    else if (this.carried !== run) { this.carried = run; this.heal = 0; this.str = 0; this.books = { beam: false, weight: false }; }   // a new run: empty-handed
+  },
+  POTION_CD: 6, STR_TIME: 12, STR_MULT: 1.6, MAX: 3,
+  // put something in his belt: 'heal' | 'str' (a draught, up to MAX of each), 'beam' | 'weight' (a book). False if he can't carry it.
+  add(kind) {
+    if (kind === 'heal' || kind === 'str') { if (this[kind] >= this.MAX) return false; this[kind]++; return true; }
+    if (kind === 'beam' || kind === 'weight') { if (this.books[kind]) return false; this.books[kind] = true; return true; }
+    return false;
+  },
+  // a key pressed for a slot that can't answer (empty, cooling, no need): the slot shudders (the HUD reads `refuse`)
+  no(slot) { this.refuse = { slot, t: 0.3 }; this.refused++; Audio2.play('step', 0.55); },
   update(G, dt) {
     const P = G.player, K = Input.pressed; this.cd = Math.max(0, this.cd - dt);
-    if (K.has('Digit5') && this.heal && this.cd <= 0 && P.hp < P.maxHp) { this.heal = 0; this.cd = this.POTION_CD; this.healT = 1.5; Audio2.play('heal'); FX.ring(P.x, P.y - 12, 2, 22, 0.4, '#ff8a8a'); }
-    if (K.has('Digit6') && this.str && this.cd <= 0) { this.str = 0; this.cd = this.POTION_CD; this.strT = this.STR_TIME; Audio2.play('charged'); Audio2.play('growl', 0.6); Cam.shake(0.3); FX.ring(P.x, P.y - 12, 4, 40, 0.5, '#2a1830'); }
+    if (this.refuse && (this.refuse.t -= dt) <= 0) this.refuse = null;
+    if (K.has('Digit5') && !(this.heal > 0 && this.cd <= 0 && P.hp < P.maxHp)) this.no(0);
+    if (K.has('Digit6') && !(this.str > 0 && this.cd <= 0 && this.strT <= 0)) this.no(1);
+    if (K.has('Digit7') && !this.books.beam) this.no(2);
+    if (K.has('Digit8') && !(this.books.weight && this.wellCd <= 0)) this.no(3);
+    if (K.has('Digit5') && this.heal > 0 && this.cd <= 0 && P.hp < P.maxHp) { this.heal--; this.cd = this.POTION_CD; this.healT = 1.5; Audio2.play('heal'); FX.ring(P.x, P.y - 12, 2, 22, 0.4, '#ff8a8a'); }
+    if (K.has('Digit6') && this.str > 0 && this.cd <= 0 && this.strT <= 0) { this.str--; this.cd = this.POTION_CD; this.strT = this.STR_TIME; Audio2.play('charged'); Audio2.play('growl', 0.6); Cam.shake(0.3); FX.ring(P.x, P.y - 12, 4, 40, 0.5, '#2a1830'); }
     if (this.healT > 0) { this.healT -= dt; P.hp = Math.min(P.maxHp, P.hp + 30 * dt); if (G.frame % 4 === 0) FX.sparks.push({ x: P.x + rr(-7, 7), y: P.y - rr(2, 24), vx: 0, vy: -40, life: 0.3, col: '#ff9a9a' }); }
     if (this.strT > 0) {                    // the black aura: dark motes rising round him, and his health draining to pay for it
       this.strT -= dt; P.hp = Math.max(1, P.hp - 2.2 * dt);
@@ -22,7 +43,7 @@ const Items = {
     // the Book of Weight (8): a well of weight opens where he aims. For a second and a half it drags every demon, loose body
     // and drop of blood in toward its heart; then it closes with a crunch that hurts what it gathered and throws it back out.
     this.wellCd = Math.max(0, this.wellCd - dt);
-    if (K.has('Digit8') && this.wellCd <= 0 && P.alive) {
+    if (K.has('Digit8') && this.books.weight && this.wellCd <= 0 && P.alive) {
       const aw = Input.aimWorld(), d = aw && aw.x !== undefined ? Math.min(150, Math.hypot(aw.x - P.x, aw.y - P.y)) : 90, a = aw && aw.x !== undefined ? Math.atan2(aw.y - P.y, aw.x - P.x) : P.aim;
       this.well = { x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, t: 0 }; this.wellCd = 9; Audio2.play('book'); Audio2.play('cast', 0.6); Cam.shake(0.2);
     }
@@ -40,7 +61,7 @@ const Items = {
     }
     // the Book of the Beam: 7 takes it out (the sword goes back in its scabbard) or puts it away. Out, he holds it open the
     // way he aims and a line of motes shows where the beam will go; holding attack fires it. A roll or a blow shuts it.
-    if (K.has('Digit7') && P.state === 'move') { this.out = !this.out; this.bang = P.aim; Audio2.play('book', this.out ? 1 : 0.8); FX.puff(P.x, P.y - 14, 3, 16, null, '#6a3a98'); }
+    if (K.has('Digit7') && this.books.beam && P.state === 'move') { this.out = !this.out; this.bang = P.aim; Audio2.play('book', this.out ? 1 : 0.8); FX.puff(P.x, P.y - 14, 3, 16, null, '#6a3a98'); }
     if (this.out && P.state !== 'move') this.out = false;
     P.bookOut = this.out;
     if (!this.out) { this.beaming = false; this.beam = Math.min(1, this.beam + dt / 5); this.end = null; this.aimEnd = null; return; }
@@ -190,13 +211,13 @@ const Items = {
     px(11, 20, '#c8282c'); px(11, 21, '#c8282c'); px(11, 22, '#8a1420'); px(12, 22, '#c8282c');
   },
   // the hotbar: dark square slots along the bottom edge, a pale rim, cut corners, the item large inside, a shade that drains
-  // away as a cooldown runs out. No numbers.
+  // away as a cooldown runs out. No numbers. (src/ui.js replaces this with its own; this plain one is what shows without it.)
   hud(G, c) {
     const S = 30, gap = 5, n = 4, x0 = Math.round(W / 2 - (n * S + (n - 1) * gap) / 2), y0 = H - S - 4, cdK = this.cd / this.POTION_CD;
     const slots = [{ have: this.heal || this.healT > 0, cd: cdK, on: this.healT > 0, draw: (x, y) => this.flask(c, x, y, ['#8a1420', '#d02c34', '#f0584c', '#ff9a8a']) },
       { have: this.str || this.strT > 0, cd: cdK, on: this.strT > 0, bar: this.strT / this.STR_TIME, col: '#a070d0', draw: (x, y) => this.flask(c, x, y, ['#07050c', '#1e1230', '#3c2460', '#8a5ad0', '#5a3a8a']) },
-      { have: 1, cd: 0, on: this.out, bar: this.beam, col: '#c88aff', draw: (x, y) => this.tome(c, x + 1, y, G.time) },
-      { have: 1, cd: this.wellCd / 9, on: !!this.well, draw: (x, y) => this.tome(c, x + 1, y, G.time, true) }];
+      { have: this.books.beam, cd: 0, on: this.out, bar: this.beam, col: '#c88aff', draw: (x, y) => this.tome(c, x + 1, y, G.time) },
+      { have: this.books.weight, cd: this.wellCd / 9, on: !!this.well, draw: (x, y) => this.tome(c, x + 1, y, G.time, true) }];
     slots.forEach((s, i) => {
       const x = x0 + i * (S + gap), rim = s.on ? '#ffd98a' : '#8e92a0', rim2 = s.on ? '#c8a04a' : '#50535e';
       c.fillStyle = 'rgba(4,4,8,0.55)'; c.fillRect(x - 2, y0 - 1, S + 4, S + 4);

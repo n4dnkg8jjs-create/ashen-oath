@@ -221,6 +221,13 @@ const UI = {
     A.gemOff = this.art(['...k...', '..k2k..', '.k211k.', 'k21100k', '.k100k.', '..k0k..', '...k...']);
     A.gemOn = this.art(['...k...', '..kdk..', '.kdcck.', 'kdccbbk', '.kcbbk.', '..kbk..', '...k...']);
     A.gemHot = this.art(['...k...', '..kwk..', '.kwSSk.', 'kwSSRRk', '.kSRRk.', '..kRk..', '...k...']);
+    // small weapons for the plates beside the medallion (what he has found), 10 x 10
+    A.mini = {
+      sword: this.art(['........zz', '.......zzy', '......zzy.', '.....zzy..', '.c..zzy...', '..czzy....', '...cb.....', '..hIcb....', '.hI...c...', 'cb........'], true),
+      flail: this.art(['......4.4.', '.....4334.', '....I.333.', '...I..4.4.', '..I.......', '..I.......', '.I........', 'cI........', 'h.........', '..........'], true),
+      halberd: this.art(['...z....z.', '..zyz..zy.', '..zyyxIy..', '...yyIhx..', '....Ih....', '...Ih.....', '..Ih......', '.Ih.......', 'Ih........', 'c.........'], true),
+      spear: this.art(['.......zz.', '......zzy.', '......zyx.', '.....Iy...', '....Ih....', '...Ih.....', '..cb......', '.Ih.......', 'Ih........', 'h.........'], true),
+    };
     A.medal = this.medallion(false); A.medalHot = this.medallion(true);
     A.slot = this.slotArt(false); A.slotOn = this.slotArt(true);
     // the red at the edges of the screen when he's nearly gone, and its beat
@@ -265,7 +272,7 @@ const UI = {
   reset(G) {
     const P = G.player; Post.sat = 1; Post.fade = 0;
     Object.assign(this, { t: 0, runT: 0, kills: 0, killT: 9, hpGhost: P.hp, hpLast: P.hp, hpDelay: 0, hpHit: 9, low: 0, boss: null, lb: 0, dead: null,
-      card: null, cardInit: false, zone: 0, spearMax: 0, wpn: P.weapon, wpnT: 9, slotCd: [0, 0, 0, 0], slotFlash: [9, 9, 9, 9], strikeWas: 1, strikeT: 9, hintT: 0 });
+      card: null, cardInit: false, zone: 0, toasts: [], spearMax: 0, wpn: P.weapon, wpnT: 9, slotCd: [0, 0, 0, 0], slotFlash: [9, 9, 9, 9], strikeWas: 1, strikeT: 9, hintT: 0 });
   },
   // which part of the dungeon he's in, read off the map itself (the layout is free to change): 1 once he stands under the
   // boss chamber's tall wall, else 0
@@ -273,6 +280,46 @@ const UI = {
   ZONES: [['THE UNDERCROFT', 'BELOW THE ASHEN KEEP'], ['THE BLACK CHAPEL', 'WHERE THE OATH WAS SWORN']],
   // a title card, for anything that wants one: UI.showCard('THE ROTUNDA') or UI.showCard('THE UNDERCROFT', 'BELOW THE ASHEN KEEP', true)
   showCard(title, sub, big) { if (!this.dead) this.card = { title, sub, big: !!big, t: big ? -0.3 : 0 }; },
+  // a name for a floor of the run, by what it holds: a boss, rot, a garden, dark rooms, or only its depth
+  PLACES: {
+    boss: ['THE BLACK CHAPEL', 'THE HALL OF THE OATH', 'THE BONE NAVE'],
+    rot: ['THE FESTERING DEEP', 'THE ROTTED HALLS', 'THE WEEPING CRYPTS'],
+    garden: ['THE DROWNED GARDEN', 'THE ROOTED CLOISTER', 'THE MOSS VAULTS'],
+    dark: ['THE UNLIT WARDS', 'THE BLIND CRYPTS', 'THE LIGHTLESS STAIR'],
+    upper: ['THE UNDERCROFT', 'THE OSSUARY', 'THE OLD CISTERNS'],
+    deep: ['THE KNIGHTS\' TOMBS', 'THE SUNKEN KEEP', 'THE ASH VAULTS', 'THE CHARNEL HALLS'],
+  },
+  placeName(F) {
+    const R = F.rooms || [], r = Gen.rng(F.seed + '/' + F.depth + '/name'), P = this.PLACES;
+    const rot = Math.max(0, ...R.map(q => (q.theme && q.theme.rot) || 0)), dark = R.filter(q => q.theme && q.theme.dark).length;
+    return r.pick(F.boss ? P.boss : rot >= 2 ? P.rot : R.some(q => q.kind === 'garden') ? P.garden : dark >= 2 ? P.dark : F.depth <= 2 ? P.upper : P.deep);
+  },
+  // a short word over the hotbar for something taken: its picture, its name, a line under it. warn: a refusal (no room)
+  toast(kind, title, sub, warn) {
+    if (!this.toasts) this.toasts = [];
+    this.toasts = this.toasts.filter(q => q.title !== title);
+    this.toasts.push({ kind, title, sub, warn: !!warn, t: 0, life: warn ? 2.2 : 3 });
+    if (this.toasts.length > 3) this.toasts.shift();
+  },
+  drawToasts(c, G) {
+    const L = this.PAL, R = (col, x, y, w, h) => this.R(c, col, x, y, w, h), n = this.toasts.length;
+    this.toasts.forEach((q, i) => {
+      const a = Math.min(clamp(q.t / 0.15, 0, 1), clamp((q.life - q.t) / 0.5, 0, 1)), up = (n - 1 - i) * 25 + Math.round((1 - easeOutCubic(clamp(q.t / 0.3, 0, 1))) * -6);
+      const to = { font: 'label', size: 8, col: q.warn ? L.v : L.w, track: 1 }, so = { font: 'tiny', size: 8, col: q.warn ? L.u : L.c };
+      const tw = Math.max(this.width(q.title, to), q.sub ? this.width(q.sub, so) : 0), ic = typeof LootArt !== 'undefined' ? LootArt.icon(q.kind) : null;
+      const w = tw + (ic ? 30 : 16), h = 22, x = Math.round(W / 2 - w / 2), y = H - 66 - up;
+      c.globalAlpha = a;
+      R(L.k, x + 2, y, w - 4, h); R(L.k, x, y + 2, w, h - 4); R(L.k, x + 1, y + 1, w - 2, h - 2);
+      R(L[2], x + 2, y + 1, w - 4, h - 2); R(L[2], x + 1, y + 2, w - 2, h - 4); R(L[3], x + 2, y + 1, w - 4, 1); R(L[1], x + 2, y + h - 2, w - 4, 1);
+      R(L.k, x + 3, y + 3, w - 6, h - 6); R(L[0], x + 4, y + 4, w - 8, h - 8); R('#0e0b12', x + 4, y + 4, w - 8, 1);
+      if (!q.warn) { R(L.c, x + 2, y + 1, 4, 1); R(L.c, x + 1, y + 2, 1, 4); R(L.d, x + 2, y + 2, 1, 1); }
+      if (ic) { const fl = q.t < 0.25 && !q.warn; c.drawImage(ic.cv, x + 15 - ic.ax, y + Math.round(h / 2) + Math.round(ic.h / 2) - ic.h); if (fl) { c.globalAlpha = a * (1 - q.t / 0.25); R('#fff6dc', x + 4, y + 4, 22, h - 8); c.globalAlpha = a; } }
+      const tx = x + (ic ? 26 : 8);
+      this.text(c, q.title, tx, y + (q.sub ? 11 : 14), to);
+      if (q.sub) this.text(c, q.sub, tx, y + 18, so);
+    });
+    c.globalAlpha = 1;
+  },
   // once per sim step (it runs through hit-stop and slow motion, on the real clock; it stops while the game is paused)
   tick(G, dt) {
     const P = G.player; if (!P || this.t === undefined) return;
@@ -307,6 +354,12 @@ const UI = {
     this.lb = damp(this.lb, lbT, this.dead ? 3 : 8, dt); if (Math.abs(this.lb - lbT) < 0.08) this.lb = lbT;
     // title cards: the place's name as the game starts, and a smaller one as he climbs into each part of the dungeon
     const cards = !G.manual || G.uiTitles;
+    if (!this.cardInit && G.run && Gen.floor) {                     // a floor of a run: its depth, and a name for the place by what it holds
+      this.cardInit = true; this.zone = 9; const nm = this.placeName(Gen.floor);
+      this.showCard('DEPTH ' + G.run.depth, nm, true); if (this.card) this.card.t = -0.6;
+    }
+    for (const q of this.toasts) q.t += dt;
+    this.toasts = this.toasts.filter(q => q.t < q.life);
     if (!this.cardInit) {
       this.cardInit = true; this.zone = G.dl ? this.zoneOf(G) : 0;
       if (cards) { const z = this.ZONES[this.zone]; if (typeof G.uiTitles === 'string') this.showCard(G.uiTitles, z[1], true); else if (G.dl) this.showCard(z[0], z[1], true); else this.showCard('THE ASHEN CLEARING', 'A RUIN BETWEEN THE CLIFFS', true); }
@@ -338,7 +391,7 @@ const UI = {
     // (a dead weight: whatever lunges through him afterwards doesn't punt the body across the room)
     if (gibs[0]) { gibs[0].toppleDelay = 0.1; gibs[0].mass = 30; gibs[0].bleed = 0.22; }
     this.card = null;
-    this.dead = { t: 0, gibs, x: P.x, y: P.y, kills: this.kills, time: this.runT, tolled: false };
+    this.dead = { t: 0, gibs, x: P.x, y: P.y, kills: G.run ? Math.max(this.kills, G.run.kills || 0) : this.kills, time: G.run ? Math.max(this.runT, G.run.time || 0) : this.runT, depth: G.run ? G.run.depth : 0, tolled: false };
     G.hitstop = Math.max(G.hitstop, 20); G.slow = Math.max(G.slow, 2.4); G.hurtFlash = 0.42;
     Cam.shake(0.9); Cam.kick(ang, 7);
     Light.flash(P.x, P.y - 16, 90, '255,70,50', 0.5); FX.ring(P.x, P.y - 12, 4, 46, 0.5, '#b9241f');
@@ -389,6 +442,18 @@ const UI = {
     c.drawImage(A.hpCap, cx + cw, by - 2);
     // what he carries, under the bar: javelins when the spear's in hand, then the key
     let ix = ox + 29; const iy = oy + 19;
+    // in a run: a plate for each weapon he has found, the one in hand lit
+    if (G.run && P.has) {
+      for (const wk of ['sword', 'flail', 'halberd', 'spear']) {
+        if (!P.has[wk === 'spear' ? 'javelin' : wk]) continue;
+        const on = P.weapon === wk, y = iy - 1;
+        R(L.k, ix, y, 14, 14); R(on ? L.c : L[3], ix + 1, y + 1, 12, 1); R(on ? L.c : L[3], ix + 1, y + 1, 1, 12); R(on ? L.a : L[1], ix + 1, y + 12, 12, 1); R(on ? L.a : L[1], ix + 12, y + 1, 1, 12);
+        R(on ? L.d : L[4], ix + 1, y + 1, 1, 1); R(on ? '#2a1c12' : L[0], ix + 2, y + 2, 10, 10);
+        c.globalAlpha = on ? 1 : 0.5; c.drawImage(A.mini[wk], ix + 1, y + 1); c.globalAlpha = 1;
+        ix += 15;
+      }
+      ix += 3;
+    }
     if (P.weapon === 'spear' && typeof P.spears === 'number') {
       const n = Math.min(14, Math.max(this.spearMax, P.spears, P.maxSpears || 0));
       for (let i = 0; i < n; i++) c.drawImage(i < P.spears ? A.pip : A.pipOff, ix + i * 5, iy);
@@ -400,6 +465,18 @@ const UI = {
     const pop = this.wpnT < 0.14;
     if (pop || hitF) { c.globalAlpha = 0.5; R(pop ? L.d : L.S, ox + 5, oy + 5, 16, 16); c.globalAlpha = 1; }
     c.drawImage(A[P.weapon] || A.sword, ox + 5, oy + 5 - (pop ? 1 : 0));
+    if (G.run) this.drawDepth(c, G.run.depth, ox + 13, oy + 25);
+  },
+  // the depth, on a tab hanging under the medallion: a little stair going down and the number
+  drawDepth(c, d, cx, y) {
+    const L = this.PAL, R = (col, x, yy, w, h) => this.R(c, col, x, yy, w, h), o = { font: 'label', size: 8, col: L.w };
+    const tw = this.width(d, o), w = tw + 15, x = cx - Math.round(w / 2);
+    R(L.k, x, y, w, 11); R(L.k, x + 1, y + 11, w - 2, 1);
+    R(L[2], x + 1, y, w - 2, 10); R(L[3], x + 1, y, 1, 10); R(L[1], x + 1, y + 9, w - 2, 1); R(L[1], x + w - 2, y, 1, 10);
+    R(L[0], x + 2, y + 1, w - 4, 8);
+    for (const [a, b, ww, hh] of [[0, 0, 2, 1], [1, 1, 1, 1], [1, 2, 3, 1], [3, 3, 1, 1], [3, 4, 3, 1]]) { R(L.a, x + 3 + a, y + 3 + b, ww, hh + 1); }       // the stair, going down
+    for (const [a, b, ww] of [[0, 0, 2], [1, 1, 1], [1, 2, 3], [3, 3, 1], [3, 4, 3]]) R(L.c, x + 3 + a, y + 2 + b, ww, 1);
+    this.text(c, d, x + 11, y + 8, o);
   },
 
   // the boss, top centre: its name, a long bar between two horned stones, the stage lines across it, three stones for its stages
@@ -448,6 +525,37 @@ const UI = {
     c.drawImage(this.A.skull, tx - 15, y - 12 - (hop ? 1 : 0));
   },
 
+  // a small map of the rooms he has walked into on this floor, top right under the count: each a dark slab with a pale
+  // rim, the one he's in rimmed in gold, a blinking mark for him, the way out once he's seen it. A window over the floor
+  // follows him (the floors climb north and are tall).
+  drawMap(c, G, top) {
+    const F = Gen.floor, P = G.player; if (!F || !G.run || !F.rooms || G.debug) return;
+    const seen = F.rooms.filter(q => q.entered); if (!seen.length) return;
+    const L = this.PAL, R = (col, x, y, w, h) => this.R(c, col, x, y, w, h), k = 1 / 24, mw = 44, mh = 58, x0 = W - mw - 6, y0 = 30 + top;
+    const ox = P.x * k - mw / 2, oy = P.y * k - mh * 0.6, here = Gen.roomAt(P.x, P.y);
+    c.globalAlpha = 0.78; R('#07050a', x0, y0, mw, mh); c.globalAlpha = 1;
+    c.save(); c.beginPath(); c.rect(x0, y0, mw, mh); c.clip();
+    const box = q => { const a = Math.round(q.x0 * k - ox), b = Math.round((q.y0 + 40) * k - oy), w = Math.max(3, Math.round((q.x1 - q.x0) * k)), h = Math.max(3, Math.round((q.y1 - q.y0 - 40) * k)); return [x0 + a, y0 + b, w, h]; };
+    // the ways between rooms he's seen both ends of
+    for (const q of seen) for (const n of q.next || []) if (n.entered && n.id > q.id) {
+      const [ax, ay, aw, ah] = box(q), [bx, by, bw, bh] = box(n), mx1 = ax + aw / 2, my1 = ay + ah / 2, mx2 = bx + bw / 2, my2 = by + bh / 2;
+      if (Math.abs(mx1 - mx2) < 2) R(L[2], Math.round(mx1) - 1, Math.round(Math.min(my1, my2)), 2, Math.round(Math.abs(my1 - my2)));
+      else { R(L[2], Math.round(Math.min(mx1, mx2)), Math.round(my2) - 1, Math.round(Math.abs(mx1 - mx2)), 2); R(L[2], Math.round(mx1) - 1, Math.round(Math.min(my1, my2)), 2, Math.round(Math.abs(my1 - my2))); }
+    }
+    for (const q of seen) {
+      const [x, y, w, h] = box(q), on = q === here;
+      R(L.k, x - 1, y - 1, w + 2, h + 2); R(on ? L.c : q.theme && q.theme.dark ? L[2] : L[3], x, y, w, h); R(on ? '#2a1c12' : q.theme && q.theme.dark ? '#0e0b12' : L[1], x + 1, y + 1, w - 2, h - 2);
+      if (q.cleared === false && q.enemies && q.enemies.some(e => !e.dead) && !on) R(L.r, x + Math.floor(w / 2), y + Math.floor(h / 2), 1, 1);
+    }
+    if (F.exit && F.rooms.some(q => q.entered && (q.kind === 'exit' || q.kind === 'boss'))) { const ex = x0 + Math.round(F.exit.x * k - ox), ey = y0 + Math.round(F.exit.y * k - oy); R(L.k, ex - 2, ey - 2, 5, 5); R(L.d, ex - 1, ey - 1, 3, 3); }
+    if (Math.floor(this.t * 2.5) % 3) { const px = x0 + Math.round(P.x * k - ox), py = y0 + Math.round(P.y * k - oy); R(L.k, px - 1, py - 1, 3, 3); R(L.w, px, py, 1, 1); }
+    c.restore();
+    // its frame: thin iron with gold studs at the corners, the edges fading into the dark
+    R(L.k, x0 - 1, y0 - 1, mw + 2, 1); R(L.k, x0 - 1, y0 + mh, mw + 2, 1); R(L.k, x0 - 1, y0, 1, mh); R(L.k, x0 + mw, y0, 1, mh);
+    R(L[2], x0, y0, mw, 1); R(L[1], x0, y0 + mh - 1, mw, 1);
+    for (const [a, b] of [[x0 - 1, y0 - 1], [x0 + mw - 2, y0 - 1], [x0 - 1, y0 + mh - 2], [x0 + mw - 2, y0 + mh - 2]]) { R(L.k, a - 1, b - 1, 5, 5); R(L.c, a, b, 3, 3); R(L.d, a, b, 1, 1); R(L.a, a + 2, b + 2, 1, 1); }
+  },
+
   // the place's name: letters fading up under a rule that draws itself out from the middle
   drawCard(c, G) {
     const K = this.card; if (!K || K.t < 0) return;
@@ -491,7 +599,7 @@ const UI = {
     c.globalAlpha = a;
     const tw = this.text(c, 'THE OATH IS BROKEN', W / 2, y, { font: 'display', size: 32, align: 'center', track: 3, outline: L.k, shadow: L.k, bands: [[0.4, '#d8362c'], [0.75, L.R], [1, L.r]] });
     this.rule(c, W / 2, y + 7, Math.round((tw / 2 + 10) * easeOutCubic(clamp((t - 0.3) / 1.2, 0, 1))), L.u);
-    const mm = Math.floor(D.time / 60), ss = Math.floor(D.time % 60), line = D.kills + (D.kills === 1 ? ' DEMON' : ' DEMONS') + ' SLAIN    ' + mm + ':' + (ss < 10 ? '0' : '') + ss + ' ENDURED';
+    const mm = Math.floor(D.time / 60), ss = Math.floor(D.time % 60), line = (D.depth ? 'DEPTH ' + D.depth + '    ' : '') + D.kills + (D.kills === 1 ? ' DEMON' : ' DEMONS') + ' SLAIN    ' + mm + ':' + (ss < 10 ? '0' : '') + ss + ' ENDURED';
     c.globalAlpha = clamp((t - 0.9) / 0.7, 0, 1);
     this.text(c, line, W / 2, y + 23, { font: 'label', size: 8, align: 'center', track: 1, col: L.v, outline: L.k });
     if (t > 1.4) {
@@ -507,17 +615,19 @@ const UI = {
     const I = Items, A = this.A, L = this.PAL, R = (col, x, y, w, h) => this.R(c, col, x, y, w, h);
     const S = 30, gap = 5, n = 4, tw = n * S + (n - 1) * gap, x0 = Math.round(W / 2 - tw / 2), y0 = H - S - 5, cdK = I.cd / I.POTION_CD;
     const slots = [
-      { have: I.heal || I.healT > 0, ready: I.heal && I.cd <= 0, cd: cdK, on: I.healT > 0, gem: [L.S, L.R], draw: (x, y) => I.flask(c, x, y, ['#8a1420', '#d02c34', '#f0584c', '#ff9a8a']) },
-      { have: I.str || I.strT > 0, ready: I.str && I.cd <= 0, cd: cdK, on: I.strT > 0, bar: I.strT / I.STR_TIME, col: ['#c9a0f0', L.M], gem: ['#c9a0f0', L.M], draw: (x, y) => I.flask(c, x, y, ['#07050c', '#1e1230', '#3c2460', '#8a5ad0', '#5a3a8a']) },
-      { have: 1, ready: I.beam > 0.02, cd: 0, on: I.out, bar: I.beam, idle: true, col: ['#f0dcff', '#c88aff'], gem: ['#f0dcff', '#b060f8'], draw: (x, y) => I.tome(c, x + 1, y, G.time) },
-      { have: 1, ready: I.wellCd <= 0, cd: I.wellCd / 9, on: !!I.well, gem: ['#b8d0ff', '#4a6ad0'], draw: (x, y) => I.tome(c, x + 1, y, G.time, true) }];
+      { have: I.heal || I.healT > 0, n: I.heal, ready: I.heal && I.cd <= 0, cd: cdK, on: I.healT > 0, gem: [L.S, L.R], draw: (x, y) => I.flask(c, x, y, ['#8a1420', '#d02c34', '#f0584c', '#ff9a8a']) },
+      { have: I.str || I.strT > 0, n: I.str, ready: I.str && I.cd <= 0, cd: cdK, on: I.strT > 0, bar: I.strT / I.STR_TIME, col: ['#c9a0f0', L.M], gem: ['#c9a0f0', L.M], draw: (x, y) => I.flask(c, x, y, ['#07050c', '#1e1230', '#3c2460', '#8a5ad0', '#5a3a8a']) },
+      { have: I.books.beam, ready: I.beam > 0.02, cd: 0, on: I.out, bar: I.beam, idle: true, col: ['#f0dcff', '#c88aff'], gem: ['#f0dcff', '#b060f8'], draw: (x, y) => I.tome(c, x + 1, y, G.time) },
+      { have: I.books.weight, ready: I.wellCd <= 0, cd: I.wellCd / 9, on: !!I.well, gem: ['#b8d0ff', '#4a6ad0'], draw: (x, y) => I.tome(c, x + 1, y, G.time, true) }];
     // the rail they're set in
     R(L.k, x0 - 9, y0 + S - 9, tw + 18, 6); R(L[2], x0 - 8, y0 + S - 8, tw + 16, 1); R(L[1], x0 - 8, y0 + S - 7, tw + 16, 2); R(L[0], x0 - 8, y0 + S - 5, tw + 16, 1);
     for (const s of [-1, 1]) { const ex = s < 0 ? x0 - 12 : x0 + tw + 9; R(L.k, ex, y0 + S - 8, 3, 4); R(L.c, s < 0 ? ex + 1 : ex, y0 + S - 7, 2, 2); R(L.a, s < 0 ? ex + 2 : ex, y0 + S - 6, 1, 1); }
     slots.forEach((s, i) => {
-      const x = x0 + i * (S + gap), fl = this.slotFlash[i];
+      const sh = I.refuse && I.refuse.slot === i ? Math.round(Math.sin(I.refuse.t * 70) * 1.6) : 0;      // a slot that can't answer shudders
+      const x = x0 + i * (S + gap) + sh, fl = this.slotFlash[i];
       c.drawImage(s.on ? A.slotOn : A.slot, x, y0);
-      c.globalAlpha = s.have ? 1 : 0.16; s.draw(x + 5, y0 + 5); c.globalAlpha = 1;
+      if (s.have) s.draw(x + 5, y0 + 5);
+      else if (sh) { c.globalAlpha = 0.5; R('#2a0a10', x + 4, y0 + 4, S - 8, S - 8); c.globalAlpha = 1; }
       if (s.cd > 0 && s.have && !s.on) {                       // cooling: the shade, and the line where it stands
         const hh = Math.max(1, Math.round((S - 8) * clamp(s.cd, 0, 1)));
         c.globalAlpha = 0.74; R('#06040a', x + 4, y0 + 4, S - 8, hh); c.globalAlpha = 1; R(L.c, x + 4, y0 + 3 + hh, S - 8, 1);
@@ -527,10 +637,17 @@ const UI = {
         R('#1a1420', x + 5, y0 + S - 7, S - 10, 2); if (bw > 0) { R(s.col[0], x + 5, y0 + S - 7, bw, 1); R(s.col[1], x + 5, y0 + S - 6, bw, 1); }
       }
       if (fl < 0.22 && s.ready && s.have) { c.globalAlpha = 0.6 * (1 - fl / 0.22); R('#fff6dc', x + 4, y0 + 4, S - 8, S - 8); c.globalAlpha = 1; }
-      // the stone over the slot
-      const gx = x + S / 2 - 3, lit = s.ready && s.have;
-      R(L.k, gx, y0 - 2, 6, 4); R(L.k, gx + 1, y0 - 3, 4, 6);
-      R(lit ? s.gem[1] : L[1], gx + 1, y0 - 1, 4, 2); R(lit ? s.gem[1] : L[1], gx + 2, y0 - 2, 2, 4); R(lit ? s.gem[0] : L[2], gx + 2, y0 - 2, 1, 2); R(lit ? s.gem[0] : L[2], gx + 1, y0 - 1, 1, 1);
+      // the stone over the slot (over a draught's slot, one small stone for each he carries, of three)
+      const lit = s.ready && s.have;
+      if (s.n !== undefined) for (let k = 0; k < I.MAX; k++) {
+        const px = x + S / 2 - 7 + k * 5, full = k < s.n, gl = full && s.ready;
+        R(L.k, px - 1, y0 - 2, 5, 3); R(L.k, px, y0 - 3, 3, 5);
+        R(gl ? s.gem[1] : full ? L[3] : L[1], px, y0 - 2, 3, 3); R(gl ? s.gem[0] : full ? L[4] : L[2], px, y0 - 2, 1, 1); if (!full) R(L[0], px + 1, y0 - 1, 1, 1);
+      } else {
+        const gx = x + S / 2 - 3;
+        R(L.k, gx, y0 - 2, 6, 4); R(L.k, gx + 1, y0 - 3, 4, 6);
+        R(lit ? s.gem[1] : L[1], gx + 1, y0 - 1, 4, 2); R(lit ? s.gem[1] : L[1], gx + 2, y0 - 2, 2, 4); R(lit ? s.gem[0] : L[2], gx + 2, y0 - 2, 1, 2); R(lit ? s.gem[0] : L[2], gx + 1, y0 - 1, 1, 1);
+      }
     });
   },
   // the dungeon's part of it: the key hung under the health bar once he has it, and the word at the locked door
@@ -566,8 +683,10 @@ const UI = {
       if (!G.manual || G.showItems) Items.hud(G, h);
       this.drawBoss(h, G, top);
       this.drawKills(h, G, top);
+      this.drawMap(h, G, top);
       if (a < 1) { c.globalAlpha = a; c.drawImage(this.layer, 0, 0); c.globalAlpha = 1; }
     }
+    if (a > 0 && this.toasts && this.toasts.length) { c.globalAlpha = 1; this.drawToasts(c, G); }
     this.drawCard(c, G); if (D) this.drawDeath(c, G);
     if (G.label) { this.text(c, G.label, 6, 11, { font: 'tiny', size: 8, col: L.w, shadow: L.k }); if (G.sub) this.text(c, G.sub, 6, 20, { font: 'tiny', size: 8, col: '#9a90a0', shadow: L.k }); }
     if (G.debug) {
