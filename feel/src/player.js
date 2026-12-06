@@ -11,9 +11,9 @@ const WEAPONS = {
   sword: {
     hit: 'arc', reach: 34, half: 1.3, chain: 3, rollCancel: 3, walkOut: 5, charge: 0, death: 'sweep',
     combo: [
-      { ms: [100, 45, 55, 70, 90, 110], dmg: 12, kb: 90, lunge: 150, shake: 0.18, kick: 2 },
-      { ms: [55, 40, 50, 70, 90, 110], dmg: 12, kb: 90, lunge: 150, shake: 0.18, kick: 2 },
-      { ms: [125, 50, 60, 90, 120, 150], dmg: 24, kb: 330, lunge: 200, stop: 3, shake: 0.38, kick: 3.5, finisher: true },
+      { ms: [100, 45, 55, 80, 105, 130], dmg: 12, kb: 90, lunge: 150, shake: 0.18, kick: 2 },
+      { ms: [55, 40, 50, 80, 105, 130], dmg: 12, kb: 90, lunge: 150, shake: 0.18, kick: 2 },
+      { ms: [125, 50, 60, 100, 140, 175], dmg: 24, kb: 330, lunge: 200, stop: 3, shake: 0.38, kick: 3.5, finisher: true },
     ],
     heavy: { ms: [110, 40, 50, 85, 115, 150], dmg: 30, kb: 390, lunge: 250, stop: 4, shake: 0.55, kick: 4.5, heavy: true },
   },

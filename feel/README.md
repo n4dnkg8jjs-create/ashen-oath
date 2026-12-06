@@ -1,7 +1,7 @@
 # Feel lab: movement, combat, gore, on your sprite pack
 
 Open `index.html` (straight from disk; no server needed) to play the sandbox.
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide.
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide, items.
 Recorded runs of every test are in `tests/*.mp4` (3x, the 60 fps sim captured at 30 fps; `claws` and `spear` at the full 60).
 
 Controls:
@@ -76,6 +76,9 @@ Laid out the way top-down dungeon games do it (Enter the Gungeon was the referen
 
 ## The blood slide (src/player.js, `updateSlide`)
 Spilled blood is slick. A roll that comes down in wet blood turns into a slide: he keeps his speed (and gains a little) while there is blood under him, steers in a slow arc, throws a red wake, bowls over any demon in the way (10 damage, knocked up and aside), and can cut out of it with an attack. On dry floor he scrubs to a stop. `TUNE.slideMax` caps the speed.
+
+## Inventory (src/items.js)
+Four carved slots along the bottom of the screen: `5` a healing draught (one use, +45), `6` a strength draught (one use: 12 s of 1.6x damage under a black aura while his health drains), `7` hold for the Book of the Beam (a beam that follows the aim slowly and burns what it crosses; about 3 s of pages, refilling when shut), `8` empty for a second book. The draughts share a 6 s cooldown. R refills them in the lab.
 
 ## Bosses (src/boss.js)
 - Three stages each, at two thirds and one third of their health (ram 1500, monolith 1600). A blow can't carry past a stage line. Between stages the boss can't be hurt: it roars, throws the knight back and calls in lesser things.

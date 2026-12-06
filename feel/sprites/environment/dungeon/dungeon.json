@@ -58,7 +58,7 @@
  "door": {
   "image": "dungeon_door.png",
   "w": 64,
-  "h": 58,
+  "h": 48,
   "note": "stands in a 64 px doorway, its foot on the floor line; opening, it lifts into the lintel"
  },
  "key": {

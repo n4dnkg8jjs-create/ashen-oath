@@ -39,6 +39,12 @@ class Ram extends Enemy {
       if (!w.hit && Math.abs(dd - R) < 9 && P.state !== 'roll') { w.hit = true; P.hurt(G, 12, Math.atan2(P.y - w.y, P.x - w.x)); }
     }
     this.waves = this.waves.filter(w => w.t < 0.6);
+    // steam from its nostrils: two short jets with each breath, harder and faster when it's worked up
+    const hot = this.state === 'wind' || this.state === 'shift' || this.state === 'charge' || this.stage >= 3, per = hot ? 26 : 62;
+    if (G.frame % per < (hot ? 10 : 7) && G.frame % 2 === 0) {
+      const hp = this.headPoint() || { x: this.x, y: this.y - 50 }, fx = Math.cos(this.face), fy = Math.sin(this.face);
+      for (const sd of [-1, 1]) FX.dust.push({ x: hp.x + fx * 9 - fy * sd * 3, y: hp.y + 7 + fy * 5 + fx * sd * 2, z: 0, vx: fx * (hot ? 46 : 28) - fy * sd * 10, vy: fy * (hot ? 30 : 18) + fx * sd * 6, vz: 9, r: rr(1.2, 2.2), life: rr(0.3, 0.5), max: 0.5, col: '#cfc8d0' });
+    }
     const dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
     switch (this.state) {
       case 'idle': case 'chase':

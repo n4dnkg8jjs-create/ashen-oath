@@ -273,27 +273,40 @@ BRASS = [(70, 46, 16), (150, 104, 36), (212, 164, 64), (246, 220, 130)]
 
 
 def door():
-    """a black cast-iron barred door, 64 x 58: a heavy frame, seven round bars, two flat cross bars riveted to them, and one
-    lock: a plate with a brass-rimmed keyhole on the middle bar. Lit from the upper left like everything else."""
-    g = grid(64, 58, None); K, D, B, L, H = IRON
-    for y in range(58):
+    """a black cast-iron gate, 64 x 48: exactly the height of a wall face, so it closes a doorway flush with the walls either
+    side. A heavy frame with riveted corners and three hinge knuckles on its left post; seven round bars ending in spear
+    points under the top rail; two flat cross bars riveted at every bar; and one lock: a boxed case on the middle bars with a
+    brass escutcheon, a keyhole, and a drop handle. A little rust where the bars meet the lower rail."""
+    Hh = 48; g = grid(64, Hh, None); K, D, B, L, H = IRON; RUST = (74, 40, 26)
+    for y in range(Hh):
         for x in range(64):
-            fr = x < 4 or x >= 60 or y < 5
-            if fr: g[y][x] = K if x in (0, 63) or y == 0 else L if (x == 1 or y == 1) else D if (x in (3, 62) or y == 4) else B
-    for bx in range(7, 58, 8):                                                  # bars: a glint down the left of each
-        for y in range(5, 58):
-            g[y][bx - 1] = K; g[y][bx] = L if y % 11 else H; g[y][bx + 1] = B; g[y][bx + 2] = D; g[y][bx + 3] = K
-    for cy in (16, 42):                                                         # cross bars, riveted where they meet the bars
-        for x in range(4, 60):
+            if x < 5 or x >= 59 or y < 5 or y >= Hh - 3:
+                g[y][x] = K if x in (0, 63) or y in (0, Hh - 1) else L if (x == 1 or y == 1) else D if (x in (4, 62) or y in (4, Hh - 2)) else B
+    for (x, y) in ((2, 2), (61, 2), (2, Hh - 3), (61, Hh - 3)): g[y][x] = H                                 # corner rivets
+    for hy in (9, 22, 35):                                                                                 # hinge knuckles
+        for j in range(5):
+            g[hy + j][0] = K; g[hy + j][1] = H if j == 1 else L; g[hy + j][2] = B; g[hy + j][3] = D
+        g[hy - 1][1] = g[hy - 1][2] = K; g[hy + 5][1] = g[hy + 5][2] = K
+    for bx in range(9, 56, 8):                                                                             # bars, spear-pointed
+        for y in range(7, Hh - 3):
+            g[y][bx - 1] = K; g[y][bx] = H if y % 9 == 2 else L; g[y][bx + 1] = B; g[y][bx + 2] = K
+        g[6][bx] = L; g[6][bx + 1] = B; g[5][bx] = H; g[6][bx - 1] = K; g[6][bx + 2] = K
+        g[Hh - 5][bx] = RUST; g[Hh - 4][bx + 1] = RUST
+    for cy in (12, 34):                                                                                    # cross bars
+        for x in range(5, 59):
             g[cy - 1][x] = K; g[cy][x] = L; g[cy + 1][x] = B; g[cy + 2][x] = D; g[cy + 3][x] = K
-        for bx in range(7, 58, 8): g[cy][bx + 1] = H; g[cy + 1][bx + 1] = L; g[cy + 2][bx + 1] = K
-    for y in range(23, 38):                                                     # the lock plate
-        for x in range(25, 39):
-            e = x in (25, 38) or y in (23, 37)
-            g[y][x] = K if e else L if (x == 26 or y == 24) else D if (x == 37 or y == 36) else B
-    for (x, y) in ((27, 25), (36, 25), (27, 35), (36, 35)): g[y][x] = H                          # its rivets
-    for (x, y, c) in ((31, 28, 1), (32, 28, 2), (30, 29, 1), (33, 29, 3), (30, 30, 1), (33, 30, 2), (31, 31, 1), (32, 31, 2)): g[y][x] = BRASS[c]
-    for (x, y) in ((31, 29), (32, 29), (31, 30), (32, 30), (31, 32), (32, 32), (31, 33), (32, 33)): g[y][x] = K       # the keyhole
+        for bx in range(9, 56, 8): g[cy][bx] = H; g[cy + 1][bx] = H; g[cy + 2][bx + 1] = K
+    for y in range(17, 32):                                                                                # the lock case
+        for x in range(24, 41):
+            e = x in (24, 40) or y in (17, 31)
+            g[y][x] = K if e else H if (x == 25 and y == 18) else L if (x == 25 or y == 18) else D if (x == 39 or y == 30) else B
+    for (x, y) in ((26, 19), (38, 19), (26, 29), (38, 29)): g[y][x] = H
+    for y in range(20, 29):                                                                                # brass escutcheon, keyhole
+        for x in range(29, 36):
+            if abs(x - 32) + abs(y - 24) * 0.7 <= 3.6: g[y][x] = BRASS[1] if (x > 32 or y > 25) else BRASS[2]
+    g[21][31] = BRASS[3]; g[22][30] = BRASS[3]
+    for (x, y) in ((32, 22), (31, 23), (32, 23), (33, 23), (32, 24), (32, 25), (32, 26)): g[y][x] = K
+    for (x, y, c) in ((43, 22, K), (44, 21, L), (45, 21, L), (46, 22, B), (46, 23, B), (46, 24, D), (45, 25, D), (44, 25, D), (43, 24, K), (42, 23, K)): g[y][x] = c   # the drop handle
     return g
 
 
@@ -333,7 +346,7 @@ if __name__ == '__main__':
                'wall_face': {'image': 'dungeon_wall_face.png', 'period': 64, 'cornice': CORNICE, 'courses': COURSES, 'plinth': PLINTH},
                'wall_top': {'image': 'dungeon_wall_top.png', 'period': 64, 'depth': 18, 'rim': [list(CP[4]), list(CP[3])], 'ink': [20, 16, 26], 'void': [7, 6, 10]},
                'pilaster': {'image': 'dungeon_pilaster.png', 'w': 16, 'capital': CAPITAL, 'shaft': SHAFT, 'base': BASE},
-               'door': {'image': 'dungeon_door.png', 'w': 64, 'h': 58, 'note': 'stands in a 64 px doorway, its foot on the floor line; opening, it lifts into the lintel'}, 'key': {'image': 'dungeon_key.png'},
+               'door': {'image': 'dungeon_door.png', 'w': 64, 'h': 48, 'note': 'stands in a 64 px doorway, its foot on the floor line; opening, it lifts into the lintel'}, 'key': {'image': 'dungeon_key.png'},
                'stairs': {'north': 'dungeon_stairs.png', 'curb': 'dungeon_stairs_curb.png', 'step': STEP},
                'notes': ['walls are extruded by the game: every pixel of floor within H px below a wall edge shows the face, the '
                          'row of the face chosen by its distance below the edge (cornice at the top, plinth at the foot)']},

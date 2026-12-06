@@ -35,7 +35,7 @@ const Game = {
     Blood.init(this.arena); FX.reset(); Light.flashes = [];
     this.player = new Knight(o.px || 160, o.py || 200, o.weapon || 'sword');
     this.enemies = []; this.javelins = []; this.decals = []; this.hazards = []; this.navs = {};
-    this.hitstop = 0; this.slow = 0; this.frame = 0; this.time = 0; this.dl = null;
+    this.hitstop = 0; this.slow = 0; this.frame = 0; this.time = 0; this.dl = null; Items.reset();
     Cam.snap(this.player.x, this.player.y - 14);
   },
   // a ruined clearing sunk between dirt cliffs, with a raised outcrop in the middle
@@ -112,6 +112,7 @@ const Game = {
   // ---------------------------------------------------------------- combat glue
   hitEnemy(p, e, A, cut, away) {
     const hx = e.x, hy = e.y - (A.z || e.hitZ);
+    if (p === this.player) A = Items.dmg(A);
     const killed = e.hurt(this, A, cut, away);
     const stop = Math.min(TUNE.hitstopMax, Math.round(TUNE.hitstopBase + A.dmg * TUNE.hitstopPerDmg + (A.stop || 0) + (killed ? TUNE.hitstopKill : 0)));
     this.hitstop = Math.max(this.hitstop, stop);
@@ -182,6 +183,7 @@ const Game = {
     this.time += sdt;
     this.player.update(sdt, this);
     if (this.dl) this.dl.update(this, sdt);
+    Items.update(this, sdt);
     for (const k in this.navs) this.navs[k].update(sdt, this.player.x, this.player.y);
     for (const e of this.enemies) if (!e.dead) e.update(sdt, this);
     this.enemies = this.enemies.filter(e => !e.dead);
@@ -253,7 +255,7 @@ const Game = {
     for (const e of this.enemies) e.drawShadow(c);
     for (const j of this.javelins) j.drawShadow(c);
     Blood.drawShadows(c);
-    FX.drawUnder(c);
+    FX.drawUnder(c); Items.drawUnder(this, c);
     // everything standing, sorted by the ground point it stands on
     const list = [];
     for (const p of A.props) list.push([p.y, p.draw]);
@@ -269,6 +271,7 @@ const Game = {
     list.sort((a, b) => a[0] - b[0]);
     for (const [, d] of list) d(c);
     if (A.dun) this.behindOutline(c);
+    Items.drawOver(this, c);
     Blood.drawAir(c);
     // dust drifting down through the roof light: it's what makes the pool read as light falling from above
     for (const s of A.sky) for (let i = 0; i < 16; i++) {
@@ -336,6 +339,7 @@ const Game = {
       this.hudCooldown(c);
     }
     if (this.dl) this.dl.hud(this, c);
+    if (!this.manual || this.showItems) Items.hud(this, c);
     const boss = this.enemies.find(e => e.boss && !e.dead);
     if (boss) {                             // the boss's health: its name, three stages marked off, the bar hotter each stage
       const w = 260, x0 = Math.round(W / 2 - w / 2), y0 = H - 24, f = Math.max(0, boss.hp) / boss.maxHp, st = boss.stage || 1;
@@ -434,7 +438,7 @@ const DunLogic = {
   },
   items(G, c, list) {
     const S = this.s, K = S.key, D = S.door, C = S.col, P = Pack.dungeon;
-    if (D.open < 1) list.push([D.y, () => { const lift = Math.round(D.open * 52); c.save(); c.beginPath(); c.rect(D.x, D.y - 58, 64, 58); c.clip(); c.drawImage(P.door, D.x, D.y - 58 - lift); c.restore(); }]);
+    if (D.open < 1) list.push([D.y, () => { const lift = Math.round(D.open * 46); c.save(); c.beginPath(); c.rect(D.x, D.y - 48, 64, 48); c.clip(); c.drawImage(P.door, D.x, D.y - 48 - lift); c.restore(); }]);
     if (!K.taken) list.push([K.y, () => { const b = Math.round(Math.sin(G.time * 3) * 2); c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(K.x - 5, K.y, 10, 2); c.drawImage(P.key, K.x - 7, K.y - 14 + b); if (Math.floor(G.time * 2) % 3 === 0) { c.fillStyle = '#fff6d0'; c.fillRect(K.x - 5, K.y - 13 + b, 1, 1); } }]);
     if (this.rub) list.push([C.y1 + 6, () => c.drawImage(this.rub, C.x0 - 6, C.y1 + 8 - this.rub.height)]);
   },
@@ -620,6 +624,19 @@ const TESTS = {
       if (k === 10 && !this.dl.s.col.done) { S.move = { x: 0, y: 0 }; return; }
       if (k === 16 && this.dl.s.door.open < 1) { S.move = { x: 0, y: 0 }; return; }
       if (k < path.length) { if (goTo(path[k][0], path[k][1], 6)) k++; } else S.move = { x: 0, y: 0 };
+    };
+  },
+  // the inventory: the strength draught, the healing draught, then the Book of the Beam swept across three demons
+  items({ S, press, aimAt, goTo, at }) {
+    this.enterDungeon({ px: 420, py: 440 }); this.showItems = true; this.player.hp = 55;
+    this.label = 'TEST 18  inventory'; this.sub = '6 strength (black aura, health drains), 5 heal, 7 the Book of the Beam';
+    for (const [x, y] of [[560, 400], [570, 450], [550, 500]]) this.enemies.push(new Demon(x, y, { dummy: true, hp: 60 }));
+    const key = (c, on) => { if (on) { Input.keys.add(c); Input.pressed.add(c); } else Input.keys.delete(c); };
+    this.scriptTick = t => {
+      S.move = { x: 0, y: 0 }; aimAt(560, 400 + Math.max(0, t - 9.5) * 45);
+      at(1, 's', () => key('Digit6', true)); at(1.2, 's2', () => key('Digit6', false));
+      at(8, 'h', () => key('Digit5', true)); at(8.2, 'h2', () => key('Digit5', false));
+      at(9.5, 'b', () => key('Digit7', true)); at(12.4, 'b2', () => key('Digit7', false));
     };
   },
   // the blood slide: a pool is spilled, the knight rolls into it and slides through, bowling a demon over
