@@ -121,6 +121,7 @@ class Knight {
   }
 
   updateMove(dt, mv, moving, G) {
+    this.bonus = null; this.wide = false;
     if (this.bookOut) { Input.consume('attack'); Input.consume('heavy'); }     // with the book out, attack fires the beam; no swings
     const S = TUNE.runSpeed * (this.slow > 0 ? 0.6 : 1), tx = mv.x * S, ty = mv.y * S;
     const dot = this.vx * tx + this.vy * ty, sp = Math.hypot(this.vx, this.vy);
@@ -179,7 +180,7 @@ class Knight {
       this.slideV *= e.mass >= 50 ? 0.3 : 0.88;
     }
     const ahead = G.arena.blocked(this.x + Math.cos(this.rollDir) * (this.r + 3), this.y + Math.sin(this.rollDir) * (this.r + 3) * 0.8, 3);
-    if (Input.consume('attack')) { this.sliding = false; this.endRoll(); this.vx *= 0.8; this.vy *= 0.8; return this.startAttack(0, G); }
+    if (Input.consume('attack')) { this.sliding = false; this.endRoll(); this.startAttack(0, G); this.bonus = { dmg: 1.5, kb: 1.6 }; this.vx = Math.cos(this.rollDir) * 150; this.vy = Math.sin(this.rollDir) * 150; return; }   // COMBO: slide, attack
     if (Input.consume('heavy')) { this.sliding = false; this.endRoll(); return this.startHeavy(G); }
     if (this.slideV < 62 || this.slideT > 2.2 || (ahead && this.slideT > 0.1)) {
       this.sliding = false; this.endRoll(); FX.puff(this.x, this.y, 4, 26, this.rollDir);
@@ -202,18 +203,24 @@ class Knight {
       const x = this.x, y = this.y, col = this.col, row = this.row, S = this.S.sheet;
       FX.ghost(ctx => S.draw(ctx, col, row, x, y, { tint: '#4a1a22' }), 0.15);
     }
-    if (k < 1) { if (k > 0.75 && Input.consume('attack')) { this.endRoll(); return this.startAttack(0, G); } return; }
+    if (k < 1) { if (k > 0.75 && Input.consume('attack')) { this.endRoll(); this.startAttack(0, G); return this.thrust(); } return; }
     // landing / rising frames: cancellable into anything
     const rec = this.t - T;
     if (!this.landed) { this.landed = true; FX.puff(this.x, this.y, 2, 14); }
     if (rec > 0.02) {
-      if (Input.consume('attack')) { this.endRoll(); return this.startAttack(0, G); }
+      if (Input.consume('attack')) { this.endRoll(); this.startAttack(0, G); return this.thrust(); }
       if (Input.consume('heavy')) { this.endRoll(); return this.startHeavy(G); }
     }
     if (rec > TUNE.rollRecover || (rec > 0.04 && has)) {
       this.endRoll();
       if (has) { this.vx = Math.cos(this.rollDir) * TUNE.runSpeed * 0.6; this.vy = Math.sin(this.rollDir) * TUNE.runSpeed * 0.6; }
     }
+  }
+  // COMBO: roll, attack = a lunging thrust: he comes out of the roll driving forward, and the blow lands half again as hard
+  thrust() {
+    const tg = this.pickTarget(Game, this.atk), d = tg ? Math.hypot(tg.x - this.x, tg.y - this.y) : 999, v = clamp((d - 24) * 6, 20, 190);   // (never through the mark)
+    this.bonus = { dmg: 1.6, kb: 1.6 }; this.vx = Math.cos(this.atk) * v; this.vy = Math.sin(this.atk) * v;
+    FX.ring(this.x, this.y - 10, 2, 16, 0.18, '#eef4f8'); FX.puff(this.x, this.y, 3, 40, this.atk + Math.PI);
   }
   endRoll() { this.state = 'move'; this.invuln = false; this.rollCd = TUNE.rollCooldown; this.landed = false; this.sliding = false; }
 
@@ -382,7 +389,14 @@ class Knight {
       if (next < W.combo.length) { Input.consume('attack'); return this.startAttack(next, G); }
       if (ph === 'done' || i >= 5) { Input.consume('attack'); return this.startAttack(0, G); }
     }
-    if (i >= W.chain && ph !== 'act' && Input.consume('heavy')) return this.startHeavy(G);
+    if (i >= W.chain && ph !== 'act' && Input.consume('heavy')) {
+      this.startHeavy(G);
+      if (this.combo >= 1 && W.hit === 'arc') {       // COMBO: light, light, heavy = the cleave: no charge, a full circle, everything round him
+        this.charge = 0.6; this.charged = true; this.phase = 'swing'; this.t = 0; this.wide = true; this.bonus = { dmg: 1.25, kb: 1.5 };
+        FX.ring(this.x, this.y - 10, 6, 40, 0.25, '#eef4f8'); Audio2.play('swingHeavy'); Cam.shake(0.2);
+      }
+      return;
+    }
     if (i >= W.walkOut && ph !== 'act' && Math.hypot(mv.x, mv.y) > 0.3) { this.state = 'move'; return; }   // walk-out cancel
     if (ph === 'done') this.state = 'move';
   }
@@ -417,7 +431,7 @@ class Knight {
       if (e.dead || this.hitSet.has(e)) continue;
       const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
       let ok = false;
-      if (W.hit === 'arc') ok = d - e.r <= W.reach + (power > 1.3 ? 4 : 0) && (Math.abs(angDiff(a, Math.atan2(dy, dx))) <= W.half + Math.atan2(e.r, Math.max(d, 1)) || d < e.r + 8);
+      if (W.hit === 'arc') ok = d - e.r <= W.reach + (power > 1.3 ? 4 : 0) && (Math.abs(angDiff(a, Math.atan2(dy, dx))) <= (this.wide ? 3.2 : W.half) + Math.atan2(e.r, Math.max(d, 1)) || d < e.r + 8);
       else if (W.hit === 'slam') ok = Math.hypot(e.x - (this.x + c * W.reach), e.y - (this.y + s * W.reach * 0.9)) <= W.radius * (power > 1.3 ? 1.25 : 1) + e.r;
       else if (W.hit === 'chop') { const u = dx * c + dy * s, v = -dx * s + dy * c; ok = u > -4 && u < W.reach + e.r && Math.abs(v) < W.width / 2 + e.r; }
       if (!ok) continue;

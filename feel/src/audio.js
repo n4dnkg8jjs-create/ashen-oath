@@ -32,6 +32,7 @@ const Audio2 = {
     const vg = c.createGain(); vg.gain.value = 0.22;
     this.verb.connect(vg); vg.connect(this.master);
     this.ready = true;
+    this.loadSamples();
     this.startAmbience();
   },
   t() { return this.ctx.currentTime; },
@@ -65,8 +66,25 @@ const Audio2 = {
     o.start(t); o.stop(t + dur + a + 0.05);
   },
   // ---------- SFX library ----------
+  // Recorded sounds (sounds/*.ogg: CC0, see sounds/CREDITS.md) take over from the synth for the events they cover; where a
+  // browser can't decode them, or for events with no recording (steps, gore, the roll), the synth below still plays.
+  loadSamples() {
+    this.samples = {}; const D = window.SOUND_DATA || {};
+    for (const k in D) { try { const b = atob(D[k].split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); this.ctx.decodeAudioData(u.buffer, buf => { this.samples[k] = buf; }, () => {}); } catch (e) {} }
+  },
+  SMP: { swing: [['swing', 'swing2'], 0.5], swingHeavy: [['swingHeavy'], 0.6], hit: [['hit', 'hit2'], 0.7], hitHeavy: [['hitHeavy'], 0.85], clang: [['clang'], 0.45], growl: [['growl', 'growl2'], 0.5],
+    bossRoar: [['bossRoar'], 0.9, 0.5], die: [['die'], 0.6], hurt: [['hurt'], 0.6], pickup: [['pickup'], 0.6], chest: [['chest'], 0.7], cast: [['cast'], 0.5, 0.4], slam: [['slam'], 0.9, 0.4], book: [['book'], 0.7], heal: [['heal'], 0.6] },
+  sample(name, p) {
+    const m = this.SMP[name]; if (!m || !this.samples) return false;
+    const bufs = m[0].map(k => this.samples[k]).filter(Boolean); if (!bufs.length) return false;
+    const c = this.ctx, s = c.createBufferSource(); s.buffer = bufs[(Math.random() * bufs.length) | 0]; s.playbackRate.value = clamp(p, 0.5, 2) * (0.94 + Math.random() * 0.12);
+    const g = c.createGain(); g.gain.value = m[1]; s.connect(g); this.out(g, m[2] === undefined ? 0.25 : m[2]); s.start();
+    if (name === 'hitHeavy' || name === 'slam') this.tone({ dur: 0.22, f0: 110, f1: 32, type: 'sine', vol: 0.5, verb: 0.2 });   // weight under the recording
+    return true;
+  },
   play(name, p = 1) {
     if (!this.ready) return;
+    if (this.sample(name, p)) return;
     const v = (x) => x * (0.9 + Math.random() * 0.2);
     switch (name) {
       case 'swing': // light whoosh

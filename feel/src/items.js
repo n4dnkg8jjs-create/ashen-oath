@@ -3,12 +3,12 @@
 //   6  a strength draught: one use; twelve seconds of harder blows under a black aura, and it eats at his health while it lasts
 //   7  an ancient book, the Book of the Beam: held open, it throws a beam the way he aims (it swings round slowly, and he
 //      walks slowly); it burns what it crosses. Its pages hold about three seconds, and fill again when it's shut.
-//   8  a second book's place, empty for now
+//   8  the Book of Weight: a well opens where he aims, drags everything in, then closes with a crunch (9 s to read again)
 // The two draughts share a cooldown: one can't be drunk straight after the other. R (reset) refills them in the lab.
 'use strict';
 
 const Items = {
-  reset() { this.out = false; this.aimEnd = null; this.heal = 1; this.str = 1; this.cd = 0; this.healT = 0; this.strT = 0; this.beam = 1; this.beaming = false; this.bang = 0; this.tick = 0; this.end = null; },
+  reset() { this.well = null; this.wellCd = 0; this.out = false; this.aimEnd = null; this.heal = 1; this.str = 1; this.cd = 0; this.healT = 0; this.strT = 0; this.beam = 1; this.beaming = false; this.bang = 0; this.tick = 0; this.end = null; },
   POTION_CD: 6, STR_TIME: 12, STR_MULT: 1.6,
   update(G, dt) {
     const P = G.player, K = Input.pressed; this.cd = Math.max(0, this.cd - dt);
@@ -19,9 +19,28 @@ const Items = {
       this.strT -= dt; P.hp = Math.max(1, P.hp - 2.2 * dt);
       if (G.frame % 2 === 0) FX.dust.push({ x: P.x + rr(-9, 9), y: P.y + rr(-3, 2), z: rr(0, 6), vx: rr(-6, 6), vy: 0, vz: rr(30, 60), r: rr(1.2, 2.4), life: 0.5, max: 0.5, col: '#0c0810' });
     }
+    // the Book of Weight (8): a well of weight opens where he aims. For a second and a half it drags every demon, loose body
+    // and drop of blood in toward its heart; then it closes with a crunch that hurts what it gathered and throws it back out.
+    this.wellCd = Math.max(0, this.wellCd - dt);
+    if (K.has('Digit8') && this.wellCd <= 0 && P.alive) {
+      const aw = Input.aimWorld(), d = aw && aw.x !== undefined ? Math.min(150, Math.hypot(aw.x - P.x, aw.y - P.y)) : 90, a = aw && aw.x !== undefined ? Math.atan2(aw.y - P.y, aw.x - P.x) : P.aim;
+      this.well = { x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, t: 0 }; this.wellCd = 9; Audio2.play('book'); Audio2.play('cast', 0.6); Cam.shake(0.2);
+    }
+    if (this.well) {
+      const Wl = this.well; Wl.t += dt;
+      if (Math.floor(Wl.t / 0.18) !== Math.floor((Wl.t - dt) / 0.18)) { FX.ring(Wl.x, Wl.y, 62, 6, 0.4, '#8a3ae0'); FX.ring(Wl.x, Wl.y, 44, 4, 0.3, '#e2c4ff'); }
+      const pull = (o, k) => { const dx = Wl.x - o.x, dy = Wl.y - o.y, d = Math.hypot(dx, dy); if (d > 110 || d < 3) return; o.vx = (o.vx || 0) * 0.86 + dx / d * k * dt; o.vy = (o.vy || 0) * 0.86 + dy / d * k * dt; };
+      for (const e of G.enemies) if (!e.dead && e.mass < 50) pull(e, 5200);
+      for (const g of Blood.gibs) { g.rest = false; pull(g, 4200); }
+      for (const dr of Blood.drops) pull(dr, 6000);
+      if (Wl.t > 1.5) {
+        for (const e of G.enemies) { const d = Math.hypot(e.x - Wl.x, e.y - Wl.y); if (e.dead || d > 46) continue; const a = Math.atan2(e.y - Wl.y, e.x - Wl.x); G.hitEnemy(P, e, { dmg: 22, kb: 380, heavy: true, stop: 2, shake: 0.3, kick: 2, death: 'crush', weapon: 'well', z: 12 }, a, a); }
+        FX.ring(Wl.x, Wl.y, 6, 70, 0.35, '#e2c4ff'); FX.ring(Wl.x, Wl.y, 4, 54, 0.3, '#8a3ae0'); Light.flash(Wl.x, Wl.y, 90, '170,100,255', 0.3); Cam.shake(0.7); Audio2.play('slam'); this.well = null;
+      }
+    }
     // the Book of the Beam: 7 takes it out (the sword goes back in its scabbard) or puts it away. Out, he holds it open the
     // way he aims and a line of motes shows where the beam will go; holding attack fires it. A roll or a blow shuts it.
-    if (K.has('Digit7') && P.state === 'move') { this.out = !this.out; this.bang = P.aim; Audio2.play(this.out ? 'cast' : 'pickup'); FX.puff(P.x, P.y - 14, 3, 16, null, '#6a3a98'); }
+    if (K.has('Digit7') && P.state === 'move') { this.out = !this.out; this.bang = P.aim; Audio2.play('book', this.out ? 1 : 0.8); FX.puff(P.x, P.y - 14, 3, 16, null, '#6a3a98'); }
     if (this.out && P.state !== 'move') this.out = false;
     P.bookOut = this.out;
     if (!this.out) { this.beaming = false; this.beam = Math.min(1, this.beam + dt / 5); this.end = null; this.aimEnd = null; return; }
@@ -53,6 +72,11 @@ const Items = {
   dmg(A) { return this.strT > 0 ? Object.assign({}, A, { dmg: Math.round(A.dmg * this.STR_MULT), kb: (A.kb || 100) * 1.2 }) : A; },
   // in the world: the black aura under and round him, and the beam
   drawUnder(G, c) {
+    if (this.well) {                        // the well: a black heart on the floor, a violet rim, the light bent in round it
+      const Wl = this.well, R = 9 + Math.sin(Wl.t * 20) * 1.5 + Wl.t * 3;
+      for (let y = -Math.ceil(R); y <= R; y++) { const hw = Math.round(Math.sqrt(Math.max(0, R * R - y * y)) * 1.25); c.fillStyle = Math.abs(y) > R - 2 ? '#8a3ae0' : '#050308'; c.fillRect(Math.round(Wl.x) - hw, Math.round(Wl.y + y * 0.8), hw * 2, 1); }
+      c.fillStyle = '#e2c4ff'; for (let q = 0; q < 10; q++) { const a = q / 10 * TAU + Wl.t * 6, rr_ = (R + 14) * (1 - ((Wl.t * 1.4 + q * 0.1) % 1)) + R; c.fillRect(Math.round(Wl.x + Math.cos(a) * rr_ * 1.25), Math.round(Wl.y + Math.sin(a) * rr_ * 0.8), 1, 1); }
+    }
     if (this.strT <= 0) return; const P = G.player, k = Math.min(1, this.strT / 1.5);
     c.globalAlpha = 0.5 * k; c.fillStyle = '#07050a';
     for (let y = -5; y <= 5; y++) { const hw = Math.round(Math.sqrt(1 - (y / 5.5) ** 2) * (13 + Math.sin(G.time * 6) * 1.5)); c.fillRect(Math.round(P.x) - hw, Math.round(P.y) + y, hw * 2, 1); }
@@ -146,7 +170,7 @@ const Items = {
   },
   // an ancient tome, 18 x 22: a violet cover banded in gold with studded corners, a star burning on it, the page block showing
   // down its right and along its foot, a ribbon marking the place
-  tome(c, x, y, t) {
+  tome(c, x, y, t, alt) {
     const px = (i, j, col) => { c.fillStyle = col; c.fillRect(x + i, y + j, 1, 1); };
     for (let j = 0; j < 21; j++) for (let i = 0; i < 16; i++) {
       const e = i === 0 || j === 0 || i === 15 || j === 20;
@@ -159,6 +183,10 @@ const Items = {
     for (let i = 2; i < 17; i++) { px(i, 21, i % 3 ? '#e8dcb8' : '#b8a880'); px(i, 22, '#0c0612'); }
     const k = 0.8 + 0.2 * Math.sin(t * 5), sx = 9, sy = 10;
     for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4, len = (q % 2 ? 2.2 : 4.6) * k; for (let d = 0; d <= len; d++) px(Math.round(sx + Math.cos(a) * d), Math.round(sy + Math.sin(a) * d), d < 1.2 ? '#ffffff' : d < 3 ? '#e2c4ff' : '#b060f8'); }
+    if (alt) {                              // the Book of Weight: the same binding gone dark blue, a black disc ringed in light on its cover
+      c.globalAlpha *= 0.55; c.fillStyle = '#04122a'; c.fillRect(x + 4, y + 2, 10, 16); c.globalAlpha /= 0.55;
+      for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const r = Math.hypot(i, j); if (r <= 4.2) px(9 + i, 10 + j, r > 3.1 ? '#b8d0ff' : r > 2.2 ? '#4a6ad0' : '#03040a'); }
+    }
     px(11, 20, '#c8282c'); px(11, 21, '#c8282c'); px(11, 22, '#8a1420'); px(12, 22, '#c8282c');
   },
   // the hotbar: dark square slots along the bottom edge, a pale rim, cut corners, the item large inside, a shade that drains
@@ -168,7 +196,7 @@ const Items = {
     const slots = [{ have: this.heal || this.healT > 0, cd: cdK, on: this.healT > 0, draw: (x, y) => this.flask(c, x, y, ['#8a1420', '#d02c34', '#f0584c', '#ff9a8a']) },
       { have: this.str || this.strT > 0, cd: cdK, on: this.strT > 0, bar: this.strT / this.STR_TIME, col: '#a070d0', draw: (x, y) => this.flask(c, x, y, ['#07050c', '#1e1230', '#3c2460', '#8a5ad0', '#5a3a8a']) },
       { have: 1, cd: 0, on: this.out, bar: this.beam, col: '#c88aff', draw: (x, y) => this.tome(c, x + 1, y, G.time) },
-      { have: 0, cd: 0, draw: null }];
+      { have: 1, cd: this.wellCd / 9, on: !!this.well, draw: (x, y) => this.tome(c, x + 1, y, G.time, true) }];
     slots.forEach((s, i) => {
       const x = x0 + i * (S + gap), rim = s.on ? '#ffd98a' : '#8e92a0', rim2 = s.on ? '#c8a04a' : '#50535e';
       c.fillStyle = 'rgba(4,4,8,0.55)'; c.fillRect(x - 2, y0 - 1, S + 4, S + 4);

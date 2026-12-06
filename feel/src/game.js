@@ -112,7 +112,18 @@ const Game = {
   // ---------------------------------------------------------------- combat glue
   hitEnemy(p, e, A, cut, away) {
     const hx = e.x, hy = e.y - (A.z || e.hitZ);
-    if (p === this.player) A = Items.dmg(A);
+    if (p === this.player) {
+      A = Items.dmg(A);
+      if (p.bonus && A.weapon !== 'slide') A = Object.assign({}, A, { dmg: Math.round(A.dmg * p.bonus.dmg), kb: (A.kb || 100) * p.bonus.kb, heavy: true });
+      // THE PARRY: cut into a demon while its claw is up (between its tell and its slash) and the blades clash. It reels, wide
+      // open, and for a couple of seconds the next blow that lands on it kills it outright.
+      if (e instanceof Demon && e.parryUntil > this.time) A = Object.assign({}, A, { dmg: Math.max(A.dmg, e.hp + 1), heavy: true, finisher: true });
+      else if (e instanceof Demon && e.state === 'attack' && !e.hitDone && e.attackPhase() >= 1 && e.attackPhase() < 3 && A.weapon !== 'beam') {
+        e.parryUntil = this.time + 2.6; e.stagger(1.2); e.vx = Math.cos(away) * 120; e.vy = Math.sin(away) * 120;
+        this.hitstop = Math.max(this.hitstop, 9); Cam.shake(0.5); Audio2.play('clang', 1.3); Light.flash(e.x, e.y - 18, 60, '255,255,255', 0.2);
+        FX.spark(e.x, e.y - 18, away + Math.PI, 16, 280, '#ffffff'); FX.ring(e.x, e.y - 18, 3, 30, 0.25, '#ffffff'); FX.glint(e.x, e.y - 22, 10, 0.3, 'steel');
+      }
+    }
     const killed = e.hurt(this, A, cut, away);
     const stop = Math.min(TUNE.hitstopMax, Math.round(TUNE.hitstopBase + A.dmg * TUNE.hitstopPerDmg + (A.stop || 0) + (killed ? TUNE.hitstopKill : 0)));
     this.hitstop = Math.max(this.hitstop, stop);
@@ -624,6 +635,22 @@ const TESTS = {
       if (k < path.length) { if (goTo(path[k][0], path[k][1], 6)) k++; } else S.move = { x: 0, y: 0 };
     };
   },
+  // combos and the parry: light, light, heavy (the cleave) in a ring of dummies; a roll into a thrust; then a live demon's
+  // wind-up cut into (the clash), and the next blow kills it outright
+  combos({ S, press, aimAt, goTo, at }) {
+    this.enterDungeon({ px: 420, py: 440 }); this.label = 'TEST 19  combos + parry'; this.sub = 'light, light, heavy = cleave;  roll, attack = thrust;  cut the wind-up = parry, then a killing blow';
+    for (const [x, y] of [[452, 432], [400, 420], [418, 470], [446, 462]]) this.enemies.push(new Demon(x, y, { dummy: true, hp: 70 }));
+    const far = new Demon(532, 440, { dummy: true, hp: 70 }); this.enemies.push(far); let live = null, pt = -1;
+    this.scriptTick = t => {
+      S.move = { x: 0, y: 0 }; aimAt(460, 436);
+      at(0.8, 'a1', () => press('attack')); at(1.15, 'a2', () => press('attack')); at(1.5, 'a3', () => press('heavy'));
+      this.far = far;
+      if (t > 3.2 && t < 5) { aimAt(far.x, far.y - 10); S.move = t < 3.6 ? { x: 1, y: 0 } : { x: 0, y: 0 }; at(3.3, 'r', () => press('roll')); at(3.62, 'ra', () => press('attack')); }
+      at(5.2, 'sp', () => { live = new Demon(this.player.x + 70, this.player.y, { hp: 80 }); live.cd = 0; this.enemies.push(live); });
+      if (live && !live.dead) { aimAt(live.x, live.y - 12); if (live.state === 'attack' && live.t > 0.02 && pt < 0) { pt = t; press('attack'); } if (pt > 0 && t > pt + 0.75) at(t, 'k', () => press('attack')); }
+      if (live && live.parryUntil) this.parried = true;
+    };
+  },
   // the inventory: the strength draught, the healing draught, then the Book of the Beam swept across three demons
   items({ S, press, aimAt, goTo, at }) {
     this.enterDungeon({ px: 420, py: 440 }); this.showItems = true; this.player.hp = 55;
@@ -638,6 +665,7 @@ const TESTS = {
       at(9.0, 'b', () => key('Digit7', true)); at(9.1, 'b1', () => key('Digit7', false));                 // the book comes out: aim motes
       at(10.3, 'f', () => S.held.add('attack')); at(13, 'f2', () => S.held.delete('attack'));               // hold attack: the beam
       at(13.2, 'c', () => { Items.beam = 1; S.held.add('attack'); }); at(15, 'c1', () => { Items.beam = 1; }); at(17.4, 'c2', () => S.held.delete('attack'));
+      at(17.6, 'd', () => key('Digit7', true)); at(17.7, 'd1', () => key('Digit7', false)); at(17.9, 'w', () => key('Digit8', true)); at(18, 'w1', () => key('Digit8', false));
     };
   },
   // the blood slide: a pool is spilled, the knight rolls into it and slides through, bowling a demon over

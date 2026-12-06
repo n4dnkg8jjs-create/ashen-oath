@@ -1,7 +1,7 @@
 # Feel lab: movement, combat, gore, on your sprite pack
 
 Open `index.html` (straight from disk; no server needed) to play the sandbox.
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide, items.
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide, items, combos.
 Recorded runs of every test are in `tests/*.mp4` (3x, the 60 fps sim captured at 30 fps; `claws` and `spear` at the full 60).
 
 Controls:
@@ -77,8 +77,17 @@ Laid out the way top-down dungeon games do it (Enter the Gungeon was the referen
 ## The blood slide (src/player.js, `updateSlide`)
 Spilled blood is slick. A roll that comes down in wet blood turns into a slide: he keeps his speed (and gains a little) while there is blood under him, steers in a slow arc, throws a red wake, bowls over any demon in the way (10 damage, knocked up and aside), and can cut out of it with an attack. On dry floor he scrubs to a stop. `TUNE.slideMax` caps the speed.
 
+## Combos and the parry (src/player.js, `hitEnemy` in src/game.js)
+- **Light, light, heavy = the cleave** (sword): no charge, a full circle round him, 1.25x damage.
+- **Roll, then attack = the thrust**: he comes out of the roll driving at the mark (never through it); 1.6x damage.
+- **Slide, then attack**: the cut carries the slide's speed; 1.5x damage.
+- **The parry**: cut into a demon between its tell and its slash and the blades clash. It reels for 1.2 s, and for 2.6 s the next blow that lands on it kills it outright.
+
+## Sounds (sounds/, tools/bake_sounds.py)
+Recorded CC0 sounds (rubberduck's packs on OpenGameArt; see `sounds/CREDITS.md`) play for swings, hits, clangs, growls, the boss roar, deaths, hurt, pickups, the lock, spells, slams and the book. Steps, gore, splats, the roll and the beam's tick are still synthesised, and everything falls back to the synth where a browser can't decode OGG. `python3 tools/bake_sounds.py` packs `sounds/*.ogg` into `src/sound_data.js`.
+
 ## Inventory (src/items.js)
-Four dark slots along the bottom edge (no numbers on them): `5` a healing draught (one use, +45), `6` a strength draught (one use: 12 s of 1.6x damage under a black aura while his health drains), `7` takes the Book of the Beam out or puts it away (out, a line of motes shows the aim and holding attack fires), `8` empty for a second book. The draughts share a 6 s cooldown. R refills them in the lab.
+Four dark slots along the bottom edge (no numbers on them): `5` a healing draught (one use, +45), `6` a strength draught (one use: 12 s of 1.6x damage under a black aura while his health drains), `7` takes the Book of the Beam out or puts it away (out, a line of motes shows the aim and holding attack fires), `8` the Book of Weight (a well opens where he aims, drags demons, bodies and blood in for 1.5 s, then closes with a crunch: 22 damage and a throw; 9 s to read again). The draughts share a 6 s cooldown. R refills them in the lab.
 - **Holding the book** is a real pose: `KNIGHT_BOOK=1 python3 make_knight.py sword` renders `sprites/knight/book/` (idle, walk, run with both hands out at the chest and nothing in them). The game lays the open book across his hands (drawn from above and turned the way he faces), draws the sheathed sword at his left hip, and turns him with the beam.
 - The book turns to the exact aim angle, and the beam leaves from the page itself under an eight-pointed star.
 - **Icons** are drawn with shading (`flask`, `tome` in src/items.js), 20 px in 30 px slots.
