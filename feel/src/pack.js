@@ -184,6 +184,7 @@ const Pack = {
       this.sludge.sheet[k] = new Sheet(I('enemies/monolith_boss/sludge_sheet.png'), a.frame.w, a.frame.h, a.anchor.x, a.anchor.y, a.y);
       this.sludge.anim[k] = new Anim(Object.assign({ from: 0 }, a));
     }
+    { const bj = J('knight/book/knight_book_sheet.json'); this.knight.book = { json: bj, sheet: new Sheet(I('knight/book/knight_book_sheet.png'), bj.sheet.frame.w, bj.sheet.frame.h, bj.sheet.feet.x, bj.sheet.feet.y), wpf: bj.weapon_per_frame.frames }; }
     // environment + props
     const N = J('environment/nature.json'); this.nature = N;
     const E = k => I('environment/' + k);

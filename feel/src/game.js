@@ -632,9 +632,11 @@ const TESTS = {
     const key = (c, on) => { if (on) { Input.keys.add(c); Input.pressed.add(c); } else Input.keys.delete(c); };
     this.scriptTick = t => {
       S.move = { x: 0, y: 0 }; aimAt(560, 400 + Math.max(0, t - 9.5) * 45);
+      if (t > 13 && t < 17.4) { const a = (t - 13) * 1.5; aimAt(this.player.x + Math.cos(a) * 120, this.player.y + Math.sin(a) * 120); }   // then the book swung right round
       at(1, 's', () => key('Digit6', true)); at(1.2, 's2', () => key('Digit6', false));
       at(8, 'h', () => key('Digit5', true)); at(8.2, 'h2', () => key('Digit5', false));
       at(9.5, 'b', () => key('Digit7', true)); at(12.4, 'b2', () => key('Digit7', false));
+      at(13, 'c', () => { Items.beam = 1; key('Digit7', true); }); at(14.9, 'c1', () => { Items.beam = 1; }); at(17.4, 'c2', () => key('Digit7', false));
     };
   },
   // the blood slide: a pool is spilled, the knight rolls into it and slides through, bowling a demon over

@@ -493,12 +493,16 @@ def carry(weapon, up, bob, swing, mode='walk'):
     if mode == 'run':                                       # arms pumping: the free arm swings hard and bent, the weapon arm against it
         t = (1 - swing) / 2                                 # 0: the free arm back, 1: forward
         hl = lift(lerp3((6.8, 13.6, -2.4), (4.8, 17.8, 5.4), t))
+        if BOOK: return lift((-3.1, 19.0, 7.8)), LOW, lift((3.1, 19.0, 7.8))
         if weapon == 'sword': return lift((-7.6, 15.0, 3.0)), LOW, hl                                                    # carried low by his side (swayed in pose)
         if weapon == 'flail': return lift(lerp3((-7.2, 17.4, 4.2), (-7.6, 16.4, 1.6), t)), (-0.87, 0.47, 0.13), hl
         if weapon == 'spear': return lift((-7.4, 20.6, 3.0 + 0.8 * swing)), JAV_REST, hl                                 # carried upright, as at rest
         h = lift(ck((-3.6, 21.6, 4.2))); aim = lift(ck((-6.0, 29.6, -1.0)))                                             # the halberd shouldered
         return h, nrm(sub(list(aim), list(h))), hl
     hl = lift(ck((7.0, 17.8, 3.6 - 2.6 * swing), 'L'))                                 # the free hand by his hip, a little forward, ready
+    if BOOK:                                                    # both hands out in front of his chest, palms up under an open book
+        k = 0.25 * swing
+        return lift((-3.1, 19.2, 7.6 + k)), LOW, lift((3.1, 19.2, 7.6 - k))
     if weapon == 'sword':
         h_ = lift((-7.6, 15.2, 2.6))                                                                         # the fist low at his side, the elbow a little bent
         return h_, LOW, hl
@@ -613,6 +617,7 @@ def ik_clear(S, Hd, upper, fore, pole, body, back=None):
     return best[1], best[2]
 
 
+BOOK = bool(os.environ.get('KNIGHT_BOOK'))      # render the book-holding knight: both hands out at the chest, empty; the sword put away
 SAME_HOLD = True      # the rest holds (idle, walk, run) and the whole flail attack are one pose in 3D, seen from eight sides: no per-view turning
 
 
@@ -683,7 +688,7 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
         h, dl, hlk = carry(weapon, up, bob, swing, 'idle' if kind in ('idle', 'roll') else kind)
         lz = 0.6 * lean
         hr = U(v(h[0], h[1], h[2] + lz)); d = nrm(list(dl) if weapon == 'spear' else roty(list(dl), yaw)); hl = U(v(hlk[0], hlk[1], hlk[2] + lz))
-        if weapon == 'sword':                                            # the sword at rest hangs from his fist (see rest_dir)
+        if weapon == 'sword' and not BOOK:                               # the sword at rest hangs from his fist (see rest_dir)
             (ox, oy, oz), u = sword_sway(kind, phase)
             hr = U(v(h[0] + ox, h[1] + oy, h[2] + lz + oz))                   # his arm down by his side
             d = roty(list(REST_DOWN), yaw); J['rest'] = True
@@ -1256,7 +1261,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     WS = WSPEC[weapon]
     effect = None
     g3, sd = J['grip'], J['wdir']
-    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else {}
+    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else ({'gone': True} if BOOK else {})
     if akey.get('released'): g3 = add(g3, scl(sd, akey['released']))               # thrown: it has left the hand
     gs = P(g3)
 

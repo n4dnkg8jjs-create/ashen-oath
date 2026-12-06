@@ -463,12 +463,37 @@ class Knight {
     const blink = this.iframes > 0 && Math.floor(this.iframes * 24) % 2 === 0;
     // charging: a one-pixel tremble, and a pulsing white-hot flash once charged
     let jx = 0;
+    // holding the book: the sheet drawn with both hands out and no sword (it's sheathed at his left hip), the open book
+    // laid across his hands; in front of him when he faces us, beyond him when he faces away
+    const book = this.bookOut && this.state === 'move', SH = book ? Pack.knight.book.sheet : this.S.sheet, fa = angOfRow(this.row);
+    if (book) { const far = Math.cos(fa - Math.PI / 2) * 0 + Math.sin(fa - Math.PI / 2) < -0.2; if (far) this.drawScabbard(ctx, fa); if (Math.sin(fa) < -0.3) Items.drawBook(ctx, this.bookPos(), fa, Game.time); }
     if (this.state === 'heavy' && this.phase === 'charge' && this.charge > 0.25) jx = Game.frame % 2 ? 1 : -1;
     const white = this.charged && this.state === 'heavy' && this.phase === 'charge' && Math.floor(this.charge * 10) % 3 === 0;
     const o = white ? { tint: '#ffffff' } : blink && !(this.flash > 0) ? { alpha: 0.5 } : null;
-    this.S.sheet.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, o);
+    SH.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, o);
     // hurt: a pale, warm flash over him (not pure white, which the shader would bloom into a blot hiding the claw marks)
-    if (this.flash > 0) this.S.sheet.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, { tint: '#ecc0b4', alpha: 0.8 });
+    if (this.flash > 0) SH.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, { tint: '#ecc0b4', alpha: 0.8 });
+    if (book) { if (!(Math.sin(fa - Math.PI / 2) < -0.2)) this.drawScabbard(ctx, fa); if (!(Math.sin(fa) < -0.3)) Items.drawBook(ctx, this.bookPos(), fa, Game.time); }
+  }
+  // where the open book sits: across both hands (the sheet gives his right hand; the left is the same distance the other side)
+  bookPos() {
+    const B = Pack.knight.book, name = (B.json.columns[this.col] || 'idle 1').split(' '), f = B.wpf[ROWS[this.row] + '/' + name[0] + (name[1] - 1)] || { grip_x: 48, grip_y: 54 };
+    const a = angOfRow(this.row), lx = Math.cos(a - Math.PI / 2), ly = Math.sin(a - Math.PI / 2) * 0.5;
+    return { x: this.x - 48 + f.grip_x + lx * 3.2 + Math.cos(a) * 2, y: this.y - this.z - 72 + f.grip_y + ly * 3.2 + Math.sin(a) * 1 - 3 };
+  }
+  // the sword, put away: its scabbard hanging back from his left hip, the hilt standing up out of it
+  drawScabbard(c, a) {
+    const lx = Math.cos(a - Math.PI / 2), ly = Math.sin(a - Math.PI / 2), hx = this.x + lx * 5.5 - Math.cos(a) * 1, hy = this.y - this.z - 15 + ly * 2.5;
+    const dx = -Math.cos(a) * 0.62 + lx * 0.12, dy = -Math.sin(a) * 0.3 + 0.78, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    for (let k = -4; k <= 11; k++) {
+      const x = Math.round(hx + ux * k), y = Math.round(hy + uy * k);
+      c.fillStyle = '#100c16'; c.fillRect(x - 1, y - 1, 3, 3);
+    }
+    for (let k = -4; k <= 11; k++) {
+      const x = Math.round(hx + ux * k), y = Math.round(hy + uy * k);
+      c.fillStyle = k < -2 ? '#b8c4d0' : k === -2 ? '#e0b050' : k > 9 ? '#b08a3a' : '#4a2c1c'; c.fillRect(x, y, 1, 1);
+      if (k === -2) { c.fillStyle = '#e0b050'; c.fillRect(Math.round(x - uy * 2), Math.round(y + ux * 2), 1, 1); c.fillRect(Math.round(x + uy * 2), Math.round(y - ux * 2), 1, 1); }
+    }
   }
   drawShadow(ctx) { Pack.knightShadow.draw(ctx, 0, 0, this.x, this.y); }
 }
