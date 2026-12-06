@@ -12,7 +12,7 @@
 'use strict';
 
 const Post = {
-  ok: false, on: true,
+  ok: false, on: true, sat: 1, fade: 0, punch: 0,       // sat: colour (1 normal, 0 grey); fade: 0..1 toward black. The game may drive these (low health, death).
   init(canvas) {
     let gl = null;
     try { gl = canvas.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true }); } catch (e) { gl = null; }
@@ -52,21 +52,26 @@ const Post = {
         gl_FragColor = vec4(c, 1.0);
       }`);
     this.pFinal = this.prog(vs, head + LIT + `
-      uniform sampler2D bloom, hud; uniform vec2 osz, frac, hsz; uniform float t, bloomK;
+      uniform sampler2D bloom, hud; uniform vec2 osz, frac, hsz; uniform float t, bloomK, sat, fade, punch;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + t * 0.0) * 43758.5453); }
       void main() {
         vec2 sp = vec2(gl_FragCoord.x, osz.y - gl_FragCoord.y) / osz * hsz;      // screen point in art pixels
         vec2 tc = floor(sp + vec2(1.0) + frac) + vec2(0.5);                       // the art pixel under it, camera sub-pixel shift applied
         vec3 c = lit(tc);
+        if (punch > 0.004) {                                                      // a heavy blow: red and blue pull apart toward the edges for a few frames
+          vec2 off = floor((sp / hsz - 0.5) * punch * 4.0 + 0.5);
+          c.r = lit(tc + off).r; c.b = lit(tc - off).b;
+        }
         vec2 buv = vec2((sp.x + 1.0 + frac.x) / ssz.x, 1.0 - (sp.y + 1.0 + frac.y) / ssz.y);
         c += texture2D(bloom, buv).rgb * bloomK;
         // over-bright light rolls off to white (keeping its hue), then the grade: a gentle S-curve, cool deep shadows and warm light, a little more colour
         float over = max(c.r, max(c.g, c.b));
         if (over > 1.0) c = mix(c / over, vec3(1.0), clamp((over - 1.0) * 0.6, 0.0, 0.7));
+        c = c * (1.0 + c * 0.18) / (1.0 + c * 0.24) * 1.045;                    // a soft shoulder: highlights ease off instead of clipping
         float l = dot(c, vec3(0.3, 0.55, 0.15));
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
         c += vec3(-0.012, -0.006, 0.022) * (1.0 - smoothstep(0.0, 0.35, l)) + vec3(0.028, 0.012, -0.018) * smoothstep(0.45, 1.0, l);
-        c = clamp(mix(vec3(l), c, 1.1), 0.0, 1.0);
+        c = clamp(mix(vec3(l), c, 1.12 * sat), 0.0, 1.0) * (1.0 - fade);
         // a soft vignette (no grain: the picture stays clean)
         vec2 q = sp / hsz - 0.5; q.x *= hsz.x / hsz.y;
         c *= mix(1.0, 0.76, smoothstep(0.46, 1.05, length(q) * 1.15));
@@ -122,14 +127,17 @@ const Post = {
     this.upload(this.tScene, this.scene); this.upload(this.tLight, this.light); this.upload(this.tHud, this.hud);
     const litU = u => { this.bind(0, this.tScene, u.scene); this.bind(1, this.tLight, u.light); gl.uniform2f(u.ssz, this.SW, this.SH); };
     this.run(this.pBright, this.fA, this.BW, this.BH, u => { litU(u); gl.uniform2f(u.bsz, this.BW, this.BH); });
-    for (let k = 0; k < 2; k++) {
-      this.run(this.pBlur, this.fB, this.BW, this.BH, u => { this.bind(0, this.fA.t, u.src); gl.uniform2f(u.bsz, this.BW, this.BH); gl.uniform2f(u.dir, 1 + k, 0); });
-      this.run(this.pBlur, this.fA, this.BW, this.BH, u => { this.bind(0, this.fB.t, u.src); gl.uniform2f(u.bsz, this.BW, this.BH); gl.uniform2f(u.dir, 0, 1 + k); });
+    for (let k = 0; k < 3; k++) {                 // three widening passes: a tight glow with a broad soft halo under it
+      this.run(this.pBlur, this.fB, this.BW, this.BH, u => { this.bind(0, this.fA.t, u.src); gl.uniform2f(u.bsz, this.BW, this.BH); gl.uniform2f(u.dir, 1 + k * 1.4, 0); });
+      this.run(this.pBlur, this.fA, this.BW, this.BH, u => { this.bind(0, this.fB.t, u.src); gl.uniform2f(u.bsz, this.BW, this.BH); gl.uniform2f(u.dir, 0, 1 + k * 1.4); });
     }
+    // the jolt is taken from the effects and let go over a few drawn frames (in real time: it does not hang through a hit-stop)
+    if (typeof FX !== 'undefined' && FX.punch > 0) { this.punch = Math.max(this.punch, FX.punch); FX.punch = 0; }
     const ow = this.cv.width, oh = this.cv.height;
     this.run(this.pFinal, null, ow, oh, u => {
       litU(u); this.bind(2, this.fA.t, u.bloom); this.bind(3, this.tHud, u.hud);
-      gl.uniform2f(u.osz, ow, oh); gl.uniform2f(u.frac, fx, fy); gl.uniform2f(u.hsz, W, H); gl.uniform1f(u.t, t); gl.uniform1f(u.bloomK, 1.1);
+      gl.uniform2f(u.osz, ow, oh); gl.uniform2f(u.frac, fx, fy); gl.uniform2f(u.hsz, W, H); gl.uniform1f(u.t, t); gl.uniform1f(u.bloomK, 1.0); gl.uniform1f(u.sat, this.sat === undefined ? 1 : this.sat); gl.uniform1f(u.fade, this.fade || 0); gl.uniform1f(u.punch, this.punch * this.punch);
     });
+    this.punch = Math.max(0, this.punch - 0.17);
   },
 };

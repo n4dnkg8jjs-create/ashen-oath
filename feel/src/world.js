@@ -90,10 +90,11 @@ class Arena {
     const w = this.w, h = this.h, D = Pack.dungeon, J = D.json, dun = this.dun, Q = 16;
     const px = img => { const c = makeCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); return { d: x.getImageData(0, 0, img.width, img.height).data, w: img.width, h: img.height }; };
     const F = px(D.face), TP = px(D.top), co = J.wall_face.cornice, cs = J.wall_face.courses, pl = J.wall_face.plinth, depth = J.wall_top.depth;
-    const solid = new Uint8Array(w * h), fd = new Int16Array(w * h).fill(-1), fH = new Uint8Array(w * h), edge = new Int16Array(w * h);
+    const solid = new Uint8Array(w * h), fd = new Int16Array(w * h).fill(-1), fH = new Uint16Array(w * h), edge = new Int16Array(w * h);
     const bw = Math.ceil(w / Q), bh = Math.ceil(h / Q), blk = new Uint8Array(bw * bh);
     for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) blk[by * bw + bx] = dun.solid(bx * Q + Q / 2, by * Q + Q / 2) ? 1 : 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) solid[y * w + x] = blk[((y / Q) | 0) * bw + ((x / Q) | 0)];
+    this.buildPits(solid);
     // how deep into the rock each solid pixel is (a two-pass distance to the nearest open pixel)
     const dist = new Uint16Array(w * h);
     for (let i = 0; i < w * h; i++) dist[i] = solid[i] ? 999 : 0;
@@ -133,6 +134,7 @@ class Arena {
       for (let q = 1; q <= 6; q++) { if (y - q >= 0 && wallish((y - q) * w + x)) { k = Math.max(k, 0.5 * (1 - (q - 1) / 6)); break; } }
       if (k > 0) { const o = i * 4; fp[o] = fp[o] * (1 - k) + 10 * k; fp[o + 1] = fp[o + 1] * (1 - k) + 8 * k; fp[o + 2] = fp[o + 2] * (1 - k) + 16 * k; }
     }
+    this.paintPits(fp, F, co, cs);
     g.putImageData(fl, 0, 0);
     // the wall: capstones, the black beyond them, and the faces
     const all = cc.createImageData(w, h), top = tc.createImageData(w, h), face = fc.createImageData(w, h);
@@ -152,7 +154,8 @@ class Arena {
         }
         set(all, i, r, g_, b); set(top, i, r, g_, b);
       } else if (fd[i] >= 0) {
-        const j = fd[i], H = fH[i], row = j < co ? j : j >= H - pl ? co + cs + (j - (H - pl)) : co + ((j - co) % cs);
+        const j = fd[i], H = fH[i], band = H > 150 && j > 60 && j < H - pl - 30 ? (j - co) % 96 - 90 : -1;      // (a very tall wall: a string course every fourth pair of courses)
+        const row = j < co ? j : j >= H - pl ? co + cs + (j - (H - pl)) : band >= 0 ? band : co + ((j - co) % cs);
         const t = (row * F.w + (x % F.w)) * 4;
         const eL = x >= 3 && fd[i - 3] >= 0 ? edge[i - 3] : edge[i], eR = x + 3 < w && fd[i + 3] >= 0 ? edge[i + 3] : edge[i];
         const turn = clamp((eR - eL) / 16, -1, 1), k = (1 + turn * 0.14) * (1 - 0.22 * Math.pow(j / H, 1.5));
@@ -172,19 +175,91 @@ class Arena {
     cc.putImageData(all, 0, 0); tc.putImageData(top, 0, 0); fc.putImageData(face, 0, 0);
     // half pillars standing against the faces: capital under the lip, shaft, base a little proud of the plinth
     const pj = J.pilaster;
-    for (const [x0, ya] of dun.pilasters || []) {
+    for (const [x0, ya, pw = 16] of dun.pilasters || []) {
       const x = Math.round(x0); let e = -1;
       for (let q = 0; q < 60 && e < 0; q++) for (const y of [Math.round(ya) + q, Math.round(ya) - q]) if (y > 0 && y < h - 1 && solid[y * w + x] && !solid[(y + 1) * w + x]) { e = y; break; }
       if (e < 0) continue;
       const H = fH[(e + 1) * w + x] || 48, L = H + 2;
+      // (a wider pillar for a tall wall: the sprite's two halves, its middle column drawn out between them)
+      const hw = pw >> 1, part = (ctx, sy, sh, dy, dh) => {
+        ctx.drawImage(D.pilaster, 0, sy, 8, sh, x - hw, dy, 8, dh); ctx.drawImage(D.pilaster, 8, sy, 8, sh, x + hw - 8, dy, 8, dh);
+        for (let q = x - hw + 8; q < x + hw - 8; q++) ctx.drawImage(D.pilaster, q < x ? 6 : 9, sy, 1, sh, q, dy, 1, dh);
+      };
       for (const ctx of [cc, fc]) {
-        ctx.drawImage(D.pilaster, 0, 0, 16, pj.capital, x - 8, e + 1, 16, pj.capital);
-        for (let y = pj.capital; y < L - pj.base; y += pj.shaft) ctx.drawImage(D.pilaster, 0, pj.capital, 16, Math.min(pj.shaft, L - pj.base - y), x - 8, e + 1 + y, 16, Math.min(pj.shaft, L - pj.base - y));
-        ctx.drawImage(D.pilaster, 0, pj.capital + pj.shaft, 16, pj.base, x - 8, e + 1 + L - pj.base, 16, pj.base);
+        part(ctx, 0, pj.capital, e + 1, pj.capital);
+        for (let y = pj.capital; y < L - pj.base; y += pj.shaft) { const hh = Math.min(pj.shaft, L - pj.base - y); part(ctx, pj.capital, hh, e + 1 + y, hh); }
+        part(ctx, pj.capital + pj.shaft, pj.base, e + 1 + L - pj.base, pj.base);
       }
-      g.fillStyle = 'rgba(8,6,12,0.34)'; g.fillRect(x - 6, e + 1 + L, 17, 2); g.fillRect(x + 8, e + 8, 4, L - 8);
+      g.fillStyle = 'rgba(8,6,12,0.34)'; g.fillRect(x - hw + 2, e + 1 + L, pw + 1, 2); g.fillRect(x + hw, e + 8, 4, L - 8);
     }
   }
+  // ---- pits. dun.pits: [{ x0, y0, x1, y1, land: [[x0, y0, x1, y1], ...], bridges: [[x0, y0, x1, y1], ...] }]: a rectangle of
+  // floor dropped away, less the islands left standing in it (land: full columns of rock rising out of the dark) and the stone
+  // decks that cross it (bridges: thin spans). pitM is 1 where there is nothing underfoot. Nothing here is solid: a pit is
+  // fallen into, not bumped against (Arena.move keeps walking demons out; the dungeon logic drops whatever ends up over it).
+  buildPits(solid) {
+    const w = this.w, h = this.h, pits = this.dun.pits || [];
+    this.pits = pits; this.pitM = null; this.brM = null; if (!pits.length) return;
+    const M = this.pitM = new Uint8Array(w * h), B = this.brM = new Uint8Array(w * h);
+    for (const p of pits) {
+      for (let y = p.y0; y < p.y1; y++) for (let x = p.x0; x < p.x1; x++) if (!solid[y * w + x]) M[y * w + x] = 1;
+      for (const [x0, y0, x1, y1] of (p.land || []).concat(p.bridges || [])) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) M[y * w + x] = 0;
+      for (const [x0, y0, x1, y1] of p.bridges || []) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) B[y * w + x] = 1;
+      for (const [x0, y0, x1, y1] of p.land || []) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) B[y * w + x] = 0;
+      // what shows a falling body: the void itself (a mask to cut sprites with)
+      p.maskC = makeCanvas(p.x1 - p.x0, p.y1 - p.y0); const mc = p.maskC.getContext('2d'), im = mc.createImageData(p.x1 - p.x0, p.y1 - p.y0);
+      for (let y = p.y0; y < p.y1; y++) for (let x = p.x0; x < p.x1; x++) if (M[y * w + x]) im.data[((y - p.y0) * (p.x1 - p.x0) + x - p.x0) * 4 + 3] = 255;
+      mc.putImageData(im, 0, 0);
+    }
+  }
+  // A pit reads as depth the way the walls read as height: the far wall of the drop (under its north rim, and under every
+  // island) is the dungeon's block courses, lit at the lip and sinking into black; the west rim throws its shadow down that
+  // wall; a bridge shows the thickness of its deck and shades the wall behind it; a pale kerb runs round every edge.
+  paintPits(fp, F, co, cs) {
+    if (!this.pitM) return;
+    const w = this.w, M = this.pitM, B = this.brM, FADE = 132, VD = [7, 6, 10], INK = [20, 16, 26];
+    const set = (i, c, k = 1) => { const o = i * 4; fp[o] = VD[0] + (c[0] - VD[0]) * k; fp[o + 1] = VD[1] + (c[1] - VD[1]) * k; fp[o + 2] = VD[2] + (c[2] - VD[2]) * k; };
+    const mul = (i, k) => { const o = i * 4; fp[o] *= k; fp[o + 1] *= k; fp[o + 2] *= k * 1.04; };
+    const tone = (i, a, k) => { const o = i * 4; fp[o] += (a[0] - fp[o]) * k; fp[o + 1] += (a[1] - fp[o + 1]) * k; fp[o + 2] += (a[2] - fp[o + 2]) * k; };
+    const DECK = [[150, 144, 148], [108, 103, 109], [84, 79, 88], [84, 79, 88], [60, 55, 65], [46, 40, 54], INK];
+    for (const p of this.pits) {
+      for (let x = p.x0; x < p.x1; x++) {
+        let edge = p.y0 - 1, br = -99;
+        for (let y = p.y0; y < p.y1; y++) {
+          const i = y * w + x;
+          if (!M[i]) { if (B[i]) br = y; else { edge = y; br = -99; } continue; }
+          const d = y - edge, j = y - br;
+          if (j >= 1 && j <= DECK.length) { set(i, DECK[j - 1], 1 - 0.08 * j); continue; }                 // the side of a deck
+          if (d > FADE) { set(i, VD); continue; }
+          // the wall of the drop: courses of the wall face, darker with every course down
+          const row = co + ((d - 1) % cs), t = (row * F.w + (x % F.w)) * 4;
+          let k = 0.86 * Math.pow(1 - d / FADE, 1.7);
+          let wl = 0; while (wl < 40 && x - wl - 1 >= p.x0 && M[(edge + 1) * w + x - wl - 1]) wl++;      // how far the west wall is, up at the lip
+          if (wl < 40 && wl < 2 + d * 0.55) k *= 0.5;                          // its shadow, widening down the wall
+          if (j > 0 && j < 26) k *= 0.5 + 0.5 * (j / 26);                                                 // under a bridge
+          set(i, [F.d[t], F.d[t + 1], F.d[t + 2] * 1.05], k);
+        }
+      }
+      // kerbs: a course of edge stones three pixels wide round everything left standing, pale where it faces the light (over
+      // a face, and where the drop is to its west), in shade where the drop is to its east, a joint every dozen pixels
+      const V = (x, y) => x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1 && M[y * w + x];
+      const K = { s: [[166, 160, 158], [128, 123, 126]], w: [[150, 145, 147], [118, 114, 119]], n: [[132, 128, 132], [104, 100, 106]], e: [[66, 62, 74], [96, 92, 99]] };
+      for (let y = p.y0 - 3; y < p.y1 + 3; y++) for (let x = p.x0 - 3; x < p.x1 + 3; x++) {
+        if (x < 0 || y < 0 || x >= w || y >= this.h) continue;
+        const i = y * w + x; if (M[i] || fp[i * 4 + 3] === 0) continue;
+        let dir = null, dm = 9;
+        for (let q = 1; q <= 3 && !dir; q++) dir = V(x, y + q) ? 's' : V(x - q, y) ? 'w' : V(x, y - q) ? 'n' : V(x + q, y) ? 'e' : null, dm = q;
+        if (!dir) continue;
+        if (dm === 3) { tone(i, [34, 30, 42], 0.6); continue; }
+        const along = dir === 's' || dir === 'n' ? x : y;
+        if (along % 12 === 5) tone(i, [40, 36, 48], 0.85); else tone(i, K[dir][dm - 1], 1);
+      }
+      // the last row of dark over the near rim: an ink line so the edge is crisp
+      for (let y = p.y0; y < p.y1; y++) for (let x = p.x0; x < p.x1; x++) { const i = y * w + x; if (M[i] && (y + 1 >= p.y1 || !M[i + w])) set(i, INK, 1); }
+    }
+  }
+  pitAt(x, y) { x |= 0; y |= 0; return !!this.pitM && x >= 0 && y >= 0 && x < this.w && y < this.h && this.pitM[y * this.w + x] === 1; }
+  pitNear(x, y, m) { return !!this.pitM && (this.pitAt(x, y) || this.pitAt(x - m, y) || this.pitAt(x + m, y) || this.pitAt(x, y - m) || this.pitAt(x, y + m)); }
   scatterFlat(g, o) {
     const D = Pack.decor, F = Pack.nature.decor.flat, order = Pack.nature.decor.order;
     const n = o.flat !== undefined ? o.flat : Math.round(this.cols * this.rows * 0.08);
@@ -227,11 +302,11 @@ class Arena {
         this.foot[i] = f;
       }
     }
-    this.faceH = new Uint8Array(w * h);     // face height above each foot pixel
+    this.faceH = new Uint16Array(w * h);    // face height above each foot pixel (a boss chamber's wall stands over 255)
     for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
       if (!this.faceM[y * w + x] || (y + 1 < h && this.faceM[(y + 1) * w + x])) continue;
       let k = 0; while (y - k >= 0 && this.faceM[(y - k) * w + x]) k++;
-      if (y + 1 < h) this.faceH[(y + 1) * w + x] = Math.min(255, k);
+      if (y + 1 < h) this.faceH[(y + 1) * w + x] = k;
     }
   }
   solid(x, y) {
@@ -254,15 +329,17 @@ class Arena {
   move(e, dx, dy, r) {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2));
     let hitX = false, hitY = false;
+    // a pit is no wall, but a demon on its feet won't walk off an edge: only one thrown, staggered or mid-lunge goes over
+    const shy = this.pitM && typeof Enemy !== 'undefined' && e instanceof Enemy && !(e.z > 0) && e.state !== 'stun' && Math.hypot(e.vx || 0, e.vy || 0) < 130 && !this.pitAt(e.x, e.y);
     for (let i = 0; i < steps; i++) {
       const sx = dx / steps, sy = dy / steps;
-      const bx = this.blocked(e.x + sx, e.y, r), by = this.blocked(e.x, e.y + sy, r);
+      const bx = this.blocked(e.x + sx, e.y, r) || (shy && this.pitNear(e.x + sx, e.y, 2)), by = this.blocked(e.x, e.y + sy, r) || (shy && this.pitNear(e.x, e.y + sy, 2));
       if (!bx) e.x += sx; else hitX = true;
       if (!by) e.y += sy; else hitY = true;
       if (bx && (by || Math.abs(sy) < Math.abs(sx) * 0.3) || by && Math.abs(sx) < Math.abs(sy) * 0.3) {
         for (const a of [0.55, -0.55, 1.0, -1.0, 1.35, -1.35]) {
           const c = Math.cos(a), s = Math.sin(a), k = Math.cos(a) * 0.9, nx = (sx * c - sy * s) * k, ny = (sx * s + sy * c) * k;
-          if (!this.blocked(e.x + nx, e.y + ny, r)) { e.x += nx; e.y += ny; break; }
+          if (!this.blocked(e.x + nx, e.y + ny, r) && !(shy && this.pitNear(e.x + nx, e.y + ny, 2))) { e.x += nx; e.y += ny; break; }
         }
       }
     }
@@ -328,7 +405,7 @@ class Nav {
     const n = this.gw * this.gh; this.open = new Uint8Array(n); this.dist = new Float64Array(n).fill(1e9);
     for (let gy = 0; gy < this.gh; gy++) for (let gx = 0; gx < this.gw; gx++) {
       const x = gx * cs + cs / 2, y = gy * cs + cs / 2;
-      this.open[gy * this.gw + gx] = A.blocked(x, y, r + 1) ? 0 : 1;
+      this.open[gy * this.gw + gx] = A.blocked(x, y, r + 1) || A.pitNear(x, y, 4) ? 0 : 1;      // nobody plans a path over a drop
     }
     this.key = -1; this.age = 1e9;
   }

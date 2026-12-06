@@ -59,11 +59,12 @@ class Ram extends Enemy {
         else this.col = A.idle.col(this.animT);
         break;
       case 'attack': {
-        const an = A.attack, i = an.index(this.t), s = this.P.json.strike.frame;
+        // (the sheet has in-betweens: `keys` maps each drawn frame to its key pose, and the beats below are in keys)
+        const an = A.attack, fi = an.index(this.t), K = this.P.json.animations.attack.keys, i = K ? K[fi] : fi, s = this.P.json.strike.key !== undefined ? this.P.json.strike.key : this.P.json.strike.frame;
         this.col = an.col(this.t); this.fric(dt, 0.0005);
         if (i < 2) this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 3);
         this.face = this.lock;
-        if (i === s - 1 && !this.leapt) { this.leapt = true; this.vx = Math.cos(this.lock) * 120; this.vy = Math.sin(this.lock) * 120; }
+        if (i >= s - 1 && i < s && !this.leapt) { this.leapt = true; this.vx = Math.cos(this.lock) * 120; this.vy = Math.sin(this.lock) * 120; }
         if (i >= s && !this.hitDone) {
           // the claws hit the ground in front of him
           this.hitDone = true;
@@ -78,14 +79,14 @@ class Ram extends Enemy {
         if (this.t >= an.total) {
           this.leapt = false;
           // later stages chain smashes: straight into another, re-aimed, up to two (stage 2) or three (stage 3)
-          if (this.stage >= 2 && this.combo < this.stage - 1 && d < 120) { this.combo++; this.t = an.start(1); this.hitDone = false; this.lock = ang; }
+          if (this.stage >= 2 && this.combo < this.stage - 1 && d < 120) { this.combo++; this.t = an.start(K ? K.indexOf(1) : 1); this.hitDone = false; this.lock = ang; }
           else { this.state = 'chase'; this.cd = this.stage === 1 ? rr(0.7, 1.4) : this.stage === 2 ? rr(0.5, 1.0) : rr(0.3, 0.7); }
         }
         break;
       }
       case 'roar': {
-        const an = A.roar, i = an.index(this.t); this.col = an.col(this.t); this.fric(dt, 0.001); this.face = ang;
-        if (i === 3 && !this.roared) {
+        const an = A.roar, RK = this.P.json.animations.roar.keys, i = RK ? RK[an.index(this.t)] : an.index(this.t); this.col = an.col(this.t); this.fric(dt, 0.001); this.face = ang;
+        if (i >= 3 && !this.roared) {
           this.roared = true; Cam.shake(0.5); Audio2.play('bossRoar'); FX.ring(this.x, this.y - 30, 6, 90, 0.5, '#8a7a9a');
           if (d < 80) { P.vx += Math.cos(ang) * 260; P.vy += Math.sin(ang) * 260; }
         }
@@ -94,7 +95,7 @@ class Ram extends Enemy {
       }
       case 'stun': this.state = 'chase'; break;
       case 'shift': {                       // between stages: it can't be hurt; a long roar, the knight thrown back, demons called in
-        const an = A.roar, i = an.index(Math.min(this.t, an.total - 0.01)); this.col = an.col(Math.min(this.t, an.total - 0.01)); this.fric(dt, 0.0005); this.face = ang;
+        const an = A.roar, RK = this.P.json.animations.roar.keys, ri = an.index(Math.min(this.t, an.total - 0.01)), i = RK ? RK[ri] : ri; this.col = an.col(Math.min(this.t, an.total - 0.01)); this.fric(dt, 0.0005); this.face = ang;
         if (G.frame % 5 === 0) FX.puff(this.x + rr(-14, 14), this.y + rr(-3, 3), 1, 26, -Math.PI / 2, '#5a3a40');
         if (i >= 3 && !this.roared) {
           this.roared = true; Cam.shake(0.9); Audio2.play('bossRoar'); G.hitstop = Math.max(G.hitstop, 8);
@@ -138,7 +139,7 @@ class Ram extends Enemy {
   // shudders while it gathers itself, sways when dazed; in the last stage its cracks burn through
   draw(c) {
     const A = this.P.anim; let sx = 1, sy = 1, rot = 0, ox = 0;
-    if (this.state === 'attack') { const i = A.attack.index(this.t), s = this.P.json.strike.frame; if (i < s - 1) { sy = 0.94; sx = 1.05; } else if (i === s - 1) { sy = 1.07; sx = 0.96; } }
+    if (this.state === 'attack') { const K = this.P.json.animations.attack.keys, fi = A.attack.index(this.t), i = K ? K[fi] : fi, s = this.P.json.strike.key !== undefined ? this.P.json.strike.key : this.P.json.strike.frame; if (i < s - 1) { sy = 0.94; sx = 1.05; } else if (i < s) { sy = 1.07; sx = 0.96; } }
     if (this.land > 0) { const k = this.land / 0.16; sy = 1 - 0.12 * k; sx = 1 + 0.1 * k; }
     if (this.state === 'wind') { sy = 0.95; sx = 1.04; ox = Game.frame % 2 ? 1 : -1; rot = -0.05 * Math.sign(Math.cos(this.lock) || 1); }
     if (this.state === 'charge') rot = 0.07 * Math.sign(Math.cos(this.lock) || 1);

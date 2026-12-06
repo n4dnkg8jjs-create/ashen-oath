@@ -672,6 +672,15 @@ ATTACK = [
     dict(hand=(0, 22, 7), cd=(0, -0.9, 0.3), lean=0.22, crouch=1.0, hp=0.0, yaw=0, legs=(0.15, -0.1), jaw=0.1, spread=17.0),          # settling back
 ]
 ATTACK_MS = [160, 150, 130, 50, 70, 160, 140, 160]
+
+
+def _keyed(T, phase):
+    i0 = int(math.floor(phase)); i1 = min(i0 + 1, len(T) - 1); f = phase - i0
+    if f < 1e-6: return T[i0]
+    a, b = T[i0], T[i1]; out = {}
+    for k in a:
+        out[k] = tuple(x + (y - x) * f for x, y in zip(a[k], b[k])) if isinstance(a[k], tuple) else a[k] + (b[k] - a[k]) * f
+    return out
 ROAR = [
     dict(lean=0.25, hp=-0.25, jaw=0.2, arms=0.0), dict(lean=0.05, hp=0.2, jaw=0.6, arms=0.5), dict(lean=-0.2, hp=0.55, jaw=1.0, arms=1.0),
     dict(lean=-0.22, hp=0.6, jaw=1.0, arms=1.0), dict(lean=-0.15, hp=0.5, jaw=0.9, arms=0.85), dict(lean=0.1, hp=0.1, jaw=0.4, arms=0.3)]
@@ -692,10 +701,10 @@ def pose(phase, kind, cheat=0.0):
         sway = 1.6 * s_; bob = -1.2 * abs(s_) + 0.4; hbob = -0.8 * abs(math.sin(ph - 0.6)); yaw = math.radians(-7 * s_); lean = 0.18
         armsw = s_; armlift = 0.0
     elif kind == 'attack':
-        k = ATTACK[phase]; lean = k['lean']; crouch = k['crouch']; hp = k['hp']; yaw = math.radians(k['yaw']); jaw = k['jaw']
+        k = _keyed(ATTACK, phase); lean = k['lean']; crouch = k['crouch']; hp = k['hp']; yaw = math.radians(k['yaw']); jaw = k['jaw']
         legsw = {'L': k['legs'][0], 'R': k['legs'][1]}; armsw = 0.0; armlift = 0.0
     else:                                                   # roar
-        k = ROAR[phase]; lean = k['lean']; hp = k['hp']; jaw = k['jaw']; armsw = 0.0; armlift = 0.0
+        k = _keyed(ROAR, phase); lean = k['lean']; hp = k['hp']; jaw = k['jaw']; armsw = 0.0; armlift = 0.0
     yaw += cheat
     # legs: the ram's leg. Hip, knee forward, the hock bending back, the cannon down to the fetlock, the cloven hoof
     for side in 'LR':
@@ -723,13 +732,13 @@ def pose(phase, kind, cheat=0.0):
         J['sh' + side] = T(v(o * 15.0 + sway * 0.2, HIP + 18.0 - crouch + up + bob * 1.1 + (armlift * 0.6 if kind == 'idle' else 0), 0.6))
     # the hands
     if kind == 'attack':
-        k = ATTACK[phase]; hx, hy, hz = k['hand']; sp = k['spread']
+        k = _keyed(ATTACK, phase); hx, hy, hz = k['hand']; sp = k['spread']
         for side in 'LR':
             o = 1 if side == 'L' else -1
             J['handT' + side] = T(v(hx + o * sp * 0.5 + sway, hy - crouch + up, hz), 0.5)
             J['claw' + side] = nrm(roty(list(k['cd']), yaw))
     elif kind == 'roar':
-        ar = ROAR[phase]['arms']
+        ar = _keyed(ROAR, phase)['arms']
         for side in 'LR':
             o = 1 if side == 'L' else -1
             J['handT' + side] = T(v(o * (21.0 + 8.0 * ar), 21.0 + 18.0 * ar - crouch + up, 5.0 + 2.0 * ar), 0.4)
@@ -1153,7 +1162,8 @@ def paint(theta, phase, kind):
     body = finish(F)
     smear = burst = None; sf = bf = True
     if kind == 'attack':
-        smear, sf, burst, bf = effects(J, V, phase)
+        if phase == int(phase): smear, sf, burst, bf = effects(J, V, int(phase))
+        elif phase > 4: _, _, burst, bf = effects(sculpt(theta, int(phase), kind)[1], V, int(phase))
     return {'body': body, 'smear': smear, 'smear_front': sf, 'burst': burst, 'burst_front': bf}
 
 
@@ -1182,9 +1192,23 @@ def fx_layer(fr):
 DIRS = {'S': 0, 'SE': 45, 'E': 90, 'NE': 135, 'N': 180, 'NW': -135, 'W': -90, 'SW': -45}
 ROWS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW']                       # rows of the sheet; S faces the camera
 # the loops are drawn with an in-between after every key (fractional phases): twice as smooth at the same speed
-COLS = [('idle', i / 2) for i in range(12)] + [('walk', i / 2) for i in range(16)] + [('attack', i) for i in range(8)] + [('roar', i) for i in range(6)]
+ATTACK_PH = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 5.5, 6, 6.5, 7]
+ROAR_PH = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 4.5, 5]
+
+
+def _ms(keys_ms, phases):
+    """each drawn frame's time: a key's time shared between it and the in-between after it"""
+    out = []
+    for j, ph in enumerate(phases):
+        k = int(ph); halved = (ph != k) or (j + 1 < len(phases) and phases[j + 1] == k + 0.5)
+        out.append(int(round(keys_ms[k] / (2 if halved else 1))))
+    return out
+
+
+COLS = [('idle', i / 2) for i in range(12)] + [('walk', i / 2) for i in range(16)] + [('attack', p) for p in ATTACK_PH] + [('roar', p) for p in ROAR_PH]
 ANIMS = {'idle': {'from': 0, 'frames': 12, 'ms': 100}, 'walk': {'from': 12, 'frames': 16, 'ms': 65},
-         'attack': {'from': 28, 'frames': 8, 'ms': ATTACK_MS}, 'roar': {'from': 36, 'frames': 6, 'ms': ROAR_MS}}
+         'attack': {'from': 28, 'frames': len(ATTACK_PH), 'ms': _ms(ATTACK_MS, ATTACK_PH), 'keys': ATTACK_PH},
+         'roar': {'from': 28 + len(ATTACK_PH), 'frames': len(ROAR_PH), 'ms': _ms(ROAR_MS, ROAR_PH), 'keys': ROAR_PH}}
 
 
 def shadow_img():
@@ -1258,11 +1282,11 @@ if __name__ == '__main__':
     sheet.save(os.path.join(OUT, 'boss_sheet.png')); body.save(os.path.join(OUT, 'boss_body.png')); fxs.save(os.path.join(OUT, 'boss_fx.png'))
     sh = shadow_img(); sh.save(os.path.join(OUT, 'boss_shadow.png'))
     json.dump({'image': 'boss_sheet.png', 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS,
-               'columns': ['idle %d' % (i + 1) for i in range(12)] + ['walk %d' % (i + 1) for i in range(16)] + ['attack %d' % (i + 1) for i in range(8)] + ['roar %d' % (i + 1) for i in range(6)],
+               'columns': ['idle %d' % (i + 1) for i in range(12)] + ['walk %d' % (i + 1) for i in range(16)] + ['attack %d' % (i + 1) for i in range(len(ATTACK_PH))] + ['roar %d' % (i + 1) for i in range(len(ROAR_PH))],
                'animations': ANIMS, 'shadow': 'boss_shadow.png',
                'layers': {'body': 'boss_body.png', 'fx': 'boss_fx.png', 'fx_order': fxmeta,
                           'note': 'boss_sheet.png has the body and its effects put together already. The layers are there for an engine that wants to draw the swing (smear) and the ground burst itself; fx_order says, frame by frame, whether each goes in front of the body or behind it.'},
-               'strike': {'animation': 'attack', 'frame': 4, 'column': ANIMS['attack']['from'] + 4},
+               'strike': {'animation': 'attack', 'frame': ATTACK_PH.index(4), 'key': 4, 'column': ANIMS['attack']['from'] + ATTACK_PH.index(4)},
                'notes': ['every direction is the figure turned, not mirrored', 'boss_shadow.png goes under every frame', 'the claws strike the ground on attack 5 (index 4): time the hit to it']},
               open(os.path.join(OUT, 'boss_sheet.json'), 'w'), indent=1)
     # previews: all eight at 3x on dark ground, cycling walk, attack, roar, idle; the knight beside them for scale

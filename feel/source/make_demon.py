@@ -51,7 +51,7 @@ WINGS = TAIL = SPINES = SPURS = False
 HS = 1.38                                         # the head, scaled up: the face has to read at 64 px
 SKIN = Mat(0x17111b, 0x33283a, 0x6a5a6c, hi=0x9a8a94, line=0x0b080d, rim=0xb4a8d8, cuts=(0.16, 0.6, 0.985), ao=0.22, rimcut=0.3)
 # the arms a shade lighter, ash over char, so they read against the body they hang beside
-ARM = Mat(0x1f1724, 0x403346, 0x7c6a7a, hi=0xa898a0, line=0x0b080d, rim=0xbcb0de, cuts=(0.16, 0.6, 0.985), ao=0.2, rimcut=0.28)
+ARM = Mat(0x241b2a, 0x4a3c52, 0x857384, hi=0xac9ca6, line=0x0b080d, rim=0xbcb0de, cuts=(0.16, 0.6, 0.985), ao=0.2, rimcut=0.28)
 HORN = Mat(0x4a3a34, 0x8c7a64, 0xc2ae8a, hi=0xe6d8b4, line=0x2a1e1e, cuts=(-0.02, 0.42, 0.9), ao=0.15)
 BONE = Mat(0x3a302e, 0x7a6a58, 0xcab896, line=0x241c20, cuts=(0.0, 0.5, 9), ao=0.15)
 SPUR = Mat(0x2a2026, 0x4a3c3e, 0x766460, line=0x100b0e, cuts=(0.0, 0.45, 9), ao=0.15)   # spines and spurs: charred bone, dark
@@ -78,14 +78,14 @@ def _bone_tex(d):
 
 def _talon_tex(d):
     u = d['u']
-    return np.where(u < 0.55, -0.9, np.where(u > 0.78, 0.6, -0.2))                # dark most of the way, a pale hooked point
+    return np.where(u < 0.18, -0.6, np.where(u > 0.6, 0.7, 0.2))                  # dark only at the root: a long pale claw
 
 
 HORN.tex = _horn_tex; BONE.tex = _talon_tex; SPUR.tex = _bone_tex
 
 HIP = 13.0
 SCALE = 1.3                                       # pixels per unit of the rig
-UPPER, FORE = 5.4, 5.6                            # arms of a natural length (they used to hang to the ground)
+UPPER, FORE = 5.1, 5.3                            # arms of a natural length (they used to hang to the ground)
 FRAME_MS = {'idle': [260] * 4, 'walk': [140] * 6, 'attack': [110, 180, 70, 60, 110, 160]}     # the keys
 SUB = {'idle': 2, 'walk': 2, 'attack': 2}                     # the loops are drawn with an in-between after each key: twice as smooth, same speed
 # attack keys: (raise of the right claw, lunge, twist in degrees, wings flared, crouch, wing flap)
@@ -179,9 +179,9 @@ def pose(phase, kind):
             cl = nrm(roty([0.25, -0.45, 0.85], yaw))
         else:                                                                          # both arms hang straight down by its sides, swinging with the stride
             sh = J['sh' + side]                                                        # the hand under the shoulder, a little out and forward: the arm
-            hand = U(v(o * 9.0 + D['sway'] * 0.4, sh[1] - 9.2 + 1.2 * max(a, 0.0) + 0.3 * cr, sh[2] - 0.2 + 2.8 * a))   # nearly straight and a little
-            cl = nrm(roty([o * 0.2, -0.92, 0.3 + 0.35 * a], yaw))                     # away from the body, the elbow soft and bending back (not out in an L)
-        pole = roty([o * 0.45, -0.1, -1.0], yaw) if D['claw'] is None else roty([o * 2.0, -0.2, -0.7], yaw)
+            hand = U(v(o * 10.3 + D['sway'] * 0.4, sh[1] - 8.7 + 1.2 * max(a, 0.0) + 0.3 * cr, sh[2] + 0.5 + 3.0 * a))   # nearly straight and a little
+            cl = nrm(roty([o * -0.3, -0.92, 0.22 + 0.35 * a], yaw))                     # away from the body, the elbow soft and bending back (not out in an L)
+        pole = roty([o * 1.1, -0.1, -1.0], yaw) if D['claw'] is None else roty([o * 2.0, -0.2, -0.7], yaw)
         el, hd = ik(J['sh' + side], hand, UPPER, FORE, pole)
         J['el' + side], J['hand' + side], J['claw' + side] = el, hd, cl
     J['D'] = D; J['up'] = up
@@ -325,11 +325,11 @@ def sculpt(theta, fi, kind):
         o = 1 if side == 'L' else -1
         s3, e3, h3, cl = J['sh' + side], J['el' + side], J['hand' + side], J['claw' + side]
         a_sh = S.ell(add(s3, scl(up, 0.4)), (2.5, 2.3, 2.4), SKIN, axes=ax)
-        a_up = S.cap(s3, e3, 1.6, 1.25, ARM)                                           # thick, a brawler's arm
+        a_up = S.cap(s3, e3, 1.6, 1.15, ARM)                                           # a strong arm, tapering to the wrist
         mid = lerp(e3, h3, 0.38)
-        a_fo = S.cap(e3, mid, 1.3, 1.6, ARM)
+        a_fo = S.cap(e3, mid, 1.15, 1.2, ARM)
         S.limbs.append((a_up, 1 if side == 'L' else -1, 0.0)); S.limbs.append((a_fo, 1 if side == 'L' else -1, 1.3))
-        a_wr = S.cap(mid, h3, 1.6, 1.1, ARM)
+        a_wr = S.cap(mid, h3, 1.2, 0.8, ARM)
         S.join(a_sh, t_chs, 1.8); S.join(a_sh, t_hmp, 1.6); S.join(a_sh, a_up, 1.1); S.join(a_up, a_fo, 0.8); S.join(a_fo, a_wr, 0.8)
         sp0 = add(s3, add(scl(up, 1.4), scl(sx, o * 0.9)))                        # the shoulder spur, up, out and back: a jag in the outline
         spd = nrm(add(add(scl(up, 1.0), scl(fw, -0.6)), scl(sx, o * 0.75)))
@@ -343,15 +343,16 @@ def sculpt(theta, fi, kind):
         if dot(across, sx) < 0: across = scl(across, -1)
         dn = nrm(cross(cl, across))
         hc = add(h3, scl(cl, 0.8))
-        a_hd = S.ell(hc, (1.9, 1.15, 1.6), ARM, axes=(across, dn, cl))
+        splay = 1.0 if D['claw'] is not None else 0.5                                  # at rest the fingers hang together; they spread to strike
+        a_hd = S.ell(hc, (1.6, 1.15, 1.45), ARM, axes=(across, dn, cl))                 # a narrow palm: the claws are what reads
         S.join(a_hd, a_wr, 1.0)
         for fo in (-1.0, 0.0, 1.0):                                                     # splayed like a rake, so each talon reads
-            b0 = add(hc, add(scl(across, fo * 1.25), scl(cl, 1.2)))
-            k3 = add(b0, add(scl(cl, 1.5), add(scl(across, fo * 0.9), [0, -0.2, 0])))
-            m3 = add(k3, add(add(scl(cl, 1.6), scl(across, fo * 0.4)), [0, -0.5, 0]))
-            t3 = add(m3, add(scl(cl, 0.6), [0, -1.1, 0]))                             # long, hooking down at the point
-            c1 = S.cap(b0, k3, 0.62, 0.55, ARM)
-            c2 = _path(S, [k3, m3, t3], [0.62, 0.5, 0.3], BONE, 0.25)
+            b0 = add(hc, add(scl(across, fo * (0.75 + 0.3 * splay)), scl(cl, 0.9)))                 # three fingers fanned well apart, each a long pale claw
+            k3 = add(b0, add(scl(cl, 1.2), add(scl(across, fo * 1.0 * splay), [0, -0.1, 0])))
+            m3 = add(k3, add(add(scl(cl, 1.5 + 0.4 * splay), scl(across, fo * 0.7 * splay)), [0, -0.3, 0]))
+            t3 = add(m3, add(scl(cl, 1.1), [0, -0.8, 0]))                             # hooking down at the point
+            c1 = S.cap(b0, k3, 0.5, 0.42, ARM)
+            c2 = _path(S, [k3, m3, t3], [0.46, 0.38, 0.2], BONE, 0.2)
             S.join(c1, a_hd, 0.6); S.join(c1, c2[0], 0.3)
     # ---- legs: wiry thighs, thin shins bending back at the hock (a spur there), long feet up on the toes, hooked talons
     for side in 'LR':

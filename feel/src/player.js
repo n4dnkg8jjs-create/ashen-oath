@@ -50,6 +50,9 @@ class Knight {
     this.iframes = 0; this.flash = 0; this.rollCd = 0; this.bloodFeet = 0; this.slow = 0;
     this.combo = 0; this.hitSet = new Set(); this.cur = null; this.charge = 0; this.charged = false;
     this.anim = 'idle'; this.col = 0; this.atkIdx = 0;
+    // javelins: he carries three. A throw uses one; the ones lying about or stuck in the ground can be picked up again.
+    // (endless: tests that throw many in a row)
+    this.spears = 3; this.maxSpears = 3; this.endless = false; this.emptyT = 0; this.pipT = 0;
     this.setWeapon(weapon);
   }
   setWeapon(w) {
@@ -63,6 +66,7 @@ class Knight {
   // ---------------------------------------------------------------- update
   update(dt, G) {
     this.t += dt; this.animT += dt; this.iframes -= dt; this.flash -= dt; this.rollCd -= dt; this.slow -= dt;
+    this.emptyT -= dt; this.pipT -= dt;
     const mv = Input.move(), moving = Math.hypot(mv.x, mv.y) > 0.15;
     if (moving) this.moveDir = Math.atan2(mv.y, mv.x);
     const aw = Input.aimWorld();
@@ -165,7 +169,7 @@ class Knight {
     this.face = this.rollDir; this.vx = Math.cos(this.rollDir) * this.slideV; this.vy = Math.sin(this.rollDir) * this.slideV;
     this.invuln = this.slideT < 0.3;
     if (Math.floor(this.slideT / 0.035) !== Math.floor((this.slideT - dt) / 0.035)) {
-      const x = this.x, y = this.y, col = this.col, row = this.row, S = this.S.sheet, side = this.rollDir + Math.PI / 2;
+      const x = this.x, y = this.y, col = this.col, row = this.row, S = this.sheetNow(), side = this.rollDir + Math.PI / 2;
       FX.ghost(ctx => S.draw(ctx, col, row, x, y, { tint: '#5a0c14' }), 0.2);
       if (on) for (const sgn of [1, -1]) Blood.spray(this.x, this.y, 2, this.rollDir + Math.PI + sgn * 0.7, 0.35, 3, 120, { vzMin: 30, vzMax: 90 });
       else FX.puff(this.x, this.y, 2, 30, this.rollDir + Math.PI, '#6a5c56');
@@ -200,7 +204,7 @@ class Knight {
     this.vx = Math.cos(this.rollDir) * d; this.vy = Math.sin(this.rollDir) * d;
     this.invuln = this.t >= TUNE.rollIFrom && this.t <= TUNE.rollITo;
     if (k < 0.9 && Math.floor(this.t / 0.04) !== Math.floor((this.t - dt) / 0.04)) {
-      const x = this.x, y = this.y, col = this.col, row = this.row, S = this.S.sheet;
+      const x = this.x, y = this.y, col = this.col, row = this.row, S = this.sheetNow();
       FX.ghost(ctx => S.draw(ctx, col, row, x, y, { tint: '#4a1a22' }), 0.15);
     }
     if (k < 1) { if (k > 0.75 && Input.consume('attack')) { this.endRoll(); this.startAttack(0, G); return this.thrust(); } return; }
@@ -218,7 +222,8 @@ class Knight {
   }
   // COMBO: roll, attack = a lunging thrust: he comes out of the roll driving forward, and the blow lands half again as hard
   thrust() {
-    const tg = this.pickTarget(Game, this.atk), d = tg ? Math.hypot(tg.x - this.x, tg.y - this.y) : 999, v = clamp((d - 24) * 6, 20, 190);   // (never through the mark)
+    if (this.state !== 'attack') return;                       // (no javelin left to throw: nothing started)
+    const tg = this.W.hit === 'throw' ? null : this.pickTarget(Game, this.atk), d = tg ? Math.hypot(tg.x - this.x, tg.y - this.y) : 999, v = clamp((d - 24) * 6, 20, 190);   // (never through the mark)
     this.bonus = { dmg: 1.6, kb: 1.6 }; this.vx = Math.cos(this.atk) * v; this.vy = Math.sin(this.atk) * v;
     FX.ring(this.x, this.y - 10, 2, 16, 0.18, '#eef4f8'); FX.puff(this.x, this.y, 3, 40, this.atk + Math.PI);
   }
@@ -226,12 +231,12 @@ class Knight {
 
   // ---------------------------------------------------------------- attacks
   pickTarget(G, dir) {
-    // soft aim-assist: bend the attack toward the best enemy inside a cone
+    // soft aim-assist for the hand weapons: bend the swing toward the best enemy inside a cone (the javelin has none)
     let best = null, bs = 1e9; const reach = (this.W.reach || 60) + TUNE.magnetRange;
     for (const e of G.enemies) {
       if (e.dead || e.untargetable) continue;
       const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy) - e.r;
-      if (d > reach * (this.W.hit === 'throw' ? 3 : 1)) continue;
+      if (d > reach) continue;
       const da = Math.abs(angDiff(dir, Math.atan2(dy, dx)));
       if (da > TUNE.magnetAngle) continue;
       const score = d + da * 40;
@@ -244,12 +249,25 @@ class Knight {
     return tg ? dir + angDiff(dir, Math.atan2(tg.y - this.y, tg.x - this.x)) * k : dir;
   }
   resetSwing() { this.hitSet.clear(); this.struck = false; this.thrown = false; this.lunged = false; }
+  // out of javelins: a dry double knock, a shake of the head, and the three empty marks blink over him
+  noSpears() {
+    Input.consume('attack'); Input.consume('heavy');
+    if (this.emptyT > 0.2) return;
+    this.emptyT = 0.5;
+    Audio2.tone({ dur: 0.06, f0: 190, f1: 140, type: 'square', vol: 0.07, verb: 0.05 }); Audio2.noiseBurst({ dur: 0.05, f0: 700, f1: 260, q: 2, vol: 0.16, verb: 0.05 });
+    Audio2.tone({ dur: 0.07, f0: 150, f1: 105, type: 'square', vol: 0.07, verb: 0.05, delay: 0.09 }); Audio2.noiseBurst({ dur: 0.05, f0: 520, f1: 200, q: 2, vol: 0.14, verb: 0.05, delay: 0.09 });
+    FX.puff(this.x + Math.cos(this.aim) * 7, this.y - 1, 2, 12, this.aim, '#6a5c56');
+  }
+  noThrow() { return this.W.hit === 'throw' && this.spears <= 0; }
   startAttack(i, G) {
+    if (this.noThrow()) return this.noSpears();
+    this.target = null;
     this.state = 'attack'; this.t = 0; this.combo = i; this.cur = this.W.combo[i]; this.charged = false; this.resetSwing();
     this.atk = this.W.hit === 'throw' ? this.javelinPlan(G).dir : this.aimDir(G, this.aim); this.face = this.atk; this.atkCol = this.cur.anim.col(0); this.atkIdx = 0;
     this.vx *= 0.25; this.vy *= 0.25;
   }
   startHeavy(G) {
+    if (this.noThrow()) return this.noSpears();
     this.state = 'heavy'; this.t = 0; this.phase = 'charge'; this.charge = 0; this.charged = false; this.cur = this.W.heavy; this.resetSwing();
     this.atk = this.aim; this.face = this.atk; this.atkCol = this.cur.anim.col(this.cur.anim.start(this.W.charge)); this.atkIdx = this.W.charge;
     this.vx *= 0.3; this.vy *= 0.3; Audio2.play('charge');
@@ -302,68 +320,56 @@ class Knight {
     }
   }
   // ---------------------------------------------------------------- javelin aim
-  // Where a throw made now goes: the release point for the facing it implies (the pack's
-  // per-direction data), and the lift that brings it onto the aimed point with the pack's speed
-  // and gravity. Pointing at a demon aims at that spot on its body (point at the head for a
-  // headshot; horns count as aiming at the head under them); pointing at the ground lands it there.
-  // Touch: the assisted target's chest.
+  // Where a throw made now goes. There is no aim assist of any kind: nothing is picked for you, snapped to, led or steered.
+  // The javelin leaves the pack's release point for the facing the throw implies and flies along the ground straight at the
+  // cursor's world point; its lift is solved (the pack's speed and gravity) so the arc comes down exactly there.
+  // The cursor's world point is whatever is under the cursor: the ground, or, with the cursor on a body's own pixels,
+  // that very spot on that body, at its depth and at the height pointed at (Javelin.under). So the cursor on a head is a
+  // throw at head height and the cursor on a shin is a throw at the shin; a mark that has walked on by then is missed.
+  // What it hits on the way is decided by the height bands alone (Javelin.probe).
+  // No cursor (touch, a pad's stick): straight along the way he aims, coming down 130 px out.
   javelinPlan(G, rowLock) {
     const A = this.charged ? this.W.heavy : this.W.combo[0], F = Pack.javelin.json.flight;
     const sp = F.speed * TUNE.javSpeed * (A.speed || 1) * (this.charged ? 1.25 : 1);
     const aw = Input.aimWorld();
-    let tg = null, head = false, gx, gy;
+    let gx, gy, hz = 0, near = 0;
     if (aw && aw.x !== undefined) {
-      const t = G.aimTarget(aw.x, aw.y);                  // magnet: the demon nearest the cursor, head or body
-      if (t) { tg = t.e; head = t.head; }
-      else {
-        // nothing under the cursor: the demon nearest the line you're aiming along (a narrow cone), else the ground there
-        const d0 = Math.atan2(aw.y - (this.y - 14), aw.x - this.x); let bs = 0.2;
-        for (const e of G.enemies) {
-          if (e.dead || e.untargetable) continue;
-          const d = Math.hypot(e.x - this.x, e.y - this.y); if (d > 340 || d < 12) continue;
-          const da = Math.abs(angDiff(d0, Math.atan2(e.y - 14 - (this.y - 14), e.x - this.x))) + d * 0.0002;
-          if (da < bs) { bs = da; tg = e; }
-        }
-        if (!tg) { gx = aw.x; gy = aw.y; }
-      }
+      gx = aw.x; gy = aw.y;
+      const b = Knight.PICK ? Javelin.under(G, aw.x, aw.y) : null;
+      if (b) { gy = b.e.y; hz = b.h; near = b.e.r + 4; }           // (the near face of the body, where it is first touched)
     } else {
       const d0 = aw && aw.dir !== undefined ? aw.dir : this.aim;
-      tg = this.pickTarget(G, d0);
-      if (!tg) { gx = this.x + Math.cos(d0) * 170; gy = this.y + Math.sin(d0) * 170; }
+      gx = this.x + Math.cos(d0) * 130; gy = this.y + Math.sin(d0) * 130;
     }
-    const row0 = rowLock !== undefined ? rowLock : rowOf(Math.atan2((tg ? tg.y : gy) - this.y, (tg ? tg.x : gx) - this.x));
+    const row0 = rowLock !== undefined ? rowLock : rowOf(Math.atan2(gy - this.y, gx - this.x));
     const pd = Pack.javelin.json.per_direction[ROWS[row0]];
     const sx = this.x + pd.x - 48, sy = this.y + pd.y - 72 + pd.height;
-    let tx = gx, ty = gy, hz = 0, T = 0;
-    if (tg) {
-      // head: the middle of the head; body: the chest. Lead a moving target by the flight time.
-      const B = tg.P.sheet.bands(tg.col, tg.row);
-      // (a body throw aims high on the body: running a little high still hits, the head)
-      hz = head && B.head ? (B.head[0] + B.head[1]) / 2 : B.head ? Math.max(5, B.head[0] - 1.5) : tg.hitZ;
-      tx = tg.x; ty = tg.y;
-      // lead only a body that's walking (not one sliding from a hit, which is about to stop)
-      const walking = tg.state === 'chase', vs = Math.hypot(tg.vx, tg.vy), cap = Math.min(vs, (tg.speed || 50) * 1.1) / (vs || 1);
-      const lvx = walking ? tg.vx * cap : 0, lvy = walking ? tg.vy * cap : 0;
-      for (let k = 0; k < 3; k++) {
-        T = Math.max(14, Math.hypot(tx - sx, ty - sy) - (tg.r + 4)) / sp;
-        tx = tg.x + lvx * T; ty = tg.y + lvy * T;
-      }
-    } else T = Math.max(14, Math.hypot(tx - sx, ty - sy)) / sp;
-    const dir = Math.atan2(ty - sy, tx - sx);
-    const vh = Math.min(F.up_speed * 1.4, (hz - pd.height + F.gravity * T * T / 2) / T);   // long throws may lob a little higher than the sheet's
-    return { x: sx, y: sy, h: pd.height, dir, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, vh, g: F.gravity, row: row0, tg, head, hz };
+    const dir = Math.atan2(gy - sy, gx - sx), T = Math.max(14, Math.hypot(gx - sx, gy - sy) - near) / sp;
+    const vh = Math.min(F.up_speed * 1.4, (hz - pd.height + F.gravity * T * T / 2) / T);   // (a throw past its reach falls short)
+    return { x: sx, y: sy, h: pd.height, dir, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, vh, g: F.gravity, row: row0 };
   }
-  throwJavelin(G, A, power) { G.javelins.push(new Javelin(this.javelinPlan(G, this.row), A)); }
-  // aiming dots: the throw's arc, stopping on whatever it would hit first (red on a head)
+  throwJavelin(G, A, power) {
+    if (this.spears <= 0) return;
+    if (!this.endless) this.spears--;
+    G.javelins.push(new Javelin(this.javelinPlan(G, this.row), A));
+  }
+  // one more on his back
+  takeSpear(x, y) {
+    this.spears = Math.min(this.maxSpears, this.spears + 1); this.pipT = 0.9; this.emptyT = 0;
+    Audio2.play('pickup', 1.2); Audio2.noiseBurst({ dur: 0.06, f0: 1500, f1: 500, q: 1.5, vol: 0.2, verb: 0.1 });   // (wood on mail)
+    FX.ring(x, y - 3, 2, 11, 0.22, '#f1e6c8'); FX.glint(x, y - 9, 4, 0.25, 'steel'); FX.puff(x, y, 2, 14);
+  }
+  // aiming dots: the true path of a throw made now, stopping on whatever it would hit first (red on a head)
   drawAim(c, G) {
-    if (this.weapon !== 'spear' || this.state === 'roll' || this.state === 'hurt' || (this.state === 'attack' && this.thrown)) return;
+    this.drawPips(c);
+    if (this.weapon !== 'spear' || this.spears <= 0 || this.bookOut || this.state === 'roll' || this.state === 'hurt' || ((this.state === 'attack' || this.state === 'heavy') && this.thrown)) return;
     const p = this.javelinPlan(G, this.state === 'move' ? undefined : this.row), dt = 1 / 60;
     let x = p.x, y = p.y, h = p.h, vh = p.vh, end = null;
     for (let i = 1; i < 150; i++) {
       x += p.vx * dt; y += p.vy * dt; vh -= p.g * dt; h += vh * dt;
       const hit = Javelin.probe(G, x, y, h, null);
-      if (hit) { end = { x, y: y - h, part: hit.part }; break; }
-      if (h <= 0 || (G.arena.solid(x, y) && h < 30)) { end = { x, y, ground: true }; break; }
+      if (hit) { end = { x: hit.e.x + clamp(x - hit.e.x, -4, 4), y: hit.e.y - h, part: hit.part }; break; }     // (where the wound will be)
+      if (h <= 0 || Javelin.wall(G, x, y, h)) { end = { x, y: y - Math.max(0, h), ground: h <= 0 }; break; }
       if (i % 4 === 0 && i > 3) {       // 2 px dots with a dark drop, so they read on any ground
         const dx = Math.round(x), dy = Math.round(y - h);
         c.globalAlpha = Math.max(0.45, 1 - i / 150);
@@ -374,11 +380,24 @@ class Knight {
     c.globalAlpha = 1;
     if (!end) return;
     const ex = Math.round(end.x), ey = Math.round(end.y);
-    if (end.ground) { c.fillStyle = '#e9dfc4'; for (const [dx, dy] of [[-3, 0], [3, 0], [-2, -1], [2, -1], [-2, 1], [2, 1], [0, -2], [0, 2], [-1, -2], [1, 2], [1, -2], [-1, 2]]) c.fillRect(ex + dx, ey + dy, 1, 1); return; }
+    if (end.part === undefined) { c.fillStyle = '#e9dfc4'; for (const [dx, dy] of [[-3, 0], [3, 0], [-2, -1], [2, -1], [-2, 1], [2, 1], [0, -2], [0, 2], [-1, -2], [1, 2], [1, -2], [-1, 2]]) c.fillRect(ex + dx, ey + dy, 1, 1); return; }
     const col = end.part === 2 ? '#ff3b2e' : '#e9dfc4', r = end.part === 2 ? 4 : 3;
     c.fillStyle = '#0c080a'; c.fillRect(ex - r - 1, ey - 1, r * 2 + 3, 3); c.fillRect(ex - 1, ey - r - 1, 3, r * 2 + 3);
     c.fillStyle = col; c.fillRect(ex - r, ey, r * 2 + 1, 1); c.fillRect(ex, ey - r, 1, r * 2 + 1);
     if (end.part === 2) { c.fillStyle = '#0c080a'; c.fillRect(ex, ey, 1, 1); }
+  }
+  // the count, shown over his head for a moment when it changes: a mark for each javelin he can carry, pale for one he
+  // has. Pressing attack with none left blinks the empty marks red.
+  drawPips(c) {
+    if (!(this.emptyT > 0 || this.pipT > 0)) return;
+    const empty = this.emptyT > 0, hot = empty && Math.floor(this.emptyT * 14) % 2 === 1;
+    const x0 = Math.round(this.x) - (this.maxSpears - 1) * 2, y0 = Math.round(this.y - this.z) - (this.spears > 0 ? 50 : 42);
+    for (let i = 0; i < this.maxSpears; i++) {
+      const x = x0 + i * 4, have = i < this.spears;
+      c.fillStyle = '#0c080a'; c.fillRect(x - 1, y0 - 1, 3, 8);
+      c.fillStyle = have ? '#b9ae96' : hot ? '#e0402c' : '#5c4a52'; c.fillRect(x, y0, 1, 6);
+      if (have) { c.fillStyle = '#f1e6c8'; c.fillRect(x, y0, 1, 3); }
+    }
   }
   updateAttack(dt, mv, G) {
     const A = this.cur, ph = this.swing(dt, A, G), i = this.atkIdx, W = this.W;
@@ -474,21 +493,127 @@ class Knight {
     c.fillRect(x, y, Math.round(16 * cd.f), 2);
   }
   // ---------------------------------------------------------------- draw
+  // the sheet he is drawn from: his weapon's; the empty-handed one (the pack's book pose: every animation with nothing in
+  // his hands) while he holds the book, or while the javelin is out and he has none left
+  sheetNow() {
+    const swinging = this.state === 'attack' || this.state === 'heavy';
+    if ((this.bookOut && this.state === 'move') || (this.weapon === 'spear' && this.spears <= 0 && !swinging)) return Pack.knight.book.sheet;
+    return this.S.sheet;
+  }
+  // (the last frame of a throw brings a fresh javelin up to the poise: with none left, his hand stays empty)
+  colNow() { return this.weapon === 'spear' && this.spears <= 0 && this.anim === 'attack' && this.col === this.S.anim.attack.from + 5 ? this.col - 1 : this.col; }
+  // is one of his javelins in his hand in the frame shown? (not while the book is out, nor between a throw and the next one drawn)
+  inHand() {
+    if (this.weapon !== 'spear' || this.spears <= 0 || (this.bookOut && this.state === 'move')) return false;
+    return !((this.state === 'attack' || this.state === 'heavy') && this.thrown && this.atkIdx < 5);
+  }
   draw(ctx) {
     const blink = this.iframes > 0 && Math.floor(this.iframes * 24) % 2 === 0;
     // charging: a one-pixel tremble, and a pulsing white-hot flash once charged
     let jx = 0;
     // holding the book: the sheet drawn with both hands out and no sword (it's sheathed at his left hip), the open book
     // laid across his hands; in front of him when he faces us, beyond him when he faces away
-    const book = this.bookOut && this.state === 'move', SH = book ? Pack.knight.book.sheet : this.S.sheet, fa = angOfRow(this.row);
+    const book = this.bookOut && this.state === 'move', SH = this.sheetNow(), col = this.colNow(), fa = angOfRow(this.row);
     if (book) { const far = Math.cos(fa - Math.PI / 2) * 0 + Math.sin(fa - Math.PI / 2) < -0.2; if (far) this.drawScabbard(ctx, fa); if (Math.sin(fa) < -0.3) Items.drawBook(ctx, this.bookPos(), Items.bang, Game.time); }
     if (this.state === 'heavy' && this.phase === 'charge' && this.charge > 0.25) jx = Game.frame % 2 ? 1 : -1;
+    if (this.emptyT > 0.3) jx = Math.floor(this.emptyT * 20) % 2 ? 1 : -1;                  // out of javelins: a shake of the head
     const white = this.charged && this.state === 'heavy' && this.phase === 'charge' && Math.floor(this.charge * 10) % 3 === 0;
     const o = white ? { tint: '#ffffff' } : blink && !(this.flash > 0) ? { alpha: 0.5 } : null;
-    SH.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, o);
+    // the spare javelins, in a bundle on his back: drawn with him as one picture (behind his body when he faces us, over
+    // his back when he faces away), so a flash or a blink takes the two together
+    const spare = Math.min(3, this.spears - (this.inHand() ? 1 : 0)), bob = spare > 0 ? this.bob(col) : null, B = bob && Knight.bundle(this.row, spare);
+    const px = this.x + jx, py = this.y - this.z;
+    const paint = q => {
+      if (!B) return SH.draw(ctx, col, this.row, px, py, q);
+      const cv = Knight.withBundle(SH, col, this.row, B, bob, q && q.tint);
+      if (q && q.alpha !== undefined) ctx.globalAlpha = q.alpha;
+      ctx.drawImage(cv, Math.round(px) - SH.ax, Math.round(py) - SH.ay);
+      ctx.globalAlpha = 1;
+    };
+    paint(o);
     // hurt: a pale, warm flash over him (not pure white, which the shader would bloom into a blot hiding the claw marks)
-    if (this.flash > 0) SH.draw(ctx, this.col, this.row, this.x + jx, this.y - this.z, { tint: '#ecc0b4', alpha: 0.8 });
+    if (this.flash > 0) paint({ tint: '#ecc0b4', alpha: 0.8 });
     if (book) { if (!(Math.sin(fa - Math.PI / 2) < -0.2)) this.drawScabbard(ctx, fa); if (!(Math.sin(fa) < -0.3)) Items.drawBook(ctx, this.bookPos(), Items.bang, Game.time); }
+  }
+  // How far his head is from where the first idle frame has it (the breath, the walk's bob, the run's lean), read off the
+  // sheet itself: the gold band round the helm. His body moves the same on every weapon's sheet, so the empty-handed sheet
+  // is read (nothing crosses the helm there); the attack frames are each weapon's own. null: tumbling, no bundle drawn.
+  bob(col) {
+    const A = this.S.anim, row = this.row, bk = Pack.knight.book.sheet;
+    if (col > A.roll.from && col < A.roll.from + 5) return null;
+    const ref = Knight.helm(bk, 0, row), h = Knight.helm(col >= A.attack.from ? this.sheetNow() : bk, col, row);
+    if (!ref || !h || Math.abs(h.x - ref.x) > 7 || Math.abs(h.y - ref.y) > 8) return { dx: 0, dy: 0 };
+    return { dx: Math.round(h.x - ref.x), dy: h.y - ref.y };
+  }
+  static helm(S, col, row) {
+    const M = S._helm || (S._helm = {}), k = col + ',' + row;
+    if (M[k] !== undefined) return M[k];
+    const fw = S.fw, fh = S.fh, d = S.frame(col, row).getContext('2d').getImageData(0, 0, fw, fh).data;
+    const is = (i, set) => d[i + 3] > 200 && set.some(c => d[i] === c[0] && d[i + 1] === c[1] && d[i + 2] === c[2]);
+    const gold = [[218, 164, 65], [219, 180, 107], [223, 197, 147]], steel = [[138, 152, 178], [188, 198, 207], [222, 228, 234]];
+    for (let y = 0; y < fh; y++) {
+      let run = 0, best = 0;
+      for (let x = 0; x < fw; x++) { run = is((y * fw + x) * 4, gold) ? run + 1 : 0; if (run > best) best = run; }
+      if (best < 5) continue;
+      const xs = [];
+      for (let yy = Math.max(0, y - 6); yy < y; yy++) for (let x = 0; x < fw; x++) if (is((yy * fw + x) * 4, steel)) xs.push(x);
+      xs.sort((p, q) => p - q);
+      return (M[k] = xs.length > 20 ? { x: xs[xs.length >> 1], y } : null);
+    }
+    return (M[k] = null);
+  }
+  // him and his bundle as one picture (a frame-sized canvas, his feet where the sheet has them), optionally as a flat tint
+  static withBundle(S, col, row, B, bob, tint) {
+    const cv = Knight._cv || (Knight._cv = makeCanvas(S.fw, S.fh)), x = cv.getContext('2d');
+    x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, S.fw, S.fh);
+    const bx = S.ax - B.ox + bob.dx, by = S.ay - B.oy + bob.dy;
+    if (!B.front) x.drawImage(B.cv, bx, by);
+    x.drawImage(S.img, col * S.fw, S.oy + row * S.fh, S.fw, S.fh, 0, 0, S.fw, S.fh);
+    if (B.front) x.drawImage(B.cv, bx, by);
+    if (tint) { x.globalCompositeOperation = 'source-in'; x.fillStyle = tint; x.fillRect(0, 0, S.fw, S.fh); x.globalCompositeOperation = 'source-over'; }
+    return cv;
+  }
+  // THE BUNDLE. His spare javelins ride on his back, bound with two leather ties and slung on a strap: shafts in the
+  // pack's javelin colours with their points up, one shaft for each spare. It is built once per facing and count from a
+  // line through his body (from low on his back up past his left shoulder, in his own forward / left / up) seen from
+  // that side, so it sits where it should in all eight rows; `front` says whether it is drawn over him or behind.
+  static bundle(row, n) {
+    const K = Knight._bun || (Knight._bun = {}), key = row * 4 + n;
+    if (K[key]) return K[key];
+    const D = Knight.BUNDLE, P = Javelin.profile(), pr = P.prof, N = pr.length, a = angOfRow(row), ca = Math.cos(a), sa = Math.sin(a);
+    const pj = ([F, L, Z]) => [ca * F + sa * L, (sa * F - ca * L) * D.depth - Z];
+    const t = D.rows[row] || {}, [bx, by] = pj(t.foot || D.foot), [tx, ty] = pj(t.tip || D.tip);
+    const front = t.front !== undefined ? t.front : sa < -0.3;
+    const W = 48, H = 72, ox = 24, oy = 60, cv = makeCanvas(W, H), c = cv.getContext('2d'), grid = new Map();
+    const put = (x, y, col) => { x += ox; y += oy; if (x >= 1 && y >= 1 && x < W - 1 && y < H - 1) grid.set(y * W + x, col); };
+    const line = (x0, y0, x1, y1, f) => { const m = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= m; i++) f(Math.round(x0 + (x1 - x0) * i / m), Math.round(y0 + (y1 - y0) * i / m)); };
+    const wood = pr[10].c, cap = pr[1].c, sock = pr[N - 14].c, st = pr[N - 4].c, hi = pr[N - 8].hi || st, lo = pr[N - 8].lo || st;
+    const y0 = Math.round(by), y1 = Math.round(ty), len = y0 - y1, xAt = y => Math.round(bx + (tx - bx) * (y0 - y) / len);
+    // the strap it hangs from, seen from behind: across his back from the upper tie to his right hip (under the shafts)
+    const yTie = D.ties.map(f => Math.round(y0 - len * f)), [hx, hy] = pj(D.hip);
+    if (t.strap) line(xAt(yTie[1]), yTie[1], Math.round(hx), Math.round(hy), (x, y) => { put(x, y, D.strap[0]); put(x, y + 1, D.strap[1]); });
+    // the shafts stand side by side two pixels apart with the dark of the gap between them. Their points overlap like a
+    // hand of cards, each a whole blade with its own outline: the left one stands highest and furthest back, the right one
+    // lowest and in front, so three points show as three
+    const offs = n === 1 ? [0] : n === 2 ? [-1, 1] : [-2, 0, 2], drop = n === 1 ? [0] : n === 2 ? [0, 1] : [0, 1, -1];
+    const top = i => y1 + (i - (n - 1)) * D.step + (n - 1) * D.step / 2 | 0, over = (x, y) => { if (grid.has((y + oy) * W + x + ox)) put(x, y, D.edge); };
+    for (let i = 0; i < n; i++) {
+      const bot = y0 + drop[i], t0 = top(i);
+      for (let y = bot; y >= t0; y--) {
+        const x = xAt(Math.min(y0, Math.max(y1, y))) + offs[i], j = y - t0;
+        if (j > D.head) { put(x, y, bot - y < 2 ? cap : wood); if (i < n - 1) put(x + 1, y, D.gap); continue; }
+        const wide = j >= 1 && j < D.head - 1;
+        over(x - (wide ? 2 : 1), y); if (j === 0) over(x, y - 1);     // (its dark edge, where it lies over the one behind)
+        put(x, y, j === D.head ? sock : st);
+        if (wide) { put(x - 1, y, hi); put(x + 1, y, lo); }
+      }
+    }
+    // the two leather ties round the shafts (a pixel proud of them either side)
+    for (const y of yTie) for (let dx = offs[0] - 1; dx <= offs[n - 1] + 1; dx++) { put(xAt(y) + dx, y, D.leather[0]); put(xAt(y) + dx, y + 1, D.leather[1]); }
+    c.fillStyle = P.ink;
+    for (const k of grid.keys()) { const x = k % W, y = (k / W) | 0; for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!grid.has((y + ey) * W + x + ex)) c.fillRect(x + ex, y + ey, 1, 1); }
+    for (const [k, col] of grid) { c.fillStyle = col; c.fillRect(k % W, (k / W) | 0, 1, 1); }
+    return (K[key] = { cv, ox, oy, front });
   }
   // where the open book sits: across both hands (the sheet gives his right hand; the left is the same distance the other side)
   bookPos() {
@@ -514,14 +639,27 @@ class Knight {
   drawShadow(ctx) { Pack.knightShadow.draw(ctx, 0, 0, this.x, this.y); }
 }
 
+// the bundle on his back: its line through his body as [forward, left, up] from his feet, per-facing changes, the point's
+// length, where the ties sit along it, the leather's two tones
+Knight.BUNDLE = {
+  foot: [-4, 3, 8], tip: [-5, 9, 40], depth: 0.5, head: 8, step: 3, ties: [0.16, 0.42],
+  hip: [-4, -5, 11],
+  leather: ['#b98a56', '#7a5230'], strap: ['#8a5a30', '#5a3818'], gap: '#3c2014', edge: '#3b465c',
+  rows: { 2: { front: false }, 4: { strap: true }, 5: { strap: true, foot: [-4, 5, 8], tip: [-5, 12, 40] }, 6: { front: true } },
+};
+Knight.PICK = true;       // the cursor on a body aims at that spot on it (false: every throw comes down on the ground under the cursor)
+
 // ------------------------------------------------------------------ the thrown javelin
+// It flies its arc (nothing steers it), and then it is one of: stuck in the ground where it came down; lying on the floor
+// (it rang off a wall, or fell out of a body); or lodged in a body (then it is no longer in Game.javelins but in that
+// body's `stuck` list, watched by a Lodged). On the ground it stays until the knight walks over it and takes it back.
 class Javelin {
   constructor(p, A) {
     this.x = p.x; this.y = p.y; this.h = p.h; this.dir = p.dir; this.A = A;
     this.vx = p.vx; this.vy = p.vy; this.vh = p.vh; this.g = p.g;
-    this.pierce = A.pierce || 1; this.hit = new Set(); this.stuck = false; this.t = 0; this.frame = 0;
+    this.pierce = A.pierce || 1; this.hit = new Set(); this.stuck = false; this.loose = false; this.lying = false; this.t = 0; this.age = 0; this.frame = 0;
     this.ang = Math.atan2(this.vy - this.vh, this.vx); this.trail = [];
-    this.tg = p.tg || null; this.aimHead = !!p.head;
+    this.seed = (Javelin.made = (Javelin.made || 0) + 1) * 1.37 % 3;          // (so they don't all glint together)
   }
   // The pack draws the javelin in 16 directions. In flight it turns smoothly through its arc, so it's drawn at its
   // exact angle instead (64 steps): built from the pack's own east-facing frame, one pixel-perfect line for the shaft
@@ -543,10 +681,11 @@ class Javelin {
     for (const q of prof) { q.c = rgb(q.c); q.hi = q.hi && rgb(q.hi); q.lo = q.lo && rgb(q.lo); }
     return (Javelin._prof = { prof, uc: sh.ax - u0, ink: rgb(ink), cache: {} });
   }
-  // a canvas (56 x 56, the javelin's middle at 28,28) of the javelin pointing along screen angle a. shadow: drawn flat in the
-  // shadow colour, k: shortened to k of its length (a shadow foreshortens as the javelin tips up)
+  // a canvas (56 x 56, the javelin's middle at 28,28) of the javelin pointing along screen angle a, shortened to k of its
+  // length (lying on the ground and pointing up or down the screen, it is seen foreshortened; so is a shadow as the
+  // javelin tips up). shadow: drawn flat in the shadow colour
   static sprite(a, shadow = false, k = 1) {
-    const P = Javelin.profile(), n = 64, q = ((Math.round(a / TAU * n) % n) + n) % n, kq = Math.round(k * 4) / 4, key = q + (shadow ? 's' + kq : '');
+    const P = Javelin.profile(), n = 64, q = ((Math.round(a / TAU * n) % n) + n) % n, kq = Math.round(k * 4) / 4, key = q + (shadow ? 's' : 'j') + kq;
     if (P.cache[key]) return P.cache[key];
     const A = q / n * TAU, dx = Math.cos(A) * kq, dy = Math.sin(A) * kq, S = 56, C = 28, cv = makeCanvas(S, S), c = cv.getContext('2d');
     const grid = new Map(), put = (x, y, col) => { if (x >= 1 && y >= 1 && x < S - 1 && y < S - 1) grid.set(y * S + x, col); };
@@ -586,24 +725,38 @@ class Javelin {
     }
     return best;
   }
+  // The body under a point on screen, if there is one: the nearest body whose own pixels (head or body; horns don't count)
+  // are at (wx, wy), and how high up it that is. This is all "aiming at a body" means: the cursor is on it. No radius, no
+  // nearest-enemy search.
+  static under(G, wx, wy) {
+    let best = null;
+    for (const e of G.enemies) {
+      if (e.dead || e.untargetable) continue;
+      const p = e.P.sheet.partAt(e.col, e.row, Math.round(e.x), Math.round(e.y - e.z), wx, wy);
+      if ((p === 1 || p === 2) && (!best || e.y > best.e.y)) best = { e, h: Math.max(0, e.y - wy) };
+    }
+    return best;
+  }
+  // does a javelin at ground (x,y), height h meet a wall? Dungeon walls stand to the roof; a cliff can be thrown over
+  static wall(G, x, y, h) { return G.arena.solid(x, y) && (h < 30 || !!G.arena.dun); }
   update(dt, G) {
     this.t += dt;
-    if (this.stuck) { this.life -= dt; return this.life > 0; }
+    if (this.stuck || this.lying) return !this.taken(G);
+    if (this.loose) return this.tumble(dt, G);
     const px = this.x, py = this.y - this.h, n = 4;
     for (let k = 0; k < n; k++) {
       const d = dt / n;
-      this.home(d);
       this.x += this.vx * d; this.y += this.vy * d; this.vh -= this.g * d; this.h += this.vh * d;
       const hit = Javelin.probe(G, this.x, this.y, this.h, this.hit);
-      if (hit && this.strike(G, hit.e, hit.part === 2)) return false;
+      if (hit) { const r = this.strike(G, hit.e, hit.part === 2); if (r === 'gone') return false; if (r === 'loose') return true; }
+      if (Javelin.wall(G, this.x, this.y, this.h)) { this.knock(G); return true; }
     }
     // pointing along its on-screen direction of travel (ground motion plus the change in height), at its exact angle
     this.ang = Math.atan2(this.vy - this.vh, this.vx);
     this.frame = ((Math.round((this.ang / DEG + 90) / 22.5) % 16) + 16) % 16;
     this.trail.unshift([px, py]); if (this.trail.length > 4) this.trail.pop();
-    if (G.arena.solid(this.x, this.y) && this.h < 30) { FX.spark(this.x, this.y - this.h, this.dir + Math.PI, 5, 120); Audio2.play('clang', 1.2); return false; }
     if (this.h <= 0) {
-      this.h = 0; this.stuck = true; this.life = 5;
+      this.h = 0; this.stuck = true; this.t = 0;
       // stuck in the ground: slanting steeply back along the way it came, point buried. Seen in 3/4 a javelin
       // that flew straight up the screen would otherwise stand bolt upright like a staff, point in the air.
       const hs = Math.hypot(this.vx, this.vy) || 1, ux = this.vx / hs, uy = this.vy / hs;
@@ -617,20 +770,64 @@ class Javelin {
     }
     return true;
   }
-  // it keeps to the body it was thrown at: a thrown javelin can't turn far, but it bends its line a little toward where its
-  // mark has got to, and re-judges its drop to arrive at the height aimed for (the head, or high on the chest)
-  home(d) {
-    const e = this.tg; if (!e || e.dead || this.hit.has(e)) return;
-    const dx = e.x - this.x, dy = e.y - this.y, D = Math.hypot(dx, dy), sp = Math.hypot(this.vx, this.vy) || 1;
-    const cur = Math.atan2(this.vy, this.vx), off = angDiff(cur, Math.atan2(dy, dx));
-    if (D < 8 || Math.abs(off) > 1.2) { this.tg = null; return; }
-    const a = cur + clamp(off, -3.2 * d, 3.2 * d);
-    this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp; this.dir = a;
-    const B = e.P.sheet.bands(e.col, e.row), hz = (this.aimHead && B.head ? (B.head[0] + B.head[1]) / 2 : B.head ? Math.max(5, B.head[0] - 1.5) : e.hitZ) + e.z;
-    const T = Math.max(0.03, (D - e.r) / sp), need = (hz - this.h + this.g * T * T / 2) / T;
-    this.vh += clamp(need - this.vh, -900 * d, 900 * d);
+  // On the ground (stuck or lying) it waits to be taken: the knight walks over it and has one more, if he has room.
+  taken(G) {
+    const P = G.player;
+    if (++this.age % 45 === 0 && G.arena.blocked(this.x, this.y, 2)) Javelin.clear(G, this);     // (a door shut on it, a roof fell: it's moved to where he can reach)
+    if (this.t < 0.25 || P.endless || P.spears >= P.maxSpears) return false;
+    let x = this.x, y = this.y;
+    if (this.lying) {                                              // anywhere along its length
+      const f = Javelin.flat(this.ga), ux = Math.cos(f.a), uy = Math.sin(f.a), L = 20 * f.k, s = clamp((P.x - x) * ux + (P.y - y) * uy, -L, L);
+      x += ux * s; y += uy * s;
+    }
+    if (Math.hypot(P.x - x, (P.y - y) * 1.25) > (this.lying ? 9 : 11)) return false;
+    P.takeSpear(this.x, this.y); return true;
   }
-  // returns true when the javelin is spent
+  // a javelin lying flat and pointing along ground angle ga, as it is seen: its angle on screen and how much of its length shows
+  static flat(ga) { const c = Math.cos(ga), s = Math.sin(ga) * 0.5; return { a: Math.atan2(s, c), k: Math.max(0.5, Math.hypot(c, s)) }; }
+  // move it to the nearest floor the knight can stand on
+  static clear(G, j) {
+    for (let r = 0; r < 240; r += 3) for (let i = 0, n = Math.max(1, Math.ceil(r * 0.7)); i < n; i++) {
+      const a = i / n * TAU, x = j.x + Math.cos(a) * r, y = j.y + Math.sin(a) * r;
+      if (!G.arena.blocked(x, y, 5)) { j.x = x; j.y = y; return; }
+    }
+  }
+  // let go of in mid air (off a wall, out of a body): it drops, clatters once and lies there. ga: the way it points along the ground
+  fall(ga, vx, vy, vh, spin) {
+    this.loose = true; this.stuck = false; this.ga = ga; this.vx = vx; this.vy = vy; this.vh = vh; this.trail.length = 0;
+    this.spin = spin !== undefined ? spin : (rnd() < 0.5 ? -1 : 1) * rr(5, 9); this.bounced = false;
+    return this;
+  }
+  static dropped(x, y, h, ga, vx, vy, vh, spin) { return new Javelin({ x, y, h, dir: ga, vx: 0, vy: 0, vh: 0, g: 0 }, {}).fall(ga, vx, vy, vh, spin); }
+  // it meets a wall: sparks, steel ringing on stone, and it falls to the floor at the wall's foot
+  knock(G) {
+    FX.spark(this.x, this.y - this.h, this.dir + Math.PI, 6, 130); Audio2.play('clang', 1.2); Cam.shake(0.08);
+    const hs = Math.hypot(this.vx, this.vy) || 1, ux = this.vx / hs, uy = this.vy / hs;
+    for (let k = 0; k < 300 && G.arena.blocked(this.x, this.y, 5); k++) { this.x -= ux * 2; this.y -= uy * 2; }
+    if (G.arena.blocked(this.x, this.y, 5)) Javelin.clear(G, this);
+    const side = rr(-0.7, 0.7), back = this.dir + Math.PI + side, v = rr(26, 44);
+    this.fall(this.dir, Math.cos(back) * v, Math.sin(back) * v, Math.max(40, this.vh * 0.2 + 60));
+  }
+  tumble(dt, G) {
+    this.vh -= 520 * dt; this.h += this.vh * dt; this.ga += this.spin * dt;
+    const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
+    if (!G.arena.blocked(nx, ny, 4)) { this.x = nx; this.y = ny; } else { this.vx *= -0.3; this.vy *= -0.3; }
+    if (this.h > 0) return true;
+    this.h = 0;
+    if (!this.bounced && this.vh < -60) {                          // one clattering bounce
+      this.bounced = true; this.vh *= -0.32; this.vx *= 0.5; this.vy *= 0.5; this.spin *= 0.35;
+      Audio2.noiseBurst({ dur: 0.05, f0: 2100, f1: 800, q: 3, vol: 0.2, verb: 0.15 }); Audio2.tone({ dur: 0.07, f0: 1500, f1: 1100, type: 'triangle', vol: 0.04, verb: 0.3 });
+      FX.puff(this.x, this.y, 2, 16);
+      return true;
+    }
+    this.loose = false; this.lying = true; this.t = 0; this.vx = this.vy = this.vh = 0;
+    const s = Math.sin(this.ga), c = Math.cos(this.ga);            // it comes to rest more across the screen than up it, so it reads as lying down
+    if (Math.abs(s) > 0.8) this.ga = Math.atan2(Math.sign(s) * 0.8, (c < 0 ? -1 : 1) * 0.6);
+    if (G.arena.blocked(this.x, this.y, 5)) Javelin.clear(G, this);
+    Audio2.noiseBurst({ dur: 0.04, f0: 1500, f1: 600, q: 3, vol: 0.12, verb: 0.1 });
+    return true;
+  }
+  // 'gone': it stays in the body. 'loose': it has dropped out at the body's feet. 'on': through, and flying on
   strike(G, e, head) {
     this.hit.add(e);
     const A = Object.assign({}, this.A, { death: 'impale', weapon: 'spear', z: Math.max(4, this.h) });
@@ -649,15 +846,31 @@ class Javelin {
     // it meets) or bursts out through its back and flies on (a heavy throw runs through up to three)
     const hz = clamp(this.h - e.z, 4, (e.height || 30) - 2);
     const st = e.stickAt ? e.stickAt(clamp(this.x - e.x, -4, 4), hz, sa) : { dx: Math.round(clamp(this.x - e.x, -4, 4)), h: Math.round(hz), a: sa, over: Math.sin(sa) < 0.25 };
-    if (last && A.style !== 'decap') { e.stuck = e.stuck || []; if (e.stuck.length < 4) e.stuck.push(st); }
+    const lodge = last && A.style !== 'decap' && !(e.stuck && e.stuck.length >= 4);
+    if (lodge) { e.stuck = e.stuck || []; e.stuck.push(st); }
     const killed = G.hitEnemy(G.player, e, A, this.dir, this.dir);
     if (!killed && e.mass < 50 && e.interruptible()) { e.vz = Math.max(e.vz || 0, 70); e.stagger(0.5); }
     FX.ring(e.x, e.y - hz, 2, 11, 0.16, '#ffe9d0'); FX.puff(e.x, e.y, 4, 40, this.dir, '#6a5c56');
     Blood.spray(e.x, e.y, hz, this.dir, 0.22, last ? 16 : 34, last ? 240 : 330, { vzMin: 20, vzMax: 80 });   // out through the back
-    if (!last) { Blood.mistPuff(e.x, e.y, hz, this.dir, 6); this.vx *= 0.82; this.vy *= 0.82; this.tg = null; Audio2.play('gore', 1.2); }
-    return --this.pierce <= 0;
+    if (!last) { Blood.mistPuff(e.x, e.y, hz, this.dir, 6); this.vx *= 0.82; this.vy *= 0.82; Audio2.play('gore', 1.2); }
+    if (--this.pierce > 0) return 'on';
+    if (lodge) { G.hazards.push(new Lodged(e, st)); return 'gone'; }
+    // it took the head clean off (or the body is already full of them): it carries on a little and drops
+    this.fall(this.dir, this.vx * 0.22, this.vy * 0.22, 50);
+    return 'loose';
   }
-  // the shadow lies along its path on the ground, shorter as the javelin tips up or down
+  // every javelin lodged in a body comes out and drops by it (the body died some way that leaves no corpse to carry them)
+  static spill(G, e) {
+    e.spearsOut = true;
+    for (const s of e.stuck || []) Javelin.fallFrom(G, e, e.stuckNow ? e.stuckNow(s) : s);
+    e.stuck = null;
+  }
+  // one javelin dropping out of a wound (s: {dx, h, a} as the body's stuckNow gives it)
+  static fallFrom(G, e, s) {
+    const back = 15, a = s.a, x = e.x + s.dx - Math.cos(a) * back, h = Math.max(2, (e.z || 0) + s.h + Math.sin(a) * back);
+    const out = Math.atan2(Math.sin(a) * 2, Math.cos(a)) + Math.PI + rr(-0.6, 0.6), v = rr(14, 30);
+    G.javelins.push(Javelin.dropped(x, e.y + 1, h, Math.atan2(Math.sin(a) * 2, Math.cos(a)), Math.cos(out) * v, Math.sin(out) * v * 0.6, rr(20, 50)));
+  }
   // a javelin stuck in a body, drawn at the wound (x, y on screen): the shaft standing out the way it came, the head buried
   static drawStuckIn(c, s, x, y) {
     const P = Javelin.profile(), tip = P.prof.length - 1 - P.uc, bury = 9, fx = Math.cos(s.a), fy = Math.sin(s.a), R = 60;
@@ -669,12 +882,28 @@ class Javelin {
     c.restore();
     c.fillStyle = '#5a0c10'; c.fillRect(Math.round(x) - 1, Math.round(y), 2, 2);    // the wound
   }
+  // the hint that it can be taken: now and then a small glint runs out and back at (x, y)
+  static glint(c, x, y, seed) {
+    const ph = (Game.time + seed) % 2.6; if (ph > 0.32) return;
+    const k = ph / 0.32, R = k < 0.3 ? 1 : k < 0.65 ? 2 : 1; x = Math.round(x); y = Math.round(y);
+    c.fillStyle = '#e8dcc0'; c.fillRect(x - R, y, R * 2 + 1, 1); c.fillRect(x, y - R, 1, R * 2 + 1);
+    c.fillStyle = '#ffffff'; c.fillRect(x, y, 1, 1);
+  }
+  // the shadow lies along its path on the ground, shorter as the javelin tips up or down
   drawShadow(c) {
     if (this.stuck) return;
+    if (this.loose || this.lying) { const f = Javelin.flat(this.ga); c.drawImage(Javelin.sprite(f.a, true, f.k), Math.round(this.x) - 28, Math.round(this.y) - 27); return; }
     const hs = Math.hypot(this.vx, this.vy), k = Math.max(0.5, hs / (Math.hypot(hs, this.vh) || 1));
     c.drawImage(Javelin.sprite(Math.atan2(this.vy, this.vx), true, k), Math.round(this.x) - 28, Math.round(this.y) - 28);
   }
   draw(c) {
+    if (this.loose || this.lying) {
+      // off a wall or out of a body: turning as it drops, then lying flat (a line of shadow under it)
+      const f = Javelin.flat(this.ga), x = Math.round(this.x), y = Math.round(this.y - this.h) - 1;
+      c.drawImage(Javelin.sprite(f.a, false, f.k), x - 28, y - 28);
+      if (this.lying) { const P = Javelin.profile(), d = (P.prof.length - 1 - P.uc - 5) * f.k; Javelin.glint(c, x + Math.cos(f.a) * d, y + Math.sin(f.a) * d, this.seed); }
+      return;
+    }
     if (!this.stuck) {
       const x = Math.round(this.x), y = Math.round(this.y - this.h), P = Javelin.profile();
       // a faint streak of disturbed air off the butt, along the way it came
@@ -690,22 +919,42 @@ class Javelin {
       return;
     }
     // stuck: point and head well into the ground (clipped away), a stub of shaft standing out behind it, its shadow
-    // laid along the ground back toward the thrower, and a scuff of dirt where it went in
+    // laid along the ground back toward the thrower, and a scuff of dirt where it went in. It stays until it is taken.
     const a = this.sang, fx = Math.cos(a), fy = Math.sin(a), gx = Math.round(this.x), gy = Math.round(this.y), bury = 19;
-    const al = this.life < 1 ? this.life : 1, Lv = 26 * Math.cos(this.th);
-    c.globalAlpha = al * 0.32; c.fillStyle = '#0c0608';
+    const Lv = 26 * Math.cos(this.th);
+    c.globalAlpha = 0.32; c.fillStyle = '#0c0608';
     for (let k = 0; k <= Lv; k++) { const sx = Math.round(gx - this.ux * k), sy = Math.round(gy - this.uy * k); c.fillRect(sx, sy, 1, 2); }
-    c.globalAlpha = al * 0.75; c.fillStyle = '#1c130f'; c.fillRect(gx - 2, gy, 5, 1); c.fillRect(gx - 1, gy - 1, 3, 1);
+    c.globalAlpha = 0.75; c.fillStyle = '#1c130f'; c.fillRect(gx - 2, gy, 5, 1); c.fillRect(gx - 1, gy - 1, 3, 1);
     c.fillStyle = '#5a4434'; c.fillRect(gx + 2, gy - 1, 1, 1); c.fillRect(gx - 3, gy + 1, 1, 1);
     c.globalAlpha = 1;
     c.save();
     const px = -fy, py = fx, R = 80;                                               // the half of the screen behind the entry point
     c.beginPath(); c.moveTo(gx + px * R, gy + py * R); c.lineTo(gx - px * R, gy - py * R);
     c.lineTo(gx - px * R - fx * R, gy - py * R - fy * R); c.lineTo(gx + px * R - fx * R, gy + py * R - fy * R); c.closePath(); c.clip();
-    const tip = Javelin.profile().prof.length - 1 - Javelin.profile().uc;            // middle to point
-    if (al < 1) c.globalAlpha = al;
+    const P = Javelin.profile(), tip = P.prof.length - 1 - P.uc;                     // middle to point
     c.drawImage(Javelin.sprite(a), Math.round(gx + fx * (bury - tip)) - 28, Math.round(gy + fy * (bury - tip)) - 28);
-    c.globalAlpha = 1;
     c.restore();
+    Javelin.glint(c, gx - fx * (P.prof.length - 2 - bury), gy - fy * (P.prof.length - 2 - bury), this.seed);    // on the butt cap
   }
+}
+Javelin.BOSS_HOLD = 6;      // seconds a boss carries a javelin before it works loose (a boss is a long fight: the knight gets his javelins back)
+
+// A javelin lodged in a living body: it is drawn by the body (Enemy.drawStuck) and goes down with the corpse (the body's
+// death bakes it into the falling body: Gore.withJavelins; see src/spear.js for taking it back off the corpse). This
+// watches for the other ends: the body dying some way that leaves no corpse holding it (cut apart, burst, popped), when
+// the javelin drops to the floor there; and a boss shaking it loose after a while.
+class Lodged {
+  constructor(e, s) { this.e = e; this.s = s; this.t = 0; this.y = 0; }
+  update(dt, G) {
+    const e = this.e; this.t += dt;
+    if (e.dead) { if (!e.spearsOut) Javelin.spill(G, e); return false; }
+    if (!e.stuck || !e.stuck.includes(this.s) || !G.enemies.includes(e)) return false;
+    if (e.boss && this.t > Javelin.BOSS_HOLD) {
+      e.stuck.splice(e.stuck.indexOf(this.s), 1);
+      Javelin.fallFrom(G, e, e.stuckNow ? e.stuckNow(this.s) : this.s); FX.puff(e.x, e.y, 2, 20);
+      return false;
+    }
+    return true;
+  }
+  draw() {}
 }

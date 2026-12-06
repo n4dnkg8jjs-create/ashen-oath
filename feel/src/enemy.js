@@ -84,6 +84,7 @@ class Enemy {
   // default death: cut the frame it died on
   die(G, A, cut, away) {
     const fr = this.P.sheet.frame(this.col, this.row);
+    if (this instanceof Demon) FX.ember(this.x, this.y - this.z - 18, 9, 34);        // the fire in it goes out in a scatter of embers
     Gore.kill(G, this, fr, this.ax, this.ay, A, cut, away, { size: this.goreSize || 1, band: this.band || 1, stuck: this.stuck && this.stuck.map(s => this.stuckNow(s)) });
   }
   // Javelins stuck in it are pinned to the body, not to the ground under it: the wound is remembered relative to the head on
@@ -106,7 +107,7 @@ class Enemy {
     this.P.sheet.draw(c, this.col, this.row, x, this.y - this.z, opt);
     this.drawStuck(c, true);
     // hit flash, counted in rendered frames (it runs through the hitstop): solid white, then fading off
-    if (this.flashF > 0) this.P.sheet.draw(c, this.col, this.row, x, this.y - this.z, Object.assign({}, opt, { tint: '#fff8f0', alpha: this.flashF >= 3 ? 0.95 : 0.5 }));
+    if (this.flashF > 0) this.P.sheet.draw(c, this.col, this.row, x, this.y - this.z, Object.assign({}, opt, this.boss ? { tint: '#ecd6c6', alpha: this.flashF >= 3 ? 0.7 : 0.35 } : { tint: '#fff8f0', alpha: this.flashF >= 3 ? 0.95 : 0.5 }));   // (a boss is too big to flash pure white: it would bloom into a cloud)
   }
   draw(c) { this.drawSprite(c); }
 }
@@ -123,6 +124,8 @@ class Demon extends Enemy {
     const P = G.player, A = this.P.anim; this.t += dt; this.animT += dt;
     const dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
     let anim = 'idle';
+    // the cracks in its hide smoulder: now and then an ember lifts off its back (more of them when it is wound up to strike)
+    if ((this.emberT = (this.emberT || rr(0.2, 1.2)) - dt * (this.state === 'attack' ? 4 : 1)) <= 0) { this.emberT = rr(0.5, 1.3); FX.ember(this.x + rr(-5, 5), this.y - this.z - rr(14, 26), 1, 10); }
     switch (this.state) {
       case 'idle': case 'chase':
         if (this.dummy || !P.alive) { this.fric(dt, 0.001); break; }

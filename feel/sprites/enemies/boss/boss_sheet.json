@@ -55,12 +55,21 @@
   "attack 6",
   "attack 7",
   "attack 8",
+  "attack 9",
+  "attack 10",
+  "attack 11",
+  "attack 12",
+  "attack 13",
   "roar 1",
   "roar 2",
   "roar 3",
   "roar 4",
   "roar 5",
-  "roar 6"
+  "roar 6",
+  "roar 7",
+  "roar 8",
+  "roar 9",
+  "roar 10"
  ],
  "animations": {
   "idle": {
@@ -75,28 +84,64 @@
   },
   "attack": {
    "from": 28,
-   "frames": 8,
+   "frames": 13,
    "ms": [
-    160,
-    150,
-    130,
+    80,
+    80,
+    75,
+    75,
+    65,
+    65,
     50,
     70,
-    160,
-    140,
+    80,
+    80,
+    70,
+    70,
     160
+   ],
+   "keys": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3,
+    4,
+    5,
+    5.5,
+    6,
+    6.5,
+    7
    ]
   },
   "roar": {
-   "from": 36,
-   "frames": 6,
+   "from": 41,
+   "frames": 10,
    "ms": [
-    160,
-    140,
-    120,
+    80,
+    80,
+    70,
+    70,
+    60,
+    60,
     220,
-    220,
+    110,
+    110,
     180
+   ],
+   "keys": [
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3,
+    4,
+    4.5,
+    5
    ]
   }
  },
@@ -115,7 +160,13 @@
    "S/attack5": {
     "burst": "front"
    },
+   "S/attack5.5": {
+    "burst": "front"
+   },
    "S/attack6": {
+    "burst": "front"
+   },
+   "S/attack6.5": {
     "burst": "front"
    },
    "S/attack7": {
@@ -131,7 +182,13 @@
    "SE/attack5": {
     "burst": "front"
    },
+   "SE/attack5.5": {
+    "burst": "front"
+   },
    "SE/attack6": {
+    "burst": "front"
+   },
+   "SE/attack6.5": {
     "burst": "front"
    },
    "SE/attack7": {
@@ -147,7 +204,13 @@
    "E/attack5": {
     "burst": "front"
    },
+   "E/attack5.5": {
+    "burst": "front"
+   },
    "E/attack6": {
+    "burst": "front"
+   },
+   "E/attack6.5": {
     "burst": "front"
    },
    "E/attack7": {
@@ -163,7 +226,13 @@
    "NE/attack5": {
     "burst": "behind"
    },
+   "NE/attack5.5": {
+    "burst": "behind"
+   },
    "NE/attack6": {
+    "burst": "behind"
+   },
+   "NE/attack6.5": {
     "burst": "behind"
    },
    "NE/attack7": {
@@ -179,7 +248,13 @@
    "N/attack5": {
     "burst": "behind"
    },
+   "N/attack5.5": {
+    "burst": "behind"
+   },
    "N/attack6": {
+    "burst": "behind"
+   },
+   "N/attack6.5": {
     "burst": "behind"
    },
    "N/attack7": {
@@ -195,7 +270,13 @@
    "NW/attack5": {
     "burst": "behind"
    },
+   "NW/attack5.5": {
+    "burst": "behind"
+   },
    "NW/attack6": {
+    "burst": "behind"
+   },
+   "NW/attack6.5": {
     "burst": "behind"
    },
    "NW/attack7": {
@@ -211,7 +292,13 @@
    "W/attack5": {
     "burst": "front"
    },
+   "W/attack5.5": {
+    "burst": "front"
+   },
    "W/attack6": {
+    "burst": "front"
+   },
+   "W/attack6.5": {
     "burst": "front"
    },
    "W/attack7": {
@@ -227,7 +314,13 @@
    "SW/attack5": {
     "burst": "front"
    },
+   "SW/attack5.5": {
+    "burst": "front"
+   },
    "SW/attack6": {
+    "burst": "front"
+   },
+   "SW/attack6.5": {
     "burst": "front"
    },
    "SW/attack7": {
@@ -238,8 +331,9 @@
  },
  "strike": {
   "animation": "attack",
-  "frame": 4,
-  "column": 32
+  "frame": 7,
+  "key": 4,
+  "column": 35
  },
  "notes": [
   "every direction is the figure turned, not mirrored",

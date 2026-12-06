@@ -273,39 +273,46 @@ BRASS = [(70, 46, 16), (150, 104, 36), (212, 164, 64), (246, 220, 130)]
 
 
 def door():
-    """a black cast-iron gate, 64 x 48: exactly the height of a wall face, so it closes a doorway flush with the walls either
-    side. A heavy frame with riveted corners and three hinge knuckles on its left post; seven round bars ending in spear
-    points under the top rail; two flat cross bars riveted at every bar; and one lock: a boxed case on the middle bars with a
-    brass escutcheon, a keyhole, and a drop handle. A little rust where the bars meet the lower rail."""
-    Hh = 48; g = grid(64, Hh, None); K, D, B, L, H = IRON; RUST = (74, 40, 26)
+    """a black cast-iron door, 64 x 48 (the height of a wall face), hinged on its left: a heavy riveted frame; round bars with
+    spear points under the top rail; a mid rail; a solid riveted kick plate along the foot; three long strap hinges reaching in
+    from the hinge post; and on the free (right) edge a box lock with a black keyhole and a ring pull under it. Lit from the
+    upper left; a little rust where water sits."""
+    Hh = 48; g = grid(64, Hh, None); K, D, B, L, H = IRON; RUST = (78, 42, 26); RUST2 = (52, 30, 22)
+    def box(x0, y0, x1, y1, face=B):                                           # a bevelled plate
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                e = x in (x0, x1 - 1) or y in (y0, y1 - 1)
+                g[y][x] = K if e else H if (x == x0 + 1 and y == y0 + 1) else L if (x == x0 + 1 or y == y0 + 1) else D if (x == x1 - 2 or y == y1 - 2) else face
+    def rivet(x, y): g[y][x] = H; g[y + 1][x] = D
+    box(0, 0, 64, Hh, None)                                                     # the frame: four stiles as plates, open between
     for y in range(Hh):
         for x in range(64):
-            if x < 5 or x >= 59 or y < 5 or y >= Hh - 3:
-                g[y][x] = K if x in (0, 63) or y in (0, Hh - 1) else L if (x == 1 or y == 1) else D if (x in (4, 62) or y in (4, Hh - 2)) else B
-    for (x, y) in ((2, 2), (61, 2), (2, Hh - 3), (61, Hh - 3)): g[y][x] = H                                 # corner rivets
-    for hy in (9, 22, 35):                                                                                 # hinge knuckles
-        for j in range(5):
-            g[hy + j][0] = K; g[hy + j][1] = H if j == 1 else L; g[hy + j][2] = B; g[hy + j][3] = D
-        g[hy - 1][1] = g[hy - 1][2] = K; g[hy + 5][1] = g[hy + 5][2] = K
-    for bx in range(9, 56, 8):                                                                             # bars, spear-pointed
-        for y in range(7, Hh - 3):
-            g[y][bx - 1] = K; g[y][bx] = H if y % 9 == 2 else L; g[y][bx + 1] = B; g[y][bx + 2] = K
-        g[6][bx] = L; g[6][bx + 1] = B; g[5][bx] = H; g[6][bx - 1] = K; g[6][bx + 2] = K
-        g[Hh - 5][bx] = RUST; g[Hh - 4][bx + 1] = RUST
-    for cy in (12, 34):                                                                                    # cross bars
-        for x in range(5, 59):
-            g[cy - 1][x] = K; g[cy][x] = L; g[cy + 1][x] = B; g[cy + 2][x] = D; g[cy + 3][x] = K
-        for bx in range(9, 56, 8): g[cy][bx] = H; g[cy + 1][bx] = H; g[cy + 2][bx + 1] = K
-    for y in range(17, 32):                                                                                # the lock case
-        for x in range(24, 41):
-            e = x in (24, 40) or y in (17, 31)
-            g[y][x] = K if e else H if (x == 25 and y == 18) else L if (x == 25 or y == 18) else D if (x == 39 or y == 30) else B
-    for (x, y) in ((26, 19), (38, 19), (26, 29), (38, 29)): g[y][x] = H
-    for y in range(19, 30):                                                                                # an iron escutcheon, the keyhole black
-        for x in range(28, 37):
-            if abs(x - 32) * 0.9 + abs(y - 24) * 0.7 <= 3.9: g[y][x] = H if (x < 31 and y < 23) else L if (x <= 32 and y <= 24) else D
-    for (x, y) in ((31, 21), (32, 21), (33, 21), (31, 22), (32, 22), (33, 22), (31, 23), (32, 23), (33, 23), (32, 24), (32, 25), (32, 26), (32, 27)): g[y][x] = (0, 0, 0)
-    for (x, y, c) in ((43, 22, K), (44, 21, L), (45, 21, L), (46, 22, B), (46, 23, B), (46, 24, D), (45, 25, D), (44, 25, D), (43, 24, K), (42, 23, K)): g[y][x] = c   # the drop handle
+            if 5 <= x < 59 and 5 <= y < Hh - 5: g[y][x] = None
+    box(0, 0, 6, Hh); box(58, 0, 64, Hh); box(0, 0, 64, 6); box(0, Hh - 6, 64, Hh)
+    for (x, y) in ((2, 2), (60, 2), (2, Hh - 4), (60, Hh - 4), (31, 2), (31, Hh - 4), (2, 23), (60, 12), (60, 38)): rivet(x, y)
+    for bx in range(10, 56, 7):                                                 # round bars: glint, body, shade; spear points up top
+        for y in range(8, Hh - 14):
+            g[y][bx - 1] = K; g[y][bx] = H if y % 8 == 3 else L; g[y][bx + 1] = B; g[y][bx + 2] = D; g[y][bx + 3] = K
+        for (dx, dy, c) in ((1, -1, L), (0, -1, K), (2, -1, K), (1, -2, H), (0, -2, K), (2, -2, K), (1, -3, K)): g[8 + dy][bx + dx] = c
+    box(5, 20, 59, 25)                                                          # the mid rail, riveted at every bar
+    for bx in range(10, 56, 7): rivet(bx + 1, 21)
+    box(5, Hh - 15, 59, Hh - 5, D)                                              # the kick plate: solid, studded, rust along its foot
+    for x in range(9, 57, 6): rivet(x, Hh - 13); rivet(x + 3, Hh - 9)
+    for x in range(7, 57):
+        if (x * 7) % 5 < 2: g[Hh - 7][x] = RUST if (x * 3) % 4 else RUST2
+    for hy in (9, 22, 36):                                                      # strap hinges: a knuckle on the post, a long strap to a point
+        for j in range(4): g[hy + j][0] = K; g[hy + j][1] = H if j == 0 else L; g[hy + j][2] = B; g[hy + j][3] = D
+        for x in range(4, 22):
+            t = 1 if x > 18 else 0
+            g[hy - 1 + t][x] = K; g[hy][x] = L if not t else K; g[hy + 1][x] = B; g[hy + 2][x] = D if not t else K; g[hy + 3 - t][x] = K
+        g[hy + 1][22] = K; g[hy + 1][23] = K; g[hy][22] = K
+        rivet(8, hy); rivet(15, hy)
+    box(44, 14, 58, 31)                                                         # the lock case on the free edge
+    for (x, y) in ((46, 16), (55, 16), (46, 27), (55, 27)): rivet(x, y)
+    for (x, y) in ((50, 19), (51, 19), (52, 19), (50, 20), (51, 20), (52, 20), (50, 21), (51, 21), (52, 21), (51, 22), (51, 23), (51, 24), (51, 25)): g[y][x] = (0, 0, 0)   # the keyhole, black
+    for (x, y) in ((49, 18), (50, 18), (51, 18), (52, 18), (53, 18), (49, 19), (49, 20), (49, 21)): g[y][x] = H                      # its lit rim
+    for (x, y, c) in ((48, 33, K), (49, 32, L), (50, 32, L), (51, 32, L), (52, 32, B), (53, 33, B), (53, 34, B), (53, 35, D), (52, 36, D), (51, 37, D), (50, 37, D), (49, 36, D), (48, 35, L), (48, 34, L),
+                      (47, 34, K), (54, 34, K), (50, 38, K), (51, 38, K), (50, 31, K), (51, 31, K)): g[y][x] = c      # the ring pull
     return g
 
 

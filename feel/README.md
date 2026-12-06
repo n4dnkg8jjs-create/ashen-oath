@@ -1,8 +1,8 @@
 # Feel lab: movement, combat, gore, on your sprite pack
 
 Open `index.html` (straight from disk; no server needed) to play the sandbox.
-Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide, items, combos.
-Recorded runs of every test are in `tests/*.mp4` (3x, the 60 fps sim captured at 30 fps; `claws` and `spear` at the full 60).
+Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weapons, spear, jstuck, spears, pathing, bloater, bosses, carnage, footprints, drying, movement, claws, dungeon, bossfight, slide, items, combos, traps, obstacles, collapse, gate, ui, death, blob, blobboss.
+Recorded runs are in `tests/*.mp4` (the 60 fps sim captured at 30 fps). Current: `dungeon`, `traps`, `obstacles`, `collapse`, `gate`, `ui`, `death`, `spears`, `blob`, `blobboss`. The older ones were recorded before the new HUD, demon, javelin rules and effects.
 
 Controls:
 - WASD move, mouse aim, LMB attack/combo, hold RMB for a charged heavy, SPACE roll.
@@ -34,17 +34,15 @@ Controls:
   - It points along its on-screen direction at its exact angle, so it turns smoothly through the arc. The pack's 16 frames would snap 22.5 degrees at a time, so the game builds every angle (64 steps) from the pack's own east-facing frame: a pixel-perfect shaft, the head and butt cap three wide, a 1 px outline, lit from the upper left.
   - Its shadow lies along its path on the ground and shortens as it tips up or down. A faint streak of disturbed air trails off the butt.
   - It sticks in the ground where it lands.
-- **Javelin impact.** It lands like a thrown weight: heavy knockback, a hop off the feet, a stagger. A normal throw stays stuck in the body it hits, carried with it, and goes down with the corpse; a heavy throw bursts through up to three bodies and sticks in the last. Spear kills leave the body whole (a headshot takes the head about one time in twenty). A normal throw runs clean through a body about one time in three and flies on.
+- **Javelins: three of them.** He carries three (`player.spears`). A throw uses one; with none left, attack gives a dry knock and the empty marks blink over his head.
+- **The bundle.** The spares ride on his back, one shaft each, tied with two leather bands (two plus the one in his hand with the javelin out; three with another weapon). Built in code per facing (`Knight.bundle`), behind him when he faces the camera and over his back when he faces away, following his bob.
+- **Taking them back.** A javelin stuck in the ground stays until he walks over it. One that meets a wall rings off and lies at its foot. One lodged in a body goes down with the corpse and is pulled out by walking over it; if the body is cut apart, bursts or fades, it drops to the floor. A boss shakes one loose after 6 s. Javelins on the ground glint now and then.
+- **Javelin impact.** It lands like a thrown weight: heavy knockback, a hop off the feet, a stagger. A normal throw stays stuck in the body it hits and is carried with it; a heavy throw bursts through up to three bodies and sticks in the last. Spear kills leave the body whole (a headshot takes the head about one time in twenty). A normal throw runs clean through a body about one time in three and flies on.
 - **Stuck javelins are pinned to the body**, not the ground: the wound is kept relative to the head on the frame it was hit, so it stays in the chest as the body crouches or rears, and turns when it turns.
-- **Aim assist.** With nothing under the cursor it takes the demon nearest the line you aim along; in flight the javelin bends a little toward its mark and re-judges its drop.
-- **Bosses don't split.** The ram and the monolith boss come down whole.
-- **Javelin aim** (forgiving):
-  - The demon nearest the cursor (within a magnet radius) is the target. Near or above its head means a headshot aim, otherwise its chest.
-  - The throw leads a walking target. The flight is 1.35x the pack's speed, so the arc is flatter. The hit cylinder is generous.
-- **Javelin aim, details.**
-  - With the spear equipped, dots show the throw's arc. Point at a demon to aim at that height on it: the end mark turns red over the head.
+- **Javelin aim: no assistance.** No magnet, no cone, no leading, no homing. It flies to the cursor's world point: the ground there, or, with the cursor exactly on a body's own pixels, that spot on that body at that height (`Knight.PICK = false` makes it ground only). The dots show the true path; the end mark turns red where it would meet a head. Touch and pad throw straight along the aim, landing 130 px out.
   - A head hit one-shots anything but a boss (bosses take 2.5x); a body hit does 30, more than any other weapon's single hit.
-  - Hits use each frame's own height bands (head found from the eyes, or under the horn roots from behind). Horns and wing tips above the head are flown over, never block.
+  - Hits use each frame's own height bands (head found from the eyes, or under the horn roots from behind). Horns above the head are flown over, never block.
+- **Bosses don't split.** The ram and the blob bosses come down whole.
 - **Demon attack effects** (`attackFX` / `slashFX` in `src/enemy.js`, drawn in `src/fx.js`). The sheet has no baked slash; the game draws it from `claw_path` in the demon's JSON (the talon tip every quarter phase, per direction).
   - The tell: its eyes flare as it gathers itself, then a glint rings off the raised talons. That's the moment to roll.
   - The pounce: dust kicked back from its feet, dark afterimages trailing the lunge.
@@ -55,22 +53,23 @@ Controls:
 - **Enemies.**
   - Demon: chase/attack on its sheet, the hit on the sheet's strike frame.
   - Bloater: trigger distance, swell, fuse, then pop on column 23. The blast chains into other bloaters. Stain and spore cloud follow (slows and chips the knight).
-  - Monolith: lashes on frames 14-17.
+  - Monolith and monolith boss: drawn in code now (see The monoliths).
   - Ram boss: smash on column 18, roar.
-  - Monolith boss: lash hits and sludge spits from the JSON. Globs splat, then a puddle hurts while it bubbles.
 
 ## The dungeon (source/make_dungeon.py, `paintDungeon` in src/world.js)
 Laid out the way top-down dungeon games do it (Enter the Gungeon was the reference):
 - **Wall tops are the palest thing**: a band of capstones round every room that draws its shape, with black beyond.
-- **Far walls show a face** under their top (cornice, block courses, plinth): 48 px in ordinary rooms, 128 px in the boss chamber, with half pillars. Faces are lighter where the wall turns to the light.
+- **Far walls show a face** under their top (cornice, block courses, plinth): 48 px in ordinary rooms, 280 px in the boss chamber (a string course every 96 px, six half pillars), so the bosses stand well under the wall head. Faces are lighter where the wall turns to the light.
 - **Rooms are cut out of rock in 16 px blocks** by a function (`dungeon.solid`), so a round room is a stepped ring. Walls block walkers and catch blood like the cliffs do.
 - **Wall tops are drawn in depth order with the bodies**, so a wall nearer the camera hides what is behind it.
 - **Stairs** are a flight between two stone curbs: broad treads with a pale nose, risers in shade, darker toward the foot. They only climb north. A flight climbing east or west shows no risers in this view and reads as a flat texture.
 - **Roof light** (`dungeon.sky`): daylight falling straight down, shown only as a soft pool where it lands.
 - **Floors** (flagstones, bricks, damp flags) are dark and quiet; they use the nature layouts, so the ground code lays them unchanged.
-- **Rooms** in the sandbox dungeon, climbing north: the entry hall; a room with four square stone pillars and a small side room off it; a long brick hall; a room that forks into two stairways; an antechamber; the round room; the boss chamber (far wall 190 px).
-- **The collapse.** As the knight nears the left stairway the roof groans, dust falls, and it comes down in a heap of blocks. The right one is the way on.
-- **The iron door** (`dungeon_door.png`, drawn by `make_dungeon.py`): black cast iron, seven bars, two riveted cross bars, one lock with a brass keyhole. It shuts the antechamber until the knight brings the key (`dungeon_key.png`) from the side room; then it lifts into the lintel.
+- **Rooms** in the sandbox dungeon, climbing north: the entry hall; a room with four square stone pillars and the key's small side room off it; a long brick hall; the trap room; the fork; the chasm (the forced way round); the antechamber and the iron gate; the round room; the boss chamber, an apse 640 px across.
+- **Trap room** (`src/traps.js`). Floor spikes fire in a wave that travels east: a plate ticks, stabs, holds and draws back, so you cross behind the wave. A row of flame jets sweeps the other way: embers and a hiss, then a column of fire. Both hurt demons as well as the knight (a demon on the plates is impaled whole).
+- **The chasm.** Narrow bridges from island to island over a drop, and one broken span that a roll clears. Falling costs 12 and puts the knight back on the last firm ground; a demon knocked or lunging over the edge is gone. `dungeon.pits` in `dungeonArena` defines it; `paintPits` in `src/world.js` draws it.
+- **The collapse.** The short stair from the fork to the antechamber has a cracked lintel. As the knight makes for it, dust falls, the crack runs and 38 dressed blocks drop, bounce and settle in the mouth (each one depth-sorted, so the lintel, the walls and the knight layer correctly). The way on is the long one: east over the chasm, then back west through a passage with two flame jets.
+- **The iron gate** (`dungeon_door.png`, drawn by `make_dungeon.py`): black cast iron on two strap hinges, round bars with spear points, a mid rail, a studded kick plate, a lock box with a black keyhole and a ring pull. It shuts the antechamber until the knight brings the key (`dungeon_key.png`) from the side room. Then the key turns (a click, a spark at the lock), and the leaf swings north on its left hinges: slow as it breaks free, the swing, a knock against the passage wall, and it settles ajar. It is drawn from its own sprite a column at a time.
 - **Moss** at the foot of the walls is grown by chance (clump width, height and spacing), not tiled.
 - **Behind a wall** the knight's outline shows through it.
 
@@ -93,19 +92,50 @@ Four dark slots along the bottom edge (no numbers on them): `5` a healing draugh
 - **Icons** are drawn with shading (`flask`, `tome` in src/items.js), 20 px in 30 px slots.
 - **The beam** is a broad violet shaft (about 18 px) with a white heart, running pulses, a flare where it lands and its glow on the floor. It follows the aim slowly, burns what it crosses, lasts about 3 s and refills when the book is shut.
 
+## The monoliths (src/blob.js)
+Drawn in code, no sheets. In the sandbox C spawns the small one, B the boss (`?test=blob`, `?test=blobboss`).
+- **Body.** A squat heap of dark flesh: lumps that breathe and wobble, four flat tones, a wet glint, creases where lumps meet, warts. It squashes when hit and convulses before it vomits.
+- **Eye.** One large wet eye that follows the knight: veins (more as it weakens), a sick green iris, a slit that narrows as it attacks, heavy lids that blink and squeeze shut when it is hurt.
+- **Tentacles.** Long chains (78 px on the small one, 128 on the boss) that sway, rear over a mark on the floor, whip down on it and lie spent. Hit any low stretch twice (or once, heavily) and it is cut there: the stump sprays and pulls in, the cut length writhes and bleeds, another pushes out in a few seconds.
+- **Vomit.** It convulses, then pours an arc of sludge that falls like the blood does. The puddle slows and hurts for 5 s, then dries and fades.
+- **The boss** (1600 health, three stages). Sixteen faces are sunk all over it; its tentacles are necks ending in heads, and each new one pushes out of a face and leaves a raw hole.
+  - I: two necks, single lashes, short vomits, rooted.
+  - Between stages it can't be hurt: it convulses, howls, throws the knight back and vomits around him, and new necks come out. It calls a bloater at II and two crawling heads at III.
+  - II: it tears open; four necks, floor sweeps (roll through or back off), double lashes, vomit in a moving arc, and it drags itself after you.
+  - III: six necks, barrages and paired sweeps, spreading pools, heads on spider legs from the maw. After each attack its swollen eye stands wide open for 1.9 s: hits then do double.
+- **Death.** It sags, the eye rolls back, and it bursts: chunks, a flood, the eye rolling free, a torn heap.
+- Cutting a neck takes 10 off the boss. A javelin in the small one's eye does 70, not a kill. The old sheet-driven `Monolith`, `MonolithBoss` and `Sludge` classes are still in `enemy.js` and `boss.js`, unused.
+
+## The screen (src/ui.js)
+- **Fonts.** Pirata One (titles), Silkscreen (labels), Tiny5 (fine print), all SIL OFL, embedded in `index.html` so the page works offline. Canvas text goes through `UI.text`: drawn once offscreen, alpha thresholded so glyphs are hard-edged, optional 1 px outline, drop shadow or banded fill, cached per string. Monospace stands in if a face fails.
+- **Health.** Top left: the weapon in a gold medallion, a blood bar running out to a spear-point, a pale ghost of what was just lost that drains after a beat, quarter ticks, the strike meter under it, javelin pips and the key. Under a third of health the bar beats, the screen's edges redden and the colour thins.
+- **Boss bar.** Top centre: the name between two rules, a long bar between horned stones, stage lines, three stage stones, the same ghost; it blinks pale and letterbox bars come in while the boss changes stage.
+- **Hotbar.** Iron slots on a rail, no numbers: a stone over each lights when it can be used, a shade drains out as a cooldown runs, the slot flashes when ready, a gauge shows the beam's charge and the strength draught's time.
+- **Title cards.** The place's name fades up as the game starts and on entering the boss chamber (`UI.showCard(title, sub, big)` for more). A kill count ticks at the top right.
+- **Death.** At zero health the knight dies: hit-stop, slow motion, his body dropped by the gore system, the HUD gone, the colour drained, the dark closing round him, then THE OATH IS BROKEN with kills and time. R, click, Space or the touch attack button rises again. Enemies lose interest in a dead knight. Scripted tests stay immortal unless they set `Game.allowDeath = true`.
+
 ## Bosses (src/boss.js)
-- Three stages each, at two thirds and one third of their health (ram 1500, monolith 1600). A blow can't carry past a stage line. Between stages the boss can't be hurt: it roars, throws the knight back and calls in lesser things.
+- Three stages each, at two thirds and one third of their health (ram 1500, monolith boss 1600). A blow can't carry past a stage line. Between stages the boss can't be hurt: it roars, throws the knight back and calls in lesser things.
 - **Ram.** Stage II adds a charge (a tell, then a straight run; into a wall it's dazed and takes half again as much) and chains two smashes. Stage III is faster, chains three, and each smash sends a shockwave along the ground to roll through.
-- **Monolith.** Stage II spits a spread of three and attacks sooner. Stage III spits five and chains a lash into a spit.
-- The ram's idle and walk are drawn with an in-between after every key (12 and 16 frames). It sinks before a smash, stretches into it and flattens on landing; it leans into the charge and sways when dazed. Its attack and roar frames are the pack's, unchanged.
+- The ram's idle and walk are drawn with an in-between after every key (12 and 16 frames), and so now are its smash (13 frames) and roar (10): `make_boss.py` renders them at fractional phases and the JSON's `keys` map each drawn frame back to its key. It sinks before a smash, stretches into it and flattens on landing; it leans into the charge and sways when dazed. Steam jets from its nostrils with each breath, harder when it is worked up.
 
 ## Look and feel
 - **Post shader** (`src/post.js`, WebGL; `?post=0` for plain 2D).
   - Lights the scene with a light map: dark ambient, torch pools, hit flashes and a faint light on the knight.
   - Hot pixels (flames, eyes, cracks, spores, slash cores) light themselves and bloom.
+  - Blooms in three widening passes (a tight glow over a broad soft halo); over-bright light rolls off through a soft shoulder instead of clipping.
   - Grades the image (S-curve, cool shadows, warm light) and adds a soft vignette. No grain.
+  - A heavy blow or a kill pulls red and blue apart toward the screen's edges for a few frames (`FX.punch`).
+  - `Post.sat` and `Post.fade` drain the colour and dim the picture (low health, death).
   - Scrolls by fractions of a pixel, so the camera glides instead of stepping.
 - **Smooth motion.** The sim steps at a fixed 60 a second. Frames are drawn between the last two steps (camera, knight, demons, javelins), so motion is even on any display, 60, 120 or 144 Hz.
+- **Effects** (`src/fx.js`).
+  - A blow landing: one frame of solid white stretched along the cut, then a four-point star that opens out and hollows from the middle, cooling white to gold to orange, with three streaks thrown ahead of it.
+  - Dust is two-tone cloud: it swells fast, then shrinks to nothing, lit from the upper left with a darker underside.
+  - Sparks arc over and fall, cooling from white through their colour to dull red.
+  - Shock rings burst out two pixels thick, thin to a line and break into dashes.
+  - Embers lift off the demons' cracks (more as one winds up to strike) and scatter when one dies.
+  - A boss flashes pale, not pure white, when hit: a white sprite that size bloomed into a cloud.
 - **Strike meter.** A bar under the knight fills while a strike recovers (gold while a heavy charges) and blinks when the next one is ready. The same bar sits under the health bar.
 - **Clean-up.** Stains fade `bloodLife` (20 s) after they were last freshened, over `bloodFade` (6 s). Bodies and chunks fade `bodyLife` (9 s) after they come to rest. Bloater stains go too.
 - **Stuck javelins.** The point is buried, a short stub slants back toward the thrower, and its shadow lies on the ground. Seen in 3/4, one that flew up the screen no longer stands upright like a staff.
@@ -122,6 +152,8 @@ Four dark slots along the bottom edge (no numbers on them): `5` a healing draugh
 - `make_bloater.py`: chubby at rest on longer legs with thick arms hanging at its sides (the belly more than doubles through the swell, so the blast size is unchanged), darker hide and belly.
 - `make_demon.py`: the arms hang naturally at its sides, nearly straight from the shoulder and a little away from the body, the elbow soft and bending back. They used to go out from the shoulder and down in an L. They're thinner, and the shoulders smaller.
 - `make_demon.py`: the claw crescent is no longer baked into the attack frames (`BAKE_SWIPE = False`); the JSON gets `claw_path` for the game to draw the slash from instead.
+- `make_demon.py`: the arms again. They merged with the trunk into one cloak-like block from the front; now they are longer and held a little out from the body with the elbows soft, so there is ground showing between arm and waist. The hands are dark fists with the claws hanging together (they spread to strike).
+- `make_boss.py`: in-betweens for the ram's smash and roar (above).
 Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow and JSON into `sprites/enemies/<name>/`, then `python3 tools/bake.py`.
 
 ## Gore (src/gore.js, src/blood.js)
@@ -145,11 +177,15 @@ Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow an
 | `src/pack.js` | sheet loader, `Sheet` (draw / tint / frame), `Anim` (per-frame ms), 8-direction rows |
 | `src/world.js` | the arena from the environment pack (corner materials, cliffs per the rules, props), collision and cliff faces from tile alpha, the light layer |
 | `src/player.js` | the knight and the four weapons, the javelin |
+| `src/spear.js` | taking javelins back off corpses; the tests `spear`, `jstuck`, `spears` |
 | `src/enemy.js` | shared hit reaction, demon, bloater (+ stain, spore cloud), monolith |
-| `src/boss.js` | ram boss, monolith boss, sludge |
+| `src/boss.js` | ram boss, boss stages (the old monolith boss and sludge, unused) |
+| `src/blob.js` | the monolith and the monolith boss, drawn in code: body, eye, tentacles, vomit, stages |
 | `src/gore.js` | sprite slicing and deaths |
 | `src/blood.js` | droplets, fluid floor, cliff spatter and drips, arterial spurts, gibs |
-| `src/fx.js` | dust, sparks, impact stars, afterimages |
+| `src/fx.js` | dust, sparks, embers, impact bursts, shock rings, slash arcs, afterimages |
+| `src/traps.js` | spikes, flame jets, the chasm's falls, the collapse, the gate's swing, and their tests |
+| `src/ui.js` | fonts, health, boss bar, hotbar, title cards, death and its screen |
 | `src/game.js` | loop, hitstop/slow-mo, render order, sandbox, scripted tests |
 | `tools/record.js` | step a test and save its frames: `node tools/record.js <test> <seconds> <outdir> [fps]` |
 | `tools/gif.py` | turn frames into a GIF: `python3 tools/gif.py <framedir> <out.gif> [scale] [fps]` |
