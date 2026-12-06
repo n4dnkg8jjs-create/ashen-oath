@@ -415,7 +415,7 @@ const Rockfall = {
       for (const e of G.enemies) if (!e.dead && e.x > m.x0 - 6 && e.x < m.x1 + 6 && e.y > plane - 70 && e.y < plane + 10) { if (e.boss) e.y = plane + 14; else e.hurt(G, { dmg: 999, kb: 60, heavy: true, death: 'crush', weapon: 'rockfall' }, Math.PI / 2, Math.PI / 2); }
       // the lintel's two halves come apart: shards of it, and the first of the dust thrown out
       for (let k = 0; k < 7; k++) this.chips.push(this.chipAt(mx + rr(-10, 10), plane + rr(-2, 2), rr(30, 40), rr(-60, 60), rr(10, 70), rr(-20, 80), Math.round(rr(2, 4))));
-      for (let k = 0; k < 9; k++) this.cloud(rr(m.x0 + 4, m.x1 - 4), plane + rr(-10, 2), rr(2, 12), rr(5, 8), rr(-40, 40), rr(20, 70) * (this.from > 0 ? 1 : 0.4), rr(2.8, 4.4), rr(1.8, 2.3));
+      for (let k = 0; k < 4; k++) this.cloud(rr(m.x0 + 4, m.x1 - 4), plane + rr(-4, 4), rr(0, 5), rr(3.5, 5.5), rr(-40, 40), rr(20, 60) * (this.from > 0 ? 1 : 0.4), rr(2.2, 3.4), rr(1.5, 1.8));   // (a low puff: the stone falling above it must stay in view)
     }
     // ---- the blocks: they drop, slam, bounce and settle
     let all = true, n = 0;
@@ -433,14 +433,14 @@ const Rockfall = {
             if (b.cls === 3 && rnd() < 0.5) Audio2.play('rock', 0.4);
             // a slam knocks chips off it, and throws the dust up and out along the floor
             for (let k = 0, nc = big ? Math.round(rr(3, 5)) : mid ? Math.round(rr(1, 2)) : 0; k < nc; k++) this.chips.push(this.chipAt(b.x + rr(-b.w / 2, b.w / 2), b.y + rr(-1, 2), b.rz + rr(2, b.h), rr(-55, 55), rr(8, 60), rr(50, 140), Math.round(rr(2, big ? 4 : 3))));
-            if (b.cls < 3) for (let k = 0; k < (big ? 3 : mid ? 1 : 0); k++) this.cloud(b.x + rr(-b.w / 2, b.w / 2), b.y + rr(-2, 3), Math.min(10, b.rz) + rr(0, 4), big ? rr(5, 7) : rr(3.5, 5), rr(-34, 34), rr(6, 46), rr(2.4, 4.2), big ? rr(1.8, 2.3) : 1.8);
+            if (b.cls < 3) for (let k = 0; k < (big ? 1 : 0); k++) this.cloud(b.x + rr(-b.w / 2, b.w / 2), b.y + rr(-2, 3), Math.min(10, b.rz) + rr(0, 4), big ? rr(5, 7) : rr(3.5, 5), rr(-34, 34), rr(6, 46), rr(2.4, 4.2), big ? rr(1.8, 2.3) : 1.8);
             if (big && b.rz === 0 && TrapArt.onCam(b.x, b.y)) for (let k = 0; k < 2; k++) this.grain(b.x + rr(-6, 6), b.y, rr(4, 10), rr(40, 90));
           }
         } else { b.vz = 0; b.rest = true; }
       }
     }
     // the cloud keeps rolling out of the mouth while the heap settles
-    if (t > B && t < B + 1.5 && G.frame % 4 === 0) this.cloud(rr(m.x0 + 4, m.x1 - 4), plane + rr(-18, 4), rr(2, 12), rr(4.5, 7), rr(-24, 24), rr(10, 50) * (this.from > 0 ? 1 : 0.5), rr(2.6, 4.2), rr(1.7, 2.2));
+    if (t > B + 0.35 && t < B + 1.6 && G.frame % 7 === 0) this.cloud(rr(m.x0 + 4, m.x1 - 4), plane + rr(-18, 4), rr(2, 12), rr(4.5, 7), rr(-24, 24), rr(10, 50) * (this.from > 0 ? 1 : 0.5), rr(2.6, 4.2), rr(1.7, 2.2));
     if (all && t > B + 0.5 && !this.chips.some(c => !c.rest)) {
       this.settled = true;
       for (let k = 0; k < 6; k++) this.cloud(rr(m.x0 - 6, m.x1 + 6), plane + rr(-4, 18), rr(0, 6), rr(5, 7), rr(-14, 14), rr(2, 12), rr(3, 4.6), rr(1.4, 1.8));
@@ -480,11 +480,18 @@ const Rockfall = {
     const R = d => { const u = 1 - d.life / d.max, k = d.life < d.max * 0.3 ? Math.sqrt(d.life / (d.max * 0.3)) : 1; return (d.r0 + (d.r1 - d.r0) * (1 - (1 - u) * (1 - u))) * k; };
     // (one mass: the skirt in shade shows only along its lower right, the lit rim only along its upper left, the body flat)
     const L = list.map(d => [d.x - ox, d.y - d.z - oy, R(d)]).filter(q => q[2] >= 3);
-    for (const [x, y, r] of L) this.disc(X, x + 1, y + 2, r, D[0]);
-    for (const [x, y, r] of L) this.disc(X, x - 1, y - 1, r, D[2]);
-    for (const [x, y, r] of L) this.disc(X, x + 0.5, y + 0.5, r - 1, D[1]);
-    for (const [x, y, r] of L) if (r >= 6) this.disc(X, x - r * 0.25, y - r * 0.3, r * 0.5, D[1]);
-    c.globalAlpha = 0.82; c.drawImage(this.buf, ox, oy); c.globalAlpha = 1;
+    // The puffs are joined into one shape first, and only that shape's outline is lit and shaded, so no puff's own edge shows
+    // inside the mass (the cloud reads as one rolling body of dust, not a heap of bubbles): the union in shade; the union
+    // moved up-left in the body tone over it (leaving the shade only along the lower right); the lit rim along the upper
+    // left (the union less itself moved down-right), laid on last.
+    const all = (ctx, dx, dy, col) => { for (const [x, y, r] of L) this.disc(ctx, x + dx, y + dy, r, col); };
+    if (!this.buf2) { this.buf2 = makeCanvas(300, 260); this.bx2 = this.buf2.getContext('2d'); }
+    const Y = this.bx2; Y.clearRect(0, 0, 300, 260);
+    all(X, 0, 0, D[0]);
+    X.globalCompositeOperation = 'source-atop'; all(X, -1, -2, D[1]); X.globalCompositeOperation = 'source-over';
+    all(Y, 0, 0, D[2]); Y.globalCompositeOperation = 'destination-out'; all(Y, 1, 1, '#000'); Y.globalCompositeOperation = 'source-over';
+    X.drawImage(this.buf2, 0, 0);
+    c.globalAlpha = 0.7; c.drawImage(this.buf, ox, oy); c.globalAlpha = 1;      // (a little see-through: the blocks and the knight show through it)
   },
   ground(G, c) {
     if (!TrapArt.onCam((this.m.x0 + this.m.x1) / 2, this.m.y, 120)) return;
