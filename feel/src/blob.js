@@ -715,27 +715,38 @@ const Bile = {
       x0 = Math.min(x0, x - s - L); x1 = Math.max(x1, x + s + L); y0 = Math.min(y0, y - s - L); y1 = Math.max(y1, y + s + L);
     }
     x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; const bw = Math.min(640, Math.ceil(x1) + 3 - x0), bh = Math.min(400, Math.ceil(y1) + 3 - y0);
-    const B = this.buf || (this.buf = makeCanvas(64, 64));
-    if (B.width < bw || B.height < bh) { B.width = Math.max(B.width, bw); B.height = Math.max(B.height, bh); }
-    const b = B.getContext('2d'); b.clearRect(0, 0, bw, bh);
-    const along = (g, grow, col) => {                                  // the glob and its tail, narrowing behind it
-      const d0 = g.s + grow; b.drawImage(stamp(d0, col), Math.round(g.x - x0 - d0 / 2), Math.round(g.y - y0 - d0 / 2));
-      for (let k = 1.5; k <= g.L; k += 1.5) { const d = Math.max(1, Math.round(g.s * (1 - 0.45 * k / Math.max(1, g.L))) + grow); b.drawImage(stamp(d, col), Math.round(g.x - x0 + g.ux * k - d / 2), Math.round(g.y - y0 + g.uy * k - d / 2)); }
+    // Drawn straight into pixels in memory and only uploaded, never read back from a canvas: reading a GPU canvas's pixels
+    // every frame stalls the browser (it waits for the GPU), which is what made a vomiting monolith lag so badly.
+    // The buffer is kept per size, rounded up to 32 px, so nothing is allocated frame to frame.
+    const W = Math.ceil(bw / 32) * 32, H = Math.ceil(bh / 32) * 32, key = W + 'x' + H, bufs = this.bufs || (this.bufs = {});
+    let F = bufs[key];
+    if (!F) { const cv = makeCanvas(W, H), img = new ImageData(W, H); F = bufs[key] = { cv, ctx: cv.getContext('2d'), img, px: new Uint32Array(img.data.buffer) }; }
+    const px = F.px; px.fill(0);
+    const INK = C.i32 || (C.i32 = P32(Gore.hex(C.ink))), BODY = C.b32 || (C.b32 = P32(Gore.hex(C.body))), LIT = C.l32 || (C.l32 = P32(Gore.hex(C.lit))), HI = C.h32 || (C.h32 = P32(Gore.hex(C.hi))), SH = C.s32 || (C.s32 = P32(Gore.hex(C.sheen)));
+    const discs = this.discs || (this.discs = {});
+    const disc = d => {                                                // the pixels of a disc d across, as offsets from its corner (the same disc stamp() draws)
+      let o = discs[d]; if (o) return o; o = []; const r2 = d * d / 4 - 0.3;
+      for (let y = 0; y < d; y++) for (let x = 0; x < d; x++) if (d <= 2 || (x + 0.5 - d / 2) ** 2 + (y + 0.5 - d / 2) ** 2 <= r2) o.push(x, y);
+      return (discs[d] = o);
     };
-    for (let i = 0; i < m; i++) along(G[i], 2, C.ink);
-    for (let i = 0; i < m; i++) along(G[i], 0, C.body);
-    const img = b.getImageData(0, 0, bw, bh), px = new Uint32Array(img.data.buffer), BODY = C.b32 || (C.b32 = P32(Gore.hex(C.body))), LIT = C.l32 || (C.l32 = P32(Gore.hex(C.lit))), HI = C.h32 || (C.h32 = P32(Gore.hex(C.hi))), SH = C.s32 || (C.s32 = P32(Gore.hex(C.sheen)));
+    const put = (d, cx, cy, col) => { const o = disc(d), ax = Math.round(cx - d / 2), ay = Math.round(cy - d / 2); for (let k = 0; k < o.length; k += 2) { const x = ax + o[k], y = ay + o[k + 1]; if (x >= 0 && y >= 0 && x < bw && y < bh) px[y * W + x] = col; } };
+    const along = (g, grow, col) => {                                  // the glob and its tail, narrowing behind it
+      put(g.s + grow, g.x - x0, g.y - y0, col);
+      for (let k = 1.5; k <= g.L; k += 1.5) { const d = Math.max(1, Math.round(g.s * (1 - 0.45 * k / Math.max(1, g.L))) + grow); put(d, g.x - x0 + g.ux * k, g.y - y0 + g.uy * k, col); }
+    };
+    for (let i = 0; i < m; i++) along(G[i], 2, INK);
+    for (let i = 0; i < m; i++) along(G[i], 0, BODY);
     const out = this.lit || (this.lit = []); out.length = 0;
     const isB = i => px[i] === BODY;
     for (let y = 2; y < bh - 1; y++) for (let x = 2; x < bw - 1; x++) {
-      const i = y * bw + x; if (!isB(i)) continue;
-      const u1 = isB(i - bw), l1 = isB(i - 1);
+      const i = y * W + x; if (!isB(i)) continue;
+      const u1 = isB(i - W), l1 = isB(i - 1);
       if (!u1 || !l1) { if (!u1 && !l1) continue; out.push(i, LIT); continue; }                          // the lit edge (not the very corner pixel: round)
-      if (!isB(i - 2 * bw - 1) && !isB(i - bw - 2) && isB(i + bw + 1) && isB(i + 2 * bw + 2) && isB(i + 2)) out.push(i, HI, i + 1, SH);   // a glint on each bulge's upper left
+      if (!isB(i - 2 * W - 1) && !isB(i - W - 2) && isB(i + W + 1) && isB(i + 2 * W + 2) && isB(i + 2)) out.push(i, HI, i + 1, SH);   // a glint on each bulge's upper left
     }
     for (let k = 0; k < out.length; k += 2) px[out[k]] = out[k + 1];
-    b.putImageData(img, 0, 0);
-    c.drawImage(B, 0, 0, bw, bh, x0, y0, bw, bh);
+    F.ctx.putImageData(F.img, 0, 0, 0, 0, bw, bh);
+    c.drawImage(F.cv, 0, 0, bw, bh, x0, y0, bw, bh);
   },
 };
 // A puddle: a patch of floor with a depth of sludge in every pixel. Drops stamp into it, it sags outward while it is fresh
@@ -819,7 +830,7 @@ class BilePool {
     this.ctx.putImageData(this.img, 0, 0); this.dirty = false;
   }
   draw(c) {
-    if (this.dirty || this.n % 12 === 0) this.shade();
+    if ((this.dirty && this.n % 3 === 0) || this.n % 12 === 0) this.shade();     // (a bubbling puddle is redrawn every third frame, not every frame: there may be several)
     const f = clamp(1 - (this.fresh - BilePool.HURT - BilePool.DRY) / BilePool.FADE, 0, 1);
     if (f < 1) c.globalAlpha = f; c.drawImage(this.cv, this.x0, this.y0); c.globalAlpha = 1;
   }
