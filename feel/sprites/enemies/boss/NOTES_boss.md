@@ -11,6 +11,7 @@
   - The face's short hair is a shade lighter than the hide so the eyes read: each eye is a deep black socket three pixels wide under a lit brow, with one dull grey-violet glint. Nothing glows. They read from the front, three-quarters and side.
 - **Horns:** thick, ridged ram's horns. They rise from the crown, go out and back, down round behind the ear, forward under it and out to pale points. The coil flares outward, so from the front each horn frames the face as a big "C"; from the side it is the full spiral.
 - **Body:** a hump of black wool over the shoulders and up the back of the neck, a barrel chest with heavy pectorals, huge shoulders and forearms, heavy hands with three thick fingers ending in long pale claws, iron manacles at the wrists, a tattered hide loincloth on an iron belt, ram's legs bending back at the hock, shaggy black wool below, cloven hooves.
+- **Armour and fire (batch 4):** a pauldron of blackened iron on each shoulder (two lames, a cold rim light, two bone spikes on the top one), an iron slave's collar at the base of the neck. His eyes are coals now (two hot pixels in each socket), and a few cracks in the hide glow ember on the forearms and the belly: small, so they bloom without blowing out.
 - **Palette:** near-black hide (cool purple-blue in the shadow, slightly warmer in the light), old-horn tan horns, pale claws, dark iron, rust-brown hide cloth. A cool blue rim of light on the lit (upper-left) outer edge of the hide keeps him readable on dark ground.
 - Dropped from the previous version, as small details that fought the chunky style: the hanging chain links and the ember cracks in the hide.
 
@@ -47,6 +48,7 @@
 | walk | 6–13 | 130 ms: slow, the weight rolling from hoof to hoof, the body twisting |
 | attack | 14–21 | 160, 150, 130, 50, 70, 160, 140, 160 ms: gather (crouch, arms back), raise, peak (leaning back, jaw open), smash, impact, hold, pull out, settle |
 | roar | 22–27 | 160, 140, 120, 220, 220, 180 ms: head thrown up, jaw wide, arms spread |
+| rise | 51–59 | keys 0–5 (450, 450, 230, 210, 210, 250 ms, in-betweens after keys 2–4): down on one knee (the other hoof planted, hunched over his fists, head bowed: keys 0 and 1 breathe), he lifts his head, pushes off his fists and stands. The boss chamber's entrance: he waits in keys 0–1 and plays from key 2 |
 
 - **The strike:** the claws hit the ground on attack column 18 (index 4 of the attack). Time the damage to it.
 

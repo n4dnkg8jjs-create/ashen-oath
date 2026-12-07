@@ -30,7 +30,8 @@ class Enemy {
     const a = nav.dir(this.x, this.y);
     return a === null ? direct : a;
   }
-  steer(dt, a, s, acc = 600) { this.vx = approach(this.vx, Math.cos(a) * s, acc * dt); this.vy = approach(this.vy, Math.sin(a) * s, acc * dt); }
+  // (src/ai.js bends the way it walks round hazards, the knight's swing and its fellows: AI.avoid)
+  steer(dt, a, s, acc = 600) { if (s > 0 && !this.boss && typeof AI !== 'undefined') a = AI.avoid(this, a, s); this.vx = approach(this.vx, Math.cos(a) * s, acc * dt); this.vy = approach(this.vy, Math.sin(a) * s, acc * dt); }
   // common physics each tick: airborne hops, separation, collision, dripping wounds, recoil spring
   physics(dt, G) {
     this.flash -= dt; this.cd -= dt;
@@ -39,10 +40,19 @@ class Enemy {
       this.vz -= 500 * dt; this.z += this.vz * dt;
       if (this.z <= 0) { this.z = 0; if (this.vz < -80) { FX.puff(this.x, this.y, 4, 25); Blood.splat(this.x, this.y, 0.6 * this.wounds + 0.2); } this.vz = 0; }
     }
-    if (this.mass < 50) for (const o of G.enemies) {
-      if (o === this || o.dead) continue;
-      const ox = this.x - o.x, oy = this.y - o.y, od = Math.hypot(ox, oy), min = this.r + o.r;
-      if (od < min && od > 0.01) { const k = o.mass >= 50 ? 1 : 0.5; this.x += ox / od * (min - od) * k; this.y += oy / od * (min - od) * k; }
+    // bodies keep apart: the push goes through the collision like any other step, so a crowd never shoves one into a wall
+    // (two stood exactly on one spot are split at random)
+    if (this.mass < 50) {
+      let px = 0, py = 0;
+      for (const o of G.enemies) {
+        if (o === this || o.dead || o.hidden) continue;
+        const ox = this.x - o.x, oy = this.y - o.y, min = this.r + o.r;
+        if (ox > min || ox < -min || oy > min || oy < -min) continue;
+        const od = Math.hypot(ox, oy);
+        if (od < min && od > 0.01) { const k = o.mass >= 50 ? 1 : 0.5; px += ox / od * (min - od) * k; py += oy / od * (min - od) * k; }
+        else if (od <= 0.01) { const a = rnd() * TAU; px += Math.cos(a); py += Math.sin(a); }
+      }
+      if (px || py) G.arena.move(this, px, py, this.r);
     }
     G.arena.move(this, this.vx * dt, this.vy * dt, this.r);
     const sp = Math.hypot(this.vx, this.vy);
@@ -127,13 +137,17 @@ class Demon extends Enemy {
     // the cracks in its hide smoulder: now and then an ember lifts off its back (more of them when it is wound up to strike)
     if ((this.emberT = (this.emberT || rr(0.2, 1.2)) - dt * (this.state === 'attack' ? 4 : 1)) <= 0) { this.emberT = rr(0.5, 1.3); FX.ember(this.x + rr(-5, 5), this.y - this.z - rr(14, 26), 1, 10); }
     switch (this.state) {
-      case 'idle': case 'chase':
+      case 'idle': case 'chase': {
         if (this.dummy || !P.alive) { this.fric(dt, 0.001); break; }
         this.state = 'chase';
-        if (d > 30) { const a = this.chase(G, dt), clear = a === ang; this.face = a; this.steer(dt, a + (clear ? Math.sin(this.animT * 2 + this.walkDist) * 0.3 : 0), this.speed); }
-        else { this.face = ang; this.fric(dt, 0.001); }
-        if (d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; this.fxPh = undefined; this.rake = null; Audio2.play('growl', 1.3); }
+        // how it fights is the pack's business (src/ai.js): one or two hold a token and go in, with a feint first; the rest
+        // circle out of reach on his flanks; it steps back from his wind-up, and off again after it strikes
+        const m = AI.melee(this, G, dt, this.speed, 40);
+        if (m.s > 0) this.steer(dt, m.a + (m.wob ? Math.sin(this.animT * 2 + this.walkDist) * 0.3 : 0), m.s, m.acc); else this.fric(dt, 0.001);
+        this.face = m.face;
+        if (m.go && d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; this.fxPh = undefined; this.rake = null; Audio2.play('growl', 1.3); AI.strike(this, G); }
         break;
+      }
       case 'attack': {
         // (the sheet draws `sub` frames per key pose; the beats below are in keys)
         const an = A.attack, s = this.P.json.strike.frame, fi = an.index(this.t), i = Math.floor(fi / (this.P.json.animations.attack.sub || 1));
@@ -152,8 +166,8 @@ class Demon extends Enemy {
         if (this.t >= an.total) { this.state = 'recover'; this.t = 0; }
         break;
       }
-      case 'recover': this.fric(dt, 0.01); if (this.t > 0.3) { this.state = 'chase'; this.cd = rr(0.5, 1.2); } break;
-      case 'stun': this.fric(dt, 0.004); if (this.t > this.stunT) { this.state = this.dummy ? 'idle' : 'chase'; this.cd = Math.max(this.cd, 0.25); } break;
+      case 'recover': this.fric(dt, 0.01); if (this.t > 0.3) { this.state = 'chase'; this.cd = rr(0.5, 1.2); AI.done(this, G, 'struck'); } break;
+      case 'stun': this.fric(dt, 0.004); if (this.t > this.stunT) { this.state = this.dummy ? 'idle' : 'chase'; this.cd = Math.max(this.cd, 0.25); AI.done(this, G, 'stun'); } break;
     }
     if (this.state !== 'attack') { if (this.rake) { this.rake.emitting = false; this.rake = null; } this.ghostN = 0; }
     this.physics(dt, G);
@@ -278,7 +292,8 @@ class Bloater extends Enemy {
     switch (this.state) {
       case 'idle': case 'chase': case 'stun':
         this.state = this.dummy ? 'idle' : 'chase';
-        if (!this.dummy) { const a = this.chase(G, dt); this.face = a; this.steer(dt, a, this.beh.walk_speed_px_per_s, 200); } else this.fric(dt, 0.01);
+        // (it comes on behind the others, or round to his back: AI.bloat)
+        if (!this.dummy) { const m = AI.bloat(this, G, dt); this.face = m.face; if (m.k > 0) this.steer(dt, m.a, this.beh.walk_speed_px_per_s * m.k, 200); else this.fric(dt, 0.01); } else this.fric(dt, 0.01);
         if (!this.dummy && d < this.beh.trigger_distance_px) this.ignite();
         this.col = Math.hypot(this.vx, this.vy) > 4 ? A.walk.col(this.animT) : A.idle.col(this.animT);
         break;

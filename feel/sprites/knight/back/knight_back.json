@@ -1,0 +1,171 @@
+{
+ "note": "the weapon he is not holding, slung on his back, per look (images), per facing (rows S SE E NE N NW W SW): columns flail_under, flail_over, halberd_under, halberd_over. Each cell is a frame-sized layer (feet at feet); draw *_under before the knight's frame and *_over after it, shifted by (chest of the frame shown) - (anchor of the row): gear_per_frame in each sheet's JSON gives the chest.",
+ "frame": {
+  "w": 96,
+  "h": 96
+ },
+ "feet": {
+  "x": 48,
+  "y": 72
+ },
+ "columns": [
+  "flail_under",
+  "flail_over",
+  "halberd_under",
+  "halberd_over"
+ ],
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "images": {
+  "plate": "knight_back_plate.png",
+  "mail": "knight_back_mail.png",
+  "brig": "knight_back_brig.png",
+  "leather": "knight_back_leather.png"
+ },
+ "anchor": {
+  "plate": {
+   "S": [
+    48,
+    56
+   ],
+   "SE": [
+    48,
+    56
+   ],
+   "E": [
+    48,
+    56
+   ],
+   "NE": [
+    48,
+    56
+   ],
+   "N": [
+    48,
+    55
+   ],
+   "NW": [
+    48,
+    56
+   ],
+   "W": [
+    48,
+    56
+   ],
+   "SW": [
+    48,
+    56
+   ]
+  },
+  "mail": {
+   "S": [
+    48,
+    56
+   ],
+   "SE": [
+    48,
+    56
+   ],
+   "E": [
+    48,
+    56
+   ],
+   "NE": [
+    48,
+    56
+   ],
+   "N": [
+    48,
+    55
+   ],
+   "NW": [
+    48,
+    56
+   ],
+   "W": [
+    48,
+    56
+   ],
+   "SW": [
+    48,
+    56
+   ]
+  },
+  "brig": {
+   "S": [
+    48,
+    56
+   ],
+   "SE": [
+    48,
+    56
+   ],
+   "E": [
+    48,
+    56
+   ],
+   "NE": [
+    48,
+    56
+   ],
+   "N": [
+    48,
+    55
+   ],
+   "NW": [
+    48,
+    56
+   ],
+   "W": [
+    48,
+    56
+   ],
+   "SW": [
+    48,
+    56
+   ]
+  },
+  "leather": {
+   "S": [
+    48,
+    56
+   ],
+   "SE": [
+    48,
+    56
+   ],
+   "E": [
+    48,
+    56
+   ],
+   "NE": [
+    48,
+    56
+   ],
+   "N": [
+    48,
+    55
+   ],
+   "NW": [
+    48,
+    56
+   ],
+   "W": [
+    48,
+    56
+   ],
+   "SW": [
+    48,
+    56
+   ]
+  }
+ }
+}

@@ -50,3 +50,36 @@ required; it is given anyway. `tools/bake_sounds.py` holds the exact recipe (sou
 
 The wind, the deep drone, the low "boom" under heavy blows and slams, and a few small cues (the strike meter's charge, the beam's
 tick, the glint before a claw, the room-cleared chord) are synthesised in `src/audio.js`.
+
+## Added in batch 4 (the books, the knight's hurt, coins, chains, the whip)
+
+Freesound takes were cut from each sound's HQ preview; every page was checked to say "Creative Commons 0".
+
+| files | source (author, page) |
+|---|---|
+| kgrunt_1-5 | trettfilms, Injured Grunts, https://freesound.org/people/trettfilms/sounds/128227/ |
+| kgrunt_6-8 | BranndyBottle, MaleDeepGrunt2 / MaleDeepGrunt1 / MaleGrunt3, https://freesound.org/people/BranndyBottle/sounds/464678/ , /464679/ , /464685/ |
+| kpain_1-2 | emopreben, Pain sounds by EmoPreben, https://opengameart.org/content/pain-sounds-by-emopreben |
+| kpain_3-4 | unfa, Medium Male Pain Grunts, https://freesound.org/people/unfa/sounds/610998/ |
+| armour_1-5 | blacklodgegames, 27 Metal Audio Samples (SFX), https://opengameart.org/content/27-metal-audio-samples-sfx |
+| thud_1-4 | Kenney, Impact Sounds (via untamedpixels, 150 Combat Sound Effects, https://opengameart.org/content/150-combat-sound-effects) |
+| bkopen, bkclose_1-2 | Kenney, 50 RPG sound effects (bookOpen, bookClose, bookPlace2), https://opengameart.org/content/50-rpg-sound-effects |
+| flip_1-4 | starninjas, 10 Book Page Flips, https://opengameart.org/content/10-book-page-flips |
+| leather_1 | Crinkem, Leather Stress 1 (Short), https://freesound.org/people/Crinkem/sounds/501015/ |
+| leather_2 | IENBA, Leather Creak / Stretching, https://freesound.org/people/IENBA/sounds/536187/ |
+| rupture_1-2 | xkeril, Big falling debris (crash) / Fall debris (crash), https://freesound.org/people/xkeril/sounds/703247/ , /703248/ |
+| scrack_1 | SoundCollectah, rock falls with cracking, https://freesound.org/people/SoundCollectah/sounds/157804/ |
+| scrack_2 | Stone_in_Focus_FILMish, Stone In Focus Snap - B, https://freesound.org/people/Stone_in_Focus_FILMish/sounds/866169/ |
+| scrack_3-4, crackle | Mrthenoronha, Breaking Ice, https://freesound.org/people/Mrthenoronha/sounds/398806/ |
+| skewer_1 | ihitokage, Sword stab 2, https://freesound.org/people/ihitokage/sounds/395373/ |
+| skewer_2-3 | LamaMakesMusic, Porre_Stabbing_Knife_Various, https://freesound.org/people/LamaMakesMusic/sounds/403532/ |
+| skewer_4 | greenlinker, Bell Pepper Stab, https://freesound.org/people/greenlinker/sounds/757508/ |
+| chain_1 | egomassive, Chain.ogg, https://freesound.org/people/egomassive/sounds/536737/ |
+| chain_2 | har2h, chain links heavy, https://freesound.org/people/har2h/sounds/561756/ |
+| chain_3-5 | Mafon2, Chain rustle, https://freesound.org/people/Mafon2/sounds/347820/ |
+| chain_6 | Roxis_Boy, Chain Rattling - 1, https://freesound.org/people/Roxis_Boy/sounds/401622/ |
+| snap_1-3 | Ashley12275, Cracking, snapping, and clanging (metal can), https://freesound.org/people/Ashley12275/sounds/518731/ |
+| whip_1-3 | G.Lamont, Whip Cracks, https://freesound.org/people/G.Lamont/sounds/118068/ |
+| whip_4 | JayRom01, whip and crack sound, https://freesound.org/people/JayRom01/sounds/615761/ |
+| whip_5 | SciFiSounds, Whip Crack, https://freesound.org/people/SciFiSounds/sounds/529925/ |
+| beam_loop, beam_hum, beamon, beamoff, sear_1-4, thrum_1-2, well, heart, coin_1-6, coins_1-2, tink_1-6, breath_1-3, inhale | made for this game in numpy (`python3 tools/bake_sounds.py design`): no source recording, public domain (CC0) |

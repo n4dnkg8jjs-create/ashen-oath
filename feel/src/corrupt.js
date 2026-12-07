@@ -1,70 +1,107 @@
-// FEEL — corrupt: deep down the rooms rot. Black growth on the walls, and tentacles in it that come out and whip.
-//   room.theme.rot 1  it has broken through in a few places at the foot of the walls: small heaps of it there, black roots
-//                     along the nearest joints, veins in the mortar running on from them, a cluster of pustules
-//                  2  heaps along the walls' feet, roots and veins out across the floor's joints, ropes of it down the far
-//                     faces (they pump: a swelling runs down each, slowly) with dark film slung between, membranes across
-//                     the corners
-//                  3  the room half swallowed: the far faces gone under it block by block, big heaps at every foot and
-//                     corner, the floor's mortar black with it far out
-//   All of it follows the stone grid (Stone, in src/props.js) and is drawn as flat pixel art: a body tone, a shade under, a
-//   dull violet rim along the top, an ink outline. Everything static is painted once into the floor's baked layers
-//   (Gen.hooks.paint; for a hand-made room, Corrupt.dress paints straight into the arena), from a layout drawn from the floor's
-//   seed. What lives (the pumping ropes, the tentacles) is one RotRoom per room in Game.hazards (Gen.hooks.build).
-// Wall tentacles (WallWhip, a Tentacle from blob.js): dormant, a bulge in the growth. When the knight comes near it swells and
-//   tears, and the tentacle slides out and rears like a snake, swaying, its mouth puckered shut. To strike it pulls back over its
-//   root with the mouth wide (a ring of hooked teeth round a sucker, turned to him: the tell) while a mark comes up on the floor,
-//   then cracks: a wave runs down it from the root, the tip snaps out past the mark with a crack and springs back, and it lies
-//   spent. If it caught him, the mouth latches on and it drags him toward the wall. Hit, it flinches back into the wall; cut, the
-//   stump pumps and pulls in, and the bulge grows another. Reach and number go up with the rot.
+// FEEL — corrupt: deep down the rooms rot. Black flesh grows out of the walls, and tentacles in it come out and whip.
+//   room.theme.rot 1  it has broken through in a few places: a heap at a corner or a wall's foot, a few roots and hair-thin
+//                     veins out along the floor's joints, a blister, a coal-lit pore
+//                  2  heaps along the walls' feet (lobed masses up the face and over the floor in a lip), roots climbing the
+//                     faces and pillars, skin hanging from the far walls' cornice in folded sheets that drip, membranes across
+//                     the far corners, pumping ropes, veins far out over the floor and the stone soaked dark round them
+//                  3  the far walls mostly hung with it, heaps at the foot of every wall, the floor's joints black with it
+//   Drawn like the monoliths: a neutral near-black in flat tones, a grey rim from the upper left, small wet glints; the pores
+//   are the only warm thing (an ember glow that pulses slowly). All of it follows the stone grid (Stone, in src/props.js).
+//   The static part is painted once into the floor's baked layers (Gen.hooks.paint; for a hand-made room Corrupt.dress paints
+//   straight into the arena) from the floor's seed; what lives (the pores, blisters that breathe, a beat that runs out along
+//   the big roots, the ropes, the tentacles) is one RotRoom per room in Game.hazards (Gen.hooks.build).
+// Wall tentacles (WallWhip, a Tentacle from blob.js): ringed, tapering, black with a sheen, a paler belly lined with suckers,
+//   and a lamprey's mouth (a lip round rows of hooked bone-yellow teeth in wet dark red). Asleep it is a sac in the growth with
+//   a socket drawn shut on it, breathing, the coil turning under its skin. When the knight comes near it shudders, the socket
+//   opens and it slides out and sways. The tell (about half a second): it draws back along the line it will strike down, the
+//   head high, the mouth dilating on him, a mark on the floor and dots along the lane; then it lunges down the lane (a smear
+//   behind it), the tip snapping past the mark, and lies spent. If it caught him (a hitch, the camera knocked, his blood) the
+//   mouth bites on and drags him to the wall (roll to break free). Hit, it flinches back into the wall; cut, the stump pumps
+//   and pulls in, the cut length writhes with its mouth gasping, and the socket grows another. Reach and number go up with rot.
 'use strict';
 
 // ------------------------------------------------------------------ colours
 const ROTC = {
-  ink: [6, 5, 9],
-  mass: [[9, 7, 13], [18, 14, 25], [30, 24, 41], [52, 43, 67], [118, 104, 150]],      // shade, body, light, rim, wet glint
-  vein: [24, 16, 32], veinHot: [64, 22, 46],
-  pus: [[22, 16, 30], [44, 34, 58], [86, 70, 110], [176, 162, 206]],
-  film: [14, 10, 20], filmHi: [58, 46, 76],
-  raw: [[44, 6, 12], [92, 16, 22], [134, 30, 30]],
+  ink: [7, 6, 7],
+  raw: [[44, 6, 12], [92, 16, 22], [134, 30, 30]],                                     // a raw cut, a torn hole
 };
-const WHIPPAL = { ink: hexOf(ROTC.ink), shade: '#0f0b16', mid: '#211a2e', lit: '#4a3d62', dot: '#7a6a98' };
-const ROPEPAL = { ink: hexOf(ROTC.ink), shade: '#0d0a13', mid: '#191424', lit: '#372e49', dot: '#6c5e86' };
-const WHIPFLASH = { ink: hexOf(ROTC.ink), shade: '#fff8f0', mid: '#fff8f0', lit: '#fff8f0', dot: '#fff8f0' };
+// the wall tentacles: the monoliths' black (three flat tones, a grey sheen), a paler belly lined with suckers
+const WHIPPAL = { ink: hexOf(ROTC.ink), shade: '#110f10', mid: '#221f20', lit: '#4a4544', hi: '#aaa49a', belly: '#433b39', bellyL: '#625854', sucker: '#a29486', suckerD: '#1a1012', dot: '#5a524e' };
+const ROPEPAL = { ink: hexOf(ROTC.ink), shade: '#0e0d0e', mid: '#1b191a', lit: '#353131', dot: '#5a5450' };
+const WHIPFLASH = { ink: hexOf(ROTC.ink), shade: '#fff8f0', mid: '#fff8f0', lit: '#fff8f0', hi: '#fff8f0', belly: '#fff8f0', bellyL: '#fff8f0', sucker: '#fff8f0', suckerD: '#fff8f0', dot: '#fff8f0' };
 const WHIPDECO = { gap: 4, off: 0.32 };
-const WHIPGHOST = { ink: '#1a0e26', shade: '#2a1a3c', mid: '#3a2850', lit: '#56407a', dot: '#56407a' };
+const WHIPGHOST = { ink: '#2a2626', shade: '#3a3535', mid: '#4a4442', lit: '#5c5552', dot: '#5c5552' };
+// A wall tentacle's length, samples a..b (see tubeSamples in blob.js): the ink, the shade, the body drawn up and over to the
+// upper left, the lit back; the belly down one side, paler, with a sucker every few pixels (a pale ring round a dark pit);
+// creases round it every few pixels so it reads as ringed; a wet glint now and then along its back. side: which side the belly
+// is on (-1, 1). The tones run a little past both ends so a length drawn in pieces shows no seams.
+function drawWhipTube(c, S, a, b, pal, side) {
+  const m = S.m; if (b <= a || !m) return;
+  const T = pal.st || (pal.st = { ink: [], shade: [], mid: [], lit: [], belly: [] }), st = (k, d) => T[k][d] || (T[k][d] = stamp(d, pal[k])), X = S.x, Y = S.y, D = S.d;
+  for (let j = a; j < b; j++) { const d = D[j]; c.drawImage(st('ink', d + 2), Math.round(X[j] - d / 2) - 1, Math.round(Y[j] - d / 2) - 1); }
+  const a2 = Math.max(0, a - 6), b2 = Math.min(m, b + 6), nrm = j => { const p = Math.max(0, j - 1), q = Math.min(m - 1, j + 1), tx = X[q] - X[p], ty = Y[q] - Y[p], L = Math.hypot(tx, ty) || 1; return [-ty / L, tx / L]; };
+  for (let j = a2; j < b2; j++) { const d = D[j]; c.drawImage(st(d <= 2 ? 'mid' : 'shade', d), Math.round(X[j] - d / 2), Math.round(Y[j] - d / 2)); }
+  // the belly: a band down the side
+  for (let j = a2; j < b2; j++) { const d = D[j]; if (d < 4) continue; const [nx, ny] = nrm(j), k = d * 0.28 * side, e = Math.max(1, (d * 0.38) | 0); c.drawImage(st('belly', e), Math.round(X[j] + nx * k - e / 2), Math.round(Y[j] + ny * k - e / 2)); }
+  for (let j = a2; j < b2; j++) { const d = D[j]; if (d >= 3) { const [nx, ny] = nrm(j), k = -d * 0.12 * side; c.drawImage(st('mid', d - 1), Math.round(X[j] + nx * k - d / 2 - 0.3), Math.round(Y[j] + ny * k - d / 2 - 0.3)); } }
+  for (let j = a2; j < b2; j++) { const d = D[j]; if (d >= 4) c.drawImage(st('lit', Math.max(1, (d * 0.36) | 0)), Math.round(X[j] - d / 2) + 1, Math.round(Y[j] - d / 2) + 1); }
+  // creases round it, suckers along the belly, glints on the back
+  for (let j = Math.max(1, a); j < Math.min(m - 1, b); j++) {
+    const d = D[j]; if (d < 3) continue; const [nx, ny] = nrm(j), q0 = S.q[j - 1], q1 = S.q[j];
+    if (Math.floor(q1 / 4.5) !== Math.floor(q0 / 4.5)) { c.fillStyle = pal.shade; for (let u = -d / 2 + 1.2; u <= d / 2 - 1.2; u += 0.7) c.fillRect(Math.round(X[j] + nx * u - 0.5), Math.round(Y[j] + ny * u - 0.5), 1, 1); }
+    if (d >= 4 && Math.floor((q1 + 2) / 4.5) !== Math.floor((q0 + 2) / 4.5)) {
+      const k = d * 0.36 * side, sx = Math.round(X[j] + nx * k - 0.5), sy = Math.round(Y[j] + ny * k - 0.5);
+      c.fillStyle = pal.sucker; c.fillRect(sx, sy, 1, 1); if (d >= 6) { c.fillStyle = pal.bellyL; c.fillRect(sx + Math.round(ny), sy - Math.round(nx), 1, 1); c.fillStyle = pal.suckerD; c.fillRect(Math.round(sx + nx * side), Math.round(sy + ny * side), 1, 1); }
+    }
+    if (d >= 4 && Math.floor(q1 / 11) !== Math.floor(q0 / 11)) { const k = -d * 0.28 * side; c.fillStyle = pal.hi; c.fillRect(Math.round(X[j] + nx * k - 0.5), Math.round(Y[j] + ny * k - 0.5), 1, 1); }
+  }
+}
 
-// ------------------------------------------------------------------ the mouth: a ring of hooked teeth round a sucker
-// R: its radius; open 0..1 (0: puckered shut); ai: the way it faces in 16ths of a turn; sq: how far it is turned from us (0 face
-// on, 1, 2 edge-ish: squashed along that way). Lips in the black hide lit from the upper left, a gum ring, teeth pointing in,
-// the sucker's ridged throat. Cached.
+// ------------------------------------------------------------------ the mouth: a lamprey's, a ring of lip round rows of hooked teeth
+// R: its radius; open 0..1 (0: puckered shut, 1: dilated wide); ai: the way it faces in 16ths of a turn; sq: how far it is
+// turned from us (0 face on, 1, 2 edge-ish: squashed along that way). The lip is the black hide, lit from the upper left; inside
+// it a wet dark-red disc set with two rows of bone-yellow teeth, hooked inward (the outer row bigger), round a black throat.
+// Shut, the lip is drawn in to a pucker of creases. Cached.
 const MOUTHS = {};
+const MOUTHC = { lip: BLOBC.skin, gum: [[46, 8, 12], [84, 18, 24], [124, 34, 36]], throat: [14, 4, 6], ring: [36, 6, 10], tooth: [212, 198, 158], toothS: [148, 130, 96], toothD: [96, 80, 58] };
 function mouthCanvas(R, open, ai, sq, flash) {
   open = Math.round(open * 4) / 4; const key = [R, open, ai, sq, flash ? 1 : 0].join(); if (MOUTHS[key]) return MOUTHS[key];
-  const S = Math.ceil(R) * 2 + 5, c0 = (S - 1) / 2, cv = makeCanvas(S, S), c = cv.getContext('2d'), a0 = ai * TAU / 16, ca = Math.cos(a0), sa = Math.sin(a0), f = [1, 0.72, 0.52][sq];
-  const ri = R * (0.14 + 0.68 * open), nT = R >= 5.5 ? 9 : R >= 4.5 ? 8 : 7, tl = ri * 0.48, P = (x, y, col) => { c.fillStyle = typeof col === 'string' ? col : hexOf(col); c.fillRect(x, y, 1, 1); };
-  const hide = BLOBC.skin, gum = BLOBC.gum, F = BLOBC.flash;
-  const inside = (x, y) => { const dx = x - c0, dy = y - c0, u = (dx * ca + dy * sa) / f, v = -dx * sa + dy * ca; return Math.hypot(u, v) <= R; };
+  const S = Math.ceil(R) * 2 + 5, c0 = (S - 1) / 2, cv = makeCanvas(S, S), c = cv.getContext('2d'), a0 = ai * TAU / 16, ca = Math.cos(a0), sa = Math.sin(a0), f = [1, 0.7, 0.5][sq];
+  const P = (x, y, col) => { c.fillStyle = typeof col === 'string' ? col : hexOf(col); c.fillRect(x, y, 1, 1); }, M = MOUTHC, hide = M.lip;
+  const lipW = lerp(R - 0.4, 1.3, Math.sqrt(open)), pr = R * (0.06 + 0.3 * open), inner = R - lipW;   // the lip's width; the throat; the disc inside the lip
+  const nT = R >= 5.5 ? 10 : 8;
+  const polar = (x, y) => { const dx = x - c0, dy = y - c0, u = (dx * ca + dy * sa) / f, v = -dx * sa + dy * ca; return [Math.hypot(u, v), Math.atan2(v, u), dx, dy]; };
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const dx = x - c0, dy = y - c0, u = (dx * ca + dy * sa) / f, v = -dx * sa + dy * ca, r = Math.hypot(u, v), th = Math.atan2(v, u);
-    if (r > R) { if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) P(x, y, ROTC.ink); continue; }
-    if (flash) { P(x, y, F); continue; }
-    // a tooth: a thin spike from the gum toward the middle
-    const per = TAU / nT, k = Math.round((th + Math.PI + 0.3) / per), dth = Math.abs(angDiff(th + Math.PI + 0.3, k * per)), hw = 0.62 * clamp((r - (ri - tl)) / tl, 0, 1);
-    if (open > 0.1 && r <= ri + 0.7 && r >= ri - tl - 0.2 && dth * Math.max(r, 0.8) < hw + 0.12) { P(x, y, (dx + dy > 0.5) ? BLOBC.toothS : BLOBC.tooth); continue; }
-    if (r < ri) {                                                                       // the sucker: a ridged red throat
-      const q = r / Math.max(0.8, ri); P(x, y, q < 0.3 ? BLOBC.pit : (Math.round(q * 4) % 2 ? [70, 13, 21] : BLOBC.mouth)); continue;
+    const [r, th, dx, dy] = polar(x, y);
+    if (r > R) { if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ex, ey]) => polar(x + ex, y + ey)[0] <= R)) P(x, y, ROTC.ink); continue; }
+    if (flash) { P(x, y, BLOBC.flash); continue; }
+    const lo = (-dx * 0.55 - dy * 0.75) / R;                                                       // toward the light
+    if (r > inner || open <= 0.05) {
+      // the lip: lit on its upper left, a rim of sheen, its inner edge rolled into shadow; shut, creases run into the pucker
+      let t = lo > 0.45 ? 3 : lo > 0.05 ? 2 : lo > -0.45 ? 1 : 0;
+      if (r < inner + 1.1 && open > 0.05) t = lo < -0.2 ? 2 : 0;
+      if (open <= 0.05 && r < R - 1 && Math.abs(angDiff(th, Math.round(th / (TAU / 7)) * TAU / 7)) * r < 0.55) t = 0;
+      P(x, y, hide[t]); continue;
     }
-    if (r < ri + 1.2 && open > 0.1) { P(x, y, dy < 0 ? [92, 20, 26] : gum); continue; }
-    // the lips: the light catches the upper left of the rim and the lower right of the hole's edge; puckered shut they crease
-    const lo = (-dx * 0.55 - dy * 0.7) / R, edge = r > R - 1.1, inner = r < ri + 2.2;
-    let t = lo > 0.42 ? 3 : lo > 0.02 ? 2 : lo > -0.5 ? 1 : 0;
-    if (inner) t = lo < -0.2 ? 2 : 0;
-    if (edge && t < 3 && lo > 0.25) t = 3;
-    if (open <= 0.1 && r < R * 0.8 && r > 0.6 && Math.abs(angDiff(th, Math.round(th / (TAU / 6)) * TAU / 6)) * r < 0.5) t = 0;     // creases running into the pucker
-    P(x, y, t === 3 ? hide[3] : hide[t]);
+    if (r <= pr) { P(x, y, r > pr - 0.9 ? M.ring : M.throat); continue; }
+    // teeth: an outer row standing in from the lip, an inner row half a step round standing out of the throat; each a spike,
+    // broad at its root, its tip hooked round (they only show once it opens far enough to bare them)
+    const zone = (r - pr) / Math.max(0.5, inner - pr), gap = inner - pr;
+    let tooth = 0;
+    if (gap >= 1.6) {
+      const nT = Math.max(5, Math.round(TAU * inner / 3.6));
+      for (const [row, off, len, base] of [[1, 0, Math.min(2.4, gap * 0.55), 0.62], [2, 0.5, Math.min(1.4, gap * 0.32), 0.42]]) {
+        const tz = row === 1 ? (inner - r) / len : (r - pr) / len; if (tz < -0.1 || tz > 1) continue;         // 0 at its root, 1 at its tip
+        const hook = tz * tz * 0.45, per = TAU / nT, k = Math.round((th - hook) / per - off), dth = Math.abs(angDiff(th - hook, (k + off) * per));
+        if (dth * Math.max(r, 1) < base * (1 - tz * 0.8) + 0.12) { tooth = row; break; }
+      }
+    }
+    if (tooth) { const lit = lo > 0.05; P(x, y, lit ? M.tooth : lo < -0.45 ? M.toothD : M.toothS); continue; }
+    const g = lo > 0.35 ? 2 : lo > -0.35 ? 1 : 0; P(x, y, M.gum[zone < 0.3 ? 0 : g]);
   }
-  if (!flash && open <= 0.1) { P(Math.round(c0), Math.round(c0), BLOBC.pit); }
-  if (!flash && R >= 4) { const gx = Math.round(c0 - R * 0.5), gy = Math.round(c0 - R * 0.62); if (inside(gx, gy)) P(gx, gy, hide[4]); }
+  if (!flash && open <= 0.05) P(Math.round(c0), Math.round(c0), M.throat);
+  if (!flash && R >= 4) { const gx = Math.round(c0 - R * 0.55), gy = Math.round(c0 - R * 0.62); if (polar(gx, gy)[0] <= R) P(gx, gy, hide[4]); }
+  if (!flash && open >= 0.5) { const gx = Math.round(c0 - pr * 0.4 - 1), gy = Math.round(c0 - pr * 0.5 - 1); if (polar(gx, gy)[0] < inner) P(gx, gy, [200, 120, 110]); }       // a wet glint inside
   cv.c0 = c0;
   return (MOUTHS[key] = cv);
 }
@@ -146,15 +183,15 @@ const Corrupt = {
     return { fc, feet };
   },
   layout(A, R, rng) {
-    const rot = (R.theme && R.theme.rot) || 0, P = new RotPaint(A, R.x0 - 20, R.y0 - 28, R.x1 + 20, R.y1 + 20), S = this.survey(P, R), L = { rot, P, ropes: [], films: [], roots: [], breaks: [] };
+    const rot = Math.min((R.theme && R.theme.rot) || 0, R.safe || R.kind === 'shop' ? 1 : 3), P = new RotPaint(A, R.x0 - 20, R.y0 - 28, R.x1 + 20, R.y1 + 20), S = this.survey(P, R), L = { rot, P, ropes: [], films: [], roots: [], breaks: [] };
     const doors = (R.doors || []).map(d => ({ x: d.x, y: d.y }));
     const nearDoor = (x, y, m) => doors.some(d => Math.hypot(d.x - x, d.y - y) < m);
     L.nearDoor = nearDoor;
     // stretches of face with one top (the far wall, and the south faces of pillars)
     const runs = []; let cur = null;
     for (const f of S.fc.slice().sort((a, b) => a.top - b.top || a.x - b.x)) { if (cur && f.x === cur.x1 && Math.abs(f.top - cur.top) <= 2) { cur.x1 = f.x + 1; cur.cols.push(f); } else { cur = { x0: f.x, x1: f.x + 1, top: f.top, foot: f.foot, cols: [f] }; runs.push(cur); } }
-    const far = runs.filter(r => r.x1 - r.x0 >= 24), footAt = (r, x) => r.cols[clamp(Math.round(x) - r.x0, 0, r.cols.length - 1)].foot;
-    const feet = S.feet;
+    const far = runs.filter(r => r.x1 - r.x0 >= 24), footAt = (r, x) => r.cols[clamp(Math.round(x) - r.x0, 0, r.cols.length - 1)].foot; L.far = far;
+    const feet = S.feet; L.feet = feet;
     if (rot <= 0) return L;
     // where it broke through: a few places at the foot of the walls (the corners first), more the deeper the rot
     const breaks = [], corners = (R.corners || []).filter(c => !nearDoor(c.x, c.y, 40));
@@ -180,7 +217,7 @@ const Corrupt = {
     }
     // where the tentacles root: in the foot of the far wall, or a side wall's foot; none near a door; spread apart
     let want = rot === 1 ? 1 : rot === 2 ? 2 + (rng() < 0.5 ? 1 : 0) : 3 + Math.floor(rng() * 3); const spots = [];
-    if (R.kind === 'entry') want = 0; else if (['traps', 'crusher', 'chasm', 'landing', 'key'].includes(R.kind)) want = Math.min(want, rot >= 3 ? 2 : 1);      // (none where he comes in; few where the floor is already deadly)
+    if (R.kind === 'entry' || R.safe || R.kind === 'shop') want = 0; else if (['traps', 'crusher', 'chasm', 'landing', 'key'].includes(R.kind)) want = Math.min(want, rot >= 3 ? 2 : 1);      // (none where he comes in; few where the floor is already deadly)
     for (const r of far) if (Math.abs(r.top - R.y0) < 10 || rot >= 3) for (let x = r.x0 + 14; x < r.x1 - 14; x += 10) spots.push({ x, y: r.cols[Math.min(r.cols.length - 1, x - r.x0)].foot, side: 'n' });
     for (const f of feet) if ((f.side === 'w' || f.side === 'e') && f.y > R.y0 + 70 && f.y % 6 === 0) spots.push({ x: f.x, y: f.y, side: f.side });
     for (let k = 0; k < 40 && L.roots.length < want && spots.length; k++) {
@@ -194,141 +231,317 @@ const Corrupt = {
 };
 
 // ------------------------------------------------------------------ painting it
-// The growth is laid over the stone grid (Stone, in src/props.js) the way the moss is: it spreads from where it broke through
-// (cracks at the foot of the walls, the corners, the tentacles' roots) along the mortar. Far out it is only veins in the
-// joints; nearer, the joints swell into black roots; at the breaks it heaps into masses cut from designed lobed shapes (on a
-// far wall swallowed at rot 3, block by block). Shaded flat: a body tone, a shade under, a dull violet rim along the top, a
-// clean ink outline and a cast shadow on the stone; a few creases inside, never a highlight per lump. Membranes span the
-// corners; pustules sit in small clusters at the edges of the masses.
+// The growth is built from one thing, the cord: a length of black flesh with a round section, lit from the upper left (a grey
+// rim, a lit band, the body, a shade band under it), an ink outline where it lies on stone and a dark seam where it lies over
+// another cord. It breaks out at the foot of the walls (the corners and a few chosen places first, more the deeper the rot) and
+// runs out along the mortar: where many runs share a joint it is a thick root, where one goes alone a hair-thin vein in the
+// joint that breaks up and stops. (The runs are traced down the cost of reaching each pixel from the breaks, mortar cheap,
+// stone dear, so they follow the stone grid and branch like roots.) At the breaks the cords heap up, coiled along the wall's
+// foot, ringed with creases, with blisters on top; at rot 2 they climb the far faces up the joints and hang from the cornice;
+// at 3 they fill whole courses of the far faces block by block. Membranes are stretched across the far corners. Where cords
+// press together a few seams glow like coals (the pores, pulsing slowly: the only warm thing in it). The ground round the
+// heaps is soaked dark. Everything static is baked; what moves (pores, blisters that breathe, ropes that pump, the beat that
+// runs out along the big roots, the tentacles) is drawn live by the room's RotRoom.
 Object.assign(Corrupt, {
-  ROT: { ink: [6, 5, 9], sh: [14, 11, 20], body: [26, 20, 36], lit: [40, 32, 54], rim: [84, 64, 108], vein: [26, 18, 34], film: [16, 12, 22], filmHi: [52, 40, 70] },
-  // masses: lobed heaps, [rows]; folded onto their own side at a wall's foot (row 0 against the wall). Small to big
-  LOBES: [
-    ['xxxxxx', 'xxxxx.', '.xxx..'],
-    ['xxxxxxxxx', 'xxxxxxxxx', '.xxxxxxx.', '..xxxx...'],
-    ['xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', '.xxxxxxxxxxx.', '.xxxxx.xxxxx.', '..xxx...xxx..'],
-    ['xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxx.', '.xxxxxxx.xxxxxxx.', '..xxxxx...xxxxx..', '...xxx.....xxx...'],
-    ['xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxxxxxxxx', '.xxxxxxxxxxxxxxxxxxxx.', '..xxxxxxxxx.xxxxxxxx..', '..xxxxxxx....xxxxxx...', '...xxxxx......xxxx....', '....xxx........xx.....'],
-  ],
-  // pustules in clusters ('b' the skin, 'p' the pus, 'P' the one bright point on the biggest)
-  PUS: [
-    ['.pp...', 'pPbb.p', 'pbb.pb', '.bb...'],
-    ['..pp.', '.pPbp', '.pbbb', 'pb.b.', 'b....'],
-    ['pp.pp', 'pbbPb', '.b.bb'],
-    ['.pp..p', 'pPbbpb', 'pbb.b.', '.b.pp.', '...bb.'],
-  ],
-  // creases inside a mass
-  FOLDS: ['................', '..rr............', '.r..s...........', '.s..........rr..', '...........r..s.', '.......rrr......', '......r...s.....', '......s.........', '................', '.rr.............', 'r..s......rr....', '.........r..s...', '................', '................'],
+  // the monoliths' neutral near-black: no violet, a grey rim from the upper left, small wet glints, ember for the pores
+  C: { ink: [7, 6, 7], seam: [10, 9, 10], sh: [17, 16, 17], body: [30, 28, 29], lit: [60, 56, 55], rim: [116, 112, 108], glint: [176, 170, 162],
+    vein: [11, 10, 11], film: [14, 13, 14], filmLit: [40, 38, 38], hem: [80, 76, 74],
+    ember: [[40, 11, 9], [86, 22, 13], [160, 52, 20], [236, 116, 34], [255, 196, 112]] },
+  LIGHT: [-0.49, -0.67, 0.555],
   paintRoom(A, R, L, rng) {
     if (R._rotPainted) return; R._rotPainted = true;
     const Y = R._rot || (R._rot = this.layout(A, R, rng)); if (Y.rot <= 0) return;
-    const P = Y.P, w = P.w, h = P.h, n = w * h, rot = Y.rot, X0 = P.x0, Y0 = P.y0, C = this.ROT;
-    const ST = Stone.read(w, h, (x, y) => P.k[y * w + x], i => P.base[i * 3] * 0.3 + P.base[i * 3 + 1] * 0.59 + P.base[i * 3 + 2] * 0.11), { K, J, E, Adj, lab, B } = ST;
-    const ok = i => K[i] <= 2 && !(K[i] === 2 && P.dist[i] > 9);
-    const hash = (a, b, s) => Props.hash(a, b, (R.x0 | 0) * 7 + s);
-    const doorAt = (x, y, m) => Y.nearDoor(x, y, m);
-    // ---- the spread: from the breaks and the tentacles' roots; at rot 2 and 3 also from every wall's foot, unevenly
-    const seeds = [], idx = (x, y) => { x = Math.round(x) - X0; y = Math.round(y) - Y0; return x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x; };
+    const P = Y.P, w = P.w, h = P.h, n = w * h, rot = Y.rot, X0 = P.x0, Y0 = P.y0, C = this.C, Ld = this.LIGHT;
+    const { K, J, E, Adj, lab, B } = Stone.read(w, h, (x, y) => P.k[y * w + x], i => P.base[i * 3] * 0.3 + P.base[i * 3 + 1] * 0.59 + P.base[i * 3 + 2] * 0.11);
+    const ok = i => i >= w && i < n - w && (K[i] <= 1 || (K[i] === 2 && P.dist[i] <= 3));
+    const hash = (a, b, s) => Props.hash(a, b, (R.x0 | 0) * 7 + (R.y0 | 0) * 3 + s);
+    const doorAt = (x, y, m) => Y.nearDoor(x, y, m), XY = i => [X0 + i % w, Y0 + ((i / w) | 0)];
+    const idx = (x, y) => { x = Math.round(x) - X0; y = Math.round(y) - Y0; return x < 1 || y < 1 || x >= w - 1 || y >= h - 1 ? -1 : y * w + x; };
     const near = (x, y, m, f) => { for (let d = 0; d <= m; d++) for (let a = -d; a <= d; a++) for (const [px, py] of [[x + a, y - d], [x + a, y + d], [x - d, y + a], [x + d, y + a]]) { const i = idx(px, py); if (i >= 0 && f(i)) return i; } return -1; };
-    for (const b of (Y.breaks || []).concat(Y.roots)) { const i = near(b.x, b.y, 6, i => E[i] && K[i] <= 2); if (i >= 0) seeds.push([i, 0]); }
-    if (rot >= 2) for (let i = 0; i < n; i++) if (Adj[i] && K[i] <= 1) {
-      const X = X0 + i % w, Yy = Y0 + ((i / w) | 0); if (doorAt(X, Yy, 34)) continue;
-      const c = hash(X >> 4, Yy >> 4, 3); seeds.push([i, rot >= 3 ? (c < 0.45 ? 0 : c < 0.75 ? 8 : 20) : c < 0.25 ? 4 : c < 0.5 ? 16 : 60]);
+    Y.pores = []; Y.sacs = []; Y.beats = [];
+
+    // ---- where it comes from: the heaps. At the corners and a few breaks at the foot of the walls, at the tentacles' roots, and
+    // from rot 2 more along every wall's foot (chosen by the stone, so the same floor grows the same)
+    const footNear = (x, y, m, sides) => { let best = null, bd = m; for (const f of Y.feet || []) { if (sides && !sides.includes(f.side)) continue; const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; best = f; } } return best; };
+    const sites = [], site = (f, big, o) => { if (!f || doorAt(f.x, f.y, 34) || sites.some(s => Math.hypot(s.f.x - f.x, s.f.y - f.y) < 16)) return; sites.push(Object.assign({ f, big }, o)); };
+    for (const b of Y.breaks) {
+      const f = footNear(b.x, b.y, 24); site(f, b.k === 0 ? 1 : 0.7, { corner: b.k === 0 });
+      if (f && b.k === 0) site(footNear(b.x, b.y, 26, f.side === 'n' || f.side === 's' ? ['w', 'e'] : ['n', 's']), 0.75);
     }
-    const D = Stone.spread(w, h, seeds, j => K[j] > 2 ? 0 : E[j] ? 1 : 5, 240);
-    const VEIN = [0, 24, 38, 60][rot], ROOT = [0, 12, 20, 30][rot], MASS = [0, 12, 18, 30][rot];
-    const M = new Uint8Array(n);                                       // 1 flesh, 2 a vein in the mortar, 3 membrane
-    // veins far out, in the mortar only, in runs with gaps; roots near: the joint and a pixel either side of it
-    const runH = Grow.profile(w, Grow.MOUNDS, rng, [1, 7]), runV = Grow.profile(h, Grow.MOUNDS, rng, [1, 7]);
+    for (const r of Y.roots) site(footNear(r.x, r.y, 10, [r.side]), 0.8, { root: true });
+    if (rot >= 2) for (const f of Y.feet || []) if (hash(f.x, f.y, 21) < 0.03 * rot && !sites.some(s => Math.hypot(s.f.x - f.x, s.f.y - f.y) < (rot >= 3 ? 24 : 48))) site(f, 0.3 + hash(f.x, f.y, 22) * (rot >= 3 ? 0.6 : 0.4));
+    const seeds = [];
+    for (const s of sites) { const S = 4 + s.big * 8; for (const f of Y.feet || []) { const d = Math.hypot(f.x - s.f.x, f.y - s.f.y); if (d < S && f.side === s.f.side) { const i = idx(f.x, f.y); if (i >= 0) seeds.push([i, d * 0.5]); } } }
+    if (rot >= 3) for (const f of Y.feet || []) { const i = idx(f.x, f.y); if (i >= 0 && !doorAt(f.x, f.y, 30)) seeds.push([i, 10]); }        // (at 3 it is at the foot of every wall)
+    const VEIN = [0, 64, 104, 150][rot], ROOT = [0, 16, 26, 38][rot];
+    const D = Stone.spread(w, h, seeds, j => !ok(j) ? 0 : E[j] ? 1 : 4, VEIN + 8);
+
+    // ---- the runs: a few tips out where joints cross, traced down the cost to where it broke out. Each pixel counts the runs
+    // through it; the cord is thick near the heap and where runs join, a hair-thin vein at its tip, and it wanders a pixel either
+    // side of its joint
+    const inRoom = (X, Yy) => X >= R.x0 - 2 && X <= R.x1 + 2 && Yy >= R.y0 - 4 && Yy <= R.y1 + 2;
+    const F = new Uint16Array(n), DIR = new Uint8Array(n), runs = [], cand = [];
     for (let i = w; i < n - w; i++) {
-      if (!E[i] || !ok(i) || D[i] >= VEIN) continue;
-      const X = X0 + i % w, Yy = Y0 + ((i / w) | 0); if (doorAt(X, Yy, 26)) continue;
-      const along = E[i - 1] || E[i + 1] ? runH[i % w] : runV[(i / w) | 0];
-      if (D[i] < ROOT * 0.35) { M[i] = 1; const hz = E[i - 1] || E[i + 1]; for (const j of hz ? [i - w, i + w] : [i - 1, i + 1]) if (ok(j) && K[j] === K[i] && !M[j]) M[j] = 1; }
-      else if (D[i] < ROOT) M[i] = 5;
-      else if (along || D[i] < VEIN * 0.5) M[i] = 2;
+      if (!E[i] || K[i] !== 0 || D[i] >= VEIN || D[i] < VEIN * 0.3) continue;
+      const [X, Yy] = XY(i); if (!inRoom(X, Yy) || doorAt(X, Yy, 14)) continue;
+      if ((J[i - 1] || J[i + 1]) && (J[i - w] || J[i + w])) cand.push(i);
     }
-    // masses at the breaks and wherever the spread is thickest, biggest first, a little apart
-    const sites = [];
-    for (let i = w; i < n - w; i++) { if (!E[i] || !ok(i) || D[i] >= (Adj[i] ? MASS : MASS * 0.4)) continue; const X = X0 + i % w, Yy = Y0 + ((i / w) | 0); if (doorAt(X, Yy, 30)) continue; sites.push([D[i] + hash(X, Yy, 4) * 5, i]); }
-    sites.sort((a, b) => a[0] - b[0]);
-    const placed = [], LO = this.LOBES;
-    for (const [c, i] of sites) {
-      const k = K[i], si = Math.min(LO.length - 1, Math.floor((MASS - c) / 6) + (Adj[i] ? 1 : 0) + (rot >= 3 ? 1 : 0)); if (si < 0) continue;
-      const x = i % w, y = (i / w) | 0, sp = [5, 8, 12, 16, 20][si] * (1 + hash(x, y, 5) * 0.9) * (rot >= 3 ? 0.8 : 1);
-      if (placed.some(([px, py, ps, pk]) => pk === k && Math.abs(px - x) < Math.max(sp, ps) && Math.abs(py - y) < Math.max(sp, ps) * 0.7)) continue;
-      placed.push([x, y, sp, k]);
-      const horiz = Adj[i] ? (K[i - w] !== k || K[i + w] !== k) : (E[i - 1] && E[i + 1]) || !(E[i - w] && E[i + w]);
-      const own = Adj[i] ? (horiz ? (K[i - w] !== k ? 1 : -1) : (K[i - 1] !== k ? 1 : -1)) : 0, rows = LO[si], flip = hash(x, y, 6) < 0.5;
-      for (let r = 0; r < rows.length; r++) for (let q = 0; q < rows[r].length; q++) {
-        if (rows[r][q] !== 'x') continue;
-        const a_ = (flip ? rows[r].length - 1 - q : q) - (rows[r].length >> 1), rr_ = own ? r * own : r - (rows.length >> 1) + (r % 2 ? 0 : 0);
-        const tx = horiz ? x + a_ : x + rr_, ty = horiz ? y + rr_ : y + a_; if (tx < 1 || ty < 1 || tx >= w - 1 || ty >= h - 1) continue;
-        const j = ty * w + tx; if (K[j] === k && ok(j) && !doorAt(X0 + tx, Y0 + ty, 24)) M[j] = 1;
+    const nTips = Math.round(((R.x1 - R.x0) + (R.y1 - R.y0)) * 2 / [1, 48, 24, 15][rot]);
+    for (let k = 0; k < cand.length * 3 && runs.length < nTips; k++) {
+      const i = cand[Math.floor(rng() * cand.length)], [X, Yy] = XY(i);
+      if (!runs.some(r => Math.hypot(r.x - X, r.y - Yy) < 20)) runs.push({ x: X, y: Yy, p: [i], ph: rng() * TAU });
+    }
+    for (const run of runs) {
+      let i = run.p[0], steps = 0, pd = 1;
+      while (steps++ < 700) {
+        F[i]++; let best = -1, bd = D[i];
+        for (const j of [i - 1, i + 1, i - w, i + w]) { if (j < w || j >= n - w) continue; const d = D[j] + (E[j] ? 0 : 0.5); if (d < bd) { bd = d; best = j; } }
+        if (best < 0) { if (!DIR[i]) DIR[i] = pd; break; }
+        pd = Math.abs(best - i) === 1 ? 1 : 2; if (!DIR[i]) DIR[i] = pd;
+        i = best; run.p.push(i);
       }
     }
-    // rot 3: the far faces go under, block by block from the foot up, with a block or two of stone still showing
-    if (rot >= 3) {
-      const bw = new Uint16Array(B.length).fill(65535);
-      for (let i = 0; i < n; i++) if (E[i] && D[i] < 65535) for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < n && lab[j] >= 0 && D[i] < bw[lab[j]]) bw[lab[j]] = D[i];
-      for (let i = 0; i < n; i++) { const b = lab[i] >= 0 ? B[lab[i]] : null; if (!b || b.k !== 1 || b.x1 - b.x0 > 48 || b.y1 - b.y0 > 30 || bw[b.id] > 40 || hash(b.x0 + X0, b.y0 + Y0, 7) > 0.8 || doorAt(X0 + i % w, Y0 + ((i / w) | 0), 30)) continue; M[i] = 1; }
-      for (let i = w; i < n - w; i++) if (J[i] && K[i] === 1 && ((M[i - 1] === 1 && M[i + 1] === 1) || (M[i - w] === 1 && M[i + w] === 1))) M[i] = 1;
+    const maxW = [0, 2, 3, 3][rot];
+    const width = (f, d) => d < ROOT * 0.5 ? maxW : d < ROOT ? Math.max(1, maxW - 1) : (f >= 4 && d < ROOT * 2.5) || f >= 8 ? 2 : 1;
+    // what is flesh: OWN the piece (0 the runs, then the heaps in the order they are drawn), its surface normal (NX, NY); VM a
+    // vein in a joint
+    const OWN = new Int16Array(n).fill(-1), NX = new Float32Array(n), NY = new Float32Array(n), UU = new Float32Array(n), VM = new Uint8Array(n);
+    for (let i = w; i < n - w; i++) {
+      if (!F[i]) continue;
+      const [X, Yy] = XY(i), wd = width(F[i], D[i]), hz = DIR[i] !== 2, wob = Math.round(Math.sin((hz ? X : Yy) * 0.16 + (hz ? Yy : X) * 1.3) * (wd <= 2 ? 0.75 : 0.5));
+      if (wd === 1) { if (!(D[i] > VEIN * 0.75 && (X * 3 + Yy) % 5 === 0) && !doorAt(X, Yy, 10)) { const j = hz ? i + wob * w : i + wob; VM[K[j] === K[i] ? j : i] = 1; } continue; }
+      if (doorAt(X, Yy, 16)) { VM[i] = 1; continue; }
+      for (let k = 0; k < wd; k++) {
+        const o = k - (wd >> 1) + wob, j = hz ? i + o * w : i + o, v = ((k + 0.5) / wd * 2 - 1) * 0.94;
+        if (!ok(j) || (OWN[j] === 0 && Math.abs(NX[j]) + Math.abs(NY[j]) <= Math.abs(v))) continue;
+        OWN[j] = 0; NX[j] = hz ? 0 : v; NY[j] = hz ? v : 0;
+      }
     }
-    // membranes across the corners: a skin stretched from wall to wall (over the far wall's corners, down from the cornice), taut
-    // strands of it, a wet rim along its free edge
+    // the beat: along the longest runs, a swelling that runs out from the heap every few seconds (drawn live)
+    runs.sort((a, b) => b.p.length - a.p.length);
+    for (const run of runs.slice(0, 2 + rot * 2)) { if (run.p.length < 30) break; const pts = run.p.slice().reverse().filter(i => OWN[i] === 0 || VM[i]).map(i => { const [x, y] = XY(i); return [x, y, DIR[i], width(F[i], D[i])]; }); if (pts.length > 24) Y.beats.push({ pts, ph: rng() }); }
+
+    // ---- heaps, climbing roots, blisters: tubes (a line of points, a radius at each)
+    const pieces = [], tube = (pts, r, o) => pieces.push(Object.assign({ pts, r, z: 2 }, o));
+    for (const s of sites) {
+      const { f, big } = s, sd = f.side, T = sd === 'n' || sd === 's' ? [1, 0] : [0, 1], O = sd === 'n' ? [0, 1] : sd === 's' ? [0, -1] : sd === 'w' ? [1, 0] : [-1, 0];
+      const S = (5 + big * 7) * (0.75 + rot * 0.13);
+      // a heap: a mass of it swelling out of the seam along the wall's foot, its top edge in lobes (the middle ones tallest), up
+      // the face of a far wall and out over the floor in a lip; along a side wall, out from its foot
+      const hz = sd === 'n' || sd === 's', Lm = Math.round((14 + big * 26) * (0.6 + rot * 0.28) * (0.85 + rng() * 0.3));
+      const nl = Math.max(2, Math.round(Lm / (10 + rng() * 6))), lobes = [], Hup = (sd === 'n' ? 5 + big * 9 : hz ? 4 + big * 8 : 3 + big * 5) * (0.7 + rot * 0.28);
+      for (let k = 0; k < nl; k++) { const u = nl > 1 ? k / (nl - 1) * 2 - 1 : 0, sp = Lm / nl; { const hw = sp * (0.6 + rng() * 0.3); lobes.push({ c: (u * (Lm - sp) / 2) + (rng() - 0.5) * sp * 0.3, hw, h: Math.min(hw * 1.25, Hup * (1 - Math.abs(u) * 0.5) * (0.5 + rng() * 0.65)) }); } }
+      const mass = { mass: true, f, sd, lobes, Lm, lip: Math.round(2 + big * 3 + rot * 0.8), pts: [[f.x, f.y + (sd === 'n' ? 2 : 0)]], r: [Hup / 2, Hup / 2, Hup / 2], z: 2, big: Hup >= 6 };
+      pieces.push(mass);
+      // roots up the face from the heap, each up a joint
+      if (sd === 'n' && (rot >= 2 || big >= 1)) for (let k = 0, nc = rot >= 2 ? 1 + (rng() < 0.3 + big * 0.3 ? 1 : 0) : 1; k < nc; k++) {
+        let x = Math.round(f.x + (rng() - 0.5) * S * 1.6), jx = -1;
+        for (let d = 0; d <= 8 && jx < 0; d++) for (const xx of [x - d, x + d]) { const i = idx(xx, f.y - 8); if (i >= 0 && J[i] && K[i] === 1 && J[i - w] && J[i - 2 * w]) { jx = xx; break; } }
+        if (jx >= 0) x = jx;
+        const H = 10 + rng() * (8 + rot * 8), pts = [], r = [];
+        for (let j = 0; j <= 6; j++) { const v = j / 6; pts.push([x + Math.sin(v * 5 + k * 2) * 1.5 * v, f.y + 2 - H * v]); r.push(lerp(1.8 + big * 0.9, 0.5, Math.pow(v, 0.8))); }
+        tube(pts, r, { z: 1 });
+      }
+      // blisters on the tallest lobes: a small cluster baked, and one that breathes (drawn live)
+      if (hz) {
+        const tl = lobes.slice().sort((a, b) => b.h - a.h), topY = l => f.y - (sd === 'n' ? Math.round(l.h) : Math.round(l.h * 0.8));
+        for (let k = 0; k < Math.min(tl.length, Math.round(big * 2 + rot * 0.3)); k++) { const l = tl[k], x = f.x + l.c + (rng() - 0.6) * l.hw * 0.6, y = topY(l) + 1; tube([[x, y]], [1.4 + rng() * 0.5], { z: 3 }); if (rng() < 0.6) tube([[x + (rng() < 0.5 ? -2.5 : 2.5), y + 1.5]], [1.05], { z: 3 }); }
+        if (s.corner || big >= 0.8 || rng() < 0.25 * rot) { const l = tl[0]; Y.sacs.push({ x: Math.round(f.x + l.c + l.hw * 0.25), y: topY(l) + 3, r: big >= 0.9 ? 3 : 2, ph: rng() * TAU }); }
+      }
+    }
+    // rot 2 and 3: skin hangs from the cornice of the far faces in sheets, gathered in folds (a lit edge, the body, a shade, the
+    // crease), each fold drawn down to a point at its hem, some dripping; a sheet here and there at 2, most of the wall at 3
+    const DT = new Uint8Array(n);                                                  // 1 crease, 2 shade, 3 body, 4 lit, 5 rim, 7 a drip
+    if (rot >= 2) for (const r of Y.far || []) {
+      let x = r.x0 + (rng() * 6 | 0);
+      while (x < r.x1 - 4) {
+        const sw = 9 + (rng() * 14 | 0), mid = x + sw / 2, H = r.foot - r.top, fi = idx(mid, r.foot - 2);
+        const on = !doorAt(mid, r.foot, 36) && (rot >= 3 ? rng() < 0.8 : hash(mid >> 4, r.top, 5) < 0.35 || (fi >= 0 && D[fi] < ROOT * 0.6));
+        if (on) {
+          const depth = rot >= 3 ? 12 + rng() * (H - 22) : 5 + rng() * 10, fw = 4 + (rng() * 3 | 0), last = Math.floor((sw - 1) / fw);
+          for (let xx = x; xx < Math.min(r.x1 - 1, x + sw); xx++) {
+            const col = r.cols[xx - r.x0]; if (!col) continue;
+            const q = (xx - x) % fw, fold = Math.floor((xx - x) / fw), c0 = fw >> 1;
+            const hd = Math.round(depth * (0.72 + 0.28 * hash(fold + x, r.top, 16)) * (fold === 0 || fold === last ? 0.6 : 1) + (q === c0 ? 2 : Math.abs(q - c0) === 1 ? 1 : 0));
+            for (let j = 0; j < hd && col.top + j < col.foot - 1; j++) {
+              const i = idx(xx, col.top + j); if (i < 0 || K[i] !== 1) continue;
+              let t = q === fw - 1 ? 1 : q === 0 ? 4 : q === fw - 2 ? 2 : 3;
+              if (j === 0) t = 1; else if (j === 1 && t > 2) t = 2;
+              else if (j === hd - 1) t = 2; else if (j === hd - 2 && q < fw - 2) t = q === 0 ? 5 : 4;
+              else if (q === 0 && j % 7 === 3) t = 5;
+              DT[i] = t;
+            }
+            if (q === c0 && rng() < 0.4) { const L_ = 2 + (rng() * 4 | 0); for (let j = hd; j < hd + L_; j++) { const i = idx(xx, col.top + j); if (i >= 0 && K[i] === 1 && j < col.foot - col.top - 1) DT[i] = 7; } }
+          }
+        }
+        x += sw;
+      }
+    }
+    // rot 2 and 3: near the heaps (at 3 along every wall) the flesh has taken whole flagstones: a swollen skin over them, the
+    // joints between sunk to creases, each stone's top edge catching the light
+    const CP = new Uint8Array(n);
+    if (rot >= 4) {
+      const minD = new Uint16Array(B.length).fill(65535);
+      for (let i = 0; i < n; i++) { const b = lab[i]; if (b >= 0 && D[i] < minD[b]) minD[b] = D[i]; }
+      for (let i = w; i < n - w; i++) if (J[i] && K[i] === 0) for (const j of [i - 1, i + 1, i - w, i + w]) if (lab[j] >= 0 && D[i] < minD[lab[j]]) minD[lab[j]] = D[i];
+      const thr = rot >= 3 ? ROOT * 0.9 : ROOT * 0.35, cov = new Uint8Array(B.length);
+      for (const b of B) if (b.k === 0 && b.x1 - b.x0 <= 40 && b.y1 - b.y0 <= 40 && minD[b.id] < thr && hash(b.x0 + X0, b.y0 + Y0, 17) < 0.85 && !doorAt(X0 + (b.x0 + b.x1) / 2, Y0 + (b.y0 + b.y1) / 2, 40) && inRoom(X0 + b.x0, Y0 + b.y0)) cov[b.id] = 1;
+      for (let i = w; i < n - w; i++) if (lab[i] >= 0 && cov[lab[i]] && K[i] === 0) CP[i] = 1;
+      for (let it = 0; it < 2; it++) for (let i = w; i < n - w; i++) if (!CP[i] && K[i] === 0 && J[i]) { const a = CP[i - 1] && CP[i + 1], b = CP[i - w] && CP[i + w], c = CP[i - 1] + CP[i + 1] + CP[i - w] + CP[i + w]; if (a || b || c >= 3) CP[i] = 2; }
+      // round off its outer corners, and where it meets the wall it runs into the heaps
+      for (let i = w; i < n - w; i++) if (CP[i] && ((!CP[i - w] && !CP[i - 1] && K[i - w] === 0 && K[i - 1] === 0) || (!CP[i + w] && !CP[i + 1] && K[i + w] === 0 && K[i + 1] === 0))) CP[i] = 0;
+    }
+    // rasterise the pieces, back to front (a later piece over an earlier one)
+    pieces.forEach(p => { p.y = p.pts.reduce((s, q) => s + q[1], 0) / p.pts.length; });
+    pieces.sort((a, b) => a.z - b.z || a.y - b.y);
+    const TN = new Uint8Array(n);                                                  // 9 on a heap's pixels (shaded by its own rules)
+    // a mass: in its own frame, a along the wall and b out from it (negative b up a far face). Each pixel knows its lobe; it is
+    // shaded flat by its edges: a grey rim along the top of each lobe on its lit side, a lit row under it, a lit left edge, the
+    // body, a shade row along its underside and its right; a crease down from the dip between two lobes; on a far wall, where it
+    // bends from the face onto the floor a shade line, and the lip below that catching the light
+    const LB = new Int16Array(n).fill(-1), MS = new Int16Array(n).fill(-1);
+    const massPx = (p, id) => {
+      const { f, sd, lobes, lip } = p, hz = sd === 'n' || sd === 's', ext = [];
+      const pix = (a, b) => hz ? [f.x + a, f.y + (sd === 'n' ? b : -b)] : [f.x + (sd === 'w' ? b : -b), f.y + a];
+      for (let a = Math.floor(-p.Lm / 2 - 6); a <= Math.ceil(p.Lm / 2 + 6); a++) {
+        let best = -1, H = 0;
+        for (let k = 0; k < lobes.length; k++) { const l = lobes[k], u = (a - l.c) / l.hw; if (Math.abs(u) >= 1) continue; const hh = Math.round(l.h * Math.sqrt(1 - u * u)); if (hh > H) { H = hh; best = k; } }
+        if (best < 0 || H < 1) continue;
+        // on a far wall it is up the face by H and out on the floor by the lip; elsewhere out from the wall's foot by H
+        const b0 = sd === 'n' ? -H : sd === 's' ? 0 : -1, b1 = sd === 'n' ? Math.max(1, Math.round(Math.min(lip, H * 0.3 + 1))) : H;
+        for (let b = b0; b <= b1; b++) {
+          const [x, y] = pix(a, sd === 's' ? b : b), i = idx(x, y); if (i < 0 || !ok(i) || !inRoom(x, y)) continue;
+          OWN[i] = id; LB[i] = best; MS[i] = sd === 'n' ? (b < 0 ? 1 : b === 0 ? 2 : 3) : 0; TN[i] = 9;
+        }
+      }
+      p.id = id;
+    };
+    pieces.forEach((p, k) => {
+      if (p.mass) { massPx(p, k + 1); return; }
+      const id = k + 1, pts = p.pts, R_ = p.r, rm = Math.max(...R_);
+      const segL = [0]; for (let s = 1; s < pts.length; s++) segL.push(segL[s - 1] + Math.hypot(pts[s][0] - pts[s - 1][0], pts[s][1] - pts[s - 1][1]));
+      const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+      for (let y = Math.floor(Math.min(...ys) - rm - 1); y <= Math.ceil(Math.max(...ys) + rm + 1); y++) for (let x = Math.floor(Math.min(...xs) - rm - 1); x <= Math.ceil(Math.max(...xs) + rm + 1); x++) {
+        const i = idx(x, y); if (i < 0 || !ok(i) || !inRoom(x, y)) continue;
+        let bd = 1e9, bx = 0, by = 0, br = 1, bu = 0;
+        if (pts.length === 1) { bd = Math.hypot(x - pts[0][0], y - pts[0][1]); bx = pts[0][0]; by = pts[0][1]; br = R_[0]; }
+        else for (let s = 0; s < pts.length - 1; s++) {
+          const [ax, ay] = pts[s], [cx, cy] = pts[s + 1], vx = cx - ax, vy = cy - ay, t = clamp(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1), 0, 1);
+          const qx = ax + vx * t, qy = ay + vy * t, rad = lerp(R_[s], R_[s + 1], t), d = Math.hypot(x - qx, y - qy);
+          if (d - rad < bd - br) { bd = d; bx = qx; by = qy; br = rad; bu = segL[s] + t * (segL[s + 1] - segL[s]); }
+        }
+        if (bd > br + 0.05 || br < 0.45) continue;
+        OWN[i] = id; NX[i] = clamp((x - bx) / (br + 0.4), -1, 1); NY[i] = clamp((y - by) / (br + 0.4), -1, 1); UU[i] = bu; TN[i] = 0;
+      }
+    });
+    // membranes across the far corners: a skin from the side wall to the far wall, taut strands in it, a lit hem
+    const MEM = new Uint8Array(n);
     if (rot >= 2) for (const cn of R.corners || []) {
-      if (doorAt(cn.x, cn.y, 44)) continue;
+      if (cn.sy < 0 || doorAt(cn.x, cn.y, 44)) continue;
       let wx = Math.round(cn.x); while (Math.abs(wx - cn.x) < 40 && P.kind(wx - cn.sx, cn.y) === 0) wx -= cn.sx;
-      let wy = Math.round(cn.y); while (Math.abs(wy - cn.y) < 80 && [0, 1].includes(P.kind(wx + cn.sx, wy - cn.sy))) wy -= cn.sy;
-      const S_ = rot >= 3 ? 22 : 16, SY = cn.sy > 0 ? S_ * 1.7 : S_;
+      let wy = Math.round(cn.y); while (Math.abs(wy - cn.y) < 80 && [0, 1].includes(P.kind(wx + cn.sx, wy - 1))) wy--;
+      const S_ = rot >= 3 ? 20 : 15, SY = S_ * 1.8;
       for (let dy = 0; dy < SY; dy++) for (let dx = 0; dx < S_; dx++) {
-        const u = dx / S_ + dy / SY; if (u > 1) continue;
-        const j = idx(wx + dx * cn.sx, wy + dy * cn.sy); if (j < 0 || K[j] > 1 || M[j] === 1) continue;
-        const strand = u > 0.25 && (Math.abs(dx / S_ - dy / SY * 0.6) < 0.5 / S_ || Math.abs(dx / S_ * 0.5 - dy / SY) < 0.6 / SY);
-        M[j] = strand ? 1 : u > 1 - 1.3 / S_ ? 4 : 3;
+        const sag = Math.sin(dx / S_ * Math.PI) * 2.5, u = dx / S_ + (dy - sag) / SY; if (u > 1) continue;
+        const j = idx(wx + dx * cn.sx, wy + dy); if (j < 0 || K[j] > 1) continue;
+        const strand = u > 0.2 && [0.25, 0.6].some(q => Math.abs(dx / S_ - q * (1 - (dy - sag) / SY)) < 0.55 / S_);
+        MEM[j] = u > 1 - 1.4 / S_ ? 2 : strand ? 3 : 1;
       }
     }
-    // ---- shade it
-    const tex = (X, Yy) => { const F = this.FOLDS, r = F[((Yy % F.length) + F.length) % F.length]; return r[((X % r.length) + r.length) % r.length]; };
+
+    // ---- shade it: flat, like a sprite. Each coil: a grey rim along its upper-left edge, a lit row under that on the lit side,
+    // the body, a shade row along its underside; a dark seam where it lies over another; ink where it meets stone
+    const TONES = [C.sh, C.body, C.lit, C.rim], fl = j => OWN[j] >= 0 || DT[j] > 0 || CP[j] > 0, brightest = [];
+    const seamAt = i => { const o = OWN[i]; return OWN[i - 1] > o || OWN[i + 1] > o || OWN[i - w] > o || OWN[i + w] > o; };
+    const NEAR = new Uint8Array(n), stainD = VEIN * 0.6;                            // (what is flesh or within reach of its outline and shadow)
+    for (let i = 2 * w + 2; i < n - 2 * w - 2; i++) if (OWN[i] >= 0 || DT[i] || CP[i] || VM[i] || MEM[i]) for (const j of [i - 1 - w, i - w, i + 1 - w, i - 1, i, i + 1, i - 1 + w, i + w, i + 1 + w, i + 2 * w, i + 2 * w + 1]) NEAR[j] = 1;
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x, m = M[i]; if (!ok(i)) continue;
-      const fl = j => M[j] === 1;
-      if (m === 1) {
-        const top = !fl(i - w), left = !fl(i - 1), bot = !fl(i + w), right = !fl(i + 1);
-        const tc = tex(X0 + x, Y0 + y);
-        let c = top ? C.rim : left ? C.lit : bot ? C.sh : right ? C.sh : J[i] ? C.sh : tc === 's' ? C.sh : tc === 'r' ? C.lit : C.body;
-        if (top && (!fl(i - w + 1) && !fl(i - w - 1)) && bot) c = C.lit;                       // (a thin root: no rim on its one row)
+      const i = y * w + x, o = OWN[i];
+      if (!NEAR[i] && D[i] >= stainD) continue;
+      if (o >= 0) {
+        if (seamAt(i)) { P.put(i, C.seam); continue; }
+        if (TN[i] === 9) {
+          const p = pieces[o - 1], mo = j => OWN[j] === o, up = mo(i - w), dn = mo(i + w), lf = mo(i - 1), rt = mo(i + 1), lb = LB[i], l = p.lobes[lb];
+          const hz = p.sd === 'n' || p.sd === 's', a = hz ? x + X0 - p.f.x : y + Y0 - p.f.y, la = (a - l.c) / l.hw;     // where across its lobe (-1 .. 1)
+          let t = 3;
+          if (!up) t = la < 0.35 ? 5 : 4;
+          else if (!mo(i - 2 * w) && la < 0.1) t = 4;
+          if (!lf && t === 3) t = 4;
+          if (!dn || (!rt && t !== 5)) t = 2;
+          if (MS[i] === 2 && t !== 5) t = 2;                                                    // the bend from the face to the floor
+          else if (MS[i] === 3 && MS[i - w] === 2 && t === 3) t = la < 0.5 ? 4 : 3;           // the lip on the floor, its top lit
+          if (up && t >= 3 && MS[i] < 2) { const d1 = LB[i - 1] >= 0 && OWN[i - 1] === o && LB[i - 1] !== lb, d2 = LB[i + 1] >= 0 && OWN[i + 1] === o && LB[i + 1] !== lb;
+            if (d1 && p.lobes[LB[i - 1]].h > l.h) t = 4; else if (d2 && p.lobes[LB[i + 1]].h > l.h) t = 1; else if (d1 || d2) t = d1 ? 4 : 1; }
+          if (t === 4 && up && !mo(i - 2 * w) && la > -0.75 && la < -0.25 && l.h >= 5 && hash(x, lb, 33) < 0.7 && !(OWN[i - 1] === o && LB[i - 1] === lb && !mo(i - 1 - 2 * w) && (( (a - 1 - l.c) / l.hw) > -0.75))) t = 6;
+          P.put(i, [C.seam, C.seam, C.sh, C.body, C.lit, C.rim, C.glint][t]); continue;
+        }
+        if (TN[i]) { P.put(i, [C.seam, C.seam, C.sh, C.body, C.lit, C.rim][TN[i]]); continue; }
+        const nx = NX[i], ny = NY[i], nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), d = Ld[0] * nx + Ld[1] * ny + Ld[2] * nz;
+        const up = OWN[i - w] === o, dn = OWN[i + w] === o, lf = OWN[i - 1] === o, rt = OWN[i + 1] === o;
+        const pc = o > 0 ? pieces[o - 1] : null, big = pc && pc.r[2] >= 2.6;
+        let t = 1;
+        if ((!up && d > 0.62) || (!lf && d > 0.66 && ny < 0.3)) t = 3;
+        else if (!dn || (!rt && d < 0.4) || d < (big ? 0.22 : 0.08) || (big && OWN[i + 2 * w] !== o && d < 0.4)) t = 0;
+        else if (d > (big ? 0.74 : 0.66) && (big || (up && OWN[i - 2 * w] !== o))) t = 2;
+        if (big && t > 0 && t < 3 && pc.cr) { const k = Math.floor(UU[i] / pc.cr), kl = Math.floor(UU[i - 1] / pc.cr); if (k !== kl && OWN[i - 1] === o) t = 0; else if (t === 1 && ny < -0.2 && OWN[i - 1] === o && Math.floor(UU[i - 2] / pc.cr) !== kl && k === kl) t = 2; }
+        P.put(i, TONES[t]);
+        if (up && lf && dn && d > 0.6 && (!brightest[o] || d > brightest[o][0])) brightest[o] = [d, i];
+      } else if (CP[i]) {
+        const b = lab[i] >= 0 ? B[lab[i]] : null, top = !CP[i - w], left = !CP[i - 1], bot = !CP[i + w], right = !CP[i + 1];
+        let c = C.body;
+        if (OWN[i - 1] >= 0 || OWN[i + 1] >= 0 || OWN[i - w] >= 0 || OWN[i + w] >= 0) c = C.seam;
+        else if (CP[i] === 2) c = top ? C.lit : C.seam;
+        else if (bot || (right && !top)) c = C.sh;
+        else if (top) c = C.rim;
+        else if (CP[i - w] === 2 && (!b || x - b.x0 < (b.x1 - b.x0) * 0.75)) c = C.lit;
+        else if (left || (CP[i - 1] === 2 && b && y - b.y0 < (b.y1 - b.y0) * 0.5)) c = C.lit;
+        else if (CP[i + w] === 2 || CP[i + 1] === 2) c = C.sh;
+        else if (b && x - b.x0 === 2 && y - b.y0 === 2 && hash(b.x0 + X0, b.y0 + Y0, 18) < 0.45) c = C.glint;
         P.put(i, c);
-      } else if (m === 2) P.put(i, C.vein, 0.9);
-      else if (m === 3 || m === 4) P.put(i, m === 4 ? C.filmHi : C.film, m === 4 ? 0.85 : 0.72);
+      } else if (DT[i]) {
+        const t = DT[i];
+        if (OWN[i - 1] >= 0 || OWN[i + 1] >= 0 || OWN[i - w] >= 0 || OWN[i + w] >= 0) P.put(i, C.seam);
+        else if (t === 7) P.put(i, DT[i + w] === 7 ? C.sh : C.lit);
+        else P.put(i, [C.seam, C.seam, C.sh, C.body, C.lit, C.rim][t]);
+      } else if (!ok(i)) continue;
+      else if (fl(i - 1) || fl(i - w)) P.put(i, C.ink);
+      else if (fl(i + 1) || fl(i + w)) P.put(i, C.ink, 0.6);
+      else if (MEM[i]) P.put(i, MEM[i] === 2 ? C.hem : MEM[i] === 3 ? C.filmLit : C.film, MEM[i] === 1 ? 0.74 : 0.9);
+      else if (MEM[i - w] === 2) P.put(i, C.ink, 0.6);
+      else if (VM[i]) P.put(i, C.vein);
+      else if ((VM[i - w] || VM[i - 1]) && K[i] <= 1) { P.put(i, C.ink, 0.42); if (K[i] === 0 && D[i] < VEIN * 0.6) P.put(i, C.ink, 0.16); }
       else {
-        // the ink round the flesh, and its shadow on the stone under and to the right of it
-        if (fl(i - 1) || fl(i + 1) || fl(i - w) || fl(i + w)) P.put(i, C.ink);
-        else if (fl(i - w - 1) || fl(i - 2 * w) || fl(i - w)) P.put(i, C.ink, 0.45);
+        if (fl(i - w - 1) || fl(i - 2 * w - 1) || fl(i - 2 * w)) P.put(i, C.ink, 0.5);                      // its shadow, down and right
+        if (K[i] <= 1 && D[i] < VEIN * 0.6) P.put(i, C.ink, D[i] < ROOT * 0.8 ? 0.46 : D[i] < ROOT * 1.7 ? 0.3 : 0.16);   // the stone soaked dark round it, out along the joints
       }
     }
-    // pustules in small clusters at the edges of the masses
-    const pusAt = []; for (let i = 2 * w; i < n - 2 * w; i++) if (M[i] === 1 && M[i - w] !== 1 && M[i + w] === 1 && M[i + 2 * w] === 1 && M[i - 1] === 1 && M[i + 1] === 1) pusAt.push(i);
-    const np = Math.round(pusAt.length * [0, 0.05, 0.035, 0.03][rot]), U = ROTC.pus, PC = { b: U[1], p: U[2], P: U[3] }, put = [];
-    for (let k = 0; k < np; k++) {
-      const i = pusAt[Math.floor(rng() * pusAt.length)], x = i % w, y = (i / w) | 0; if (put.some(([a, b]) => Math.abs(a - x) < 9 && Math.abs(b - y) < 7)) continue; put.push([x, y]);
-      const g = this.PUS[Math.floor(rng() * this.PUS.length)], ox = x - 2, oy = y - 1, cells = new Set();
-      g.forEach((row, r) => { for (let q = 0; q < row.length; q++) if (row[q] !== '.') cells.add((oy + r) * w + ox + q); });
-      for (const c of cells) for (const j of [c - 1, c + 1, c - w, c + w]) if (!cells.has(j) && ok(j)) P.put(j, C.ink);
-      g.forEach((row, r) => { for (let q = 0; q < row.length; q++) if (row[q] !== '.') { const j = (oy + r) * w + ox + q; if (ok(j)) P.put(j, PC[row[q]]); } });
+    // wet glints: on each big coil one or two pixels at the brightest point inside its rim
+    brightest.forEach((b, o) => {
+      if (!b || o === 0 || pieces[o - 1].mass || !pieces[o - 1].big && pieces[o - 1].z !== 3) return; const i = b[1]; P.put(i, C.glint);
+      if (pieces[o - 1].r[2] >= 3.4) { const j = i + 1; if (OWN[j] === o && !seamAt(j)) P.put(j, C.lit); }
+    });
+    for (let i = w; i < n - w; i++) if (OWN[i] === 0 && !seamAt(i) && OWN[i - w] !== 0 && NY[i] < -0.3 && F[i] >= 4 && hash(i % w, (i / w) | 0, 31) < 0.06) P.put(i, C.glint, 0.7);
+    // the pores: seams between two big coils, a slit of two or three pixels (baked as a dull coal; they glow live)
+    const want = [0, 2, 4, 7][rot], pc = [];
+    for (let i = w; i < n - w; i++) { const o = OWN[i]; if (o > 0 && pieces[o - 1].big && seamAt(i) && hash(i % w, (i / w) | 0, 41) < 0.08) pc.push(i); }
+    for (let k = 0; k < pc.length * 4 && Y.pores.length < want; k++) {
+      const i = pc[Math.floor(rng() * pc.length)], [X, Yy] = XY(i); if (Y.pores.some(p => Math.hypot(p.x - X, p.y - Yy) < 22)) continue;
+      const px = [[X, Yy]]; let j = i;
+      for (let s = 0; s < 2; s++) { const nb = [j - 1, j + 1, j - w, j + w].find(q => OWN[q] > 0 && seamAt(q) && !px.some(p => idx(p[0], p[1]) === q)); if (nb === undefined) break; j = nb; px.push(XY(j)); }
+      for (const [x, y] of px) P.put(idx(x, y), C.ember[0]);
+      Y.pores.push({ x: X, y: Yy, px, ph: rng() * TAU, sp: 0.8 + rng() * 0.7 });
     }
-    // film slung between neighbouring ropes over the face: a flat dark skin from their tops, sagging between them, wet along its
-    // top edge and dark along its sagging hem
+    // film slung between neighbouring ropes over the face: a dark skin from their tops, sagging between them, lit along its top
     for (const [ra, rb, ph] of Y.films) {
-      const pa = bez(ra, 48), pb = bez(rb, 48), xAt = (pts, y) => { let best = pts[0]; for (const p_ of pts) if (Math.abs(p_[1] - y) < Math.abs(best[1] - y)) best = p_; return best[0]; };
+      const pa = bez(ra, 48), pb = bez(rb, 48), xAt = (pts, y) => { let b_ = pts[0]; for (const p_ of pts) if (Math.abs(p_[1] - y) < Math.abs(b_[1] - y)) b_ = p_; return b_[0]; };
       const y0 = Math.round(Math.max(ra.a[1], rb.a[1])) + 1, y1 = Math.round(Math.min(ra.b[1], rb.b[1]) - (ra.b[1] - ra.a[1]) * (0.35 + ph * 0.2));
       const xa = xAt(pa, y0), xb = xAt(pb, y0), lx = Math.min(xa, xb), rx = Math.max(xa, xb);
       for (let y = y0; y <= y1 + 6; y++) {
         const a = Math.round(Math.min(xAt(pa, y), xAt(pb, y))) + 2, b = Math.round(Math.max(xAt(pa, y), xAt(pb, y))) - 2;
         for (let x = a; x <= b; x++) {
-          const u = (x - lx) / Math.max(1, rx - lx), hem = y1 + Math.round(Math.sin(clamp(u, 0, 1) * Math.PI) * 6); if (y > hem) continue;
-          const i = P.idx(x, y); if (i < 0 || P.k[i] !== 1 || M[i] === 1) continue;
-          P.put(i, y === y0 ? C.filmHi : y === hem ? C.ink : C.film, y === y0 ? 0.85 : y === hem ? 0.8 : 0.66);
+          const u = (x - lx) / Math.max(1, rx - lx), hem = y1 + Math.round(Math.sin(clamp(u, 0, 1) * Math.PI) * 6); if (y > hem + 1) continue;
+          const i = P.idx(x, y); if (i < 0 || P.k[i] !== 1 || OWN[i] >= 0) continue;
+          P.put(i, y === hem + 1 ? C.ink : y === y0 || y === hem ? C.hem : C.film, y === hem + 1 ? 0.6 : y === y0 || y === hem ? 0.8 : 0.7);
         }
       }
     }
@@ -336,6 +549,24 @@ Object.assign(Corrupt, {
     Y.P = null;                                                                  // (the window's pixels are not needed again)
   },
 });
+Corrupt.ROT = Corrupt.C;
+for (const k of ['ink', 'sh', 'body', 'lit', 'rim', 'glint']) Corrupt.C[k + 'H'] = hexOf(Corrupt.C[k]);
+// a blister: an oval of the flesh, shaded like the rest, a wet glint, swollen by s (0..2) as it breathes; the big ones have a
+// coal at the heart that shows through its skin as it swells
+const SACS = {};
+function sacCanvas(r, s, plain) {
+  const key = r + ':' + s + (plain ? 'p' : ''); if (SACS[key]) return SACS[key];
+  const C = Corrupt.C, rx = r + 0.6 + s * 0.45, ry = r * 0.78 + 0.4 + s * 0.35, W_ = Math.ceil(rx) * 2 + 3, H_ = Math.ceil(ry) * 2 + 3, cx = (W_ - 1) / 2, cy = (H_ - 1) / 2;
+  const cv = makeCanvas(W_, H_), c = cv.getContext('2d'), in_ = (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 0.97, P_ = (x, y, col) => { c.fillStyle = hexOf(col); c.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < H_; y++) for (let x = 0; x < W_; x++) {
+    if (!in_(x, y)) { if (in_(x - 1, y) || in_(x + 1, y) || in_(x, y - 1) || in_(x, y + 1)) P_(x, y, C.ink); continue; }
+    const nx = (x - cx) / rx, ny = (y - cy) / ry, d = -0.49 * nx - 0.67 * ny + 0.555 * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+    P_(x, y, !in_(x, y - 1) && d > 0.4 ? C.rim : d > 0.78 ? C.lit : d < 0.15 || !in_(x, y + 1) ? C.sh : C.body);
+  }
+  P_(Math.round(cx - rx * 0.45), Math.round(cy - ry * 0.5), C.glint);
+  if (r >= 3 && s >= 1 && !plain) { P_(Math.round(cx), Math.round(cy + 0.5), C.ember[s + 1]); if (s >= 2) P_(Math.round(cx) + 1, Math.round(cy + 0.5), C.ember[1]); }
+  return (SACS[key] = cv);
+}
 // a quadratic curve through a rope (a, its bow c, b), as n+1 points
 function bez(r, n) { const o = []; for (let j = 0; j <= n; j++) { const t = j / n, u = 1 - t; o.push([u * u * r.a[0] + 2 * u * t * r.c[0] + t * t * r.b[0], u * u * r.a[1] + 2 * u * t * r.c[1] + t * t * r.b[1]]); } return o; }
 
@@ -349,7 +580,7 @@ class WallWhip extends Tentacle {
     super(o, { X: 0, Y: 0, gy: 1, out: o.out }, cfg);
     this.state = 'dormant'; this.ext = 0.04; this.mo = 0; this.cd = 0; this.R = cfg.mouth; this.reach = cfg.reach; this.dmg = cfg.dmg; this.trail = []; this.awayT = 0; this.twT = bv(0.5, 2);
     this.pal = WHIPPAL; this.deco = WHIPDECO; this.side = o.side === 'e' ? -1 : 1;
-    this.tipDraw = (c, ST, x, y) => { const N = ST.nodes, a = Math.atan2(N[N.length - 1].y - N[N.length - 2].y, N[N.length - 1].x - N[N.length - 2].x); this.drawMouth(c, x, y, ST.t < 1.5 ? 0.5 : 0.25, a, 2, false); };
+    this.tipDraw = (c, ST, x, y) => { const N = ST.nodes, a = Math.atan2(N[N.length - 1].y - N[N.length - 2].y, N[N.length - 1].x - N[N.length - 2].x); this.drawMouth(c, x, y, ST.t < 1.8 ? 0.25 + 0.6 * Math.abs(Math.sin(ST.t * 5)) * (1 - ST.t / 1.8) : 0, a, 1, false); };
     this.dia = f => f > 0.9 ? Math.round(lerp(cfg.d1, cfg.d1 + 2, (f - 0.9) / 0.1)) : Math.max(2, Math.round(lerp(cfg.d0, cfg.d1, Math.pow(clamp(f / 0.9, 0, 1), 0.8))));
   }
   anchor() { const o = this.o; return { x: o.ax, y: o.ay, z: o.az }; }
@@ -369,8 +600,9 @@ class WallWhip extends Tentacle {
   pose(i, s, A, q) {
     const T = this.clock, L = this.len * this.ext, ph = this.ph, H = 15 + this.cfg.rot * 3, N = this.nodes, sd = this.sd || 1;
     const put = (d, w, z, dir = this.dir) => { const c = Math.cos(dir), sn = Math.sin(dir); q.x = A.x + c * d - sn * w; q.y = A.y + (sn * d + c * w) * YK; q.z = Math.max(0, z); };
-    // cocked: it swings out to one side and back over its root, the head high and turned on him
-    const cocked = (s, tt) => { const k = Math.min(1, tt / 0.2 + 0.2); return [L * (0.2 * Math.sin(Math.PI * s) - 0.14 * s) * k, sd * L * (0.26 * s + 0.2 * Math.sin(Math.PI * s)) * k + Math.sin(T * 43 + i * 1.3) * 0.9 * s, A.z + (H + 12) * Math.pow(s, 0.7) * k]; };
+    // cocked (the tell): drawn back along the line it will strike down, like a snake: the body bowed out toward him, the neck
+    // curled back over the root, the head high with the mouth opening on him; a small S to the side, and it trembles
+    const cocked = (s, tt) => { const k = Math.min(1, tt / 0.18 + 0.15); return [L * (0.3 * Math.sin(Math.PI * s) * (1 - 0.4 * s) - 0.05 * s) * k + L * 0.42 * s * (1 - k), sd * L * 0.08 * Math.sin(TAU * s) * k + Math.sin(T * 47 + i * 1.3) * 0.7 * s * k, A.z + (H + 7) * Math.pow(s, 0.8) * k]; };
     switch (this.pk) {
       case 'rise': {                                                           // reared like a snake, an S to the side, swaying
         const d = L * 0.46 * s * (1 + 0.05 * Math.sin(T * 1.1 + ph)), z = A.z * (1 - s) + H * Math.sin(Math.min(1, s / 0.72) * Math.PI / 2) - 6 * Math.max(0, (s - 0.72) / 0.28) + 2 * s * Math.sin(T * 1.3 + ph);
@@ -382,7 +614,7 @@ class WallWhip extends Tentacle {
         // the wave: behind the front the length is thrown out low along the line to the mark, in a loop to the side that rolls out
         // along it as the front runs on; ahead of the front it is still cocked, dragged round after it, the tip last and fastest
         const u = this.front, D = this.strikeD, dir = this.sdir;
-        if (s <= u) { const r = s / Math.max(u, 0.01), loop = sd * L * 0.34 * Math.max(0, 1 - u * 0.85) * Math.sin(Math.PI * r) * r; put(D * s, loop, A.z * Math.pow(1 - s, 2) + 2 + 6 * Math.sin(Math.PI * s) * (1 - u * 0.7), dir); }
+        if (s <= u) { const r = s / Math.max(u, 0.01), loop = sd * L * 0.14 * Math.max(0, 1 - u * 0.85) * Math.sin(Math.PI * r) * r; put(D * s, loop, A.z * Math.pow(1 - s, 2) + 2 + 6 * Math.sin(Math.PI * s) * (1 - u * 0.7), dir); }
         else { const [d, w, z] = cocked(s, 1); put(d, w, z); const p = N[i], m = 0.16; q.x = p.x + (q.x - p.x) * m; q.y = p.y + (q.y - p.y) * m; q.z = p.z + (q.z - p.z) * m; }
         return;
       }
@@ -417,7 +649,7 @@ class WallWhip extends Tentacle {
       case 'crack': {
         this.pk = 'crack'; k = 42; fr = 0.74; const CT = this.cfg.crack; this.front = Math.pow(clamp(this.t / CT, 0, 1), 0.85) * 1.12; mo = 1;
         const tip = this.nodes[this.n - 1]; this.trail.push([tip.x, tip.y - tip.z]); if (this.trail.length > 6) this.trail.shift();
-        if (G.frame % 2 === 0 && this.S.m) { const S0 = this.S, C = { x: S0.x.slice(0, S0.m), y: S0.y.slice(0, S0.m), d: S0.d.slice(0, S0.m), q: S0.q.slice(0, S0.m), m: S0.m }; FX.ghost(c => drawTube(c, C, Math.floor(C.m * 0.35), C.m, WHIPGHOST, 1, WHIPDECO), 0.1); }
+        if (G.frame % 2 === 0 && this.S.m) { const S0 = this.S, C = { x: S0.x.slice(0, S0.m), y: S0.y.slice(0, S0.m), d: S0.d.slice(0, S0.m), q: S0.q.slice(0, S0.m), m: S0.m }; FX.ghost(c => drawTube(c, C, Math.floor(C.m * 0.35), C.m, WHIPGHOST, 1, WHIPDECO), 0.09); }
         if (!this.cracked && this.front >= 0.98) { this.cracked = true; this.crackFX(G, tip); }
         if (this.front > 0.7 && !this.hitDone) this.hitCheck(G);
         if (this.landed && !this.latched && this.cracked && Math.hypot(tip.x - P.x, (tip.y - P.y) * 1.2) < 16 + P.r) { this.latched = true; P.vx *= 0.2; P.vy *= 0.2; Corrupt.sfx('latch'); }   // the mouth comes round onto him: it bites on
@@ -452,6 +684,9 @@ class WallWhip extends Tentacle {
       this.hitDone = true; const a = Math.atan2(P.y - this.anchor().y, P.x - this.anchor().x);
       if (P.hurt(G, this.dmg, a)) {
         FX.scratch(P.x, P.y - 13, a + 1.4); Corrupt.sfx('latch');
+        // it lands: a moment's stop, the camera knocked the way it struck, his blood thrown on along the lash
+        G.hitstop = Math.max(G.hitstop || 0, 5); Cam.shake(0.28); if (Cam.kick) Cam.kick(this.sdir, 3);
+        Blood.spray(P.x, P.y, 12, this.sdir, 0.7, 12, 150); FX.ring(P.x, P.y - 10, 2, 14, 0.14, '#e8dcc8');
         this.landed = true;
       }
       return;
@@ -460,8 +695,8 @@ class WallWhip extends Tentacle {
   release(G) { this.latched = false; if (this.state === 'latch') { this.state = 'recoil'; this.t = 0; } Corrupt.sfx('squelch', 1.2); const tip = this.nodes[this.n - 1]; Blood.spray(tip.x, tip.y, tip.z, rr(0, TAU), 1, 6, 80); }
   crackFX(G, tip) {
     const x = tip.x, y = tip.y - tip.z; Corrupt.sfx('crack'); Cam.shake(0.1);
-    FX.ring(x, y, 1, 11, 0.16, '#e8e0f6'); FX.spark(x, y, Math.atan2(this.oy - this.ty, this.ox - this.tx), 5, 170, '#d8ccf0');
-    Light.flash(x, y, 22, '200,180,255', 0.08); FX.puff(this.tx, this.ty, 4, 30, null, '#5a4c5c');
+    FX.ring(x, y, 1, 11, 0.16, '#ece4d4'); FX.spark(x, y, Math.atan2(this.oy - this.ty, this.ox - this.tx), 5, 170, '#e0d6c2');
+    Light.flash(x, y, 22, '230,220,200', 0.08); FX.puff(this.tx, this.ty, 4, 30, null, '#4e4846');
   }
   burst(G, A) {
     Blood.spray(A.x, A.y, A.z, this.o.out, 1.0, 10, 110, { vzMin: 20, vzMax: 80 }); Corrupt.sfx('squelch', 1);
@@ -484,14 +719,14 @@ class WallWhip extends Tentacle {
   drawPart(c, i0, i1) {
     const S = this.S; if (!S.m || this.ext < 0.2 || this.state === 'dormant' || this.state === 'stir' || i0 >= this.n - 1) return;
     const last = i1 >= this.n - 1, a = S.seg[i0], b = last ? S.m : S.seg[i1], fl = this.flashT > 0;
-    drawTube(c, S, a, b, fl ? WHIPFLASH : WHIPPAL, this.side, WHIPDECO);
+    drawWhipTube(c, S, a, b, fl ? WHIPFLASH : WHIPPAL, this.side);
     if (!last) return;
     const x = S.x[S.m - 1], y = S.y[S.m - 1];
     if (this.state === 'stump' || this.state === 'retract') { drawCut(c, x, y, S.d[S.m - 1]); return; }
     if (this.trail.length > 1) {                                                     // the crack: a pale streak where the tip went
       for (let j = 1; j < this.trail.length; j++) {
         const [x0, y0] = this.trail[j - 1], [x1, y1] = this.trail[j], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
-        c.globalAlpha = 0.25 + 0.5 * j / this.trail.length; c.fillStyle = j === this.trail.length - 1 ? '#f0ecff' : '#a89cc8';
+        c.globalAlpha = 0.25 + 0.5 * j / this.trail.length; c.fillStyle = j === this.trail.length - 1 ? '#f2ece0' : '#8e8880';
         for (let q = 0; q <= n; q += 1) c.fillRect(Math.round(lerp(x0, x1, q / n)), Math.round(lerp(y0, y1, q / n)), 1, 1);
       }
       c.globalAlpha = 1;
@@ -522,25 +757,40 @@ class WallWhip extends Tentacle {
   }
 }
 
-// the bulge a sleeping tentacle makes in the growth: a heap drawn like the rest of it (flat tones, the violet rim, ink round
-// it), in three swells; split along a raw seam when it is about to tear. Cached
-const BULGES = {}, BULGE_ROWS = [
-  ['...xxxx....', '.xxxxxxxx..', 'xxxxxxxxxx.', 'xxxxxxxxxxx', '.xxxxxxxxx.', '..xxxxxxx..'],
-  ['....xxxxx....', '..xxxxxxxxx..', '.xxxxxxxxxxx.', 'xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', '.xxxxxxxxxxx.', '..xxxxxxxxx..', '....xxxxx....'],
-  ['.....xxxxx.....', '...xxxxxxxxx...', '.xxxxxxxxxxxxx.', 'xxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxx', '.xxxxxxxxxxxxx.', '..xxxxxxxxxxx..', '....xxxxxxx....'],
-];
-function bulgeCanvas(k, split) {
-  const key = k + (split ? 's' : ''); if (BULGES[key]) return BULGES[key];
-  const rows = BULGE_ROWS[k], h = rows.length, w = rows[0].length, cv = makeCanvas(w + 2, h + 2), c = cv.getContext('2d'), C = Corrupt.ROT;
-  const in_ = (x, y) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] === 'x', px = (x, y, col) => { c.fillStyle = hexOf(col); c.fillRect(x + 1, y + 1, 1, 1); };
-  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (!in_(x, y) && (in_(x - 1, y) || in_(x + 1, y) || in_(x, y - 1) || in_(x, y + 1))) px(x, y, C.ink);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (in_(x, y)) {
-    let col = !in_(x, y - 1) ? C.rim : !in_(x - 1, y) ? C.lit : !in_(x, y + 1) || !in_(x + 1, y) ? C.sh : C.body;
-    if (y === (h >> 1) + 1 && x > 2 && x < w - 4 && (x + y) % 5 === 0) col = C.sh;                       // a crease or two
-    px(x, y, col);
+// a cut length of a wall tentacle is drawn the same way (ringed, the belly and its suckers), its mouth gasping as it writhes
+{
+  const draw0 = SeveredTentacle.prototype.draw;
+  SeveredTentacle.prototype.draw = function (c) {
+    if (this.pal !== WHIPPAL) return draw0.call(this, c);
+    const S = this.S, f = clamp(1 - (this.t - TUNE.bodyLife) / 1.5, 0, 1); if (f < 1) c.globalAlpha = f;
+    drawWhipTube(c, S, 0, S.m, WHIPPAL, this.side); drawCut(c, S.x[0], S.y[0], S.d[0]);
+    if (this.tip) this.tip(c, this, S.x[S.m - 1], S.y[S.m - 1]);
+    c.globalAlpha = 1;
+  };
+}
+
+// the mouth of a tentacle's socket in the growth: a ring of lip drawn shut in creases, or opened on the wet red inside; fy
+// squashes it (on a side wall it is seen edge on). Cached
+const SPHS = {};
+function sphincterCanvas(R, open, fy) {
+  open = Math.round(open * 4) / 4; const key = [R, open, fy].join(); if (SPHS[key]) return SPHS[key];
+  const W_ = Math.ceil(R) * 2 + 3, H_ = Math.ceil(R * fy) * 2 + 3, cx = (W_ - 1) / 2, cy = (H_ - 1) / 2, cv = makeCanvas(W_, H_), c = cv.getContext('2d'), M = MOUTHC, hide = M.lip;
+  const P = (x, y, col) => { c.fillStyle = hexOf(col); c.fillRect(x, y, 1, 1); }, pol = (x, y) => { const dx = x - cx, dy = (y - cy) / fy; return [Math.hypot(dx, dy), Math.atan2(dy, dx), dx, dy]; };
+  const lipW = lerp(R - 0.4, 1.5, open), inner = R - lipW;
+  for (let y = 0; y < H_; y++) for (let x = 0; x < W_; x++) {
+    const [r, th, dx, dy] = pol(x, y);
+    if (r > R) { if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ex, ey]) => pol(x + ex, y + ey)[0] <= R)) P(x, y, ROTC.ink); continue; }
+    const lo = (-dx * 0.55 - dy * 0.75) / R;
+    if (r > inner || open <= 0) {
+      let t = lo > 0.45 ? 3 : lo > 0.05 ? 2 : lo > -0.45 ? 1 : 0;
+      if (open > 0 && r < inner + 1.1) t = lo < -0.2 ? 2 : 0;
+      if (Math.abs(angDiff(th, Math.round(th / (TAU / 7)) * TAU / 7)) * r < 0.5 && r < R - 0.8 && open < 0.8) t = 0;     // creases into the pucker
+      P(x, y, hide[t]); continue;
+    }
+    P(x, y, r < inner * 0.45 ? M.throat : r < inner * 0.75 ? M.gum[0] : lo > 0.2 ? M.gum[2] : M.gum[1]);
   }
-  if (split) { const y = h >> 1; for (let x = 3; x < w - 3; x++) px(x, y + ((x * 7) % 3 === 0 ? 1 : 0), x % 3 ? ROTC.raw[1] : ROTC.raw[2]); }
-  return (BULGES[key] = cv);
+  if (open <= 0) P(Math.round(cx), Math.round(cy), M.throat);
+  return (SPHS[key] = cv);
 }
 
 // where a tentacle roots: the bulge in the growth it sleeps in, the hole it leaves, the next one it grows
@@ -559,18 +809,25 @@ class WallRoot {
     if (!this.whip) { this.regrowT -= dt; this.hole = Math.max(0, this.hole - dt / 4); if (this.regrowT <= 0) { this.grow(G); this.rest = 1.5; } }
     else { this.rest -= dt; this.whip.update(dt, G); }
   }
-  // the bulge (asleep, stirring), or the torn hole it came out of
+  // asleep: a sac swelling out of the growth with the socket drawn shut on it, breathing slowly, the coil inside turning under
+  // its skin; stirring: it shudders and swells and the socket starts to open, wet and red. Out: the socket wide round its root.
+  // Cut and gone: the socket gaping, closing slowly
   draw(c) {
     const T = this.whip, st = T ? T.state : 'gone', on = this.side === 'n', bx = on ? this.ax : this.ax + (this.side === 'w' ? 1 : -1), by = on ? this.ay - 1 - this.az : this.ay - 3;
-    const out = T && st !== 'dormant' && st !== 'stir' && T.ext > 0.15, t = Game.time;
+    const out = T && st !== 'dormant' && st !== 'stir' && T.ext > 0.15, t = Game.time, fy = on ? 0.85 : 0.55;
     if (!out && (T || this.hole < 0.3)) {
-      const stir = st === 'stir' ? T.t / 0.6 : 0, grow = T ? 1 : clamp(1 - this.hole / 0.3, 0, 1), sw = (1 + 0.06 * Math.sin(t * 2.2 + this.ph) + stir * 0.35) * (0.4 + 0.6 * grow);
-      const jx = stir > 0 ? Math.round(Math.sin(t * 60) * stir * 1.2) : 0, cv = bulgeCanvas(sw < 0.7 ? 0 : sw < 1.04 ? 1 : 2, stir > 0.45);
-      c.drawImage(cv, Math.round(bx) - (cv.width >> 1) + jx, Math.round(by) - cv.height + 5);
+      const stir = st === 'stir' ? T.t / 0.6 : 0, grow = T ? 1 : clamp(1 - this.hole / 0.3, 0, 1), br = 0.5 + 0.5 * Math.sin(t * 1.9 + this.ph);
+      const jx = stir > 0 ? Math.round(Math.sin(t * 60) * stir * 1.2) : 0, r = Math.round(3 + 2 * grow), sv = clamp(Math.round(br * 1.6 + stir * 2), 0, 2);
+      const sac = sacCanvas(r, sv, true), x = Math.round(bx) + jx, y = Math.round(by) - 2;
+      c.drawImage(sac, x - (sac.width >> 1), y - (sac.height >> 1));
+      // the coil inside, a lit ridge turning under the skin
+      const a0 = t * 0.9 + this.ph; c.fillStyle = Corrupt.C.litH;
+      for (let k = 0; k < 3; k++) { const a = a0 + k * 0.45; c.fillRect(x + Math.round(Math.cos(a) * (r - 1.5)), y + Math.round(Math.sin(a) * (r - 1.5) * 0.7), 1, 1); }
+      const sp = sphincterCanvas(2.6, stir > 0.3 ? Math.min(1, (stir - 0.3) * 1.6) * 0.75 : 0, fy);
+      c.drawImage(sp, x - (sp.width >> 1), y + 1 - (sp.height >> 1));
     } else if (out || this.hole > 0) {
-      const r = out ? 4 : 4 * Math.min(1, this.hole / 0.6) + 1, x = Math.round(bx), y = Math.round(by);
-      for (let oy = -5; oy <= 5; oy++) for (let ox = -6; ox <= 6; ox++) { const q = (ox / (r + 1)) ** 2 + (oy / (r * 0.75 + 1)) ** 2; if (q > 1) continue; c.fillStyle = hexOf(q > 0.7 ? ROTC.ink : q > 0.4 ? ROTC.raw[1] : ROTC.raw[0]); c.fillRect(x + ox, y + oy, 1, 1); }
-      c.fillStyle = hexOf(ROTC.raw[2]); c.fillRect(x - 1, y - Math.round(r * 0.5), 2, 1);
+      const sp = sphincterCanvas(4.2, out ? 1 : clamp(this.hole * 1.4, 0.25, 1), fy);
+      c.drawImage(sp, Math.round(bx) - (sp.width >> 1), Math.round(by) - (sp.height >> 1));
     }
   }
 }
@@ -581,6 +838,8 @@ class RotRoom {
     this.ground = true; this.R = R; this.Y = Y; this.rot = Y.rot; this.y = R.y0; this.cd = 0; this.clock = bv(0, 9);
     const rot = this.rot, cfg = { rot, n: 11 + rot * 2, len: [0, 72, 94, 118][rot], d0: 7 + Math.min(2, rot), d1: 4, hp: 2, mouth: 4.5 + rot * 0.5, reach: [0, 72, 94, 118][rot] * 0.9, dmg: 8 + rot * 2, rear: [0, 0.66, 0.6, 0.54][rot], crack: 0.24, lie: [0, 0.95, 0.8, 0.7][rot], latch: 0.55 };
     this.roots = Y.roots.map(s => new WallRoot(this, s, cfg));
+    this.pores = (Y.pores || []).map(p => Object.assign({ f: { x: p.x, y: p.y, r: 16, col: '255,90,28', life: 0, max: 1 } }, p));
+    this.sacs = Y.sacs || []; this.beats = Y.beats || [];
     // the ropes, as tubes a pixel apart, and the frames of their pumping (made as they are first needed)
     this.ropes = Y.ropes.map(r => { const p = bez(r, Math.ceil(Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) * 1.3)); return { p, d: r.d, ph: r.ph }; });
     if (this.ropes.length) {
@@ -596,10 +855,12 @@ class RotRoom {
   update(dt, G) {
     Bile.attach(G); this.cd -= dt; this.clock += dt;
     for (const r of this.roots) r.update(dt, G);
-    if (!this.near(140)) return true;
-    const P = G.player;
+    // the pores' glow in the light map, kept alive while the room is near
+    const on = this.near(60);
+    for (const p of this.pores) { p.f.life = on ? 0.12 + 0.5 * this.poreK(p) : 0; if (on && !Light.flashes.includes(p.f)) Light.flashes.push(p.f); }
     return true;
   }
+  poreK(p) { const v = 0.5 + 0.5 * Math.sin(Game.time * p.sp + p.ph); return v * v; }
   ropeFrame(k) {
     if (this.frames[k]) return this.frames[k];
     const b = this.rb, cv = makeCanvas(b.w, b.h), c = cv.getContext('2d'), u = k / this.NF;
@@ -609,7 +870,7 @@ class RotRoom {
         const s = j / (n - 1), pu = ((u + r.ph) % 1) * 1.3 - 0.15, bump = Math.exp(-(((s - pu) / 0.07) ** 2)), taper = Math.min(1, s * 6, (1 - s) * 6);
         S.x.push(r.p[j][0] - b.x); S.y.push(r.p[j][1] - b.y); S.d.push(Math.max(2, Math.round(r.d * (0.65 + 0.35 * taper) + bump * 2.2))); S.q.push(s * n);
       }
-      // flat: the ink round it, a dull violet rim on its upper left, the body; no tube shading
+      // flat: the ink round it, a grey rim on its upper left, the body; no tube shading
       const C = Corrupt.ROT;
       for (let j = 0; j < n; j++) { const d = S.d[j]; c.drawImage(stamp(d + 2, hexOf(C.ink)), Math.round(S.x[j] - d / 2) - 1, Math.round(S.y[j] - d / 2) - 1); }
       for (let j = 0; j < n; j++) { const d = S.d[j]; c.drawImage(stamp(d, hexOf(C.rim)), Math.round(S.x[j] - d / 2), Math.round(S.y[j] - d / 2)); }
@@ -622,6 +883,23 @@ class RotRoom {
     if (!this.near()) return;
     const t = Game.time;
     if (this.ropes.length) { const k = Math.floor((t / 2.4 * this.NF) % this.NF); c.drawImage(this.ropeFrame(k), this.rb.x, this.rb.y); }
+    const C = Corrupt.C, px = (x, y, col) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); };
+    // the beat: a swelling that runs out along the big roots from the heap, every few seconds, dying away as it goes
+    for (const b of this.beats) {
+      const u = ((t / 3.4 + b.ph) % 1) * 1.6; if (u >= 1) continue;
+      const N = b.pts.length, k = Math.floor(u * N), s = u < 0.75 ? 1 : 0;
+      for (let j = Math.max(0, k - 2); j <= Math.min(N - 1, k + 2); j++) {
+        const [x, y, dir, wd] = b.pts[j], e = Math.abs(j - k) <= 1 ? s : 0, lo = -(wd >> 1) - e, hi = wd - 1 - (wd >> 1) + e;
+        for (let o = lo - 1; o <= hi + 1; o++) {
+          const col = o === lo - 1 || o === hi + 1 ? C.inkH : o === lo ? C.rimH : o === hi ? C.shH : C.bodyH;
+          if (dir === 2) px(x + o, y, col); else px(x, y + o, col);
+        }
+      }
+    }
+    // blisters that breathe
+    for (const q of this.sacs) { const k = Math.floor(((t * 0.32 + q.ph / TAU) % 1) * 4), cv = sacCanvas(q.r, [0, 1, 2, 1][k]); c.drawImage(cv, q.x - (cv.width >> 1), q.y - (cv.height >> 1)); }
+    // the pores: slow coals in the seams
+    for (const p of this.pores) { const k = this.poreK(p), lv = 1 + Math.round(k * 3); p.px.forEach(([x, y], j) => px(x, y, hexOf(C.ember[Math.max(0, lv - (j === 0 ? 0 : 1))]))); }
     for (const r of this.roots) r.draw(c);
     for (const r of this.roots) if (r.whip) r.whip.drawShadow(c);
   }
@@ -630,7 +908,7 @@ class RotRoom {
 // ------------------------------------------------------------------ putting it in a room
 Object.assign(Corrupt, {
   // static parts (in a floor's paint pass) for every rotten room
-  paint(A, F, L) { for (const R of F.rooms || []) if (R.theme && R.theme.rot > 0) this.paintRoom(A, R, L, this.rng(F, R)); },
+  paint(A, F, L) { const t0 = performance.now(); for (const R of F.rooms || []) if (R.theme && R.theme.rot > 0) { try { this.paintRoom(A, R, L, this.rng(F, R)); } catch (e) { console.error('rot: room ' + R.id, e); } } this.paintMs = performance.now() - t0; },
   // living parts, and the static ones for any room the paint pass did not see
   build(A, F, rng) {
     Bile.attach(Game);

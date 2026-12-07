@@ -149,7 +149,7 @@ const Pack = {
     for (const w of ['sword', 'flail', 'halberd', 'spear']) {
       const j = J(`knight/${w}/knight_${w}_sheet.json`), s = j.sheet;
       const A = {}; for (const k in j.animations) A[k] = new Anim(j.animations[k]);
-      this.knight[w] = { json: j, sheet: new Sheet(I(`knight/${w}/${s.image}`), s.frame.w, s.frame.h, s.feet.x, s.feet.y), anim: A, wpf: j.weapon_per_frame.frames, strike: j.strike };
+      this.knight[w] = { json: j, sheet: new Sheet(I(`knight/${w}/${s.image}`), s.frame.w, s.frame.h, s.feet.x, s.feet.y), anim: A, wpf: j.weapon_per_frame.frames, strike: j.strike, gear: j.gear_per_frame && j.gear_per_frame.frames };
     }
     this.knightShadow = new Sheet(I('knight/knight_shadow.png'), 96, 96, 48, 72);
     const sj = J('knight/spear/knight_spear_sheet.json').throw;
@@ -184,17 +184,25 @@ const Pack = {
       this.sludge.sheet[k] = new Sheet(I('enemies/monolith_boss/sludge_sheet.png'), a.frame.w, a.frame.h, a.anchor.x, a.anchor.y, a.y);
       this.sludge.anim[k] = new Anim(Object.assign({ from: 0 }, a));
     }
-    { const bj = J('knight/book/knight_book_sheet.json'); this.knight.book = { json: bj, sheet: new Sheet(I('knight/book/knight_book_sheet.png'), bj.sheet.frame.w, bj.sheet.frame.h, bj.sheet.feet.x, bj.sheet.feet.y), wpf: bj.weapon_per_frame.frames }; }
-    // the knight in mail (sprites/knight_mail/<weapon>/, made by make_knight.py with KNIGHT_ARMOUR=mail): the same skeleton, poses
-    // and holds, painted as a nasal helm, a coif and a hauberk under the surcoat. Pack.knightMail[weapon] has Pack.knight's shape;
-    // a sheet that's missing falls back on the plate one, so a half-baked pack still plays.
-    this.knightMail = {};
-    for (const w of ['sword', 'flail', 'halberd', 'spear', 'book']) {
-      const j = J(`knight_mail/${w}/knight_mail_${w}_sheet.json`), im = j && I(`knight_mail/${w}/${j.sheet.image}`);
-      if (!j || !im) { this.knightMail[w] = this.knight[w]; continue; }
-      const s = j.sheet, A = {}; for (const k in j.animations) A[k] = new Anim(j.animations[k]);
-      this.knightMail[w] = { json: j, sheet: new Sheet(im, s.frame.w, s.frame.h, s.feet.x, s.feet.y), anim: A, wpf: j.weapon_per_frame.frames, strike: j.strike, mail: true };
+    { const bj = J('knight/book/knight_book_sheet.json'); this.knight.book = { json: bj, sheet: new Sheet(I('knight/book/knight_book_sheet.png'), bj.sheet.frame.w, bj.sheet.frame.h, bj.sheet.feet.x, bj.sheet.feet.y), wpf: bj.weapon_per_frame.frames, gear: bj.gear_per_frame && bj.gear_per_frame.frames }; }
+    // the knight's other looks (sprites/knight_<look>/<weapon>/, made by make_knight.py with KNIGHT_ARMOUR=<look>): the same
+    // skeleton, poses and holds, painted as mail and a nasal helm (Pack.knightMail), a brigandine and a kettle hat (Pack.knightBrig),
+    // leather and a hood (Pack.knightLeather). Each has Pack.knight's shape; a sheet that's missing falls back on the plate one, so a
+    // half-baked pack still plays.
+    for (const [look, key] of [['mail', 'knightMail'], ['brig', 'knightBrig'], ['leather', 'knightLeather']]) {
+      const K = this[key] = {};
+      for (const w of ['sword', 'flail', 'halberd', 'spear', 'book']) {
+        const j = J(`knight_${look}/${w}/knight_${look}_${w}_sheet.json`), im = j && I(`knight_${look}/${w}/${j.sheet.image}`);
+        if (!j || !im) { K[w] = this.knight[w]; continue; }
+        const s = j.sheet, A = {}; for (const k in j.animations) A[k] = new Anim(j.animations[k]);
+        K[w] = { json: j, sheet: new Sheet(im, s.frame.w, s.frame.h, s.feet.x, s.feet.y), anim: A, wpf: j.weapon_per_frame.frames, strike: j.strike, gear: j.gear_per_frame && j.gear_per_frame.frames, look };
+        if (look === 'mail') K[w].mail = true;
+      }
     }
+    // what he carries on his back (sprites/knight/back/, KNIGHT_BACK=1 make_knight.py): per look a sheet of frame-sized layers, a row
+    // per facing, columns flail_under, flail_over, halberd_under, halberd_over, and the chest point each row was drawn against
+    { const bj = J('knight/back/knight_back.json');
+      if (bj) { this.knightBack = { json: bj, sheet: {} }; for (const look in bj.images) { const im = I('knight/back/' + bj.images[look]); if (im) this.knightBack.sheet[look] = new Sheet(im, bj.frame.w, bj.frame.h, bj.feet.x, bj.feet.y); } } }
     // environment + props
     const N = J('environment/nature.json'); this.nature = N;
     const E = k => I('environment/' + k);

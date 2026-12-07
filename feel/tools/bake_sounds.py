@@ -2,9 +2,11 @@
 
   python3 tools/bake_sounds.py                 packs sounds/*.ogg into src/sound_data.js (data URIs: the game runs from disk,
                                                where fetch() of files is refused)
-  python3 tools/bake_sounds.py build DL        rebuilds sounds/*.ogg from the downloaded CC0 packs (see sounds/CREDITS.md),
+  python3 tools/bake_sounds.py build DL [names]   rebuilds sounds/*.ogg from the downloaded CC0 packs (see sounds/CREDITS.md),
                                                unpacked under DL/<pack>/x/, by the RECIPE below, then packs them
   python3 tools/bake_sounds.py report          prints length, peak, loudness of every file in sounds/
+  python3 tools/bake_sounds.py design [names]  renders the designed takes (DESIGN below: the beam, the thrum, the well, coins,
+                                               links, breaths, the heartbeat) from numpy alone, then packs
 
 Each recipe line cuts one take from a source file, filters it, trims its silences, fades its ends, sets its loudness (the
 loudest 50 ms at a fixed level, the peak kept under -1 dBFS, so the variants of one event match), and writes it mono, 32 kHz
@@ -152,6 +154,66 @@ RECIPE = {
     'drip_2': ('drips/x/atmosbasement.mp3_.flac', 2.23, 3.08, dict(hp=300, lvl=-15)),
     'drip_3': ('drips/x/atmosbasement.mp3_.flac', 7.70, 9.31, dict(hp=300, lvl=-15)),
     'rumble': ('rumblefx/x/rumble.wav', 4.0, 10.0, dict(hp=25, lp=400, lvl=-12, fade=2.5)),
+    # ---- the knight hurt (batch 4): short pained grunts, bigger ones for heavy blows, his armour struck, the body thud
+    'kgrunt_1': ('fs_hurtgrunt/x/128227_*', 2.19, 2.48, dict(hp=80, lvl=-12)),
+    'kgrunt_2': ('fs_hurtgrunt/x/128227_*', 8.76, 9.16, dict(hp=80, lvl=-12)),
+    'kgrunt_3': ('fs_hurtgrunt/x/128227_*', 1.19, 1.62, dict(hp=80, lvl=-12)),
+    'kgrunt_4': ('fs_hurtgrunt/x/128227_*', 4.15, 4.43, dict(hp=80, lvl=-12)),
+    'kgrunt_5': ('fs_hurtgrunt/x/128227_*', 9.86, 10.14, dict(hp=80, lvl=-12)),
+    'kgrunt_6': ('fs_fossy/x/464678_*', 0, None, dict(hp=70, lvl=-12)),
+    'kgrunt_7': ('fs_fossy/x/464679_*', 0, None, dict(hp=70, lvl=-12)),
+    'kgrunt_8': ('fs_fossy/x/464685_*', 0, None, dict(hp=70, lvl=-12)),
+    'kpain_1': ('emopain/x/*Huuurh*', 0, None, dict(hp=80, lvl=-11)),
+    'kpain_2': ('emopain/x/*Urggh*', 0, None, dict(hp=80, lvl=-11)),
+    'kpain_3': ('fs_hurtgrunt/x/610998_*', 19.27, 20.2, dict(hp=80, lvl=-11, fade=0.35)),
+    'kpain_4': ('fs_hurtgrunt/x/610998_*', 12.66, 13.6, dict(hp=80, lvl=-11, fade=0.35)),
+    'armour_1': ('metal27/x/*/dull_metal_collision_01_*', 0, None, dict(hp=150, lvl=-12, max=0.35)),
+    'armour_2': ('metal27/x/*/dull_metal_collision_04_*', 0, None, dict(hp=150, lvl=-12, max=0.35)),
+    'armour_3': ('metal27/x/*/dull_metal_collision_06_*', 0, None, dict(hp=150, lvl=-12, max=0.35)),
+    'armour_4': ('metal27/x/*/dull_metal_collision_09_*', 0, None, dict(hp=150, lvl=-12, max=0.35)),
+    'armour_5': ('metal27/x/*/dull_metal_collision_13_*', 0, None, dict(hp=150, lvl=-12, max=0.4)),
+    'thud_1': ('combat150/x/01_combat_melee/impact_punch_heavy_000_*', 0, None, dict(hp=35, lvl=-10, max=0.45)),
+    'thud_2': ('combat150/x/01_combat_melee/impact_punch_heavy_001_*', 0, None, dict(hp=35, lvl=-10, max=0.45)),
+    'thud_3': ('combat150/x/01_combat_melee/impact_punch_heavy_002_*', 0, None, dict(hp=35, lvl=-10, max=0.45)),
+    'thud_4': ('combat150/x/01_combat_melee/impact_punch_heavy_003_*', 0, None, dict(hp=35, lvl=-10, max=0.45)),
+    # ---- the books: the cover, the pages, the leather
+    'bkopen': ('kenney_rpg/x/OGG/bookOpen.ogg', 0, None, dict(hp=80, lvl=-13)),
+    'bkclose_1': ('kenney_rpg/x/OGG/bookClose.ogg', 0, None, dict(hp=70, lvl=-12)),
+    'bkclose_2': ('kenney_rpg/x/OGG/bookPlace2.ogg', 0, None, dict(hp=70, lvl=-12)),
+    'flip_1': ('bookflips/x/book_flip.4.ogg', 0, None, dict(hp=300, lp=9000, lvl=-17, max=0.6)),
+    'flip_2': ('bookflips/x/book_flip.6.ogg', 0, None, dict(hp=300, lp=9000, lvl=-17, max=0.6)),
+    'flip_3': ('bookflips/x/book_flip.8.ogg', 0, None, dict(hp=300, lp=9000, lvl=-17, max=0.6)),
+    'flip_4': ('bookflips/x/book_flip.5.ogg', 0, None, dict(hp=300, lp=9000, lvl=-17, max=0.6)),
+    'leather_1': ('fs_leather/x/501015_*', 0.42, 1.25, dict(hp=120, lvl=-15)),
+    'leather_2': ('fs_leather/x/536187_*', 5.95, 6.9, dict(hp=120, lvl=-15)),
+    # ---- the Book of Thorns: the floor cracking, the stone giving, a thorn through meat
+    'rupture_1': ('fs_stonecrack/x/703247_*', 0, 2.0, dict(hp=40, lvl=-10, fade=0.8)),
+    'rupture_2': ('fs_stonecrack/x/703248_*', 0, 2.2, dict(hp=40, lvl=-10, fade=0.8)),
+    'scrack_1': ('fs_groundcrack/x/157804_*', 0.24, 0.6, dict(hp=120, lvl=-12)),
+    'scrack_2': ('fs_stonecrack/x/866169_*', 0.5, 0.8, dict(hp=120, lvl=-12)),
+    'scrack_3': ('fs_stonecrack/x/398806_*', 0.13, 0.52, dict(hp=120, lvl=-12)),
+    'scrack_4': ('fs_stonecrack/x/398806_*', 1.05, 1.48, dict(hp=120, lvl=-12)),
+    'crackle': ('fs_stonecrack/x/398806_*', 5.28, 6.27, dict(hp=150, lvl=-13, fade=0.3)),
+    'skewer_1': ('fs_stab/x/395373_*', 0.2, 0.6, dict(hp=90, lvl=-12)),
+    'skewer_2': ('fs_stab/x/403532_*', 1.72, 1.86, dict(hp=90, lvl=-12)),
+    'skewer_3': ('fs_stab/x/403532_*', 5.46, 5.62, dict(hp=90, lvl=-12)),
+    'skewer_4': ('fs_stab/x/757508_*', 0.29, 0.5, dict(hp=90, lvl=-12)),
+    # ---- the Book of Chains: the rattle, the snap
+    'chain_1': ('fs_chain/x/536737_*', 0.07, 0.82, dict(hp=200, lvl=-13)),
+    'chain_2': ('fs_chain2/x/561756_*', 0.02, 0.95, dict(hp=200, lvl=-13, fade=0.3)),
+    'chain_3': ('fs_chain2/x/347820_*', 0.05, 0.32, dict(hp=200, lvl=-13)),
+    'chain_4': ('fs_chain2/x/347820_*', 0.53, 0.84, dict(hp=200, lvl=-13)),
+    'chain_5': ('fs_chain2/x/347820_*', 3.35, 3.68, dict(hp=200, lvl=-13)),
+    'chain_6': ('fs_chain/x/401622_*', 6.22, 6.8, dict(hp=200, lvl=-13)),
+    'snap_1': ('fs_snap/x/518731_*', 0.15, 0.32, dict(hp=300, lvl=-12)),
+    'snap_2': ('fs_snap/x/518731_*', 0.73, 0.9, dict(hp=300, lvl=-12)),
+    'snap_3': ('fs_snap/x/518731_*', 2.84, 3.1, dict(hp=300, lvl=-12)),
+    # ---- the rot's whip: real whip cracks (G.Lamont, JayRom01, SciFiSounds)
+    'whip_1': ('fs_whip/x/118068_*', 1.55, 1.8, dict(hp=200, lvl=-11)),
+    'whip_2': ('fs_whip/x/118068_*', 3.53, 3.8, dict(hp=200, lvl=-11)),
+    'whip_3': ('fs_whip/x/118068_*', 9.55, 9.8, dict(hp=200, lvl=-11)),
+    'whip_4': ('fs_whip/x/615761_*', 0.03, 0.47, dict(hp=200, lvl=-11)),
+    'whip_5': ('fs_whip/x/529925_*', 0.05, 0.41, dict(hp=200, lvl=-11)),
     # older takes from rubberduck's packs, kept (normalised once, to mono 32 kHz at -12 dB)
     'cast': (None, 0, None, dict(keep='cast.ogg')), 'heal': (None, 0, None, dict(keep='heal.ogg')),
     'pickup': (None, 0, None, dict(keep='pickup.ogg')), 'slam': (None, 0, None, dict(keep='slam.ogg')), 'chest': (None, 0, None, dict(keep='chest.ogg')), 'die': (None, 0, None, dict(keep='die.ogg')),
@@ -189,10 +251,220 @@ def shape(x, o, sr=SR):
     return x * g
 
 
-def build(dl):
+# ---------------------------------------------------------------- designed takes (numpy): the beam, the thrum, the well, the
+# heartbeat, coins and falling links, breaths. Each returns a mono float array at SR; loops are built circularly (every noise
+# band filtered over the whole period by FFT, every tone and LFO a whole number of cycles), so they repeat without a seam.
+def _np():
+    import numpy as np
+    return np
+
+
+def band(x, lo=None, hi=None, order=2):            # zero-phase Butterworth-shaped band (circular over the array)
+    np = _np(); X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); g = np.ones_like(f)
+    if lo: g *= 1 / np.sqrt(1 + (lo / np.maximum(f, 1e-3)) ** (2 * order))
+    if hi: g *= 1 / np.sqrt(1 + (f / hi) ** (2 * order))
+    return np.fft.irfft(X * g, len(x))
+
+
+def lfo(N, rate, seed, depth=1.0):                 # a smooth random wander, periodic over N samples (0 mean, ~unit size)
+    np = _np(); r = np.random.default_rng(seed); X = np.zeros(N // 2 + 1, complex); k = max(1, int(rate * N / SR))
+    X[1:k + 1] = r.normal(size=k) + 1j * r.normal(size=k); y = np.fft.irfft(X, N); return y / (np.abs(y).max() + 1e-9) * depth
+
+
+def crackles(N, per_s, seed, lo=1200, hi=7000, dec=(0.002, 0.009), circ=True, env=None):
+    np = _np(); r = np.random.default_rng(seed); y = np.zeros(N); n = int(per_s * N / SR)
+    for _ in range(n):
+        at = int(r.integers(0, N)); L = int(SR * 0.03); d = r.uniform(*dec); a = 10 ** r.uniform(-1.3, 0)
+        if env is not None: a *= env[at]
+        g = r.normal(size=L) * np.exp(-np.arange(L) / (d * SR)) * a
+        idx = (at + np.arange(L)) % N if circ else np.arange(at, min(N, at + L))
+        y[idx] += g[:len(idx)]
+    return band(y, lo, hi)
+
+
+def sweep(N, f0, f1, curve='exp'):                 # a phase for a tone gliding f0 -> f1 over N samples
+    np = _np(); t = np.linspace(0, 1, N); f = f0 * (f1 / f0) ** t if curve == 'exp' else f0 + (f1 - f0) * t
+    return 2 * np.pi * np.cumsum(f) / SR
+
+
+def decay(N, a, d, sus=0.0):
+    np = _np(); t = np.arange(N) / SR; e = np.where(t < a, t / max(a, 1e-4), np.exp(-(t - a) / d)); return np.maximum(e, sus * (t >= a))
+
+
+def nrm(x, pk=0.9):
+    np = _np(); return x / (np.abs(x).max() + 1e-9) * pk
+
+
+def _beam_core(N, seed, hum=False):
+    np = _np(); t = np.arange(N) / SR; T = N / SR; r = np.random.default_rng(seed)
+    q = lambda f: round(f * T) / T                                      # a frequency with a whole number of cycles in the loop
+    drone = np.zeros(N)
+    for k in range(1, 13):                                              # a buzzing fundamental at A1, slowly beating partials
+        f = q(55 * k + r.choice([-1, 0, 1]) / T * (k > 1)); drone += np.sin(2 * np.pi * f * t + r.uniform(0, 6.3)) / k ** 1.15
+    drone += 0.35 * sum(np.sin(2 * np.pi * q(82.5 * k) * t + r.uniform(0, 6.3)) / k ** 1.5 for k in range(1, 6))
+    drone = band(drone, 70 if not hum else 95, 1400 if not hum else 800) * (1 + 0.18 * np.sin(2 * np.pi * q(1.5) * t))
+    roar = band(r.normal(size=N), 160, 1100, 2) * (0.65 + 0.35 * lfo(N, 4, seed + 1))
+    hiss = band(r.normal(size=N), 2600, 9000, 2) * (0.5 + 0.5 * np.clip(lfo(N, 9, seed + 2) + 0.3, 0, 1.2))
+    sizz = crackles(N, 34, seed + 3, 1500, 8000)
+    pop = crackles(N, 6, seed + 4, 300, 3000, dec=(0.004, 0.02))
+    vib = 2 * np.pi * q(220) * t + 0.6 * np.sin(2 * np.pi * q(5.5) * t)
+    shim = (np.sin(vib) + 0.6 * np.sin(2 * vib + 0.4) + 0.3 * np.sin(3 * vib)) * (0.6 + 0.4 * np.sin(2 * np.pi * q(0.75) * t))
+    if hum:
+        air = band(r.normal(size=N), 800, 3000, 2)
+        return nrm(drone) * 1.0 + nrm(shim) * 0.22 + nrm(air) * 0.05 + nrm(roar) * 0.12
+    x = nrm(drone) * 0.9 + nrm(roar) * 0.55 + nrm(hiss) * 0.16 + nrm(sizz) * 0.32 + nrm(pop) * 0.35 + nrm(shim) * 0.14
+    x = np.tanh(1.6 * nrm(x)) / np.tanh(1.6)                           # burnt: a little grit on the top
+    return x
+
+
+def d_beam_loop():
+    return _beam_core(int(SR * 4.0), 11)
+
+
+def d_beam_hum():
+    return _beam_core(int(SR * 3.0), 23, hum=True)
+
+
+def d_beamon():                                     # the beam catching: a whine winding up, a whump of ignition, a crackle off it
+    np = _np(); N = int(SR * 0.75); r = np.random.default_rng(5); t = np.arange(N) / SR; ig = int(SR * 0.16)
+    whine = np.sin(sweep(N, 140, 900)) * np.clip(t / 0.16, 0, 1) ** 2 * np.exp(-np.maximum(0, t - 0.16) / 0.05)
+    rush = band(r.normal(size=N), 500, 5000) * np.clip(t / 0.16, 0, 1) ** 3 * np.exp(-np.maximum(0, t - 0.16) / 0.09)
+    thump = np.zeros(N); L = N - ig; thump[ig:] = np.sin(sweep(L, 110, 38)) * decay(L, 0.004, 0.11)
+    blast = np.zeros(N); blast[ig:] = band(r.normal(size=L), 200, 7000) * decay(L, 0.002, 0.07)
+    tail = crackles(N, 60, 7, 1500, 8000, circ=False) * np.clip((t - ig / SR) / 0.02, 0, 1) * np.exp(-np.maximum(0, t - 0.2) / 0.18)
+    body = _beam_core(N, 11) * np.clip((t - 0.16) / 0.05, 0, 1) * np.exp(-np.maximum(0, t - 0.3) / 0.2)
+    return nrm(whine) * 0.25 + nrm(rush) * 0.35 + nrm(thump) * 0.9 + nrm(blast) * 0.55 + nrm(tail) * 0.35 + nrm(body) * 0.5
+
+
+def d_beamoff():                                    # it shuts with a hot snap: a crack, a falling hiss, the drone dropping away
+    np = _np(); N = int(SR * 0.7); r = np.random.default_rng(9); t = np.arange(N) / SR
+    snap = band(r.normal(size=N), 1500, 12000) * decay(N, 0.0005, 0.012)
+    crack = band(r.normal(size=N), 300, 4000) * decay(N, 0.001, 0.035)
+    hiss = band(r.normal(size=N), 3000, 10000) * decay(N, 0.003, 0.18)
+    tick = crackles(N, 50, 3, 1500, 8000, circ=False) * np.exp(-t / 0.15)
+    drop = np.sin(sweep(N, 220, 45)) * decay(N, 0.003, 0.16)
+    thoom = np.sin(sweep(N, 75, 32)) * decay(N, 0.004, 0.22)
+    return nrm(snap) * 0.8 + nrm(crack) * 0.6 + nrm(hiss) * 0.3 + nrm(tick) * 0.3 + nrm(drop) * 0.25 + nrm(thoom) * 0.7
+
+
+def d_sear(seed):                                   # flesh crossing the beam: a spitting sizzle
+    np = _np(); N = int(SR * 0.38); r = np.random.default_rng(seed); t = np.arange(N) / SR
+    e = decay(N, 0.006, 0.12)
+    fizz = band(r.normal(size=N), 2500, 9000) * e
+    spit = crackles(N, 140, seed, 1200, 7000, circ=False, env=e)
+    fry = band(r.normal(size=N), 400, 1600) * decay(N, 0.004, 0.06) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 37 * t)))
+    return nrm(fizz) * 0.45 + nrm(spit) * 0.8 + nrm(fry) * 0.4
+
+
+def d_thrum(seed):                                  # the deep sound of a book of power opening: an organ-like swell low down
+    np = _np(); N = int(SR * 1.1); r = np.random.default_rng(seed); t = np.arange(N) / SR; f0 = 56 + seed % 3 * 3
+    ph = sweep(N, f0 * 1.05, f0 * 0.94); body = sum(np.sin(k * ph + r.uniform(0, 6)) / k ** 1.3 for k in range(1, 7))
+    env = np.clip(t / 0.07, 0, 1) * np.exp(-t / 0.42)
+    whomp = band(r.normal(size=N), 40, 300) * decay(N, 0.02, 0.12)
+    shim = np.sin(sweep(N, f0 * 8, f0 * 7.6)) * np.exp(-t / 0.3) * np.clip(t / 0.05, 0, 1)
+    return nrm(band(body, 50, 900) * env) * 0.9 + nrm(band(whomp, 60, None)) * 0.3 + nrm(shim) * 0.1
+
+
+def d_well():                                       # the Book of Weight: the world groaning in toward a point for a second and a half
+    np = _np(); N = int(SR * 1.75); r = np.random.default_rng(31); t = np.arange(N) / SR
+    sub = np.sin(sweep(N, 82, 44)) * (0.75 + 0.25 * np.sin(2 * np.pi * np.cumsum(6.5 - 3.5 * t / 1.75) / SR)) * np.clip(t / 0.08, 0, 1) * np.clip((1.75 - t) / 0.25, 0, 1)
+    groan = np.zeros(N)
+    for k, f in enumerate([92, 131, 177]):          # metal straining: slow inharmonic tones bending down
+        groan += np.sin(sweep(N, f, f * 0.72) + 0.8 * np.sin(2 * np.pi * (3 + k) * t)) * (0.5 + 0.5 * np.sin(np.pi * t / 1.75)) / (k + 1)
+    suck = np.zeros(N); seg = 64
+    nz = r.normal(size=N)
+    for i in range(0, N, N // seg):                 # air pulled inward: a noise band sliding down as it swells
+        j = min(N, i + N // seg); fc = 3200 * (0.12 ** (i / N)); suck[i:j] = band(nz, fc * 0.6, fc * 1.6)[i:j]
+    suck *= (t / 1.75) ** 1.5
+    grit = crackles(N, 30, 32, 200, 2500, circ=False, dec=(0.005, 0.03)) * (0.3 + t / 1.75)
+    return nrm(band(sub, 40, None)) * 0.38 + nrm(band(groan, 60, 900)) * 0.6 + nrm(suck) * 0.45 + nrm(grit) * 0.35
+
+
+def d_heart():                                      # one beat: lub-dub, felt more than heard
+    np = _np(); N = int(SR * 0.55); x = np.zeros(N)
+    for at, f, a in [(0.0, 58, 1.0), (0.24, 50, 0.7)]:
+        i = int(at * SR); L = N - i; x[i:] += np.sin(sweep(L, f * 1.3, f * 0.8)) * decay(L, 0.008, 0.06) * a
+    return band(x, 25, 180)
+
+
+def d_coin(seed, strikes=2):                         # coin on coin: a few bright inharmonic partials, short, two touches
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 0.55); x = np.zeros(N)
+    at = 0
+    for s_ in range(strikes):
+        f0 = r.uniform(2300, 3400); i = int(at * SR); L = N - i; t = np.arange(L) / SR
+        for k, rr_ in enumerate([1, 1.52, 2.27, 2.81, 3.47, 4.12]):
+            x[i:] += np.sin(2 * np.pi * f0 * rr_ * t + r.uniform(0, 6)) * np.exp(-t / r.uniform(0.05, 0.28) * (1 + k * 0.25)) * r.uniform(0.3, 1) / (1 + k * 0.4) * (1 if s_ == 0 else 0.55)
+        x[i:i + 64] += r.normal(size=min(64, L)) * np.exp(-np.arange(min(64, L)) / 10) * 0.4
+        at += r.uniform(0.02, 0.06)
+    return band(x, 1200, 13000)
+
+
+def d_coins(seed):                                   # a handful: a spill of touches
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 0.7); x = np.zeros(N)
+    for k in range(8):
+        y = d_coin(seed * 13 + k, 1); i = int(r.uniform(0, 0.28) * SR); L = min(len(y), N - i); x[i:i + L] += y[:L] * r.uniform(0.4, 1)
+    return x
+
+
+def d_tink(seed):                                    # an iron link dropping on stone: a dull ping and a tap
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 0.3); t = np.arange(N) / SR; f0 = r.uniform(1100, 2100); x = np.zeros(N)
+    for k, q in enumerate([1, 1.6, 2.4, 3.3]):
+        x += np.sin(2 * np.pi * f0 * q * t) * np.exp(-t / r.uniform(0.03, 0.09) * (1 + k * 0.4)) / (k + 1)
+    x += band(r.normal(size=N), 300, 3000) * decay(N, 0.0005, 0.006) * 0.8
+    return x
+
+
+def d_breath(seed, out=True):                        # a hard breath through the helm: shaped noise, two formants
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * (0.5 if out else 0.4)); t = np.arange(N) / SR; nz = r.normal(size=N)
+    f1, f2 = (620, 1150) if out else (480, 1500)
+    x = band(nz, f1 * 0.8, f1 * 1.2, 3) + 0.6 * band(nz, f2 * 0.85, f2 * 1.15, 3) + 0.08 * band(nz, 2500, 5000)
+    e = np.sin(np.pi * np.clip(t / (N / SR), 0, 1)) ** (0.8 if out else 1.5)
+    if out: e *= np.exp(-t / 0.35) * (1 + 2 * np.exp(-t / 0.04))
+    return band(x * e, 250, 3200)
+
+
+DESIGN = {
+    'beam_loop': (d_beam_loop, dict(lvl=-15, loop=1)), 'beam_hum': (d_beam_hum, dict(lvl=-18, loop=1)),
+    'beamon': (d_beamon, dict(lvl=-11)), 'beamoff': (d_beamoff, dict(lvl=-11)),
+    **{'sear_%d' % k: ((lambda k=k: d_sear(40 + k)), dict(lvl=-13)) for k in range(1, 5)},
+    **{'thrum_%d' % k: ((lambda k=k: d_thrum(k)), dict(lvl=-12)) for k in range(1, 3)},
+    'well': (d_well, dict(lvl=-11)), 'heart': (d_heart, dict(lvl=-12)),
+    **{'coin_%d' % k: ((lambda k=k: d_coin(100 + k)), dict(lvl=-15)) for k in range(1, 7)},
+    **{'coins_%d' % k: ((lambda k=k: d_coins(200 + k)), dict(lvl=-15)) for k in range(1, 3)},
+    **{'tink_%d' % k: ((lambda k=k: d_tink(300 + k)), dict(lvl=-15)) for k in range(1, 7)},
+    **{'breath_%d' % k: ((lambda k=k: d_breath(400 + k, True)), dict(lvl=-17)) for k in range(1, 4)},
+    'inhale': ((lambda: d_breath(410, False)), dict(lvl=-19)),
+}
+
+
+def write_ogg(name, x, q=2):
+    import numpy as np, tempfile, wave
+    out = os.path.join(SND, name + '.ogg'); pcm = (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
+    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f: tmp = f.name
+    with wave.open(tmp, 'wb') as wv: wv.setnchannels(1); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes(pcm)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp, '-c:a', 'libvorbis', '-q:a', str(q), '-ar', str(SR), '-ac', '1', out], check=True)
+    os.unlink(tmp)
+
+
+def design(only=None):
+    import numpy as np
+    n = 0
+    for name, (fn, o) in DESIGN.items():
+        if only and name not in only: continue
+        x = np.asarray(fn(), dtype='float64')
+        if o.get('loop'):                           # (already seamless: only its level is set)
+            w = int(SR * 0.05); loud = max(np.sqrt((x[i:i + w] ** 2).mean()) for i in range(0, len(x) - w, w // 2))
+            x = x * min(10 ** (o['lvl'] / 20) / loud, 10 ** (-1 / 20) / np.abs(x).max())
+        else: x = shape(x, o)
+        write_ogg(name, x, o.get('q', 3 if o.get('loop') else 2)); n += 1
+    print(n, 'designed')
+
+
+def build(dl, only=None):
     import numpy as np, tempfile, wave
     done = 0
     for name, (src, t0, t1, o) in RECIPE.items():
+        if only and not any(name == k or name.startswith(k + '_') for k in only): continue
         out = os.path.join(SND, name + '.ogg')
         if o.get('keep'):
             if not os.path.exists(os.path.join(SND, o['keep'])): print('MISSING kept file', o['keep'])
@@ -229,6 +501,7 @@ def pack():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 2 and sys.argv[1] == 'build': build(sys.argv[2]); pack()
+    if len(sys.argv) > 2 and sys.argv[1] == 'build': build(sys.argv[2], sys.argv[3:] or None); design(sys.argv[3:] or None); pack()
+    elif len(sys.argv) > 1 and sys.argv[1] == 'design': design(sys.argv[2:] or None); pack()
     elif len(sys.argv) > 1 and sys.argv[1] == 'report': report()
     else: pack()

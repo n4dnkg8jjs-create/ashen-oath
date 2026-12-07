@@ -184,10 +184,66 @@ const Audio2 = {
     stepGrass: { L: [{ g: 'grass', v: 0.3, r: 0.07, pp: 0 }, { g: 'step', v: 0.1, r: 0.06, pp: 0, m: 0.8 }], max: 2, gap: 0.05, verb: 0.05 },
     stepWet: { L: [{ g: 'wet', v: 0.34, r: 0.08, pp: 0 }, { g: 'step', v: 0.14, r: 0.06, pp: 0 }], max: 2, gap: 0.05, verb: 0.1 },
     mail: { L: [{ g: 'mail', v: 0.16, r: 0.1 }], max: 2, gap: 0.08, verb: 0.08 },
+    leatherStep: { L: [{ g: 'cloth', v: 0.1, r: 0.08, m: 1.15 }, { g: 'leather', v: 0.05, r: 0.1, m: 1.4, p: 0.4, pp: 0 }], max: 2, gap: 0.08, verb: 0.06 },
     plate: { L: [{ g: 'mail', v: 0.09, r: 0.06, m: 0.7 }, { g: 'clang', v: 0.025, r: 0.05, m: 0.55, p: 0.5 }], max: 2, gap: 0.08, verb: 0.1 },
     roll: { L: [{ g: 'cloth', v: 0.5, r: 0.08 }, { g: 'mail', v: 0.22, r: 0.1, d: 0.06 }, { g: 'swingH', v: 0.16, r: 0.05, m: 0.6 }], max: 2, gap: 0.1, verb: 0.1 },
-    hurt: { L: [{ g: 'grunt', v: 0.5, r: 0.05 }, { g: 'flesh', v: 0.55, r: 0.08 }, { g: 'clang', v: 0.12, r: 0.06, m: 0.7 }, { boom: [120, 50, 0.16], v: 0.25 }],
-      max: 2, gap: 0.12, verb: 0.15, duck: [4, 0.3] },
+    // the knight hurt: his armour struck (a dull clank), the blow into his body (a thud), a pained grunt never the same twice
+    // running; a heavy blow a deeper clank, a crunch and a real cry of pain. Nothing like a demon's hit (meat and edge).
+    hurt: { L: [{ g: 'armour', v: 0.5, r: 0.07 }, { g: 'thud', v: 0.62, r: 0.06 }, { g: 'kgrunt', v: 0.6, r: 0.04, pp: 0, d: 0.03 }, { g: 'flesh', v: 0.22, r: 0.08 },
+      { boom: [115, 45, 0.18], v: 0.3, pp: 0 }], max: 2, gap: 0.1, verb: 0.12, duck: [4, 0.35] },
+    hurtBig: { L: [{ g: 'armour', v: 0.62, r: 0.05, m: 0.86 }, { g: 'thud', v: 0.85, r: 0.05, m: 0.85 }, { g: 'kpain', v: 0.72, r: 0.03, pp: 0, d: 0.035 }, { g: 'crunch', v: 0.3, r: 0.08 },
+      { g: 'clang', v: 0.14, r: 0.05, m: 0.6 }, { boom: [85, 32, 0.38], v: 0.55, pp: 0 }], max: 1, gap: 0.2, verb: 0.16, duck: [8, 0.7] },
+    heart: { L: [{ g: 'heart', v: 0.45, r: 0.02, pp: 0 }], max: 1, gap: 0.25, verb: 0 },
+    breath: { L: [{ g: 'breath', v: 0.45, r: 0.06, pp: 0 }], max: 1, gap: 0.3, verb: 0.08 },
+    winded: { L: [{ g: 'breath', v: 0.5, r: 0.05, pp: 0 }, { g: 'inhale', v: 0.32, r: 0.04, pp: 0, d: 0.48 }, { g: 'breath', v: 0.4, r: 0.05, pp: 0, d: 0.92 }], max: 1, gap: 0.8, verb: 0.08 },
+    tired: { L: [{ g: 'kgrunt', v: 0.26, r: 0.04, m: 0.94, pp: 0 }, { g: 'breath', v: 0.3, r: 0.06, pp: 0, d: 0.04 }], max: 1, gap: 0.25, verb: 0.06 },
+    // the draughts: quicksilver (a rush, a shimmer, his heart quickening), iron skin (a ring of metal settling over him)
+    haste: { L: [{ g: 'swingH', v: 0.45, r: 0.04, m: 1.35 }, { g: 'thrum', v: 0.32, r: 0.03, m: 2.0 }, { g: 'tink', v: 0.22, r: 0.08, m: 1.7, d: 0.05 },
+      { g: 'heart', v: 0.5, pp: 0, d: 0.12 }, { g: 'heart', v: 0.45, pp: 0, m: 1.1, d: 0.42 }], max: 1, gap: 0.5, verb: 0.3 },
+    hasteEnd: { L: [{ g: 'breath', v: 0.5, r: 0.04, pp: 0, m: 0.92 }, { g: 'inhale', v: 0.3, pp: 0, d: 0.55 }, { g: 'thrum', v: 0.2, m: 1.3 }], max: 1, gap: 0.5, verb: 0.1 },
+    ironSkin: { L: [{ g: 'thrum', v: 0.38, r: 0.03, m: 1.3 }, { g: 'armour', v: 0.5, r: 0.05, m: 0.8 }, { g: 'clang', v: 0.22, r: 0.04, m: 0.5, d: 0.06 }, { g: 'tink', v: 0.25, r: 0.06, m: 0.6, d: 0.1 }],
+      max: 1, gap: 0.4, verb: 0.35 },
+    ironBlock: { L: [{ g: 'clang', v: 0.45, r: 0.06, m: 0.75 }, { g: 'armour', v: 0.6, r: 0.06 }, { g: 'thud', v: 0.3, r: 0.05, m: 1.2 }, { g: 'tink', v: 0.2, r: 0.1, d: 0.03 }],
+      max: 2, gap: 0.08, verb: 0.3 },
+    ironShatter: { L: [{ g: 'snap', v: 0.6, r: 0.05, m: 0.8 }, { g: 'armour', v: 0.45, r: 0.05, m: 1.1 }, { g: 'tink', v: 0.38, r: 0.1 }, { g: 'tink', v: 0.3, r: 0.1, d: 0.07 }, { g: 'tink', v: 0.24, r: 0.1, d: 0.16 }],
+      max: 1, gap: 0.3, verb: 0.35 },
+    // coins: a bright chink, never the same pitch twice
+    coin: { L: [{ g: 'coin', v: 0.42, r: 0.08 }], max: 4, gap: 0.03, verb: 0.25 },
+    coinBounce: { L: [{ g: 'coin', v: 0.2, r: 0.1, m: 1.12 }], max: 3, gap: 0.04, verb: 0.2 },
+    coinBurst: { L: [{ g: 'coins', v: 0.45, r: 0.06 }, { g: 'coin', v: 0.28, r: 0.08, d: 0.05 }, { g: 'thunk', v: 0.12, m: 1.4 }], max: 2, gap: 0.08, verb: 0.25 },
+    bones: { L: [{ g: 'rock', v: 0.32, r: 0.08, m: 1.45 }, { g: 'crate', v: 0.22, r: 0.08, m: 1.7, d: 0.03 }, { g: 'tink', v: 0.08, r: 0.1, m: 0.5, d: 0.08 }], max: 2, gap: 0.08, verb: 0.25 },
+    // the books: the cover, the pages flicking, the leather, and a deep thrum as one of power opens
+    bookOpen: { L: [{ g: 'bkopen', v: 0.5, r: 0.05 }, { g: 'flip', v: 0.42, r: 0.08, d: 0.03 }, { g: 'leather', v: 0.32, r: 0.08, pp: 0 }, { g: 'thrum', v: 0.45, r: 0.03, d: 0.04 }],
+      max: 2, gap: 0.12, verb: 0.3 },
+    bookClose: { L: [{ g: 'bkclose', v: 0.55, r: 0.05 }, { g: 'flip', v: 0.22, r: 0.08, m: 1.2 }, { g: 'leather', v: 0.22, r: 0.08, m: 1.1, pp: 0 }, { g: 'thrum', v: 0.26, r: 0.03, m: 0.82 }],
+      max: 2, gap: 0.12, verb: 0.25 },
+    bookSlam: { L: [{ g: 'bkclose', v: 0.6, r: 0.05, m: 0.7 }, { g: 'thud', v: 0.6, r: 0.05, m: 0.8 }, { g: 'thrum', v: 0.35, m: 1.1 }, { boom: [70, 30, 0.3], v: 0.5 }],
+      max: 1, gap: 0.2, verb: 0.3 },
+    // the beam: it catches (a whine, a whump), it burns (a loop, see beam() below), it sears what it crosses, it shuts with a snap
+    beamOn: { L: [{ g: 'beamon', v: 0.72, r: 0.03 }], max: 1, gap: 0.1, verb: 0.3 },
+    beamOff: { L: [{ g: 'beamoff', v: 0.66, r: 0.04 }], max: 1, gap: 0.1, verb: 0.35 },
+    beamSear: { L: [{ g: 'sear', v: 0.48, r: 0.1 }, { g: 'flesh', v: 0.16, r: 0.1, p: 0.5 }], max: 2, gap: 0.09, verb: 0.15 },
+    // the Book of Weight: the groan of the well, the crunch it closes on
+    wellOpen: { L: [{ g: 'well', v: 0.55, r: 0.02 }, { g: 'thrum', v: 0.35, r: 0.03, m: 0.8 }], max: 1, gap: 0.5, verb: 0.4, duck: [3, 1.2] },
+    wellClose: { L: [{ g: 'stone', v: 0.5, r: 0.05 }, { g: 'crunch', v: 0.5, r: 0.06 }, { g: 'gore', v: 0.3, r: 0.08, p: 0.6 }, { boom: [60, 28, 0.5], v: 0.6 }],
+      max: 1, gap: 0.3, verb: 0.45, duck: [6, 0.5] },
+    // the Book of Thorns: the seam cracking, the floor rupturing, each thorn bursting up through stone, one through meat
+    thornTell: { L: [{ g: 'crackle', v: 0.55, r: 0.05 }, { boom: [48, 30, 0.45], v: 0.3 }], max: 1, gap: 0.3, verb: 0.35 },
+    thornRupture: { L: [{ g: 'rupture', v: 0.6, r: 0.04 }, { g: 'scrack', v: 0.4, r: 0.08 }, { boom: [55, 26, 0.7], v: 0.65 }], max: 1, gap: 0.3, verb: 0.4, duck: [6, 0.8] },
+    thornBurst: { L: [{ g: 'scrack', v: 0.5, r: 0.1 }, { g: 'rock', v: 0.25, r: 0.1, p: 0.6 }, { g: 'armour', v: 0.12, r: 0.1, m: 0.6, p: 0.5 }, { boom: [120, 50, 0.1], v: 0.25 }],
+      max: 4, gap: 0.03, verb: 0.3 },
+    skewer: { L: [{ g: 'skewer', v: 0.62, r: 0.06 }, { g: 'flesh', v: 0.45, r: 0.08, m: 0.85 }, { g: 'crunch', v: 0.4, r: 0.08 }, { g: 'gore', v: 0.35, r: 0.08, d: 0.03 }, { g: 'splat', v: 0.25, r: 0.1, d: 0.06 }],
+      max: 3, gap: 0.04, verb: 0.2 },
+    thornCrack: { L: [{ g: 'scrack', v: 0.35, r: 0.1, m: 1.25 }], max: 2, gap: 0.08, verb: 0.25 },
+    thornSink: { L: [{ g: 'rock', v: 0.35, r: 0.1, m: 0.8 }, { g: 'grind', v: 0.18, r: 0.06, m: 1.3, p: 0.5 }], max: 2, gap: 0.1, verb: 0.3 },
+    // the Book of Chains: thrown, biting, straining, yanked, broken, the links falling
+    chainCast: { L: [{ g: 'chain', v: 0.6, r: 0.08 }, { g: 'swingH', v: 0.4, r: 0.05, m: 0.85 }], max: 1, gap: 0.2, verb: 0.25 },
+    chainLatch: { L: [{ g: 'armour', v: 0.5, r: 0.06, m: 1.2 }, { g: 'chain', v: 0.35, r: 0.08, m: 1.1 }, { g: 'clang', v: 0.2, r: 0.05, m: 0.8 }], max: 3, gap: 0.04, verb: 0.25 },
+    chainStrain: { L: [{ g: 'chain', v: 0.4, r: 0.12, m: 0.9 }, { g: 'creak', v: 0.12, r: 0.08, m: 0.6, p: 0.4 }], max: 3, gap: 0.06, verb: 0.2 },
+    chainYank: { L: [{ g: 'chain', v: 0.6, r: 0.06, m: 0.8 }, { g: 'swingH', v: 0.35, r: 0.05, m: 1.2 }, { g: 'armour', v: 0.3, r: 0.05, m: 0.9, d: 0.08 }], max: 2, gap: 0.05, verb: 0.25 },
+    chainBreak: { L: [{ g: 'snap', v: 0.6, r: 0.06 }, { g: 'armour', v: 0.35, r: 0.05, m: 1.3 }, { g: 'tink', v: 0.35, r: 0.1, d: 0.05 }, { g: 'tink', v: 0.3, r: 0.1, d: 0.18 },
+      { g: 'tink', v: 0.25, r: 0.1, d: 0.33 }, { g: 'chain', v: 0.3, r: 0.08, d: 0.1 }], max: 3, gap: 0.05, verb: 0.3 },
+    chainLinks: { L: [{ g: 'tink', v: 0.3, r: 0.1 }, { g: 'tink', v: 0.25, r: 0.1, d: 0.12 }, { g: 'chain', v: 0.25, r: 0.08, m: 1.2 }], max: 2, gap: 0.08, verb: 0.25 },
     growl: { L: [{ g: p => p >= 1.3 ? 'snarl' : p < 0.72 ? 'growlB' : 'growl', v: 0.5, r: 0.07, pm: p => p >= 1.3 ? p / 1.55 : p < 0.72 ? p / 0.6 : p }],
       max: 3, gap: 0.08, verb: 0.25 },
     shriek: { L: [{ g: 'shriek', v: 0.42, r: 0.08 }], max: 2, gap: 0.1, verb: 0.35 },
@@ -204,7 +260,7 @@ const Audio2 = {
     latch: { L: [{ g: 'latch', v: 0.5, r: 0.06 }], max: 2, gap: 0.05, verb: 0.2 },
     lid: { L: [{ g: 'lid', v: 0.55, r: 0.05 }, { boom: [90, 45, 0.12], v: 0.2 }], max: 1, gap: 0.1, verb: 0.25 },
     drop: { L: [{ g: 'pick', v: 0.25, r: 0.1, m: 0.8 }, { g: 'thunk', v: 0.25, r: 0.08 }], max: 3, gap: 0.04, verb: 0.15 },
-    refuse: { L: [{ g: 'thunk', v: 0.4, r: 0.03 }], bus: 'ui', max: 1, gap: 0.1 },
+    refuse: { L: [{ g: 'thunk', v: 0.4, r: 0.03 }, { g: 'cloth', v: 0.14, r: 0.05, m: 1.3 }], bus: 'ui', max: 1, gap: 0.1 },
     ui: { L: [{ g: 'click', v: 0.35, r: 0.03 }], bus: 'ui', max: 2, gap: 0.03 },
     heal: { L: [{ g: 'gulp', v: 0.5, r: 0.05 }, { g: 'heal', v: 0.35, r: 0.02, d: 0.18 }], max: 1, gap: 0.2, verb: 0.35 },
     crate: { L: [{ g: 'crate', v: 0.7, r: 0.08 }, { g: 'rock', v: 0.15, r: 0.1, d: 0.12 }, { boom: [110, 50, 0.1], v: 0.25 }], max: 3, gap: 0.04, verb: 0.25 },
@@ -212,7 +268,7 @@ const Audio2 = {
     retch: { L: [{ g: 'retch', v: 0.55, r: 0.06 }], max: 2, gap: 0.3, verb: 0.25 },
     spit: { L: [{ g: 'spit', v: 0.5, r: 0.08 }, { g: 'pour', v: 0.3, r: 0.1, d: 0.06 }], max: 2, gap: 0.1, verb: 0.2 },
     squelch: { L: [{ g: 'squelch', v: 0.45, r: 0.1 }], max: 3, gap: 0.06, verb: 0.15 },
-    whipCrack: { L: [{ g: 'crack', v: 0.75, r: 0.06 }, { g: 'swing', v: 0.15, r: 0.06, m: 1.5 }], max: 3, gap: 0.04, verb: 0.45 },
+    whipCrack: { L: [{ g: 'whip', v: 0.72, r: 0.06 }, { g: 'squelch', v: 0.12, r: 0.1, m: 1.3, p: 0.5 }, { g: 'swing', v: 0.12, r: 0.06, m: 1.5 }], max: 3, gap: 0.04, verb: 0.45 },
     latchOn: { L: [{ g: 'slice', v: 0.35, r: 0.1, m: 1.2 }, { g: 'squelch', v: 0.4, r: 0.1, d: 0.02 }], max: 2, gap: 0.1, verb: 0.15 },
     // traps
     spikeClick: { L: [{ g: 'latch', v: 0.3, r: 0.06, m: 0.8 }], max: 1, gap: 0.2, verb: 0.2 },
@@ -240,6 +296,9 @@ const Audio2 = {
       { g: 'mail', v: 0.15, r: 0.05, d: 0.27 }, { g: 'rumble', v: 0.3, r: 0.05, m: 0.8, d: 0.2 }], max: 1, gap: 1, verb: 0.6, duck: [6, 1.5] },
     death: { L: [{ g: 'gong', v: 0.75, r: 0.01, pp: 0 }, { g: 'iron', v: 0.35, r: 0.02, m: 0.6, pp: 0 }, { boom: [62, 26, 1.8], v: 0.4 }],
       max: 1, gap: 2, verb: 0.8, bus: 'amb0', duck: [14, 3.5] },
+    bossSting: { L: [{ g: 'gong', v: 0.7, r: 0.01, m: 0.62, pp: 0 }, { g: 'iron', v: 0.3, r: 0.02, m: 0.5, pp: 0 }, { g: 'rumble', v: 0.45, r: 0.02, m: 0.7 }, { boom: [48, 22, 2.2], v: 0.55 }],
+      max: 1, gap: 3, verb: 0.9, duck: [10, 2.5] },
+    bossRise: { L: [{ g: 'rumble', v: 0.5, r: 0.03, m: 0.6 }, { boom: [40, 24, 1.6], v: 0.45 }], max: 1, gap: 2, verb: 0.8, duck: [6, 1.5] },
     loot: { L: [{ g: 'pick', v: 0.25, r: 0.03, m: 1.3 }], synth: 1, max: 1, gap: 0.2, verb: 0.4 },
     drip: { L: [{ g: 'drip', v: 0.5, r: 0.12 }], bus: 'amb', max: 3, gap: 0.3, verb: 1.1 },
     rumble: { L: [{ g: 'rumble', v: 0.6, r: 0.08 }, { g: 'rock', v: 0.12, r: 0.1, m: 0.7, d: 1.2, p: 0.5 }], bus: 'amb', max: 1, gap: 4, verb: 0.6 },
@@ -516,7 +575,43 @@ const Audio2 = {
       const fade = G.trans ? 0 : 1;
       if (A.torch) { A.torch.g.gain.setTargetAtTime(fade * 0.5 / (1 + Math.pow(td / 60, 2)), t, 0.15); if (A.torch.p) A.torch.p.pan.setTargetAtTime(clamp(tx / 220, -0.7, 0.7), t, 0.15); }
       if (A.jet) { A.jet.g.gain.setTargetAtTime(fade * Math.min(0.4, jet * 0.6), t, 0.06); if (A.jet.p) A.jet.p.pan.setTargetAtTime(clamp(jx / 220, -0.7, 0.7), t, 0.1); }
+      this.pulse(G, dt);
     } catch (e) {}
+  },
+  // ---------------------------------------------------------------- held sounds: a take looped while something lasts (the beam)
+  // loop(key, take, vol, { x, y, rate, tau }) every frame sets it; vol 0 lets it fade, and a second of silence stops it
+  loops: {},
+  loop(key, take, vol, o = {}) {
+    if (!this.live_() || !this.samples) return;
+    try {
+      const c = this.ctx, t = this.t(); let L = this.loops[key];
+      if (!L) {
+        const buf = this.samples[take]; if (!buf || vol <= 0.001) return;
+        const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+        const g = c.createGain(); g.gain.value = 0; s.connect(g); let n = g;
+        const p = c.createStereoPanner ? c.createStereoPanner() : null; if (p) { n.connect(p); n = p; }
+        n.connect(this.sfxBus); const w = c.createGain(); w.gain.value = o.verb === undefined ? 0.2 : o.verb; n.connect(w); w.connect(this.verbIn);
+        s.start(t, Math.random() * buf.duration * 0.9); L = this.loops[key] = { s, g, p, quiet: 0 };
+      }
+      let gain = vol, pan = 0; const P = this.listener();
+      if (P && o.x !== undefined) { const dx = o.x - P.x, d = Math.hypot(dx, (o.y - P.y) * 1.25); gain *= d < 70 ? 1 : 1 / (1 + Math.pow((d - 70) / 190, 2)); pan = clamp(dx / 260, -1, 1) * 0.7; }
+      if (o.pan !== undefined) pan = o.pan;
+      L.g.gain.setTargetAtTime(gain, t, o.tau || 0.08); if (L.p) L.p.pan.setTargetAtTime(pan, t, 0.12);
+      if (o.rate) L.s.playbackRate.setTargetAtTime(o.rate, t, 0.15);
+      if (vol <= 0.001) { if ((L.quiet += 1 / 60) > 1.2) this.loopOff(key, 0.02); } else L.quiet = 0;
+    } catch (e) {}
+  },
+  loopOff(key, tau = 0.06) {
+    const L = this.loops[key]; if (!L) return; delete this.loops[key];
+    try { const t = this.t(); L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(0, t, tau); L.s.stop(t + tau * 10 + 0.05); } catch (e) {}
+  },
+  // his own body: a heartbeat (and now and then a hard breath) once his health runs low, quickening as it falls
+  pulse(G, dt) {
+    const P = G.player; if (!P || !P.alive || !P.maxHp) { this.heartT = 0; return; }
+    const f = P.hp / P.maxHp; if (f > 0.34 || G.trans) { this.heartT = 0; return; }
+    const k = clamp((0.34 - f) / 0.26, 0, 1);
+    if ((this.heartT = (this.heartT || 0) - dt) <= 0) { this.heartT = 0.92 - 0.38 * k; this.play('heart', 1, { vol: 0.45 + 0.55 * k }); }
+    if (k > 0.55 && (this.breathT = (this.breathT || 2) - dt) <= 0) { this.breathT = rr(2.4, 3.6); this.play('breath', rr(0.95, 1.05), { vol: 0.35 + 0.3 * k }); }
   },
   setVolume(v) { Settings.volume = v; if (this.master) this.master.gain.value = v; },
 };

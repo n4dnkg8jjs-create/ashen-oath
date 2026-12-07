@@ -231,8 +231,18 @@ const UI = {
       plate: this.art(['.zzzzzzy.', 'zzyyyyyyx', 'zyyycyyyx', '0000c0000', 'yyyycyyyx', 'yyyycyyxx', 'xyyycyyxx', 'xyyyyyxxx', '.xxxxxxx.', '.........'], true),
       mail: this.art(['....z....', '...zyx...', '..zyyxx..', '.zyyyxxx.', 'x2222222x', '43eezee34', '34ffyfF43', '43fFFfF34', '3434F4343', '.4343434.'], true),
       spear: this.art(['.......zz.', '......zzy.', '......zyx.', '.....Iy...', '....Ih....', '...Ih.....', '..cb......', '.Ih.......', 'Ih........', 'h.........'], true),
+      // the kettle hat's broad brim over a brigandine's red cloth and rivets; a leather hood round a shadowed face
+      brig: this.art(['...zzy...', '..zyyyx..', '.zyyyyxx.', 'zzyyyyxxx', '.0000000.', '.qRcRRcq.', 'qRRRcRRRq', 'qRcRRRcRq', '.qRRcRRq.', '..qqqqq..'], true),
+      leather: this.art(['...HHH...', '..HIIIH..', '.HIhhhIH.', '.Ih0f0hI.', '.Ih0F0hH.', 'HIhh0hhIH', 'HIIHHHIIH', '.HIIcIIH.', '..HIIIH..', '...hhh...'], true),
     };
-    A.medal = this.medallion(false); A.medalHot = this.medallion(true);
+    A.mini.javelin = A.mini.spear;
+    A.medal = this.medallion(false); A.medalHot = this.medallion(true); A.medalSm = this.medallion(false, 20);
+    // the purse: a little heap of coins, gold on bronze
+    A.coin = this.art(['..cd.....', '.cddc....', '.bccb.cd.', '..bb.cddc', '.cd..bccb', 'cddcd.bb.', 'bccbddc..', '.bbbccb..', '...bbb...'], true);
+    // the iron skin's pip (a small grey shield, lit or spent) and the brigandine's guard (gold)
+    A.ironPip = this.art(['xyyyx', 'yzzyx', 'yzyyx', '.yyx.', '..x..'], true);
+    A.ironOff = this.art(['01110', '12210', '12110', '.110.', '..0..'], true);
+    A.guardPip = this.art(['bcccb', 'cddcb', 'cdccb', '.ccb.', '..b..'], true);
     A.slot = this.slotArt(false); A.slotOn = this.slotArt(true);
     // the red at the edges of the screen when he's nearly gone, and its beat
     const v = A.low = makeCanvas(W, H), vc = v.getContext('2d'); vc.save(); vc.translate(W / 2, H / 2); vc.scale(1, H / W);
@@ -241,17 +251,17 @@ const UI = {
     this.layer = makeCanvas(W, H); this.lctx = this.layer.getContext('2d');
   },
   // the medallion the weapon sits in: an eight-sided plate, a gold rim lit from the upper left, a dark field
-  medallion(hot) {
-    const n = 26, cv = makeCanvas(n, n), c = cv.getContext('2d'), P = this.PAL;
+  medallion(hot, n = 26) {
+    const cv = makeCanvas(n, n), c = cv.getContext('2d'), P = this.PAL, h = n / 2, o = n < 26 ? 0.5 : 0;     // (the small one: a thinner rim)
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const u = x - 12.5, v = y - 12.5, au = Math.abs(u), av = Math.abs(v), m = Math.max(au, av, (au + av) / 1.42);
+      const u = x - (h - 0.5), v = y - (h - 0.5), au = Math.abs(u), av = Math.abs(v), m = Math.max(au, av, (au + av) / 1.42) + (13 - h);
       if (m > 13) continue;
       const side = (u + v) / (au + av + 0.001);                       // -1 toward the light .. +1 away from it
       let col;
       if (m > 12) col = P.k;
       else if (m > 11) col = side < -0.3 ? P.d : side > 0.55 ? P.a : P.c;
-      else if (m > 10) col = side < -0.75 ? P.c : side > 0.2 ? P.a : P.b;
-      else if (m > 9) col = P.k;
+      else if (m > 10 + o) col = side < -0.75 ? P.c : side > 0.2 ? P.a : P.b;
+      else if (m > 9 + o) col = P.k;
       else if (m > 8) col = hot ? (side < 0 ? '#2a070c' : P.q) : (side < 0 ? '#0e0b12' : P[2]);      // the field's lip: shade under the rim, light at its foot
       else col = hot ? '#36090e' : P[0];
       c.fillStyle = col; c.fillRect(x, y, 1, 1);
@@ -276,7 +286,8 @@ const UI = {
   reset(G) {
     const P = G.player; Post.sat = 1; Post.fade = 0;
     Object.assign(this, { t: 0, runT: 0, kills: 0, killT: 9, hpGhost: P.hp, hpLast: P.hp, hpDelay: 0, hpHit: 9, low: 0, boss: null, lb: 0, dead: null,
-      card: null, cardInit: false, zone: 0, toasts: [], spearMax: 0, wpn: P.weapon, wpnT: 9, slotCd: [0, 0, 0, 0], slotFlash: [9, 9, 9, 9], strikeWas: 1, strikeT: 9, hintT: 0 });
+      card: null, cardInit: false, zone: 0, toasts: [], spearMax: 0, wpn: P.weapon, wpnT: 9, slotCd: [0, 0, 0, 0, 0, 0], slotFlash: [9, 9, 9, 9, 9, 9], strikeWas: 1, strikeT: 9, hintT: 0,
+      purse: typeof Coins !== 'undefined' ? Coins.n : 0, purseT: 9, cineK: 0, stFull: 9, stWas: P.st });
   },
   // which part of the dungeon he's in, read off the map itself (the layout is free to change): 1 once he stands under the
   // boss chamber's tall wall, else 0
@@ -310,7 +321,7 @@ const UI = {
     this.toasts.forEach((q, i) => {
       const a = Math.min(clamp(q.t / 0.15, 0, 1), clamp((q.life - q.t) / 0.5, 0, 1)), up = (n - 1 - i) * 25 + Math.round((1 - easeOutCubic(clamp(q.t / 0.3, 0, 1))) * -6);
       const to = { font: 'label', size: 8, col: q.warn ? L.v : L.w, track: 1 }, so = { font: 'tiny', size: 8, col: q.warn ? L.u : L.c };
-      const tw = Math.max(this.width(q.title, to), q.sub ? this.width(q.sub, so) : 0), ic = typeof LootArt !== 'undefined' ? LootArt.icon(q.kind) : null;
+      const tw = Math.max(this.width(q.title, to), q.sub ? this.width(q.sub, so) : 0), ic = q.kind && typeof LootArt !== 'undefined' ? LootArt.icon(q.kind) : null;
       const w = tw + (ic ? 30 : 16), h = 22, x = Math.round(W / 2 - w / 2), y = H - 66 - up;
       c.globalAlpha = a;
       R(L.k, x + 2, y, w - 4, h); R(L.k, x, y + 2, w, h - 4); R(L.k, x + 1, y + 1, w - 2, h - 2);
@@ -339,13 +350,18 @@ const UI = {
     this.armT = (this.armT === undefined ? 9 : this.armT) + dt; if (P.armour !== this.arm) { if (this.arm !== undefined) this.armT = 0; this.arm = P.armour; }
     if (typeof P.spears === 'number') this.spearMax = Math.max(this.spearMax, P.spears);
     const cd = P.alive ? P.cooldown().f : 1; if (cd >= 1 && this.strikeWas < 1) this.strikeT = 0; this.strikeWas = cd;
-    [Items.cd, Items.cd, 0, Items.wellCd].forEach((v, i) => { if (!(v > 0) && this.slotCd[i] > 0) this.slotFlash[i] = 0; this.slotCd[i] = v; this.slotFlash[i] += dt; });
+    for (let i = 0; i < 6; i++) { const v = Items.slots ? Items.cdFrac(i) : 0; if (!(v > 0) && this.slotCd[i] > 0) this.slotFlash[i] = 0; this.slotCd[i] = v; this.slotFlash[i] += dt; }
+    // the purse counts up toward what he has (quickly for a heap); the stamina bar's blink as it fills again
+    if (typeof Coins !== 'undefined') { const n = Coins.n; if (this.purse < n) { this.purse = Math.min(n, this.purse + Math.max(1, Math.ceil((n - this.purse) * 6 * dt))); } else this.purse = n; this.purseT += dt; }
+    if (typeof P.st === 'number') { if (P.st >= P.maxSt && this.stWas < P.maxSt) this.stFull = 0; this.stWas = P.st; this.stFull += dt; }
+    // a cinematic (a boss's entrance): the HUD goes
+    this.cineK = damp(this.cineK || 0, G.cine ? 1 : 0, 7, dt); if (!G.cine && this.cineK < 0.01) this.cineK = 0;
     this.hintT = clamp(this.hintT + (G.dl && G.dl.s && G.dl.s.hint ? dt : -dt) / 0.18, 0, 1);
     // the boss on the bar: its ghost, the moment its stage turns, a short farewell when it falls
     let B = this.boss;
     if (B && B.gone === undefined && (B.e.dead || G.enemies.indexOf(B.e) < 0)) B.gone = 0;
     if (B && B.gone !== undefined) { B.gone += dt; if (B.gone > 1.1) B = this.boss = null; }
-    if (!B) { const b = G.enemies.find(e => e.boss && !e.dead); if (b) B = this.boss = { e: b, t: 0, ghost: b.hp, last: b.hp, hp: b.hp, delay: 0, hit: 9, stage: b.stage || 1, stageT: 9 }; }
+    if (!B) { const b = G.enemies.find(e => e.boss && !e.dead && e.engaged !== false); if (b) B = this.boss = { e: b, t: 0, ghost: b.hp, last: b.hp, hp: b.hp, delay: 0, hit: 9, stage: b.stage || 1, stageT: 9 }; }
     if (B) {
       const hp = B.gone !== undefined ? 0 : Math.max(0, B.e.hp);
       B.t += dt; B.hit += dt; B.stageT += dt;
@@ -355,7 +371,7 @@ const UI = {
       if ((B.e.stage || 1) !== B.stage) { B.stage = B.e.stage || 1; B.stageT = 0; }
     }
     // letterbox: in for a boss's stage change, and for good at death
-    const lbT = this.dead ? 30 : G.enemies.some(e => e.boss && !e.dead && e.state === 'shift') ? 14 : 0;
+    const lbT = this.dead ? 30 : G.enemies.some(e => e.boss && !e.dead && e.engaged !== false && e.state === 'shift') ? 14 : 0;
     this.lb = damp(this.lb, lbT, this.dead ? 3 : 8, dt); if (Math.abs(this.lb - lbT) < 0.08) this.lb = lbT;
     // title cards: the place's name as the game starts, and a smaller one as he climbs into each part of the dungeon
     const cards = !G.manual || G.uiTitles;
@@ -396,7 +412,7 @@ const UI = {
     // (a dead weight: whatever lunges through him afterwards doesn't punt the body across the room)
     if (gibs[0]) { gibs[0].toppleDelay = 0.1; gibs[0].mass = 30; gibs[0].bleed = 0.22; }
     this.card = null;
-    this.dead = { t: 0, gibs, x: P.x, y: P.y, kills: G.run ? Math.max(this.kills, G.run.kills || 0) : this.kills, time: G.run ? Math.max(this.runT, G.run.time || 0) : this.runT, depth: G.run ? G.run.depth : 0, tolled: false };
+    this.dead = { t: 0, gibs, x: P.x, y: P.y, coins: typeof Coins !== 'undefined' ? Coins.n : 0, kills: G.run ? Math.max(this.kills, G.run.kills || 0) : this.kills, time: G.run ? Math.max(this.runT, G.run.time || 0) : this.runT, depth: G.run ? G.run.depth : 0, tolled: false };
     G.hitstop = Math.max(G.hitstop, 20); G.slow = Math.max(G.slow, 2.4); G.hurtFlash = 0.42;
     Cam.shake(0.9); Cam.kick(ang, 7);
     Light.flash(P.x, P.y - 16, 90, '255,70,50', 0.5); FX.ring(P.x, P.y - 12, 4, 46, 0.5, '#b9241f');
@@ -415,7 +431,8 @@ const UI = {
     const P = this.PAL, R = (col, a, b, ww, hh) => { c.fillStyle = col; c.fillRect(a, b, ww, hh); };
     R(o.bg || P.p, x, y, w, h); R('#0e0306', x, y, w, 1);
     const fw = Math.round(w * f), gw = Math.round(w * g);
-    if (gw > fw) { R('#e6c88e', x + fw, y, gw - fw, h); R('#fff0c8', x + fw, y, gw - fw, 1); R('#a8804a', x + fw, y + h - 1, gw - fw, 1); }
+    const gc = o.ghost || ['#e6c88e', '#fff0c8', '#a8804a'];
+    if (gw > fw) { R(gc[0], x + fw, y, gw - fw, h); R(gc[1], x + fw, y, gw - fw, 1); R(gc[2], x + fw, y + h - 1, gw - fw, 1); }
     if (fw > 0) {
       for (let j = 0; j < h; j++) R(cols[Math.min(j, cols.length - 1)], x, y + j, fw, 1);
       if (fw > 2 && fw < w) R(cols[0], x + fw - 1, y + 1, 1, h - 2);          // the lit edge where the level stands
@@ -424,21 +441,35 @@ const UI = {
   },
   beat(t) { const p = t % 1.05, e = x => x < 0 ? 0 : Math.exp(-x * 11); return Math.max(e(p), 0.7 * e(p - 0.26)); },   // a heart: two thumps and a rest
 
-  // the health housing, top left: the weapon in its medallion, the bar running out of it to a point, the strike meter slung
-  // under it, and under that what he's carrying (javelins, the key)
+  // the health housing, top left: the weapon in hand in its medallion, the other one he carries in a smaller medallion
+  // behind it, the blood bar running out of it to a point, the stamina bar slung under that, the strike meter under that,
+  // and under those what he's carrying (his armour, javelins, the key)
   drawHealth(c, G, ox, oy) {
     const P = G.player, A = this.A, L = this.PAL, R = (col, x, y, w, h) => this.R(c, col, x, y, w, h);
     if (this.hpHit < 0.16) ox += Math.floor(this.hpHit * 40) % 2 ? 1 : -1;                    // it jolts when he's struck
     // (in mail, with less to lose, the bar is shorter)
     const cw = Math.round(76 * clamp((P.maxHp || 100) / 100, 0.6, 1.3)), bx = ox + 22, by = oy + 3, cx = bx + 6, f = clamp(P.hp / P.maxHp, 0, 1), g = clamp(this.hpGhost / P.maxHp, 0, 1);
     const hitF = this.hpHit < 0.1, beat = this.low > 0.02 ? this.beat(this.t) * this.low : 0, hot = beat > 0.45;
-    // the strike meter: fills as a blow recovers, gold while a heavy charges, a blink when the next is ready
-    const sw = 50, cd = P.alive ? P.cooldown() : { f: 0 };
-    R(L.k, cx - 1, by + 11, sw + 2, 5); R(L.k, cx + sw + 1, by + 11, 1, 4); R(L.k, cx + sw + 2, by + 11, 1, 3); R(L.k, cx + sw + 3, by + 11, 1, 2);
-    R(L[2], cx, by + 14, sw + 1, 1); R(L[2], cx + sw + 1, by + 13, 1, 1); R(L[2], cx + sw + 2, by + 12, 1, 1);
-    R('#141018', cx, by + 12, sw, 2);
-    const sc = cd.charge ? (P.charged ? [L.d, L.c] : [L.c, L.b]) : cd.f < 1 ? [L.u, '#4f483f'] : this.strikeT < 0.12 ? ['#ffffff', L.w] : [L.v, L.u];
-    const sf = Math.round(sw * clamp(cd.f, 0, 1)); if (sf > 0) { R(sc[0], cx, by + 12, sf, 1); R(sc[1], cx, by + 13, sf, 1); }
+    // STAMINA: a gold channel slung under the blood bar in its own iron housing: a pale ghost of what was just spent that
+    // drains after a beat, the housing flashing red when an action is refused, the fill blinking dull red while he's winded,
+    // green-gold under the haste draught, a white blink when it's full again
+    const sx = cx + 4, sy = by + 12, sw = Math.round(54 * clamp((P.maxSt || 100) / 100, 0.6, 1.4));
+    if (typeof P.st === 'number') {
+      const sf = clamp(P.st / P.maxSt, 0, 1), sg = clamp((P.stGhost || 0) / P.maxSt, 0, 1), fl = P.stFlash > 0 && Math.floor(P.stFlash * 16) % 2 === 0, wind = P.windT > 0;
+      R(L.k, sx - 1, sy - 1, sw + 3, 7); R(L.k, sx + sw + 2, sy, 1, 5); R(L.k, sx + sw + 3, sy + 1, 1, 3);
+      R(fl ? L.S : L[2], sx, sy - 1, sw + 2, 1); R(fl ? L.r : L[1], sx, sy + 5, sw + 2, 1);
+      const haste = typeof Items !== 'undefined' && Items.hasteT > 0;
+      const cols = wind ? (Math.floor(this.t * 6) % 2 ? ['#a8503a', '#7a2e22', '#5a1e18', '#3e120e'] : ['#7a2e22', '#5a1e18', '#3e120e', '#2a0a08'])
+        : haste ? ['#f0f6b0', '#c8dc60', '#c8dc60', '#7a9228'] : [L.d, L.c, L.c, L.b];
+      this.channel(c, sx + 1, sy, sw, 4, sf, Math.max(sf, sg), cols, { bg: '#100c08', ticks: [0.25, 0.5, 0.75], ghost: ['#c8604a', '#f0a080', '#8a3a2a'] });
+      if (this.stFull < 0.14) { c.globalAlpha = 0.7 * (1 - this.stFull / 0.14); R('#fff6dc', sx + 1, sy, sw, 4); c.globalAlpha = 1; }
+      R(L.c, sx - 1, sy - 1, 2, 1); R(L.d, sx - 1, sy - 1, 1, 1);
+    }
+    // the strike meter: a thread under the stamina: fills as a blow recovers, gold while a heavy charges, a blink when ready
+    const kw = 40, ky = sy + 7, cd = P.alive ? P.cooldown() : { f: 0 };
+    R(L.k, sx + 1, ky - 1, kw + 2, 3); R('#141018', sx + 2, ky, kw, 1);
+    const sc = cd.charge ? (P.charged ? L.d : L.c) : cd.f < 1 ? L.u : this.strikeT < 0.12 ? '#ffffff' : L.v;
+    const skf = Math.round(kw * clamp(cd.f, 0, 1)); if (skf > 0) R(sc, sx + 2, ky, skf, 1);
     // the bar's housing: an iron frame lit along the top, a rivet over each quarter, a gold collar where the point begins
     R(L.k, bx, by, cw + 7, 12);
     R(hitF ? L.w : L[3], bx + 1, by + 1, cw + 5, 1); R(hitF ? L.v : L[1], bx + 1, by + 10, cw + 5, 1);
@@ -446,41 +477,46 @@ const UI = {
     this.channel(c, cx, by + 2, cw, 8, f, g, hot ? ['#ffb090', L.S, L.S, L.S, L.R, L.R, L.R, L.r] : [L.S, L.R, L.R, L.R, L.r, L.r, L.r, L.q], { ticks: [0.25, 0.5, 0.75] });
     for (const t of [0.25, 0.5, 0.75]) { R(L.c, cx + Math.round(cw * t), by + 1, 1, 1); R(L.a, cx + Math.round(cw * t), by + 10, 1, 1); }
     c.drawImage(A.hpCap, cx + cw, by - 2);
-    // what he carries, under the bar: javelins when the spear's in hand, then the key
-    let ix = ox + 29; const iy = oy + 19;
-    // what he wears, on a plate of its own (in a run, or in the lab once he has changed it): iron rim, the helm in it
+    // past the point: the iron skin's three pips while it holds, the brigandine's guard
+    let px = cx + cw + 16;
+    if (typeof Items !== 'undefined' && (Items.ironN > 0 || Items.ironHit > 0)) {
+      for (let i = 0; i < Items.IRON_HITS; i++) { const on = i < Items.ironN, fresh = !on && i === Items.ironN && Items.ironHit > 0 && Math.floor(this.t * 20) % 2 === 0; c.drawImage(fresh ? A.guardPip : on ? A.ironPip : A.ironOff, px + i * 7, by + 1); }
+      px += Items.IRON_HITS * 7 + 3;
+    }
+    if (P.guardMax > 0) for (let i = 0; i < P.guardMax; i++) c.drawImage(i < (P.guard || 0) ? A.guardPip : A.ironOff, px + i * 7, by + 1);
+    // what he carries, under the bars: his armour, then javelins (when they're in his hand, or carried), then the key
+    let ix = ox + 44; const iy = oy + 27;
     if ((G.run || P.armourSeen) && P.armour) {
-      const y = iy - 1, mail = P.armour === 'mail';
+      const y = iy - 1, plate = P.armour === 'plate', mini = A.mini[P.armour] || A.mini.plate;
       R(L.k, ix, y, 14, 14); R(L[3], ix + 1, y + 1, 12, 1); R(L[3], ix + 1, y + 1, 1, 12); R(L[1], ix + 1, y + 12, 12, 1); R(L[1], ix + 12, y + 1, 1, 12);
-      R(L[4], ix + 1, y + 1, 1, 1); R(mail ? '#1a1820' : L[0], ix + 2, y + 2, 10, 10);
-      c.drawImage(A.mini[mail ? 'mail' : 'plate'], ix + 1, y + 1);
+      R(L[4], ix + 1, y + 1, 1, 1); R(plate ? L[0] : '#1a1820', ix + 2, y + 2, 10, 10);
+      c.drawImage(mini, ix + 1, y + 1);
       if (this.armT !== undefined && this.armT < 0.3) { c.globalAlpha = 0.6 * (1 - this.armT / 0.3); R('#fff6dc', ix + 2, y + 2, 10, 10); c.globalAlpha = 1; }
       ix += 18;
     }
-    // in a run: a plate for each weapon he has found, the one in hand lit
-    if (G.run && P.has) {
-      for (const wk of ['sword', 'flail', 'halberd', 'spear']) {
-        if (!P.has[wk === 'spear' ? 'javelin' : wk]) continue;
-        const on = P.weapon === wk, y = iy - 1;
-        R(L.k, ix, y, 14, 14); R(on ? L.c : L[3], ix + 1, y + 1, 12, 1); R(on ? L.c : L[3], ix + 1, y + 1, 1, 12); R(on ? L.a : L[1], ix + 1, y + 12, 12, 1); R(on ? L.a : L[1], ix + 12, y + 1, 1, 12);
-        R(on ? L.d : L[4], ix + 1, y + 1, 1, 1); R(on ? '#2a1c12' : L[0], ix + 2, y + 2, 10, 10);
-        c.globalAlpha = on ? 1 : 0.5; c.drawImage(A.mini[wk], ix + 1, y + 1); c.globalAlpha = 1;
-        ix += 15;
-      }
-      ix += 3;
-    }
-    if (P.weapon === 'spear' && typeof P.spears === 'number') {
+    const javs = P.owns ? P.owns('spear') && (P.weapon === 'spear' || (P.carry || []).includes('javelin')) : P.weapon === 'spear';
+    if (javs && typeof P.spears === 'number' && (P.maxSpears || P.spears)) {
       const n = Math.min(14, Math.max(this.spearMax, P.spears, P.maxSpears || 0));
+      c.globalAlpha = P.weapon === 'spear' ? 1 : 0.6;
       for (let i = 0; i < n; i++) c.drawImage(i < P.spears ? A.pip : A.pipOff, ix + i * 5, iy);
-      ix += n * 5 + 4;
+      c.globalAlpha = 1; ix += n * 5 + 4;
     }
     this.keyAt = { x: ix, y: iy };
+    // the other weapon he carries, in a smaller medallion tucked behind the big one (Q swaps them; it flares as they change)
+    const off = P.offhand ? P.offhand() : null, mx = ox + 18, my = oy + 18;
+    c.drawImage(A.medalSm, mx, my);
+    if (off) {
+      const k = off === 'javelin' ? 'spear' : off;
+      c.globalAlpha = 0.85; c.drawImage(A.mini[k] || A.mini.sword, mx + 4 + (k === 'spear' ? 1 : 0), my + 5); c.globalAlpha = 1;
+    } else { R(L[1], mx + 9, my + 7, 2, 6); R(L[1], mx + 7, my + 9, 6, 2); }                  // an empty hand: a dim mark
+    if (P.noHandT > 0) { c.globalAlpha = 0.5; R(L.S, mx + 5, my + 5, 10, 10); c.globalAlpha = 1; }
     // the medallion, and the weapon in it (it hops and the rim flares as he changes weapon)
-    c.drawImage(hot ? A.medalHot : A.medal, ox, oy);
+    let mox = ox; if (P.noHandT > 0) mox += Math.floor(P.noHandT * 30) % 2 ? 1 : -1;
+    c.drawImage(hot ? A.medalHot : A.medal, mox, oy);
     const pop = this.wpnT < 0.14;
-    if (pop || hitF) { c.globalAlpha = 0.5; R(pop ? L.d : L.S, ox + 5, oy + 5, 16, 16); c.globalAlpha = 1; }
-    c.drawImage(A[P.weapon] || A.sword, ox + 5, oy + 5 - (pop ? 1 : 0));
-    if (G.run) this.drawDepth(c, G.run.depth, ox + 13, oy + 25);
+    if (pop || hitF) { c.globalAlpha = 0.5; R(pop ? L.d : L.S, mox + 5, oy + 5, 16, 16); c.globalAlpha = 1; }
+    c.drawImage(A[P.weapon] || A.sword, mox + 5, oy + 5 - (pop ? 1 : 0));
+    if (G.run) this.drawDepth(c, G.run.depth, ox + 9, oy + 27);
   },
   // the depth, on a tab hanging under the medallion: a little stair going down and the number
   drawDepth(c, d, cx, y) {
@@ -496,7 +532,7 @@ const UI = {
 
   // the boss, top centre: its name, a long bar between two horned stones, the stage lines across it, three stones for its stages
   drawBoss(c, G, top) {
-    const B = this.boss; if (!B) return;
+    const B = this.boss; if (!B || B.e.engaged === false) return;
     const e = B.e, A = this.A, L = this.PAL, R = (col, x, y, w, h) => this.R(c, col, x, y, w, h);
     const w = 196, x0 = Math.round(W / 2 - w / 2), y0 = top + 24, st = B.stage, shift = B.gone === undefined && e.state === 'shift';
     const intro = easeOutCubic(clamp((B.t - 0.15) / 0.9, 0, 1)), a = B.gone !== undefined ? clamp(1 - (B.gone - 0.5) / 0.6, 0, 1) : clamp(B.t / 0.3, 0, 1);
@@ -538,6 +574,13 @@ const UI = {
     const w = this.width(this.kills, o), tx = left ? x + 15 : x - w;
     this.text(c, this.kills, tx, y - hop, o);
     c.drawImage(this.A.skull, tx - 15, y - 12 - (hop ? 1 : 0));
+    // the purse, beside it: a heap of coins and the count, ticking up as coins come in (it hops and flares gold)
+    if (typeof Coins === 'undefined' || (!G.run && !this.purse && !G.showPurse)) return;
+    const pf = this.purseT < 0.18, ph = this.purseT < 0.06 ? 1 : 0;
+    const po = { font: 'display', size: 16, outline: L.k, shadow: L.k, bands: pf ? [[0.5, '#fff6dc'], [1, L.d]] : [[0.45, L.d], [0.8, L.c], [1, L.b]] };
+    const pw = this.width(this.purse, po), ptx = left ? tx + w + 18 : tx - 22 - pw;
+    this.text(c, this.purse, ptx, y - ph, po);
+    c.drawImage(this.A.coin, ptx - 13, y - 11 - ph);
   },
 
   // a small map of the rooms he has walked into on this floor, top right under the count: each a dark slab with a pale
@@ -614,7 +657,7 @@ const UI = {
     c.globalAlpha = a;
     const tw = this.text(c, 'THE OATH IS BROKEN', W / 2, y, { font: 'display', size: 32, align: 'center', track: 3, outline: L.k, shadow: L.k, bands: [[0.4, '#d8362c'], [0.75, L.R], [1, L.r]] });
     this.rule(c, W / 2, y + 7, Math.round((tw / 2 + 10) * easeOutCubic(clamp((t - 0.3) / 1.2, 0, 1))), L.u);
-    const mm = Math.floor(D.time / 60), ss = Math.floor(D.time % 60), line = (D.depth ? 'DEPTH ' + D.depth + '    ' : '') + D.kills + (D.kills === 1 ? ' DEMON' : ' DEMONS') + ' SLAIN    ' + mm + ':' + (ss < 10 ? '0' : '') + ss + ' ENDURED';
+    const mm = Math.floor(D.time / 60), ss = Math.floor(D.time % 60), line = (D.depth ? 'DEPTH ' + D.depth + '    ' : '') + D.kills + (D.kills === 1 ? ' DEMON' : ' DEMONS') + ' SLAIN    ' + (D.coins ? D.coins + (D.coins === 1 ? ' COIN' : ' COINS') + ' FOUND    ' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + ' ENDURED';
     c.globalAlpha = clamp((t - 0.9) / 0.7, 0, 1);
     this.text(c, line, W / 2, y + 23, { font: 'label', size: 8, align: 'center', track: 1, col: L.v, outline: L.k });
     if (t > 1.4) {
@@ -624,46 +667,51 @@ const UI = {
     c.globalAlpha = 1;
   },
 
-  // the hotbar: four iron slots on a rail along the bottom edge. A stone over each shows it can be used; a shade drains
-  // out of a slot as its cooldown runs, with a bright line at its edge, and the slot flashes when it's ready again.
+  // the hotbar: six iron slots on a rail along the bottom edge, on the keys 5 6 7 8 9 0 (the key cut small in each slot's
+  // foot). A stone over each shows it can be used (over a draught's slot, one small stone for each he carries, of three); a
+  // shade drains out of a slot as its cooldown runs, with a bright line at its edge, and the slot flashes when it's ready
+  // again; a gauge along a slot's foot shows a draught's time left, the beam's charge, the iron skin's blows to come.
+  SLOTGEM: { heal: ['#e55a48', '#b9241f'], str: ['#c9a0f0', '#8a5ad0'], haste: ['#eef6a8', '#9ab830'], iron: ['#dbe2ea', '#8a92a2'],
+    beam: ['#f0dcff', '#b060f8'], weight: ['#b8d0ff', '#4a6ad0'], thorns: ['#f08a70', '#a8322a'], chains: ['#dbe2ea', '#6a6e7e'] },
   drawHotbar(G, c) {
     const I = Items, A = this.A, L = this.PAL, R = (col, x, y, w, h) => this.R(c, col, x, y, w, h);
-    const S = 30, gap = 5, n = 4, tw = n * S + (n - 1) * gap, x0 = Math.round(W / 2 - tw / 2), y0 = H - S - 5, cdK = I.cd / I.POTION_CD;
-    const slots = [
-      { have: I.heal || I.healT > 0, n: I.heal, ready: I.heal && I.cd <= 0, cd: cdK, on: I.healT > 0, gem: [L.S, L.R], draw: (x, y) => I.flask(c, x, y, ['#8a1420', '#d02c34', '#f0584c', '#ff9a8a']) },
-      { have: I.str || I.strT > 0, n: I.str, ready: I.str && I.cd <= 0, cd: cdK, on: I.strT > 0, bar: I.strT / I.STR_TIME, col: ['#c9a0f0', L.M], gem: ['#c9a0f0', L.M], draw: (x, y) => I.flask(c, x, y, ['#07050c', '#1e1230', '#3c2460', '#8a5ad0', '#5a3a8a']) },
-      { have: I.books.beam, ready: I.beam > 0.02, cd: 0, on: I.out, bar: I.beam, idle: true, col: ['#f0dcff', '#c88aff'], gem: ['#f0dcff', '#b060f8'], draw: (x, y) => I.tome(c, x + 1, y, G.time) },
-      { have: I.books.weight, ready: I.wellCd <= 0, cd: I.wellCd / 9, on: !!I.well, gem: ['#b8d0ff', '#4a6ad0'], draw: (x, y) => I.tome(c, x + 1, y, G.time, true) }];
+    const S = 30, gap = 4, n = 6, tw = n * S + (n - 1) * gap, x0 = Math.round(W / 2 - tw / 2), y0 = H - S - 5;
     // the rail they're set in
     R(L.k, x0 - 9, y0 + S - 9, tw + 18, 6); R(L[2], x0 - 8, y0 + S - 8, tw + 16, 1); R(L[1], x0 - 8, y0 + S - 7, tw + 16, 2); R(L[0], x0 - 8, y0 + S - 5, tw + 16, 1);
     for (const s of [-1, 1]) { const ex = s < 0 ? x0 - 12 : x0 + tw + 9; R(L.k, ex, y0 + S - 8, 3, 4); R(L.c, s < 0 ? ex + 1 : ex, y0 + S - 7, 2, 2); R(L.a, s < 0 ? ex + 2 : ex, y0 + S - 6, 1, 1); }
-    slots.forEach((s, i) => {
+    for (let i = 0; i < n; i++) {
+      const q = I.slots && I.slots[i], k = q && q.k, draught = q && I.isDraught(k);
       const sh = I.refuse && I.refuse.slot === i ? Math.round(Math.sin(I.refuse.t * 70) * 1.6) : 0;      // a slot that can't answer shudders
-      const x = x0 + i * (S + gap) + sh, fl = this.slotFlash[i];
-      c.drawImage(s.on ? A.slotOn : A.slot, x, y0);
-      if (s.have) s.draw(x + 5, y0 + 5);
+      const x = x0 + i * (S + gap) + sh, fl = this.slotFlash[i], gem = this.SLOTGEM[k] || [L.w, L.v];
+      const on = !!q && (draught ? I.active(k) : k === 'beam' ? I.out : k === 'weight' ? !!I.well : !!(typeof Books !== 'undefined' && Books.active && Books.active(k)));
+      const have = !!q && (!draught || q.n > 0 || on), ready = have && I.ready(i, G), cdF = q ? I.cdFrac(i) : 0;
+      c.drawImage(on ? A.slotOn : A.slot, x, y0);
+      if (have) { c.globalAlpha = draught && q.n <= 0 ? 0.45 : 1; I.icon(c, x + 5, y0 + 4, k, G.time); c.globalAlpha = 1; }
       else if (sh) { c.globalAlpha = 0.5; R('#2a0a10', x + 4, y0 + 4, S - 8, S - 8); c.globalAlpha = 1; }
-      if (s.cd > 0 && s.have && !s.on) {                       // cooling: the shade, and the line where it stands
-        const hh = Math.max(1, Math.round((S - 8) * clamp(s.cd, 0, 1)));
+      if (cdF > 0 && have && !on) {                            // cooling: the shade, and the line where it stands
+        const hh = Math.max(1, Math.round((S - 8) * clamp(cdF, 0, 1)));
         c.globalAlpha = 0.74; R('#06040a', x + 4, y0 + 4, S - 8, hh); c.globalAlpha = 1; R(L.c, x + 4, y0 + 3 + hh, S - 8, 1);
       }
-      if (s.bar !== undefined && (s.on || (s.idle && s.bar < 1))) {       // a charge, or time left: a gauge along the foot of the slot
-        R(L.k, x + 4, y0 + S - 8, S - 8, 4); const bw = Math.round((S - 10) * clamp(s.bar, 0, 1));
-        R('#1a1420', x + 5, y0 + S - 7, S - 10, 2); if (bw > 0) { R(s.col[0], x + 5, y0 + S - 7, bw, 1); R(s.col[1], x + 5, y0 + S - 6, bw, 1); }
+      // a charge, or time left: a gauge along the foot of the slot
+      const bar = !q ? undefined : k === 'str' && on ? I.strT / I.STR_TIME : k === 'haste' && on ? I.hasteT / I.HASTE_TIME : k === 'iron' && on ? I.ironT / I.IRON_TIME : k === 'beam' && (I.out || I.beam < 1) ? I.beam : undefined;
+      if (bar !== undefined) {
+        R(L.k, x + 4, y0 + S - 8, S - 8, 4); const bw = Math.round((S - 10) * clamp(bar, 0, 1));
+        R('#1a1420', x + 5, y0 + S - 7, S - 10, 2); if (bw > 0) { R(gem[0], x + 5, y0 + S - 7, bw, 1); R(gem[1], x + 5, y0 + S - 6, bw, 1); }
       }
-      if (fl < 0.22 && s.ready && s.have) { c.globalAlpha = 0.6 * (1 - fl / 0.22); R('#fff6dc', x + 4, y0 + 4, S - 8, S - 8); c.globalAlpha = 1; }
-      // the stone over the slot (over a draught's slot, one small stone for each he carries, of three)
-      const lit = s.ready && s.have;
-      if (s.n !== undefined) for (let k = 0; k < I.MAX; k++) {
-        const px = x + S / 2 - 7 + k * 5, full = k < s.n, gl = full && s.ready;
+      if (fl < 0.22 && ready) { c.globalAlpha = 0.6 * (1 - fl / 0.22); R('#fff6dc', x + 4, y0 + 4, S - 8, S - 8); c.globalAlpha = 1; }
+      // the key, small in the slot's lower right
+      this.text(c, I.LABEL[i], x + S - 6, y0 + S - 4, { font: 'tiny', size: 8, col: ready ? L.v : L[3], align: 'center', shadow: L.k });
+      // the stones over the slot
+      if (draught) for (let j = 0; j < I.MAX; j++) {
+        const px = x + S / 2 - 7 + j * 5, full = j < q.n, gl = full && ready;
         R(L.k, px - 1, y0 - 2, 5, 3); R(L.k, px, y0 - 3, 3, 5);
-        R(gl ? s.gem[1] : full ? L[3] : L[1], px, y0 - 2, 3, 3); R(gl ? s.gem[0] : full ? L[4] : L[2], px, y0 - 2, 1, 1); if (!full) R(L[0], px + 1, y0 - 1, 1, 1);
-      } else {
+        R(gl ? gem[1] : full ? L[3] : L[1], px, y0 - 2, 3, 3); R(gl ? gem[0] : full ? L[4] : L[2], px, y0 - 2, 1, 1); if (!full) R(L[0], px + 1, y0 - 1, 1, 1);
+      } else if (q) {
         const gx = x + S / 2 - 3;
         R(L.k, gx, y0 - 2, 6, 4); R(L.k, gx + 1, y0 - 3, 4, 6);
-        R(lit ? s.gem[1] : L[1], gx + 1, y0 - 1, 4, 2); R(lit ? s.gem[1] : L[1], gx + 2, y0 - 2, 2, 4); R(lit ? s.gem[0] : L[2], gx + 2, y0 - 2, 1, 2); R(lit ? s.gem[0] : L[2], gx + 1, y0 - 1, 1, 1);
+        R(ready ? gem[1] : L[1], gx + 1, y0 - 1, 4, 2); R(ready ? gem[1] : L[1], gx + 2, y0 - 2, 2, 4); R(ready ? gem[0] : L[2], gx + 2, y0 - 2, 1, 2); R(ready ? gem[0] : L[2], gx + 1, y0 - 1, 1, 1);
       }
-    });
+    }
   },
   // the dungeon's part of it: the key hung under the health bar once he has it, and the word at the locked door
   drawDungeon(G, c) {
@@ -690,7 +738,7 @@ const UI = {
     const P = G.player, D = this.dead, L = this.PAL; if (!P || !this.A) return;
     const top = G.manual && G.label ? (G.sub ? 20 : 11) : 0;                 // tests keep their two lines of caption at the top left
     this.drawLow(c); this.drawLetterbox(c); if (D) this.drawDark(c, G);
-    const a = D ? clamp(1 - (D.t - 0.3) / 0.8, 0, 1) : 1;                    // the HUD leaves as he dies
+    const a = (D ? clamp(1 - (D.t - 0.3) / 0.8, 0, 1) : 1) * (1 - (this.cineK || 0));     // the HUD leaves as he dies, and for a cinematic
     if (a > 0) {
       const h = a < 1 ? this.lctx : c; if (a < 1) h.clearRect(0, 0, W, H);
       this.drawHealth(h, G, 5, 5 + top);
@@ -701,7 +749,7 @@ const UI = {
       this.drawMap(h, G, top);
       if (a < 1) { c.globalAlpha = a; c.drawImage(this.layer, 0, 0); c.globalAlpha = 1; }
     }
-    if (a > 0 && this.toasts && this.toasts.length) { c.globalAlpha = 1; this.drawToasts(c, G); }
+    if (a > 0.5 && this.toasts && this.toasts.length) { c.globalAlpha = 1; this.drawToasts(c, G); }
     this.drawCard(c, G); if (D) this.drawDeath(c, G);
     if (G.label) { this.text(c, G.label, 6, 11, { font: 'tiny', size: 8, col: L.w, shadow: L.k }); if (G.sub) this.text(c, G.sub, 6, 20, { font: 'tiny', size: 8, col: '#9a90a0', shadow: L.k }); }
     if (G.debug) {
@@ -774,6 +822,83 @@ const UI = {
       at(9.5, 'w', () => key('Digit8', true)); at(9.7, 'w2', () => key('Digit8', false));
       at(12.4, 'h', () => key('Digit5', true)); at(12.6, 'h2', () => key('Digit5', false));
       at(14, 'q', () => { Input.weapon = 'halberd'; });
+    };
+  };
+  // kit: what he carries. In the pillar room with only the sword (as in a run): he walks over a flail (a free hand: it's
+  // carried), then to a halberd (both hands full: E takes it, the flail drops at his feet), Q swaps, 1 and 2 take each hand.
+  // Then he rolls until he is winded (the last roll is refused: the bar flashes, he shakes his head, he puffs), swings tired
+  // at a demon, drinks each draught in turn (healing, strength, quicksilver, iron skin: the demon's blows ring off), reads
+  // the books, and walks through a scatter of coins.
+  TESTS.kit = function ({ S, press, aimAt, goTo, at }) {
+    this.enterDungeon({ px: 480, py: 2600, seed: 41 }); this.showItems = true; this.stamina = true; this.showPurse = true;
+    this.label = 'TEST  kit'; this.sub = 'two weapons carried (pick up, swap, Q, 1 2), stamina to empty, the six slots and each draught, coins';
+    const P = this.player, A = this.arena, G = this; Loot.forced = true;
+    P.has = { sword: true, flail: false, halberd: false, javelin: false }; P.spears = 0; P.hp = 70;
+    Items.slots[0].n = 2;
+    Loot.drop(A, 430, 2560, 'flail'); Loot.drop(A, 548, 2556, 'halberd');
+    const key = (c, on) => { if (on) { Input.keys.add(c); Input.pressed.add(c); } else Input.keys.delete(c); };
+    let ph = 'flail', T = 0, wait = 0, n = 0, e = null; G.kitLog = [];
+    const log = w => G.kitLog.push([w, Math.round(G.t * 10) / 10, P.weapon, (P.carry || []).join('+'), Math.round(P.st)]);
+    this.scriptTick = t => {
+      T += DT; for (const k of ['KeyE', 'KeyQ'].concat(Items.KEYS)) key(k, false);
+      if (wait > 0) { wait -= DT; S.move = { x: 0, y: 0 }; return; }
+      if (ph === 'flail') { aimAt(P.x, P.y - 40); if (goTo(430, 2560, 2)) { ph = 'halb'; wait = 0.8; log('flail'); } return; }
+      if (ph === 'halb') { if (goTo(548, 2556, 2)) { key('KeyE', true); ph = 'swap'; wait = 1.0; T = 0; } return; }
+      if (ph === 'swap') {
+        if (n === 0) log('halberd');
+        const ks = ['KeyQ', 'Digit1', 'Digit2', 'KeyQ']; if (n >= ks.length) { ph = 'roll'; n = 0; T = 0; return; }
+        Input._wkey = ks[n]; Input.weapon = Input.weapon || null; n++; wait = 0.7; S.move = { x: 0, y: 0 }; log(ks[n - 1]); return;
+      }
+      if (ph === 'roll') {
+        const dirs = [[-1, 0], [1, 0], [-1, 0], [1, 0], [-1, 0], [1, 0], [-1, 0]];
+        if (n >= dirs.length) { ph = 'tired'; T = 0; n = 0; e = new Demon(440, 2600, { hp: 80 }); e.cd = 2.5; G.enemies.push(e); return; }
+        S.move = { x: dirs[n][0], y: dirs[n][1] }; aimAt(P.x + dirs[n][0] * 40, P.y);
+        if (T > 0.42) { press('roll'); n++; T = 0; log('roll'); }
+        return;
+      }
+      if (ph === 'tired') {
+        aimAt(e.x, e.y - 10); const d = Math.hypot(e.x - P.x, e.y - P.y);
+        if (d > 24) goTo(e.x, e.y, 3); else S.move = { x: 0, y: 0 };
+        if (d < 32 && Math.floor(T / 0.45) !== Math.floor((T - DT) / 0.45)) { press('attack'); log('swing'); }
+        if (T > 3.2) { ph = 'drink'; n = 0; T = 0; }
+        return;
+      }
+      if (ph === 'drink') {
+        S.move = { x: 0, y: 0 }; aimAt(e && !e.dead ? e.x : P.x, e && !e.dead ? e.y - 10 : P.y + 40);
+        const order = [0, 1, 4, 'dash', 5];
+        if (order[n] === 'dash') {                                    // quick on his feet under the haste: a loop and two rolls
+          const a = T * 2.6; S.move = { x: Math.cos(a), y: Math.sin(a) }; aimAt(P.x + Math.cos(a) * 40, P.y + Math.sin(a) * 40);
+          if (Math.abs(T - 1.2) < DT / 2 || Math.abs(T - 2.2) < DT / 2) press('roll');
+          if (T > 3.2) { n++; T = 1.4; } return;
+        }
+        if (T > 1.4) { if (n >= order.length) { ph = 'iron'; T = 0; return; } Items.cd = 0; key(Items.KEYS[order[n]], true); log('drink ' + Items.slots[order[n]].k); n++; T = 0; }
+        if (e && !e.dead && Math.hypot(e.x - P.x, e.y - P.y) < 30 && Math.floor(T / 0.3) !== Math.floor((T - DT) / 0.3)) press('attack');
+        return;
+      }
+      if (ph === 'iron') {                                           // the demon gets its blows in: they ring off
+        S.move = { x: 0, y: 0 };
+        if (!e || e.dead) { e = new Demon(P.x + 40, P.y, { hp: 400 }); e.cd = 0.3; G.enemies.push(e); }
+        aimAt(e.x, e.y - 10);
+        if (Items.ironN <= 0 || T > 9) { log('iron gone'); e.hp = 30; ph = 'kill'; T = 0; }
+        return;
+      }
+      if (ph === 'kill') {
+        aimAt(e.x, e.y - 10); const d = Math.hypot(e.x - P.x, e.y - P.y);
+        if (d > 24) goTo(e.x, e.y, 3); else S.move = { x: 0, y: 0 };
+        if (d < 34 && Math.floor(T / 0.3) !== Math.floor((T - DT) / 0.3)) press('attack');
+        if (e.dead || T > 5) { ph = 'books'; T = 0; n = 0; Coins.drop(P.x + 30, P.y - 30, 38, { z: 16 }); }
+        return;
+      }
+      if (ph === 'books') {
+        S.move = { x: 0, y: 0 }; aimAt(P.x + 60, P.y - 20);
+        if (n === 0 && T > 0.5) { key('Digit8', true); n++; log('weight'); }
+        if (n === 1 && T > 2.4) { if (typeof Books !== 'undefined' && Books.use) { Items.slots[4] = { k: 'thorns', n: 1 }; Items.slots[5] = { k: 'chains', n: 1 }; key('Digit9', true); log('thorns'); } n++; }
+        if (n === 2 && T > 4.2) { if (typeof Books !== 'undefined' && Books.use) { key('Digit0', true); log('chains'); } n++; }
+        if (n === 3 && T > 5.5) { ph = 'coins'; T = 0; }
+        return;
+      }
+      if (ph === 'coins') { aimAt(P.x, P.y - 40); if (goTo(510, 2560, 2) || T > 3) { ph = 'done'; log('coins ' + Coins.n); } return; }
+      S.move = { x: 0, y: 0 };
     };
   };
   // death: a knight with little left in him, two demons, no defence. The second blow kills him: hit-stop, slow motion, he

@@ -82,7 +82,7 @@ const Input = {
       const k = this.pressed, m = this.mouse.pressed;
       switch (a) {
         case 'attack': return m[0] || k.has('KeyJ') || (p && p.buttons[2] && p.buttons[2].pressed && !this._pp2);
-        case 'heavy': return m[2] || k.has('KeyK') || (p && p.buttons[3] && p.buttons[3].pressed && !this._pp3);
+        case 'heavy': return m[2] || (p && p.buttons[3] && p.buttons[3].pressed && !this._pp3);      // (K is the lab's shopkeeper now)
         case 'roll': return k.has('Space') || k.has('ShiftLeft') || (p && p.buttons[0] && p.buttons[0].pressed && !this._pp0);
       }
       return false;
@@ -95,7 +95,7 @@ const Input = {
   held(a) {
     if (this.scripted) return this.scripted.held && this.scripted.held.has(a);
     const p = this.pad();
-    if (a === 'heavy') return this.mouse.down[2] || this.keys.has('KeyK') || (p && p.buttons[3] && p.buttons[3].pressed) || Touch.heavy;
+    if (a === 'heavy') return this.mouse.down[2] || (p && p.buttons[3] && p.buttons[3].pressed) || Touch.heavy;
     return false;
   },
   move() {
@@ -139,6 +139,34 @@ const Cam = {
     const sy = s * (Math.sin(t * 73.1 + 2) * 0.6 + Math.sin(t * 119.9) * 0.4);
     this.fx = this.x + this.kx + sx; this.fy = this.y + this.ky + sy;          // exact (the post shader scrolls by fractions of a pixel)
     this.ox = Math.round(this.fx); this.oy = Math.round(this.fy);
+  },
+};
+
+// ------------------------------------------------------------------ THE SCREEN
+// The page is the game: the canvas fills the window at the largest scale that fits, centred on near-black. A whole-number
+// scale when one fills the window nearly as well (crisp, every art pixel the same size); otherwise the exact fit, still
+// sampled nearest (a pixel here and there a device pixel wider). F (or the menus) toggles the browser's full screen.
+const Screen = {
+  scale: 1, integer: true,
+  fit(cv, post) {
+    const vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight), f = Math.min(vw / W, vh / H), si = Math.floor(f);
+    const s = si >= 1 && si / f >= 0.9 ? si : f; this.scale = s; this.integer = s === si;
+    const cw = Math.max(1, Math.floor(W * s)), ch = Math.max(1, Math.floor(H * s));
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    if (post) {                       // the shader draws at the real screen resolution, so the sub-pixel scroll shows
+      const dpr = window.devicePixelRatio || 1, bw = Math.max(W, Math.round(cw * dpr)), bh = Math.max(H, Math.round(ch * dpr));
+      if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    }
+    return s;
+  },
+  full() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  canFull() { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); },
+  toggle() {
+    try {
+      if (this.full()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      const d = document.documentElement, r = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen && d.webkitRequestFullscreen();
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) {}
   },
 };
 

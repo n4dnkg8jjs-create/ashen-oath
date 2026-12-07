@@ -6,10 +6,10 @@ Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weap
 Recorded runs are in `tests/*.mp4` (the 60 fps sim captured at 30 fps). Current: `gen`, `props`, `loot`, `dark`, `spitter`, `rot`, `rotwhip`, `dungeon`, `traps`, `obstacles`, `collapse`, `gate`, `ui`, `death`, `spears`, `blob`, `blobboss`. The older ones were recorded before the new HUD, demon, javelin rules and effects.
 
 Controls:
-- WASD move, mouse aim, LMB attack/combo, hold RMB for a charged heavy, SPACE roll, E to open a chest.
-- 1-4 or Q to switch weapon (sword, flail, halberd, javelin): only the ones he has found. Pressed mid-swing or mid-roll, it switches as that ends.
-- 5 6 draughts, 7 8 books, when he carries them.
-- Lab only (`?lab=1`): spawn Z demons, X bloaters, C monolith, V ram boss, B monolith boss; M switches to the clearing; R resets.
+- WASD move, mouse aim, LMB attack/combo (J), hold RMB for a charged heavy, SPACE or Left Shift roll (a roll toward a drop is a leap), E to open a chest, search bones or swap a weapon.
+- 1 and 2 take the weapon in each hand, Q swaps (he carries two at most). In the lab 1-4 call up any weapon.
+- 5 6 7 8 9 0: the six belt slots. Esc or P pauses; F toggles full screen.
+- Lab only (`?lab=1`): spawn Z demons, X bloaters, C monolith, V ram boss, B monolith boss, N the Forsworn; K opens a shop stall (with 150 coins); H cycles the armour; T puts the books of thorns and chains in 9 and 0; M switches to the clearing; R resets.
 - L toggles lighting, F1 opens the live tuning panel (`[` `]` select, `-` `=` adjust).
 
 ## The run (src/gen.js, `enterLevel` / `startRun` / `nextFloor` in src/game.js)
@@ -25,6 +25,7 @@ Controls:
 - **For other files**: `Gen.hooks` (build, paint, spawn, enter, clear) and `Gen.bestiary`. Paint hooks get `L.ground`, `L.face` and `L.top`.
 
 ## Props and overgrowth (src/props.js)
+- **Bone piles** may hold an arming sword (driven point-first, lying across, or snapped), a faded heater shield, a broken spear, a dented nasal helm on a skull, or a rusted cuirass. E searches one (coins now and then). Rot kills the moss and chokes the torches.
 - **Torches** in iron brackets on the far wall only, by one rule: a pair either side of a doorway, and on a wall with no doorway one, two or three evenly spaced by its length. Soot, a warm light and embers. None in dark rooms; deeper down more rooms have gone out as a whole (dead brands in the brackets).
 - **Bone piles** in the corners, some with a nasal helm, a rusted cuirass or an old sword stuck in.
 - **Barrels and crates** in small groups against the walls, never in a doorway's way. Any blow, slide or javelin breaks them (staves, splinters, dust, the wreck left behind), and they may hold loot. No banners.
@@ -41,11 +42,48 @@ Controls:
 Rooms with no torches are black except for the light he carries: a warm, flickering pool cut off by walls and pillars, so a pillar hides what is behind it. Demons' eyes and cracks, flames, the beam, glowing mushrooms and open chests light themselves. The dark eases in across the doorway. It works with and without the shader.
 
 ## Rot (src/corrupt.js)
-- From depth 8 rooms rot by degrees, a room here and there at first. It breaks through at the foot of the walls and spreads along the mortar: veins far out, black roots nearer, heaps at the breaks, drawn flat (a dull violet rim, an ink outline, no highlights). 1: a few breaks and pustule clusters. 2: heaps along every wall's foot, pumping ropes down the far faces with film slung between, membranes across the corners. 3: the far walls swallowed block by block. No eyes, no mouths.
-- **Wall tentacles** sleep as bulges in the growth and tear out when you come in. The tell is a coil to one side with the mouth open (a ring of teeth round a sucker) and a mark on the floor; then it cracks like a whip, the loop running down it and the tip snapping past the mark. If the mouth catches you it bites on and drags you to the wall (roll to break free). Hit while it's up, it pulls back in; caught lying spent, two cuts take it off and another grows. More and longer with the rot.
+- From depth 8 rooms rot by degrees. Black flesh breaks out at the corners and the walls' feet in lobed heaps (up the face, a lip over the floor). Roots run out along the mortar and thin to hair-thin veins, the stone soaked dark round them; they climb faces and pillars. From rot 2, skin hangs from the far walls' cornice in folded, dripping sheets, and membranes span the far corners. Coloured like the monoliths: neutral near-black, a grey rim, wet glints; the only warm things are the pores, which pulse slowly like coals. Blisters breathe and a beat runs out along the big roots. The rot kills the moss and chokes the torches. Safe rooms rot no further than 1.
+- **Wall tentacles** sleep in a breathing sac with a puckered socket: ringed and black, a pale sucker-lined belly, a lamprey's mouth (rows of hooked bone-yellow teeth on wet red). The tell is half a second, drawn back along the lane with the mouth dilating, then a lunge with a smear; a hit stops time a moment and the mouth bites on and drags (roll free). Cut, the stump pumps and the cut length writhes, gasping. Tests `rot`, `rotwhip`.
 
 ## The Gullet (src/blob.js, source/make_gullet.py)
 A black mouth on four legs, rendered to its own sheet the way the demon and bloater are (8 directions; idle, walk, heave, spit, hurt): a domed skull over a deep jaw with yellowed teeth and fangs, four coal eyes. It keeps its distance and heaves (it rears back, its throat sac fills violet, the eyes go white-hot, the jaws part), then spits a gout of the monoliths' sludge where you're going. It backs off when you close and snaps when cornered; it is cut up like the demon. From depth 2.
+
+## Two weapons, stamina, armour (src/player.js, src/gear.js)
+- **Two weapons.** He carries two at most, one in each hand: 1 and 2 take each, Q swaps. A weapon found with a hand free is carried; with both full, E takes it in place of the one in his hand (a chest's comes to his hand at once) and that one drops at his feet to be taken back. A javelin bundle keeps its count. The other weapon shows in a small medallion behind the big one. Test `kit`.
+- **The scabbard** hangs on his left hip in every sheet and swings with his stride; when the sword is carried but not in hand its hilt stands in the scabbard's mouth (`gear_per_frame` in each sheet's JSON). **The other weapon rides on his back**: the halberd slung across it, or the flail's handle up behind his shoulder with the ball hanging, on a strap (`KNIGHT_BACK=1 make_knight.py`: a layer under him and one over him per facing, riding his chest frame by frame, hidden while he tumbles). The javelins keep their bundle.
+- **Stamina** (the gold bar under the health bar): a roll costs 22, a blow 7-12 by weapon, a heavy twice that. It comes back at 32 a second after a 0.6 s pause, slower while charging, cheaper in lighter armour. At nothing he is winded for a moment: no rolls (a refused roll flashes the bar and he shakes his head), slower, weaker blows. Tests keep infinite stamina unless they set `Game.stamina`.
+- **Four looks.** Plate (100 health); mail and a nasal helm (80, quicker); a brigandine and a kettle hat (90: a blue-green coat studded with brass rivets over mail; the first blow in each room rings off it, shown as a gold pip that comes back when a room is cleared); leather and a hood (70, 1.1x run, quick rolls, quiet: enemies sense him at 45% of the range, and blows from behind an enemy do double with a dark slash). `KNIGHT_ARMOUR=brig|leather KNIGHT_INSTALL=1 python3 make_knight.py`. The strength draught tears each in its own way. Test `gear`.
+
+## Coins and the shop (src/coins.js, src/shop.js, source/make_keeper.py)
+- **Coins** (`Coins.drop(x, y, k)`): gold (5) and bronze (1) pieces burst out, bounce, spin, settle and glint, and are pulled in with a chink when he comes near. From chests (by kind and depth), kills (elites more, bosses a pile), barrels and crates, and bone piles (E searches one). The purse sits beside the kill count and goes with him floor to floor (`Game.run.coins`; carrying them over between runs comes later). Test `coins`.
+- **The shop:** a safe stall room on depths 3, 6, 9 and 12 (sometimes 2, 5, 8, 11) with a hooded keeper in a nook in its side wall: worn leathers under a heavy cloak, his face lost in the hood but for the jaw and a glint of eyes; a lantern on a post, a crate at his back, his wares on a red cloth with price tags. Walk up to a ware to see it; E buys. Draughts, javelins, a weapon or armour you don't have, now and then a book, and services: Whetstone +12% damage, Thick Gambeson +15 health, Bellows Lung +20 stamina (all for the run), Mend. Prices rise with depth.
+- He talks in a bubble, a letter at a time with a low murmur (about forty lines: a greeting, words about what you look at, thanks, a refusal when you're short, farewells, mutters, uneasy lines deeper down). Strike him and he flinches and remembers: that shop's prices go up a quarter. He can't be killed. `?shoproom=1` puts a shop second on the first floor; test `shop`.
+
+## The Forsworn (src/brute.js, source/make_brute.py)
+An elite: a knight the corruption took and grew, half swollen ashen flesh going to black rot, half still in dented plate, dragging a notched greatsword longer than the knight is tall (sparks where its point scrapes). Rendered like the demon in 8 directions.
+- Slow, hits hard, tells everything: the slam (a glint, a growl; the blade buried in the floor and stuck there a moment: the opening), the sweep (roll through it), the shoulder charge (a roar, then a run that bowls him over; into a wall he is dazed).
+- His left side is plate: blows there spark, do a third and chip it (cracks in three steps; heavy blows and the flail chip faster, the javelin goes through). Enough and it tears off and that side bleeds like the other. Light blows don't stop him; heavy ones do. He joins the pack's attack tokens.
+- Dying he drops the sword where it falls. Coins and a better chance of loot. A name plate over him once engaged. From depth 3: rare (one floor in five), at most one in a room; about one room in six by depth 10. Tests `brute`, `brutelook`.
+
+## Enemy minds (src/ai.js)
+- **Senses.** Sleepers and the unaware see in a cone the way they face (120 deg, 150 px; in a dark room only as far as his lantern carries), blocked by walls, pillars and crates. Being seen fills a meter; half full, they turn their heads to him. They feel anything within 26 px and hear his steps, rolls, swings, blows, breaking crates, books and each other's cries (half as far through a wall; leather shrinks his). Come up behind a sleeper and it sleeps on.
+- **Waking** is a beat: the head snaps round, a growl, a pause, then it comes; the one that found him cries out and the rest of the room follow. Walking into a room no longer wakes it (the boss chamber still does). Out of sight for a while, the awake go to where they last saw him, look about, then go back and stand guard.
+- **The pack.** Attack tokens: one or two go in at a time (a feint, the strike, then off again); the rest circle out of his reach on his flanks and back. His wind-up makes those in front step back or dodge. They steer round pits, armed spikes, fire, bile, crushers and his swing; gullets won't spit through a fellow; bloaters come on behind the others.
+- **Never in a wall.** Bodies push apart through the collision, sleepers start on clear floor, anything overlapping a wall (or a gib inside one) is put at the nearest place it fits. Tests `ai`, `senses`; `?senses=1` draws what they sense.
+
+## New rooms and hidden keys (src/gen.js, src/traps.js, src/game.js)
+- **The ruin:** a room whose floor has fallen in, leaving only the tops of its piers. A roll toward a drop becomes a leap that carries to the next firm ground; cracked piers give way a moment after he lands. A fall costs half his health and puts him back on the last solid pier. Test `parkour`.
+- **Chapel** (cross-shaped, an altar at the crossing), **crypt** (coffins in ankle-deep water that slows him), **ossuary** (a maze of skull-niche walls), **bridge** (one span over a drop, with a rear guard that climbs up behind him). Test `rooms2`.
+- **Hidden keys:** under bones (stand and press E), in one of a huddle of urns, lying unlit in a dark room, behind a crumbling wall, carried by the strongest enemy in a room before the gate, or on a ruin's side island; each with a glint or scratch marks as a tell. Test `keys`.
+- **Pillars** are drawn standing and sorted with the bodies: only their footprint is solid, so he can walk behind them. Wall tops are sorted in 2 px rows. `Gen.audit(G)` checks a built floor as played: everything reachable, no open floor out of his reach.
+
+## Boss entrances (src/boss.js)
+- The first time the knight crosses into a run's boss chamber his hands are taken: he walks in, the grate slams, bars slide in and the camera eases to the boss as it wakes. The ram rises from its kneel and roars the vault down; the monolith heaves up out of its black pool and opens its eye. Its name and an epithet slide in, the camera returns, and the boss bar fills (it isn't shown before). Attack or Space skips after a second. Tests `bossintro`, `bossintro2`.
+- Run bosses have a quarter more health. **Ram:** a leaping slam whose mark follows him then sets; a charge that brings stones down off the wall (in stage III it skids round and charges again); a stage III stomp sending rings to roll through; enraged chains ending in a leap. **Monolith:** a neck that burrows and bursts up under him (cut it where it went in); a flood wave with gaps; a grab that lifts him and slams him; heads that tear free and crawl. A hit now flashes white-hot at the edge and cools off the hide. Tests `rammoves`, `blobmoves`, `ramduel`, `blobduel`.
+
+## Menus and the screen (src/menu.js, `Screen` in src/core.js)
+- A title screen drawn on the game canvas over the run's first floor (Descend, Feel Lab, Controls, Settings); Esc or P pauses (resume, restart, controls, settings, main menu). Volume and screen shake are kept between visits. `?test=`, `?lab=1`, `?depth=`, `?seed=` go straight in.
+- The canvas fills the window, at a whole-number scale when one nearly fills it and the exact fit otherwise, letterboxed in near-black. F toggles full screen.
 
 ## Your sprites
 - `sprites/` is the pack exactly as delivered (guide in `sprites/README.md`).
@@ -119,10 +157,14 @@ Spilled blood is slick. A roll that comes down in wet blood turns into a slide: 
 - **The parry**: cut into a demon between its tell and its slash and the blades clash. It reels for 1.2 s, and for 2.6 s the next blow that lands on it kills it outright.
 
 ## Sounds (sounds/, src/audio.js, src/sfx.js, tools/bake_sounds.py)
+- **Batch 4:** the beam hums while held, catches with a whump, burns on a seamless designed loop, sizzles on flesh and stops with a hot snap; books open with cover, pages, leather and a deep thrum; the well groans. His hurt is an armour clank, a body thud and a grunt that never repeats twice running; a heavy blow brings a real cry and a crunch, and a heartbeat comes in below a third of his health. Coins, draughts, chains and thorns have their own; the wall whip cracks like a whip; footsteps follow the armour. `bake_sounds.py design` renders the synthesised takes from numpy.
 Recorded CC0 sounds (about 130 takes from OpenGameArt, listed with links in `sounds/CREDITS.md`) play for almost every event, mostly with 2-6 variants that never repeat twice running and vary a little in pitch and level. They go through a mixer in `src/audio.js`: layered events (a heavy blow is flesh, bone, blade and a low boom), panning and distance from the knight, a generated stone-room reverb that grows with the room, per-event voice limits, ambience ducked under big moments, a glue compressor and a limiter. `src/sfx.js` places every monster's and trap's sounds where it stands, gives traps, gates, chests, barrels, the rot and the blobs their own sounds, and adds footsteps by surface (stone, grass, blood) with mail or plate, the stair down, a death sting, and the dungeon's ambience (a bed that darkens with depth, wind, drips, far rumbles, torch crackle, flame jets). `python3 tools/bake_sounds.py` packs `sounds/` into `src/sound_data.js`; `build DL` rebuilds the takes from the downloaded packs; `report` prints their levels. With no AudioContext everything is silent, and the old synth covers any take that can't be decoded.
 
 ## Inventory (src/items.js)
-Four dark slots along the bottom edge (no numbers on them): `5` a healing draught (one use, +45), `6` a strength draught (one use: 12 s of 1.6x damage under a black aura while his health drains), `7` takes the Book of the Beam out or puts it away (out, a line of motes shows the aim and holding attack fires), `8` the Book of Weight (a well opens where he aims, drags demons, bodies and blood in for 1.5 s, then closes with a crunch: 22 damage and a throw; 9 s to read again). The draughts share a 6 s cooldown. R refills them in the lab.
+Six slots along the bottom edge on 5 6 7 8 9 0. Any slot holds anything: draughts (healing +45, strength, quicksilver, iron skin) stack to three, books (the Beam, Weight, Thorns, Chains) one each; a new kind goes in the first empty slot, and with the belt full a find stays where it lies. In the lab and the tests the belt starts heal, strength, beam, weight, quicksilver, iron skin (T swaps 9 and 0 for thorns and chains).
+- **Quicksilver:** 10 s at 1.35x pace, blows and rising, breath back twice as fast, green-gold afterimages, a tired wobble after. **Iron skin:** a grey-iron shell takes the next three blows whole (a clang and a crack each, shattering on the third) or lasts 15 s. The draughts share a cooldown.
+- **Book of Thorns** (src/books.js): he slams the book toward his aim; a seam cracks out along the floor with a red glow in it, then a wave of black-iron thorns with bone points bursts up along it (about 170 px), runs through what stands there (24, lifted and held on the point, bleeding), stands a beat, cracks and sinks, and leaves broken floor that fades. 7 s to read again.
+- **Book of Chains:** barbed chains shoot from the pages to up to four enemies in front of him, latch and bind them for 2.5 s (they can't strike and are dragged toward him while the chains sag, snap taut and rattle), then yank (8) and shatter into falling links. A boss is only slowed. 10 s. Test `books2`.
 - **In a run** he starts with nothing in the belt: draughts stack to three (shown as small stones, never numbers), books are found, and an empty slot refuses with a shudder.
 - **Holding the book** is a real pose: `KNIGHT_BOOK=1 python3 make_knight.py sword` renders `sprites/knight/book/` (idle, walk, run with both hands out at the chest and nothing in them). The game lays the open book across his hands (drawn from above and turned the way he faces), draws the sheathed sword at his left hip, and turns him with the beam.
 - The book turns to the exact aim angle, and the beam leaves from the page itself under an eight-pointed star.
@@ -224,6 +266,13 @@ Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow an
 | `src/props.js` | torches, bone piles, barrels and crates, overgrowth; test `props` |
 | `src/loot.js` | chests, loot tables, floor pickups, armour pickups; tests `loot`, `armour` |
 | `src/sfx.js` | sound hooks: footsteps, ambience, traps, props, monsters |
+| `src/coins.js` | the purse and coin drops; test `coins` |
+| `src/books.js` | the books of thorns and chains; test `books2` |
+| `src/gear.js` | the brigandine and leather rules, the scabbard's hilt and the weapon on his back; test `gear` |
+| `src/brute.js` | the Forsworn (elite); tests `brute`, `brutelook` |
+| `src/ai.js` | senses, waking, attack tokens, hazard steering, unsticking; tests `ai`, `senses` |
+| `src/shop.js` | the shopkeeper, his wares and lines; test `shop` |
+| `src/menu.js` | title, pause, controls, settings; the screen fit |
 | `src/sight.js` | the dark rooms' light; test `dark` |
 | `src/corrupt.js` | rot growth and wall tentacles; tests `rot`, `rotwhip` |
 | `src/spear.js` | taking javelins back off corpses; the tests `spear`, `jstuck`, `spears` |

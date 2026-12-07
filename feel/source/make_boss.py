@@ -627,9 +627,11 @@ HORN = Mat(0x6a4a50, 0xa47e66, 0xd0b084, hi=0xecdcae, line=0x42303c, cuts=(0.02,
 CLAW = Mat(0x5a4a52, 0x9e8e84, 0xd4c8ac, hi=0xf2ead2, line=0x342838, cuts=(0.0, 0.45, 0.85), ao=0.3)
 HOOF = Mat(0x1a141c, 0x30272f, 0x4c4048, line=0x1a141c, cuts=(0.1, 0.55, 9), ao=0.4)
 IRON = Mat(0x24232f, 0x3f3f51, 0x6a6c80, hi=0xa4a8b8, line=0x16151e, cuts=(0.05, 0.50, 0.88), ao=0.3)
+BLACKIRON = Mat(0x15131c, 0x26232f, 0x3e3a4a, hi=0x7a7686, line=0x0e0c14, rim=0x5a6488, cuts=(0.10, 0.52, 0.90), ao=0.3, rimcut=0.6)   # his pauldrons: blackened, a cold rim
 CLOTH = Mat(0x3a2027, 0x5c3430, 0x80503c, line=0x26141c, cuts=(0.0, 0.42, 9), ao=0.5)
 MOUTH = (78, 24, 36)
-GLINT = (176, 170, 198)                                                            # the only light in his eyes: dull
+GLINT = (176, 170, 198)                                                            # (the old dull glint, no longer used)
+EMBER = (232, 96, 32); EMBER_HI = (255, 196, 96); EMBER_LO = (150, 44, 22)          # the fire in him: his eyes, and cracks in the hide that glow
 
 
 def _horn_tex(d):
@@ -685,6 +687,22 @@ ROAR = [
     dict(lean=0.25, hp=-0.25, jaw=0.2, arms=0.0), dict(lean=0.05, hp=0.2, jaw=0.6, arms=0.5), dict(lean=-0.2, hp=0.55, jaw=1.0, arms=1.0),
     dict(lean=-0.22, hp=0.6, jaw=1.0, arms=1.0), dict(lean=-0.15, hp=0.5, jaw=0.9, arms=0.85), dict(lean=0.1, hp=0.1, jaw=0.4, arms=0.3)]
 ROAR_MS = [160, 140, 120, 220, 220, 180]
+# The rise (the boss chamber's entrance): down on one knee, the other foot planted, hunched over his fists on the floor with his
+# head bowed; he stirs, lifts his head, pushes up off his fists and stands. kn: how far down on the knee (1 kneeling, 0 standing).
+# Hands here are where they are in the rig, not leaned with the body (on the floor, then at his sides).
+RISE = [
+    dict(kn=1.0, hand=(0, 2.6, 15.5), cd=(0, -0.8, 0.6), lean=0.86, hp=-0.62, jaw=0.0, spread=18.0),
+    dict(kn=1.0, hand=(0, 2.6, 15.2), cd=(0, -0.8, 0.6), lean=0.80, hp=-0.50, jaw=0.08, spread=18.5),
+    dict(kn=0.95, hand=(0, 2.6, 15.0), cd=(0, -0.8, 0.6), lean=0.72, hp=0.0, jaw=0.35, spread=19.0),
+    dict(kn=0.6, hand=(0, 8.0, 14.0), cd=(0, -0.85, 0.5), lean=0.52, hp=0.15, jaw=0.25, spread=24.0),
+    dict(kn=0.18, hand=(0, 16.0, 10.0), cd=(0, -0.85, 0.5), lean=0.22, hp=0.35, jaw=0.4, spread=34.0),
+    dict(kn=0.0, hand=(0, 21.0, 7.0), cd=(0, -0.85, 0.5), lean=0.12, hp=0.1, jaw=0.2, spread=40.0),
+]
+RISE_MS = [450, 450, 230, 210, 210, 250]
+KNEEL_PEL = 13.1                                   # the pelvis's height kneeling
+# the legs kneeling, from the hip: L the planted foot (thigh forward, the hoof flat in front), R the knee on the floor, the shin back
+KNEEL_LEG = {'L': [(1.5, 1.0, 7.0), (0.3, -6.5, 1.0), (0.2, -4.2, 0.6), (0.2, -2.0, 1.2)],
+             'R': [(-1.0, -9.1, 3.0), (-0.3, -0.8, -7.2), (-0.2, -0.6, -4.8), (-0.2, -1.2, -1.6)]}
 
 
 def pose(phase, kind, cheat=0.0):
@@ -703,6 +721,8 @@ def pose(phase, kind, cheat=0.0):
     elif kind == 'attack':
         k = _keyed(ATTACK, phase); lean = k['lean']; crouch = k['crouch']; hp = k['hp']; yaw = math.radians(k['yaw']); jaw = k['jaw']
         legsw = {'L': k['legs'][0], 'R': k['legs'][1]}; armsw = 0.0; armlift = 0.0
+    elif kind == 'rise':
+        k = _keyed(RISE, phase); lean = k['lean']; hp = k['hp']; jaw = k['jaw']; armsw = 0.0; armlift = 0.0
     else:                                                   # roar
         k = _keyed(ROAR, phase); lean = k['lean']; hp = k['hp']; jaw = k['jaw']; armsw = 0.0; armlift = 0.0
     yaw += cheat
@@ -719,6 +739,15 @@ def pose(phase, kind, cheat=0.0):
     low = min(J['hoofL'][1], J['hoofR'][1]) - 1.4
     for k_ in list(J): J[k_] = add(J[k_], [0, -low, 0])
     up = -low
+    if kind == 'rise':                                      # down on one knee: the legs drawn from the kneel toward the stance
+        kn = _keyed(RISE, phase)['kn']
+        for side in 'LR':
+            o = 1 if side == 'L' else -1
+            p_ = v(o * 7.4, KNEEL_PEL, -0.5)
+            for n_, d_ in zip(('hip', 'knee', 'hock', 'fet', 'hoof'), [(0, 0, 0)] + KNEEL_LEG[side]):
+                p_ = add(p_, [d_[0] * (o if side == 'L' else 1), d_[1], d_[2]])
+                J[n_ + side] = lerp(J[n_ + side], p_, kn)
+        up += (KNEEL_PEL - (HIP + up)) * kn
     pel = v(sway, HIP - crouch + up, 0)
     J['pelvis'] = pel
     T = lambda p, wl=1.0, wy=1.0: roty(rotx(p, lean * wl, pel), yaw * wy, pel)
@@ -737,6 +766,12 @@ def pose(phase, kind, cheat=0.0):
             o = 1 if side == 'L' else -1
             J['handT' + side] = T(v(hx + o * sp * 0.5 + sway, hy - crouch + up, hz), 0.5)
             J['claw' + side] = nrm(roty(list(k['cd']), yaw))
+    elif kind == 'rise':
+        k = _keyed(RISE, phase); hx, hy, hz = k['hand']; sp = k['spread']
+        for side in 'LR':
+            o = 1 if side == 'L' else -1
+            J['handT' + side] = v(hx + o * sp * 0.5, hy, hz)
+            J['claw' + side] = nrm(list(k['cd']))
     elif kind == 'roar':
         ar = _keyed(ROAR, phase)['arms']
         for side in 'LR':
@@ -793,6 +828,7 @@ def sculpt(theta, phase, kind):
     S.melt([t_pel, t_wst, t_chs], 4.0)
     for p_ in pecs: S.join(p_, t_chs, 3.0)
     S.join(t_hmp, t_chs, 3.5); S.join(t_nck, t_chs, 3.0); S.join(t_nck, t_hmp, 2.5)
+    S.tor(add(nck, add(scl(up, -0.6), scl(fw, 1.6))), add(up, scl(fw, 0.5)), 8.0, 1.9, IRON, tag='collar')         # a slave's iron collar
 
     # ---- arms: the great knot of the shoulder, the upper arm, the heavy forearm, the clawed hand, the iron manacle
     for side in 'LR':
@@ -821,6 +857,13 @@ def sculpt(theta, phase, kind):
             c_ = S.cap(k3, t3, 1.75, 0.45, CLAW)
             S.join(f_, a_hd, 2.0); S.join(c_, f_, 1.0)
         S.tor(lerp(e3, h3, 0.76), sub(h3, e3), 5.4, 1.5, IRON, tag='manacle')
+        # a pauldron of black iron over the shoulder, two lames, two spikes on the top one (strapped on, not grown: not melted)
+        ua = nrm(add(up, scl(sx, o * 0.55))); xa = nrm(sub(scl(sx, o), scl(ua, dot(scl(sx, o), ua))))
+        S.ell(add(add(s3, scl(ua, 5.6)), scl(xa, 0.6)), (6.6, 2.2, 6.6), BLACKIRON, axes=(xa, ua, fw), tag='pauldron')
+        S.ell(add(add(s3, scl(ua, 2.6)), scl(xa, 4.4)), (4.2, 1.8, 5.8), BLACKIRON, axes=(xa, ua, fw), tag='pauldron')
+        for fz in (-2.2, 2.2):
+            b_ = add(add(s3, scl(ua, 7.0)), add(scl(fw, fz), scl(xa, 0.6)))
+            S.cap(b_, add(b_, add(scl(ua, 5.6), scl(xa, 2.4))), 1.3, 0.3, CLAW)
 
     # ---- legs: a heavy thigh, the shin to the backward-bending hock, the shaggy cannon, the cloven hoof
     for side in 'LR':
@@ -904,7 +947,7 @@ def sculpt(theta, phase, kind):
                 if lit(x + dx, y + dy): put(key, x + dx, y + dy, FACE.t[1])
             for dx, dy in ((-sd, 0), (0, 0), (sd, 0), (-sd, 1), (0, 1), (sd, 1)):                # a deep socket, three wide
                 put(key, x + dx, y + dy, INK)
-            put(key, x - sd, y, GLINT)                                                            # one dull glint, on the inner side
+            put(key, x - sd, y, EMBER_HI); put(key, x, y, EMBER)                                  # the coals in them, hottest on the inner side
     S.decals.append(eyes_dcl)
 
     def mouth_dcl(F, key):
@@ -920,6 +963,31 @@ def sculpt(theta, phase, kind):
                     put(key, q[0], q[1], MOUTH)
                     if jaw > 0.7: put(key, q[0], q[1] + 1, MOUTH)
     S.decals.append(mouth_dcl)
+
+    # ---- the fire under the hide: a few cracks that glow, on the forearms and the belly (small: the hot pixels bloom)
+    def crack_dcl(F, key):
+        def line(pts, out):
+            prev = None
+            for i, p3 in enumerate(pts):
+                sp = onsurf(F, p3, out, reach=12.0)
+                q = visible(F, sp, FX, FY, tol=1.0, mats=(HIDE,)) if sp is not None else None
+                if q and prev:
+                    (x0, y0), (x1, y1) = prev, q; n = max(abs(x1 - x0), abs(y1 - y0))
+                    for j in range(n + 1):
+                        X = int(round(x0 + (x1 - x0) * j / max(1, n))); Y = int(round(y0 + (y1 - y0) * j / max(1, n)))
+                        put(key, X, Y, EMBER if (i + j) % 3 else EMBER_HI)
+                    put(key, x0 + (1 if x1 >= x0 else -1), y0 + 1, EMBER_LO)
+                prev = q
+        for side in 'LR':
+            o = 1 if side == 'L' else -1
+            e3, h3 = J['el' + side], J['hand' + side]
+            ax_ = sub(h3, e3); pp = nrm(cross(ax_, [0, 1, 0])) if abs(nrm(ax_)[1]) < 0.95 else [1, 0, 0]
+            out = nrm(add(add(fw, scl(sx, o * 0.6)), scl(up, 0.2)))
+            line([add(lerp(e3, h3, u), scl(pp, j)) for u, j in ((0.2, 0.0), (0.34, 1.2 * o), (0.46, -0.4 * o), (0.6, 0.8 * o))], out)
+        bc = add(add(wst, scl(fw, 6.0)), scl(up, 3.0))
+        line([add(bc, add(scl(sx, a_), scl(up, b_))) for a_, b_ in ((-1.0, 4.2), (0.4, 2.4), (-0.4, 0.6), (0.8, -1.2), (0.2, -2.8))], fw)
+        line([add(bc, add(scl(sx, a_), scl(up, b_))) for a_, b_ in ((0.4, 2.4), (2.4, 1.6), (3.2, 0.2))], fw)
+    S.decals.append(crack_dcl)
     return S, J, V
 
 
@@ -1194,6 +1262,7 @@ ROWS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW']                       # rows
 # the loops are drawn with an in-between after every key (fractional phases): twice as smooth at the same speed
 ATTACK_PH = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 5.5, 6, 6.5, 7]
 ROAR_PH = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 4.5, 5]
+RISE_PH = [0, 1, 2, 2.5, 3, 3.5, 4, 4.5, 5]
 
 
 def _ms(keys_ms, phases):
@@ -1205,10 +1274,11 @@ def _ms(keys_ms, phases):
     return out
 
 
-COLS = [('idle', i / 2) for i in range(12)] + [('walk', i / 2) for i in range(16)] + [('attack', p) for p in ATTACK_PH] + [('roar', p) for p in ROAR_PH]
+COLS = [('idle', i / 2) for i in range(12)] + [('walk', i / 2) for i in range(16)] + [('attack', p) for p in ATTACK_PH] + [('roar', p) for p in ROAR_PH] + [('rise', p) for p in RISE_PH]
 ANIMS = {'idle': {'from': 0, 'frames': 12, 'ms': 100}, 'walk': {'from': 12, 'frames': 16, 'ms': 65},
          'attack': {'from': 28, 'frames': len(ATTACK_PH), 'ms': _ms(ATTACK_MS, ATTACK_PH), 'keys': ATTACK_PH},
-         'roar': {'from': 28 + len(ATTACK_PH), 'frames': len(ROAR_PH), 'ms': _ms(ROAR_MS, ROAR_PH), 'keys': ROAR_PH}}
+         'roar': {'from': 28 + len(ATTACK_PH), 'frames': len(ROAR_PH), 'ms': _ms(ROAR_MS, ROAR_PH), 'keys': ROAR_PH},
+         'rise': {'from': 28 + len(ATTACK_PH) + len(ROAR_PH), 'frames': len(RISE_PH), 'ms': _ms(RISE_MS, RISE_PH), 'keys': RISE_PH}}
 
 
 def shadow_img():
@@ -1282,7 +1352,7 @@ if __name__ == '__main__':
     sheet.save(os.path.join(OUT, 'boss_sheet.png')); body.save(os.path.join(OUT, 'boss_body.png')); fxs.save(os.path.join(OUT, 'boss_fx.png'))
     sh = shadow_img(); sh.save(os.path.join(OUT, 'boss_shadow.png'))
     json.dump({'image': 'boss_sheet.png', 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS,
-               'columns': ['idle %d' % (i + 1) for i in range(12)] + ['walk %d' % (i + 1) for i in range(16)] + ['attack %d' % (i + 1) for i in range(len(ATTACK_PH))] + ['roar %d' % (i + 1) for i in range(len(ROAR_PH))],
+               'columns': ['idle %d' % (i + 1) for i in range(12)] + ['walk %d' % (i + 1) for i in range(16)] + ['attack %d' % (i + 1) for i in range(len(ATTACK_PH))] + ['roar %d' % (i + 1) for i in range(len(ROAR_PH))] + ['rise %d' % (i + 1) for i in range(len(RISE_PH))],
                'animations': ANIMS, 'shadow': 'boss_shadow.png',
                'layers': {'body': 'boss_body.png', 'fx': 'boss_fx.png', 'fx_order': fxmeta,
                           'note': 'boss_sheet.png has the body and its effects put together already. The layers are there for an engine that wants to draw the swing (smear) and the ground burst itself; fx_order says, frame by frame, whether each goes in front of the body or behind it.'},

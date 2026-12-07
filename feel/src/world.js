@@ -69,6 +69,7 @@ class Arena {
       this.paintDungeon(g, cc, tc, fc); g.drawImage(this.cliffC, 0, 0);
       // what the generator's hooks hung on the faces, then the tops again (with anything laid on them) over it
       if (this.decoF) { g.drawImage(this.decoF, 0, 0); g.drawImage(this.topC, 0, 0); this.decoF.width = this.decoF.height = 0; this.decoF = null; }
+      this.cutPillars(g, tc);
       return;
     }
     // flat decor and dead tufts straight onto the ground
@@ -208,6 +209,20 @@ class Arena {
       for (const f of Gen.hooks.paint) { try { for (const c of [g, L.face, tc]) c.save(); f(this, dun.floor, L); } catch (e) { console.error('Gen.hooks.paint', e); } finally { for (const c of [g, L.face, tc]) c.restore(); } }
     }
   }
+  // ---- free-standing pillars (dun.pillars: the blocks [x0, y0, x1, y1] left standing in a room). A pillar is a top 32 px deep
+  // and a face 48 px tall under it; what it stands on is its top brought down by its height, the lower part of the face. It
+  // is lifted out of the baked layers into a sprite of its own (top, face, moss and whatever the hooks hung on it), sorted
+  // with the bodies by the foot of its face, so a body can walk round behind it and be hidden by it; only its footprint is
+  // solid (buildMasks; the strip behind it is held shut, value 9, while the floor is dressed, then opened: Game.enterLevel).
+  cutPillars(g, tc) {
+    this.standing = [];
+    for (const [x0, y0, x1, y1] of this.dun.pillars || []) {
+      let yb = y1; while (yb < y1 + 48 && yb < this.h && !this.dun.solid(x0 + 8, yb + 1) && !this.dun.solid(x1 - 8, yb + 1)) yb++;
+      const cv = makeCanvas(x1 - x0, yb - y0); cv.getContext('2d').drawImage(this.floorC, x0, y0, x1 - x0, yb - y0, 0, 0, x1 - x0, yb - y0);
+      tc.clearRect(x0, y0, x1 - x0, y1 - y0);
+      this.standing.push({ x: x0, y: y0, x1, y1, base: yb, foot: Math.max(y1, yb - 32), cv });
+    }
+  }
   // ---- pits. dun.pits: [{ x0, y0, x1, y1, land: [[x0, y0, x1, y1], ...], bridges: [[x0, y0, x1, y1], ...] }]: a rectangle of
   // floor dropped away, less the islands left standing in it (land: full columns of rock rising out of the dark) and the stone
   // decks that cross it (bridges: thin spans). pitM is 1 where there is nothing underfoot. Nothing here is solid: a pit is
@@ -307,6 +322,8 @@ class Arena {
       if (all[i * 4 + 3] > 128) this.mask[i] = 1;
       if (face[i * 4 + 3] > 128 && top[i * 4 + 3] <= 128) this.faceM[i] = 1;
     }
+    // a free-standing pillar: solid at its footprint only; behind it held shut (9) until the floor is dressed
+    for (const s of this.standing || []) for (let y = s.y; y < s.foot; y++) for (let x = s.x; x < s.x1; x++) { const i = y * w + x; if (this.mask[i] === 1) this.mask[i] = 9; }
     // foot of every face column: the first low-ground row under it; and the face's height there
     this.foot = new Int16Array(w * h).fill(-1);
     for (let x = 0; x < w; x++) {

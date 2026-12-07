@@ -151,27 +151,60 @@ const PropArt = {
   rib(put, x, y, w, dir = 1) { const B = this.BONEP; for (let i = 0; i < w; i++) { const u = i / (w - 1), yy = y - Math.round(Math.sin(u * Math.PI) * 2); put(x + i * dir, yy, u < 0.5 ? B.H : B.L); put(x + i * dir, yy + 1, B.S); } },
   spine(put, x, y, n, dx = 2) { const B = this.BONEP; for (let i = 0; i < n; i++) { put(x + i * dx, y, B.L); put(x + i * dx + 1, y, B.M); put(x + i * dx, y + 1, B.S); } },
   IRONP: { H: '#a8acba', L: '#7e8292', M: '#535564', D: '#33333e', r: '#7a4a2e', R: '#9a6038', o: '#b07848' },
-  // a nasal helm: a pointed iron cap, a brim band, the nose bar down over the face
+  // ---- what the dead left: arms and armour in their heaps. Steel lit along its upper edge, a darker flat, a dark edge; iron
+  // fittings; rust in patches; leather wound round the grips
+  ARMS: { W: '#e6eaf0', S: '#a6acba', s: '#7e8494', f: '#5c6272', d: '#444856', H: '#b6bac6', L: '#8c909e', M: '#5e6070', D: '#34343e',
+    r: '#7a4226', o: '#a65e36', q: '#c27e48', a: '#80583a', b: '#57392a', c: '#33221a', R: '#74302a', P: '#4e1e1c', Y: '#a88c5e', y: '#76603e', x: '#5a4430', w: '#8c6c46' },
+  // a nasal helm, dented: a pointed iron cap, the brim band with its rivets, the nose bar down over the face
   helm(put, x, y) {
-    this.rows(put, x, y, ['...LM...', '..HLMD..', '.HLLMMD.', '.LLMMRD.', 'HLLMrMDD', 'MMMMMDDD', '...MD...', '...MD...'], this.IRONP);
+    this.rows(put, x, y, ['....HL...', '...HLLM..', '..HLLLMD.', '..LLLDrD.', '.HLLMDMMD', '.LMMMMMDD', '.MHMMMHDD', '....MD...', '....MD...'], this.ARMS);
   },
   // a breastplate gone to rust, stood against the heap: neck and arm holes, a ridge down the middle
   cuirass(put, x, y) {
     this.rows(put, x, y, ['.LM...MD.', 'HLMr.rMMD', 'HLLRoRMMD', 'LLRoHRMRD', 'LLLRHMrMD', '.LRRLMMD.', '.LLrLMRD.', '..LRLMD..', '..MMMDD..'], this.IRONP);
   },
-  // an old sword driven point first into the heap: pommel, grip, guard, the blade going in
+  // an arming sword driven point first into the heap: a round pommel, the grip wound in leather, a broad crossguard with its
+  // quillons turned down, the blade (its lit edge, the fuller, the dark edge) going in, rust creeping up it
   sword(put, x, y, n) {
-    const I = this.IRONP; put(x + 3, y, '#c09a50'); put(x + 4, y, '#8a6a30'); put(x + 3, y + 1, '#8a6a30');
-    for (let j = 2; j < 5; j++) { put(x + 3, y + j, j % 2 ? '#5a3a26' : '#3a2620'); put(x + 4, y + j, '#2a1c1a'); }
-    for (let i = 0; i < 8; i++) put(x + i, y + 5, i < 2 ? '#c09a50' : i < 6 ? '#9a7638' : '#6a5028');
-    put(x, y + 6, '#6a5028'); put(x + 7, y + 6, '#4a381c');
-    for (let j = 0; j < n; j++) { put(x + 2, y + 6 + j, I.H); put(x + 3, y + 6 + j, j % 6 === 4 ? I.R : I.L); put(x + 4, y + 6 + j, I.M); put(x + 5, y + 6 + j, I.D); }
+    this.rows(put, x, y, ['....HHL....', '...HLLMD...', '...LLMMD...', '....MMD....', '....abc....', '....bbc....', '....abc....', '....bbc....', '....abc....', '.HHLLLLMMD.', 'HLMMMMMMMDD', 'DD.......DD'], this.ARMS);
+    const A = this.ARMS;
+    for (let j = 0; j < n; j++) {
+      const yy = y + 11 + j; put(x + 4, yy, A.W); put(x + 5, yy, j < 7 ? A.f : A.S); put(x + 6, yy, A.d);
+      if (j % 7 === 4) put(x + 6, yy, A.r); if (j % 9 === 6) { put(x + 5, yy, A.o); put(x + 6, yy, A.r); } if (j === 2) put(x + 5, yy, A.r);
+    }
+  },
+  // the same sword lying across the heap, tipped a little: tip to the left, hilt to the right; snapped: the blade broken off short
+  // in a jagged end
+  swordFlat(put, x, y, len, snapped) {
+    const A = this.ARMS, L = snapped ? Math.round(len * 0.6) : len, at = i => y + Math.round(i * 0.18);
+    for (let i = 0; i < L; i++) {
+      const X = x - i, Y = at(i), tip = !snapped && i >= L - 3, end = snapped && i >= L - 2;
+      if (tip) { put(X, Y + 1, i === L - 1 ? A.S : A.W); if (i < L - 1) put(X, Y + 2, A.d); continue; }
+      put(X, Y, end && i === L - 1 ? A.s : A.W); put(X, Y + 1, i < 7 ? A.f : A.S); if (!(end && i === L - 1)) put(X, Y + 2, A.d);
+      if (i % 6 === 4) put(X, Y + 2, A.r); if (i % 8 === 6) { put(X, Y + 1, A.o); put(X - 1, Y + 1, A.r); }
+    }
+    const gy = at(0) + 1;
+    this.rows(put, x + 1, gy - 4, ['DH', 'HL', 'HL', 'LM', 'LM', 'MM', 'MD', 'MD', 'DD'], A);
+    for (let i = 0; i < 5; i++) { put(x + 3 + i, gy - 1, i % 2 ? A.b : A.a); put(x + 3 + i, gy, i % 2 ? A.c : A.b); }
+    this.rows(put, x + 8, gy - 2, ['.HL.', 'HLLM', 'LMMD', '.MD.'], A);
+  },
+  // a heater shield gone into the heap at a slant, its paint faded: a field of old red, a pale cross, the iron rim, a gouge
+  shield(put, x, y) {
+    this.rows(put, x, y, ['LHHHHHHHHMD', 'HRRRRYRRRPD', 'HRRRRYRRPPD', 'HYYYYYyyyyD', 'HRRxRYRRPPD', '.HRRRYRRPD.', '.LRRRYRPPD.', '..LRRyRPD..', '..LRxyPPD..', '...LRyPD...', '....LPD....', '.....D.....'], this.ARMS);
+  },
+  // a spear snapped in two: the head (a leaf of steel on its socket) and a length of shaft, splintered where it broke
+  spear(put, x, y, len) {
+    const A = this.ARMS;
+    for (let i = 0; i < len; i++) { const X = x + i, Y = y - Math.round(i * 0.3); put(X, Y, i % 5 === 2 ? A.x : A.w); put(X, Y + 1, A.x); }
+    put(x - 1, y - 1, A.w); put(x - 1, y + 1, A.x); put(x - 2, y, A.w);
+    const hx = x + len, hy = y - Math.round(len * 0.3);
+    this.rows(put, hx, hy - 3, ['..LD...', '.HSSWW.', 'MSSSSSW', '.DssSd.', '..dd...'], A);
   },
   // a heap of bones in a corner, drawn for a west corner (highest at its back left; mirrored for the east). shape 0..2;
   // extra: '' | 'helm' (on the top skull) | 'helm2' (lying by itself) | 'cuirass' | 'sword'
   pile(shape, extra, east) {
     return this.get(['pile', shape, extra, east ? 'E' : 'W'].join('_'), () => {
-      const W = 34, H = 30, by = 27, P = [];
+      const W = 38, H = 34, by = 31, P = [];
       const bk = [], fr = [];
       if (shape === 0) {
         bk.push(p => this.bone(p, 2, by - 10, 13, by - 13), p => this.bone(p, 5, by - 6, 1, by - 15), p => { this.rib(p, 9, by - 7, 6); this.rib(p, 10, by - 5, 6); }, p => this.spine(p, 14, by - 4, 4));
@@ -187,12 +220,15 @@ const PropArt = {
         fr.push(p => this.spine(p, 14, by - 2, 5), p => this.bone(p, 3, by, 14, by - 1), p => this.skull(p, 16, by - 8, 'front'), p => this.bone(p, 22, by - 2, 28, by - 3));
       }
       const top = { 0: [2, by - 21], 1: [5, by - 19], 2: [0, by - 23] }[shape];
-      if (extra === 'sword') P.push(p => this.sword(p, shape === 1 ? 8 : 9, 0, 22));
+      if (extra === 'sword') P.push(p => this.sword(p, shape === 1 ? 7 : 8, 3, 15));
+      if (extra === 'shield') P.push(p => this.shield(p, shape === 2 ? 12 : 13, by - 19));
       P.push(...bk);
-      if (extra === 'helm') P.push(p => this.helm(p, top[0], top[1] - 3));
+      if (extra === 'helm') P.push(p => this.helm(p, top[0] - 1, top[1] - 6));
       if (extra === 'cuirass') P.push(p => this.cuirass(p, shape === 2 ? 11 : 12, by - 14));
+      if (extra === 'spear') P.push(p => this.spear(p, 4, by - 6, 20));
       P.push(...fr);
-      if (extra === 'helm2') P.push(p => this.helm(p, 20, by - 8));
+      if (extra === 'helm2') P.push(p => this.helm(p, 21, by - 9));
+      if (extra === 'sword2' || extra === 'sword3') P.push(p => this.swordFlat(p, 25, by - 8, 19, extra === 'sword3'));
       const s = this.layers(W, H, 4, by, P);
       return east ? this.flip(s) : s;
     });
@@ -913,7 +949,7 @@ const Props = {
   // Dress one room. arena: the Arena; room: the generator's room (or Props.survey's); rng: a seeded Gen.rng.
   // The room's y0 is the top of its far wall's face; the floor starts 48 px below it (room.wallN gives the exact feet).
   dress(arena, room, rng) {
-    const R = room, th = R.theme || {}, growth = clamp(th.growth || 0, 0, 3), depth = R.depth || 1, fy = R.y0 + 48;
+    const R = room, th = R.theme || {}, rot = clamp(th.rot || 0, 0, 3), growth = clamp(Math.min(th.growth || 0, [3, 2, 1, 0][rot]), 0, 3), depth = R.depth || 1, fy = R.y0 + 48;   // (the rot kills the moss)
     if (R.x1 - R.x0 < 48 || R.y1 - fy < 40) return null;
     const PR = new PropRoom(arena, R), seed = Math.floor(rng() * 1e9), kind = R.kind || 'hall';
     const spans = (R.doors || []).map(d => this.doorSpan(arena, R, d));
@@ -934,7 +970,7 @@ const Props = {
       // gets torches evenly spaced along it (one, two or three by its length) and a short stub between doorways none. A room
       // is lit or not as a whole (deeper down more rooms have gone dark: their brackets hold dead brands), never one torch here
       // and four there.
-      const want = [], lit = rng.chance(clamp(1.08 - depth * 0.04, 0.5, 1));
+      const want = [], lit = rng.chance(clamp(1.08 - depth * 0.04 - rot * 0.1, 0.4, 1));
       for (const s of R.wallN || []) {
         const L = s.x1 - s.x0; if (L < 24) continue;
         const dl = spans.findIndex(d => d.ns && d.top && Math.abs(d.b - s.x0) < 10), dr = spans.findIndex(d => d.ns && d.top && Math.abs(d.a - s.x1) < 10);
@@ -958,7 +994,7 @@ const Props = {
         else for (let j = 0; j < 6; j++) for (let dx = -1; dx <= 1; dx++) P.set(t.x + dx, t.y - T - 2 - j, [16, 12, 18], 0.3 * (1 - j / 7), 1);
         for (let j = 0; j < 14; j++) P.set(t.x + 5, t.y - T + 4 + j, [12, 10, 16], 0.32, 1); for (let j = 0; j < 10; j++) P.set(t.x + 6, t.y - T + 8 + j, [12, 10, 16], 0.18, 1);   // its shadow on the wall
         stamps.push([PropArt.bracket(t.lit ? 1 : 0), t.x, t.y - T]);
-        if (t.lit) arena.lights.push({ x: t.x, y: t.y - 46, r: 80, ph: t.ph });
+        if (t.lit) arena.lights.push({ x: t.x, y: t.y - 46, r: 80 * (1 - 0.16 * rot), ph: t.ph });     // (choked by the rot: a smaller, guttering light)
       }
     }
 
@@ -1013,7 +1049,7 @@ const Props = {
       if (nearDoor(cn.x, cn.y, 26) || avoided(cn.x, cn.y)) continue;
       const roll = rng(), top = cn.sy > 0, wx = wallX(Math.round(cn.x), Math.round(cn.y), -cn.sx);
       if (roll < boneP && piles < 2 + (depth > 4)) {
-        const extra = rng.pick(['', '', 'helm', 'cuirass', 'sword', 'helm2', '', 'helm']), shape = rng.int(0, 2), s = PropArt.pile(shape, extra, cn.sx < 0);
+        const extra = rng.pick(['', '', 'helm', 'cuirass', 'sword', 'helm2', '', 'helm', 'sword2', 'sword3', 'shield', 'spear']), shape = rng.int(0, 2), s = PropArt.pile(shape, extra, cn.sx < 0);
         const x = wx + cn.sx * 4, y = top ? footAt(Math.round(wx + cn.sx * 10)) + 8 : R.y1 - 3;
         const hx = Math.round(x + cn.sx * 8), hy = y - 3;
         if (!floorAt(hx, hy) || spawnNear(hx, hy, 22) || !clear(hx, hy, 12)) continue;

@@ -1,0 +1,146 @@
+{
+ "image": "keeper_sheet.png",
+ "frame": {
+  "w": 64,
+  "h": 64
+ },
+ "feet": {
+  "x": 32,
+  "y": 56
+ },
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "idle 1",
+  "idle 2",
+  "idle 3",
+  "idle 4",
+  "idle 5",
+  "idle 6",
+  "idle 7",
+  "idle 8",
+  "idle 9",
+  "idle 10",
+  "idle 11",
+  "idle 12",
+  "talk 1",
+  "talk 2",
+  "talk 3",
+  "talk 4",
+  "talk 5",
+  "talk 6",
+  "talk 7",
+  "talk 8",
+  "beckon 1",
+  "beckon 2",
+  "beckon 3",
+  "beckon 4",
+  "beckon 5",
+  "beckon 6",
+  "beckon 7",
+  "beckon 8",
+  "glance 1",
+  "glance 2",
+  "glance 3",
+  "glance 4",
+  "glance 5",
+  "glance 6",
+  "glance 7",
+  "glance 8",
+  "nod 1",
+  "nod 2",
+  "nod 3",
+  "nod 4",
+  "nod 5",
+  "nod 6",
+  "flinch 1",
+  "flinch 2",
+  "flinch 3",
+  "flinch 4",
+  "flinch 5"
+ ],
+ "animations": {
+  "idle": {
+   "from": 0,
+   "frames": 12,
+   "ms": 160,
+   "loop": true
+  },
+  "talk": {
+   "from": 12,
+   "frames": 8,
+   "ms": 115,
+   "loop": true
+  },
+  "beckon": {
+   "from": 20,
+   "frames": 8,
+   "ms": [
+    120,
+    110,
+    110,
+    120,
+    110,
+    120,
+    110,
+    150
+   ],
+   "loop": false
+  },
+  "glance": {
+   "from": 28,
+   "frames": 8,
+   "ms": [
+    120,
+    110,
+    150,
+    260,
+    220,
+    140,
+    120,
+    140
+   ],
+   "loop": false
+  },
+  "nod": {
+   "from": 36,
+   "frames": 6,
+   "ms": [
+    100,
+    120,
+    200,
+    140,
+    120,
+    140
+   ],
+   "loop": false
+  },
+  "flinch": {
+   "from": 42,
+   "frames": 5,
+   "ms": [
+    50,
+    70,
+    110,
+    150,
+    200
+   ],
+   "loop": false
+  }
+ },
+ "shadow": "keeper_shadow.png",
+ "top": 37,
+ "notes": [
+  "every direction is the figure turned, not mirrored",
+  "keeper_shadow.png goes under every frame",
+  "top: the height of his hood above his feet in pixels (where his speech hangs)"
+ ]
+}

@@ -40,8 +40,11 @@ const WEAPONS = {
   },
 };
 const WEAPON_ORDER = ['sword', 'flail', 'halberd', 'spear'];
-// (a number key asks for that weapon only; Q asks for the next one he has: the knight tells them apart by this)
-if (typeof addEventListener !== 'undefined') addEventListener('keydown', e => { const w = { Digit1: 'sword', Digit2: 'flail', Digit3: 'halberd', Digit4: 'spear' }[e.code]; if (w) Input._digit = w; else if (e.code === 'KeyQ') Input._digit = null; });
+// what he carries is named by kind ('javelin' for the javelins); what he holds by its sheet ('spear')
+const wKind = w => w === 'spear' ? 'javelin' : w, wSheet = k => k === 'javelin' ? 'spear' : k;
+// (which key asked for a weapon: in a run 1 and 2 are his two hands and Q swaps them; in the lab 1-4 still name a weapon.
+// This listener is added before the one in core.js, so the key is known when Input.weapon is read)
+if (typeof addEventListener !== 'undefined') addEventListener('keydown', e => { if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyQ'].includes(e.code)) Input._wkey = e.code; });
 
 class Knight {
   constructor(x, y, weapon = 'sword') {
@@ -57,16 +60,81 @@ class Knight {
     this.spears = 3; this.maxSpears = 3; this.endless = false; this.emptyT = 0; this.pipT = 0;
     // what he has: in the lab and the tests, everything; in a run he sets out with the sword alone and finds the rest
     // (the floor change carries `has` and the javelins over)
-    this.has = { sword: true, flail: true, halberd: true, javelin: true };
-    if (Knight.inRun()) { this.has = { sword: true, flail: false, halberd: false, javelin: false }; this.spears = 0; if (weapon !== 'sword') weapon = 'sword'; }
+    // TWO WEAPONS. He carries at most two (`carry`, kinds: 'sword' | 'flail' | 'halberd' | 'javelin'), one in his hand. In the
+    // lab and the tests every weapon is his to call up (`allArms`): carry is then the one in hand and the one held before it.
+    this.allArms = !Knight.inRun();
+    if (!this.allArms) { this.spears = 0; this.maxSpears = 0; if (weapon !== 'sword') weapon = 'sword'; this.carry = ['sword']; }
+    else this.carry = [wKind(weapon), weapon === 'sword' ? 'flail' : 'sword'];
+    // STAMINA. Rolls and blows cost it; it comes back after a short pause. At nothing he is winded for a moment.
+    this.maxSt = 100; this.st = 100; this.stPause = 0; this.windT = 0; this.stFlash = 0; this.stGhost = 100; this.stGhostT = 0; this.puffT = 0; this.tiredSwing = false;
+    this.refuseT = 0; this.headShake = 0; this.tiredT = 0; this.swapT = 0; this.noHandT = 0;
     this.crackK = 0;
-    this.armour = 'plate';                  // 'plate' | 'mail' (see wear): which sheets he is drawn from, his health, his legs
+    this.armour = 'plate';                  // 'plate' | 'mail' | 'brig' | 'leather' (see wear): which sheets he is drawn from, his health, his legs
     this.setWeapon(weapon);
   }
-  // the sheets for what he wears: Pack.knight (plate) or Pack.knightMail (the same layout, the same poses)
-  kit() { return this.armour === 'mail' && Pack.knightMail ? Pack.knightMail : Pack.knight; }
+  // the sheets for what he wears: Pack.knight (plate), Pack.knightMail, Pack.knightBrig, Pack.knightLeather (the same layout, the same poses)
+  kit() { const a = this.armour, K = a && a !== 'plate' ? Pack['knight' + a[0].toUpperCase() + a.slice(1)] : null; return K || Pack.knight; }
   arm() { return Knight.ARMOUR[this.armour] || Knight.ARMOUR.plate; }
-  // put on 'plate' or 'mail': the sheets change at once, his health is scaled to the new maximum (keep: carried over a floor as it was)
+  // ---- the two weapons
+  // what he has, by kind (read by loot and the HUD). Setting it (a test, or the stair carrying it over) sets what he carries.
+  get has() {
+    const c = this.carry || [], all = !!this.allArms;
+    return { sword: all || c.includes('sword'), flail: all || c.includes('flail'), halberd: all || c.includes('halberd'), javelin: all || c.includes('javelin'), _carry: c.slice(), _all: all, _held: this.weapon };
+  }
+  set has(v) {
+    if (!v) return;
+    if (v._carry) { this.allArms = !!v._all; this.carry = v._carry.slice(0, 2); }
+    else { this.allArms = false; this.carry = ['sword', 'flail', 'halberd', 'javelin'].filter(k => v[k]).slice(0, 2); if (!this.carry.length) this.carry = ['sword']; }
+    if (!this.allArms && !this.carry.includes('javelin')) this.maxSpears = 0;
+    const held = v._held && this.carry.includes(wKind(v._held)) ? v._held : this.carry.includes(wKind(this.weapon || 'sword')) ? this.weapon : wSheet(this.carry[0]);
+    if (this.W && held !== this.weapon) this.setWeapon(held);
+  }
+  // the carried weapon not in his hand (a kind), or null
+  offhand() { const h = wKind(this.weapon); return (this.carry || []).find(k => k !== h) || null; }
+  // FX and sound for a refused weapon key (nothing in that hand)
+  // ---- stamina
+  // pay n for an action. False: too tired (winded, or nothing left), and the action is refused with a tell (quiet: no tell,
+  // the caller decides what a tired attempt does). An action that takes more than is left still goes, and leaves him winded.
+  spend(n, quiet) {
+    if (this.tireless()) return true;
+    if (this.windT > 0 || this.st <= 0.5) { if (!quiet) this.tooTired(); return false; }
+    if (this.stGhost <= this.st + 0.5) { this.stGhost = this.st; this.stGhostT = 0.45; }       // (the ghost marks where a run of spending began)
+    this.st -= n * (this.arm().stam || 1); this.stPause = 0.6;
+    if (this.st <= 0) { this.st = 0; this.winded(); }
+    return true;
+  }
+  // tests run as they always have (no stamina) unless they ask for it (Game.stamina = true)
+  tireless() { return !!(typeof Game !== 'undefined' && Game.manual && !Game.stamina); }
+  winded() {
+    this.windT = 1.15; this.stFlash = 0.6; this.puffT = 0;
+    Knight.snd('winded', 1, () => { Audio2.noiseBurst({ dur: 0.34, f0: 900, f1: 420, q: 1.1, vol: 0.18, a: 0.06, verb: 0.15 }); Audio2.noiseBurst({ dur: 0.3, f0: 700, f1: 380, q: 1.1, vol: 0.13, a: 0.08, verb: 0.15, delay: 0.42 }); });
+    if (!Knight.seenWinded && typeof UI !== 'undefined' && UI.toast && !this.tireless()) { Knight.seenWinded = true; UI.toast(null, 'WINDED', 'STAMINA SPENT: NO ROLLING TILL HE CATCHES HIS BREATH', true); }
+  }
+  // the tell for a refused action: the bar flashes, he shakes his head, a short grunt
+  tooTired() {
+    if (this.refuseT > 0) { this.stFlash = Math.max(this.stFlash, 0.35); return; }
+    this.refuseT = 0.3; this.stFlash = 0.5; this.headShake = 0.28;
+    Knight.snd('tired', 1, () => { Audio2.tone({ dur: 0.1, f0: 150, f1: 95, type: 'sawtooth', vol: 0.05, verb: 0.05 }); Audio2.noiseBurst({ dur: 0.16, f0: 520, f1: 260, q: 1.4, vol: 0.16, a: 0.01, verb: 0.08 }); });
+    FX.puff(this.x + Math.cos(this.face) * 4, this.y - 26, 2, 10, -Math.PI / 2, '#8a8494');
+  }
+  // what a blow costs: by weapon (heavier weapons more), a heavy or a charged throw about twice
+  stCost(heavy) { const c = Knight.ST_COST[this.weapon] || 8; return heavy ? c * 2 : c; }
+  stUpdate(dt) {
+    this.windT -= dt; this.stFlash -= dt; this.refuseT -= dt; this.headShake -= dt; this.stGhostT -= dt;
+    if (this.stGhostT <= 0) this.stGhost = Math.max(this.st, this.stGhost - 70 * dt);
+    if ((this.stPause -= dt) > 0) return;
+    let rate = 32 * (typeof Items !== 'undefined' && Items.hasteT > 0 ? 2 : 1);
+    if (this.state === 'heavy' && this.phase === 'charge') rate *= 0.35;          // holding a charge: slow to come back
+    if (this.bookOut) rate *= 0.5;
+    if (this.windT > 0) rate *= 0.8;
+    this.st = Math.min(this.maxSt, this.st + rate * dt);
+    if (this.windT > 0) {                                                         // winded: breath puffing from his helm
+      if ((this.puffT -= dt) <= 0) { this.puffT = 0.42; const a = this.face; FX.dust.push({ x: this.x + Math.cos(a) * 5, y: this.y + Math.sin(a) * 2, z: 27, vx: Math.cos(a) * 16, vy: Math.sin(a) * 8, vz: 6, r: 1.6, life: 0.55, max: 0.55, col: '#b8b4c4' }); }
+    }
+  }
+  // the haste draught: how much quicker he is (1 normally)
+  quick() { return typeof Items !== 'undefined' && Items.hasteT > 0 ? Items.HASTE : 1; }
+  // put on 'plate', 'mail', 'brig' or 'leather': the sheets change at once, his health is scaled to the new maximum (keep: carried over a floor as it was)
   wear(kind, keep) {
     if (!Knight.ARMOUR[kind]) return false;
     const was = this.maxHp, k = this.hp / Math.max(1, was);
@@ -75,17 +143,30 @@ class Knight {
     this.setWeapon(this.weapon);
     return true;
   }
-  runSpeed() { return TUNE.runSpeed * this.arm().run; }
+  runSpeed() { return TUNE.runSpeed * this.arm().run * this.quick() * (this.tiredT > 0 ? 0.82 : 1); }
   static inRun() { return typeof Game !== 'undefined' && !!Game.run && !Game.lab && !Game.manual; }
-  // does he have this weapon? (the javelin's key is 'spear')
-  owns(w) { return !!this.has[w === 'spear' ? 'javelin' : w]; }
-  // a weapon found: 'flail' | 'halberd' | 'javelin' (a javelin bundle also fills his javelins to three; a later one refills)
-  give(kind) {
-    const k = kind === 'spear' ? 'javelin' : kind; if (!(k in this.has)) return false;
-    const fresh = !this.has[k]; this.has[k] = true;
-    if (k === 'javelin') { this.maxSpears = Math.max(this.maxSpears, 3); this.spears = Math.max(this.spears, this.maxSpears); this.pipT = 0.9; this.emptyT = 0; }
-    if (fresh && (this.state === 'move' || this.state === 'hurt') && !this.bookOut) Input.weapon = k === 'javelin' ? 'spear' : k;     // he takes it up
-    return true;
+  // does he have this weapon (to hand)? (the javelin's key is 'spear')
+  owns(w) { return !!this.allArms || (this.carry || []).includes(wKind(w)); }
+  // would a weapon found go in a free hand (or be taken in place of the one in his hand)?
+  handsFull() { return !this.allArms && (this.carry || []).length >= 2; }
+  // a weapon found: 'sword' | 'flail' | 'halberd' | 'javelin' (n: how many javelins in the bundle, three if not said). With a
+  // hand free it is carried; with both full it is taken in place of the one in his hand, and that one is dropped at his feet
+  // (src/loot.js lays it there, to be taken back). One he carries already: a javelin bundle fills his javelins; else nothing.
+  // Returns false if it can't be taken, else the kind dropped (or true).
+  give(kind, n) {
+    const k = wKind(kind); if (!['sword', 'flail', 'halberd', 'javelin'].includes(k)) return false;
+    const fill = () => { this.maxSpears = Math.max(this.maxSpears || 0, 3); this.spears = Math.min(this.maxSpears, Math.max(this.spears, n === undefined ? this.maxSpears : this.spears + n)); this.pipT = 0.9; this.emptyT = 0; };
+    if (this.owns(k)) { if (k === 'javelin') { fill(); return true; } return false; }
+    let dropped = null, dn = 0;
+    if (this.carry.length < 2) this.carry.push(k);
+    else {
+      const i = Math.max(0, this.carry.indexOf(wKind(this.weapon))); dropped = this.carry[i]; this.carry[i] = k;
+      if (dropped === 'javelin') { dn = this.spears; this.spears = 0; this.maxSpears = 0; }
+    }
+    if (k === 'javelin') { this.maxSpears = 3; this.spears = Math.min(3, n === undefined ? 3 : n); this.pipT = 0.9; this.emptyT = 0; }
+    if (dropped || !this.bookOut) Input.weapon = wSheet(k), Input._wkey = null;                  // he takes it up (as soon as a swing or a roll ends)
+    if (dropped && typeof Loot !== 'undefined' && Loot.dropWeapon) Loot.dropWeapon(dropped, dn);
+    return dropped || true;
   }
   setWeapon(w) {
     this.weapon = w; this.W = WEAPONS[w]; this.S = this.kit()[w] || Pack.knight[w];
@@ -97,26 +178,33 @@ class Knight {
 
   // ---------------------------------------------------------------- update
   update(dt, G) {
-    this.t += dt; this.animT += dt; this.iframes -= dt; this.flash -= dt; this.rollCd -= dt; this.slow -= dt;
-    this.emptyT -= dt; this.pipT -= dt;
+    // the haste draught quickens his blows and his rising from a roll; winded, his blows come slower
+    const q = this.quick(), swinging = this.state === 'attack' || this.state === 'heavy';
+    const tk = swinging ? (this.tiredSwing ? 0.72 : 1) * q : this.state === 'roll' && this.t > TUNE.rollTime ? q : 1;
+    this.t += dt * tk; this.animT += dt; this.iframes -= dt; this.flash -= dt; this.rollCd -= dt * q; this.slow -= dt;
+    this.emptyT -= dt; this.pipT -= dt; this.swapT -= dt; this.noHandT -= dt; this.tiredT -= dt;
+    this.stUpdate(dt);
     // the strength draught's cracks: they open over the first seconds and close as it wears off
     const st = typeof Items !== 'undefined' ? Items.strT || 0 : 0, want = st > 0 ? clamp((Items.STR_TIME - st) / 2.6, 0, 1) * clamp(st / 1.6, 0, 1) : 0;
     this.crackK = approach(this.crackK || 0, want, dt * (want > this.crackK ? 0.6 : 0.9));
-    // the lab: H changes his armour, plate to mail and back (the old one isn't left lying: this is for trying them)
-    if (Input.pressed.has('KeyH') && Game.lab && !Game.manual && this.alive) { this.wear(this.armour === 'mail' ? 'plate' : 'mail'); this.armourSeen = true; FX.puff(this.x, this.y, 5, 22, null, '#6a6470'); Audio2.play('clang', 0.4); if (typeof UI !== 'undefined' && UI.toast) UI.toast(this.armour, LootInfo[this.armour].name, LootInfo[this.armour].hint); }
+    // the lab: H changes his armour, plate, mail, brigandine, leather and round (the old one isn't left lying: this is for trying them)
+    if (Input.pressed.has('KeyH') && Game.lab && !Game.manual && this.alive) {
+      const kinds = ['plate', 'mail', 'brig', 'leather'].filter(k => Knight.ARMOUR[k]), nx = kinds[(kinds.indexOf(this.armour) + 1) % kinds.length];
+      this.wear(nx); this.armourSeen = true; FX.puff(this.x, this.y, 5, 22, null, '#6a6470'); Audio2.play('clang', 0.4);
+      if (typeof UI !== 'undefined' && UI.toast && typeof LootInfo !== 'undefined' && LootInfo[this.armour]) UI.toast(this.armour, LootInfo[this.armour].name, LootInfo[this.armour].hint);
+    }
     const mv = Input.move(), moving = Math.hypot(mv.x, mv.y) > 0.15;
     if (moving) this.moveDir = Math.atan2(mv.y, mv.x);
     const aw = Input.aimWorld();
     if (aw) this.aim = aw.dir !== undefined ? aw.dir : Math.atan2(aw.y - (this.y - 14), aw.x - this.x);
     else if (moving) this.aim = this.moveDir;
-    if (Input.weapon && !this.owns(Input.weapon)) {             // only what he has: a key for one he lacks does nothing; Q goes on to the next he has
-      const cyc = Input._digit !== Input.weapon, i0 = WEAPON_ORDER.indexOf(Input.weapon);
-      let to = null; if (cyc) for (let k = 0; k < 4 && !to; k++) { const w = WEAPON_ORDER[(i0 + k) % 4]; if (this.owns(w)) to = w; }
-      Input.weapon = to; Input._digit = null;
-    }
+    this.askWeapon();
     if (Input.weapon) {                     // a switch asked for mid-swing or mid-roll waits for it to finish (it used to be dropped)
       if (Input.weapon === this.weapon) Input.weapon = null;
-      else if (this.state === 'move' || this.state === 'hurt') { this.setWeapon(Input.weapon); FX.puff(this.x, this.y, 3, 14); Audio2.play('pickup'); Input.weapon = null; }
+      else if (this.state === 'move' || this.state === 'hurt') {
+        if (this.allArms && !this.carry.includes(wKind(Input.weapon))) { const i = this.carry.indexOf(wKind(this.weapon)); this.carry[i < 0 ? 0 : 1 - i] = wKind(Input.weapon); }   // (the lab: carry = this one and the one before)
+        this.setWeapon(Input.weapon); FX.puff(this.x, this.y, 3, 14); Audio2.play('pickup'); Input.weapon = null; this.swapT = 0.25;
+      }
     }
     switch (this.state) {
       case 'move': this.updateMove(dt, mv, moving, G); break;
@@ -135,6 +223,21 @@ class Knight {
     this.pickFrame(dt, moving);
   }
   fric(dt, k) { const f = Math.pow(k, dt); this.vx *= f; this.vy *= f; }
+  // a weapon key: read which key it was (Input._wkey) against what he carries. In a run 1 and 2 are his two hands and Q swaps
+  // them; a weapon he doesn't carry can't be had. In the lab 1-4 call up any weapon (it takes the other hand's place).
+  askWeapon() {
+    const code = Input._wkey; Input._wkey = null;
+    if (!Input.weapon && !code) return;
+    const carry = this.carry, off = this.offhand();
+    if (code === 'KeyQ') { Input.weapon = off ? wSheet(off) : null; if (!off) this.noHand(); return; }
+    if (!this.allArms) {
+      if (code === 'Digit1' || code === 'Digit2') { const k = carry[code === 'Digit1' ? 0 : 1]; Input.weapon = k ? wSheet(k) : null; if (!k) this.noHand(); return; }
+      if (code === 'Digit3' || code === 'Digit4') { Input.weapon = null; return; }
+      if (Input.weapon && !this.owns(Input.weapon)) Input.weapon = off ? wSheet(off) : null;      // (a request with no key: the touch button, a script) the other hand
+    }
+  }
+  // a weapon key with nothing in that hand: a dry tap and the medallion shakes
+  noHand() { this.noHandT = 0.3; Audio2.play('refuse'); }
 
   // which frame of the sheet to show, and the events tied to frames (footsteps)
   pickFrame(dt, moving) {
@@ -187,6 +290,7 @@ class Knight {
   // ---------------------------------------------------------------- roll (the sheet's dive / tumble / landing)
   startRoll(mv, G) {
     Input.consume('roll');
+    if (!this.spend(Knight.ST_ROLL)) return;                                   // too tired: no roll (the bar flashes, he shakes his head)
     const has = Math.hypot(mv.x, mv.y) > 0.2;
     this.rollDir = has ? Math.atan2(mv.y, mv.x) : this.face;
     this.state = 'roll'; this.t = 0; this.rollPrev = 0; this.face = this.rollDir; this.landed = false;
@@ -304,6 +408,8 @@ class Knight {
   noThrow() { return this.W.hit === 'throw' && this.spears <= 0; }
   startAttack(i, G) {
     if (this.noThrow()) return this.noSpears();
+    // the blow's cost: a tired blow still goes, slower and weaker (winded, or with nothing left)
+    const A0 = this.W.combo[i]; this.tiredSwing = !this.spend(this.stCost(false) * (A0 && A0.finisher && this.W.hit === 'arc' ? 1.4 : 1), true);
     this.target = null;
     this.state = 'attack'; this.t = 0; this.combo = i; this.cur = this.W.combo[i]; this.charged = false; this.resetSwing();
     this.atk = this.W.hit === 'throw' ? this.javelinPlan(G).dir : this.aimDir(G, this.aim); this.face = this.atk; this.atkCol = this.cur.anim.col(0); this.atkIdx = 0;
@@ -311,6 +417,7 @@ class Knight {
   }
   startHeavy(G) {
     if (this.noThrow()) return this.noSpears();
+    this.tiredSwing = !this.spend(this.stCost(true), true);
     this.state = 'heavy'; this.t = 0; this.phase = 'charge'; this.charge = 0; this.charged = false; this.cur = this.W.heavy; this.resetSwing();
     this.atk = this.aim; this.face = this.atk; this.atkCol = this.cur.anim.col(this.cur.anim.start(this.W.charge)); this.atkIdx = this.W.charge;
     this.vx *= 0.3; this.vy *= 0.3; Audio2.play('charge');
@@ -396,7 +503,7 @@ class Knight {
   throwJavelin(G, A, power) {
     if (this.spears <= 0) return;
     if (!this.endless) this.spears--;
-    G.javelins.push(new Javelin(this.javelinPlan(G, this.row), A));
+    G.javelins.push(new Javelin(this.javelinPlan(G, this.row), this.tiredSwing ? Object.assign({}, A, { dmg: Math.round(A.dmg * Knight.TIRED_DMG), kb: A.kb * Knight.TIRED_DMG }) : A));
   }
   // one more on his back
   takeSpear(x, y) {
@@ -501,8 +608,8 @@ class Knight {
       if (!ok) continue;
       this.hitSet.add(e);
       // the way the weapon travels through the body: a sweep crosses it, a chop or slam drives into it
-      const cut = W.hit === 'arc' ? a + Math.PI / 2 : a;
-      G.hitEnemy(this, e, Object.assign({}, A, { dmg: Math.round(A.dmg * power), kb: A.kb * power, death: W.death, weapon: this.weapon, charged: this.charged }), cut, Math.atan2(dy, dx));
+      const cut = W.hit === 'arc' ? a + Math.PI / 2 : a, weak = this.tiredSwing ? Knight.TIRED_DMG : 1;
+      G.hitEnemy(this, e, Object.assign({}, A, { dmg: Math.round(A.dmg * power * weak), kb: A.kb * power * weak, death: W.death, weapon: this.weapon, charged: this.charged }), cut, Math.atan2(dy, dx));
     }
     // barrels and crates in the same reach go to pieces
     if (typeof Props !== 'undefined') Props.hitBy(G, (x, y, r) => {
@@ -516,6 +623,7 @@ class Knight {
 
   hurt(G, dmg, ang) {
     if (!this.alive || this.iframes > 0 || this.invuln) return false;
+    if (typeof Items !== 'undefined' && Items.ironBlock && Items.ironBlock(G, this, dmg, ang)) return false;     // iron skin: the blow rings off
     this.hp -= dmg; this.iframes = 0.7; this.flash = 0.1; this.state = 'hurt'; this.t = 0;
     this.vx = Math.cos(ang) * 210; this.vy = Math.sin(ang) * 210;
     G.hitstop = Math.max(G.hitstop, 6); Cam.shake(0.45); Cam.kick(ang, 4); G.hurtFlash = 0.3;
@@ -571,6 +679,8 @@ class Knight {
     if (book) { const far = Math.cos(fa - Math.PI / 2) * 0 + Math.sin(fa - Math.PI / 2) < -0.2; if (far) this.drawScabbard(ctx, fa); if (Math.sin(fa) < -0.3) Items.drawBook(ctx, this.bookPos(), Items.bang, Game.time); }
     if (this.state === 'heavy' && this.phase === 'charge' && this.charge > 0.25) jx = Game.frame % 2 ? 1 : -1;
     if (this.emptyT > 0.3) jx = Math.floor(this.emptyT * 20) % 2 ? 1 : -1;                  // out of javelins: a shake of the head
+    if (this.headShake > 0) jx = Math.floor(this.headShake * 24) % 2 ? 1 : -1;               // too tired to roll: the same
+    if (this.tiredT > 0 && this.state === 'move') jx = Math.round(Math.sin(this.tiredT * 11) * 1.2 * Math.min(1, this.tiredT * 2));   // haste spent: a wobble
     const white = this.charged && this.state === 'heavy' && this.phase === 'charge' && Math.floor(this.charge * 10) % 3 === 0;
     const o = white ? { tint: '#ffffff' } : blink && !(this.flash > 0) ? { alpha: 0.5 } : null;
     // the spare javelins, in a bundle on his back: drawn with him as one picture (behind his body when he faces us, over
@@ -587,6 +697,7 @@ class Knight {
     paint(o);
     // hurt: a pale, warm flash over him (not pure white, which the shader would bloom into a blot hiding the claw marks)
     if (this.flash > 0) paint({ tint: '#ecc0b4', alpha: 0.8 });
+    if (typeof Items !== 'undefined' && Items.drawIron) Items.drawIron(ctx, this, SH, col, px, py);
     if (book) { if (!(Math.sin(fa - Math.PI / 2) < -0.2)) this.drawScabbard(ctx, fa); if (!(Math.sin(fa) < -0.3)) Items.drawBook(ctx, this.bookPos(), Items.bang, Game.time); }
   }
   // How far his head is from where the first idle frame has it (the breath, the walk's bob, the run's lean), read off the
@@ -790,8 +901,19 @@ Knight.BUNDLE = {
 Knight.PICK = true;
 // what he can wear: health, run speed, and how quickly a roll gives him back (recovery and cooldown, against TUNE's)
 Knight.ARMOUR = {
-  plate: { maxHp: 100, run: 1, recover: 1, name: 'PLATE' },
-  mail: { maxHp: 80, run: 1.07, recover: 0.4, name: 'MAIL' },
+  plate: { maxHp: 100, run: 1, recover: 1, stam: 1, name: 'PLATE' },
+  mail: { maxHp: 80, run: 1.07, recover: 0.4, stam: 0.85, name: 'MAIL' },
+};
+// stamina: a roll's cost, a light blow's by weapon (a heavy or a charged throw twice that), how hard a tired blow lands
+Knight.ST_ROLL = 22;
+Knight.ST_COST = { sword: 7, flail: 11, halberd: 12, spear: 8 };
+Knight.TIRED_DMG = 0.6;
+// play a sound event by name if src/audio.js has it, else a stand-in (fb: a function, or another event's name)
+Knight.snd = (name, p, fb) => {
+  if (typeof Audio2 === 'undefined') return;
+  if (Audio2.EV && Audio2.EV[name]) return Audio2.play(name, p);
+  if (typeof fb === 'string') return Audio2.play(fb, p);
+  if (fb && Audio2.ready !== false) { try { if (Audio2.live_ && !Audio2.live_()) return; fb(); } catch (e) {} }
 };
 // the mail's rings, as the mail sheets have them (the helm's iron and his face are left alone)
 Knight.MAIL = new Set([[25, 27, 31], [55, 58, 67], [85, 90, 102], [115, 122, 138], [141, 148, 158], [166, 172, 178]].map(([r, g, b]) => (r << 16) | (g << 8) | b));

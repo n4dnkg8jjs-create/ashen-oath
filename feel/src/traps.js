@@ -252,24 +252,35 @@ class FlameRow {
 const Pits = {
   init(G) { this.G = G; this.fallers = []; this.pf = null; this.safe = { x: G.player.x, y: G.player.y }; this.deaths = 0; this.falls = 0; if (!this.tmp) { this.tmp = makeCanvas(200, 150); this.tx = this.tmp.getContext('2d'); } },
   deep(A, x, y, m) { return A.pitAt(x, y) && A.pitAt(x - m, y) && A.pitAt(x + m, y) && A.pitAt(x, y - m) && A.pitAt(x, y + m); },
+  pitOf(A, x, y) { return (A.pits || []).find(p => x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1) || null; },
   update(G, dt) {
     const A = G.arena, P = G.player; if (!A.pitM) return;
     if (!this.pf) {
       const air = P.state === 'roll' && !P.sliding;
-      if (!air && !A.pitNear(P.x, P.y, 6)) { this.safe.x = P.x; this.safe.y = P.y; }
+      // the last firm ground: never a pier that is cracking under him
+      if (!air && !A.pitNear(P.x, P.y, 6) && !Ruins.unsafe(P.x, P.y)) { this.safe.x = P.x; this.safe.y = P.y; }
       if (!air && this.deep(A, P.x, P.y, 2)) {
-        this.pf = { t: 0, x: P.x, y: P.y, done: false }; this.falls++; G.dl.falling = true; P.vx = P.vy = 0; P.state = 'move';
+        // over the edge. Into the ruin's dark it is a long way down: he drops out of sight, a beat, a thud far below, and he
+        // is back at the last firm ground with half of him gone (it can kill him)
+        const pit = this.pitOf(A, P.x, P.y), far = !!(pit && pit.ruin);
+        this.pf = { t: 0, x: P.x, y: P.y, done: false, far, T: far ? 1.75 : 0.95 }; this.falls++; G.dl.falling = true; P.vx = P.vy = 0; P.state = 'move'; P.leap = null;
         Audio2.play('roll'); FX.puff(P.x, P.y, 5, 22, null, '#8a8490');
+        if (far) { Audio2.play('hurt', 0.5); Cam.shake(0.2); for (let k = 0; k < 6; k++) FX.dust.push({ x: P.x + rr(-8, 8), y: P.y + rr(-2, 4), z: rr(0, 6), vx: rr(-10, 10), vy: rr(-4, 4), vz: rr(-40, -10), r: rr(1, 2), life: 0.8, max: 0.8, col: '#6e6874' }); }
       }
     } else {
       const f = this.pf; f.t += dt; P.x = f.x; P.y = f.y; P.z = -360 * f.t * f.t - 20 * f.t;
-      if (f.t > 0.62 && !f.thud) { f.thud = true; Audio2.play('hit', 0.6); Cam.shake(0.3); }
-      if (f.t > 0.95) {
+      if (!f.far && f.t > 0.62 && !f.thud) { f.thud = true; Audio2.play('hit', 0.6); Cam.shake(0.3); }
+      if (f.far && f.t > 1.2 && !f.thud) { f.thud = true; Audio2.play('hitHeavy', 0.22); Audio2.play('step', 0.3); Cam.shake(0.12); G.hurtFlash = Math.max(G.hurtFlash, 0.25); }
+      if (f.t > f.T) {
         // back on the edge he left, the worse for it
-        const a = Math.atan2(this.safe.y - f.y, this.safe.x - f.x);
+        const a = Math.atan2(this.safe.y - f.y, this.safe.x - f.x), dmg = f.far ? Math.ceil(P.maxHp / 2) : 12;
         P.x = this.safe.x; P.y = this.safe.y; P.z = 0; P._px = P.x; P._py = P.y; this.pf = null; G.dl.falling = false;
-        P.iframes = 0; if (P.hurt(G, 12, a)) { P.iframes = 1.2; } P.vx = P.vy = 0;
+        const iron = typeof Items !== 'undefined' ? Items.ironBlock : null; if (iron) Items.ironBlock = null;          // (a fall is no blow to ring off)
+        P.iframes = 0;
+        try { if (P.hurt(G, dmg, a)) { P.iframes = 1.2; } } finally { if (iron) Items.ironBlock = iron; }
+        P.vx = P.vy = 0;
         FX.puff(P.x, P.y, 6, 24); FX.ring(P.x, P.y, 2, 14, 0.3, '#b8b0a0');
+        if (f.far) { G.hurtFlash = Math.max(G.hurtFlash, 0.5); Cam.shake(0.5); Light.flash(P.x, P.y - 12, 50, '200,60,50', 0.3); }
       }
     }
     for (const e of G.enemies) {
@@ -306,6 +317,391 @@ const Pits = {
     if (this.pf) { const P = G.player; list.push([this.pf.y + 0.2, () => this.drawFalling(c, P.x, P.y, P.z, k => P.draw(k))]); }
   },
 };
+
+// ------------------------------------------------------------------ THE RUIN: piers that give way, and the leap
+// Some of a ruin's piers are cracked through (a hairline crack across the top and a loose chip or two: Furnish paints them).
+// A moment after he lands on one it starts to go: it shudders, grit runs off its edges into the dark, the cracks open; then
+// it drops away whole, falling and darkening into the pit, and whatever is still on it goes with it. It never comes back
+// (the generator never needs one for the way across). The safe point he comes back to after a fall is never on one.
+const Ruins = {
+  SHAKE: 0.75,
+  init(G) {
+    this.G = G; this.list = []; const F = Gen.floor, A = G.arena; if (!F || !A.pitM) return;
+    for (const q of F.rooms) for (const s of q.isles || []) if (s.crumble) this.list.push({ s, room: q, t: -1, gone: false, fall: 0, spr: null });
+  },
+  on(o, s, m = 1) { return o.x > s.x0 - m && o.x < s.x1 + m && o.y > s.y0 - m && o.y < s.y1 + m; },
+  unsafe(x, y) { return (this.list || []).some(c => !c.gone && x > c.s.x0 - 4 && x < c.s.x1 + 4 && y > c.s.y0 - 4 && y < c.s.y1 + 4); },
+  update(G, dt) {
+    const P = G.player, air = P.state === 'roll' && !P.sliding;
+    for (const c of this.list) {
+      if (c.gone) { c.fall += dt; continue; }
+      const s = c.s;
+      if (c.t < 0) {
+        if (P.alive && !air && !(G.dl && G.dl.falling) && this.on(P, s)) { c.t = 0; c.spr = this.grab(G.arena, s); Audio2.play('rock', 0.55); Cam.shake(0.15); }
+        continue;
+      }
+      c.t += dt;
+      if (TrapArt.onCam(s.x, s.y) && rnd() < dt * (10 + 30 * c.t)) {               // grit off its edges, down into the dark
+        const side = rnd() < 0.5, x = side ? (rnd() < 0.5 ? s.x0 : s.x1) : rr(s.x0, s.x1), y = side ? rr(s.y0, s.y1) : s.y1;
+        FX.dust.push({ x, y: y + 1, z: 0, vx: rr(-4, 4), vy: rr(0, 6), vz: rr(-60, -20), r: rr(0.8, 1.6), life: 0.7, max: 0.7, col: rnd() < 0.5 ? '#8a8490' : '#5e5866' });
+      }
+      if (c.t > this.SHAKE) this.drop(G, c);
+    }
+  },
+  // the pier's picture: its top and the shaft under it, from the baked floor
+  grab(A, s) {
+    const x0 = s.x0 - 2, y0 = s.y0 - 2, w = s.x1 - s.x0 + 4, h = s.y1 - s.y0 + 64, cv = makeCanvas(w, h), g = cv.getContext('2d');
+    g.drawImage(A.floorC, x0, y0, w, h, 0, 0, w, h);
+    // only what is the pier: the top, and the shaft as far down as nothing else stands in the way
+    const im = g.getImageData(0, 0, w, h), D = im.data, M = A.pitM;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = x0 + i, y = y0 + j, top = x >= s.x0 - 1 && x < s.x1 + 1 && y >= s.y0 - 1 && y < s.y1 + 4;
+      let shaft = false; if (!top && x >= s.x0 && x < s.x1 && y >= s.y1) { shaft = true; for (let yy = s.y1 + 3; yy <= y; yy++) if (!M[yy * A.w + x]) { shaft = false; break; } }
+      if (!top && !shaft) D[(j * w + i) * 4 + 3] = 0;
+    }
+    g.putImageData(im, 0, 0);
+    return { cv, x: x0, y: y0 };
+  },
+  drop(G, c) {
+    const A = G.arena, s = c.s, w = A.w, P = A.pits.find(p => s.x >= p.x0 && s.x < p.x1 && s.y >= p.y0 && s.y < p.y1);
+    c.gone = true; c.fall = 0;
+    // the hole it leaves: nothing underfoot, and the dark where it stood (its top and its shaft)
+    const g = A.floorC.getContext('2d'), VD = 'rgb(7,6,10)';
+    for (let x = s.x0 - 2; x < s.x1 + 2; x++) {
+      let y = s.y0 - 2; for (; y < s.y1 + 3; y++) { const i = y * w + x; if (!A.mask[i]) { A.pitM[i] = 1; if (A.brM) A.brM[i] = 0; } }
+      let y2 = y; while (y2 < s.y1 + 140 && A.pitM[y2 * w + x]) y2++;
+      g.fillStyle = VD; g.fillRect(x, s.y0 - 2, 1, y2 - (s.y0 - 2));
+    }
+    if (P && P.maskC) { const mc = P.maskC.getContext('2d'); mc.fillStyle = '#000'; mc.fillRect(s.x0 - 2 - P.x0, s.y0 - 2 - P.y0, s.x1 - s.x0 + 4, s.y1 - s.y0 + 5); }
+    G.navs = {};
+    Audio2.play('caveIn', 0.45); Audio2.play('rock', 0.8); Cam.shake(0.4);
+    for (let k = 0; k < 10; k++) FX.dust.push({ x: rr(s.x0, s.x1), y: rr(s.y0, s.y1), z: rr(0, 8), vx: rr(-20, 20), vy: rr(-8, 8), vz: rr(0, 20), r: rr(2, 4), life: rr(0.6, 1.1), max: 1.1, col: rnd() < 0.5 ? '#8a8490' : '#6e6874' });
+  },
+  // a pier giving way: shaking in place (drawn over the baked one), its cracks opening; then dropping into the dark
+  ground(G, c) {
+    for (const q of this.list) {
+      const s = q.s; if (!q.spr || !TrapArt.onCam(s.x, s.y, 80)) continue;
+      if (!q.gone) {
+        const k = q.t / this.SHAKE, j = k > 0.25 ? (Math.floor(G.time * 40) % 2 ? 1 : -1) * (k > 0.7 ? 1 : 0.5) : 0;
+        if (j) { c.fillStyle = 'rgb(7,6,10)'; c.fillRect(s.x0 - 1, s.y0 - 1, s.x1 - s.x0 + 2, s.y1 - s.y0 + 2); c.drawImage(q.spr.cv, q.spr.x + Math.round(j), q.spr.y); }
+        this.cracks(c, s, k);
+      } else if (q.fall < 1.3) {
+        const z = -(320 * q.fall * q.fall + 30 * q.fall), spr = q.spr, b = s.y1;
+        Pits.drawFalling(c, (s.x0 + s.x1) / 2, b, z, k => k.drawImage(spr.cv, spr.x, spr.y - z));
+      }
+    }
+  },
+  // cracks across the top, opening as it goes (k 0..1)
+  cracks(c, s, k) {
+    const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, cx = Math.round((s.x0 + s.x1) / 2), cy = Math.round((s.y0 + s.y1) / 2), n = Math.round(4 + k * 10);
+    for (const [dx, dy] of [[1, 0.4], [-1, -0.3], [0.3, 1], [-0.5, -1]]) {
+      let x = cx, y = cy; for (let i = 0; i < n; i++) { x += dx; y += dy * ((i % 2) ? 1 : 0.5); if (x <= s.x0 + 1 || x >= s.x1 - 1 || y <= s.y0 + 1 || y >= s.y1 - 1) break; R(TrapArt.INK, Math.round(x), Math.round(y), k > 0.5 ? 2 : 1, 1); }
+    }
+  },
+};
+
+// THE LEAP. A roll begun toward a drop (one within a stride ahead of him) is a leap: the same tumble, but up off the floor in
+// an arc (his height, his shadow left on the ground below him) and carried further and straight, about 52 px, so it clears
+// a gap a roll would not; he comes down in a puff of dust. A roll on flat ground stays a roll. It is paid for as a roll is.
+// How far: to the first firm ground over the gap and a stride onto it (26..56 px), so a short hop onto a small pier doesn't
+// carry him off its far side; a gap wider than that he falls short of.
+const Leap = {
+  MAX: 56, H: 13,
+  // the leap's length if there is a drop ahead along a (one starting within a stride), else 0
+  ahead(A, x, y, a) {
+    if (!A || !A.pitM) return 0;
+    const c = Math.cos(a), s = Math.sin(a); let d0 = -1;
+    for (let d = 4; d <= 22 && d0 < 0; d += 2) if (A.pitAt(x + c * d, y + s * d) && A.pitAt(x + c * (d + 2), y + s * (d + 2))) d0 = d;
+    if (d0 < 0) return 0;
+    for (let d = d0; d <= this.MAX + 6; d++) {
+      let firm = true; for (let k = 0; k < 4 && firm; k++) if (A.pitAt(x + c * (d + k), y + s * (d + k)) || A.solid(x + c * (d + k), y + s * (d + k))) firm = false;
+      if (firm) return clamp(d + 10, 26, this.MAX);
+    }
+    return this.MAX;
+  },
+};
+if (typeof Knight !== 'undefined') {
+  const sr = Knight.prototype.startRoll, ur = Knight.prototype.updateRoll;
+  Knight.prototype.startRoll = function (mv, G) {
+    const r = sr.apply(this, arguments); G = G || Game;
+    const d = this.state === 'roll' && G.arena ? Leap.ahead(G.arena, this.x, this.y, this.rollDir) : 0;
+    this.leap = d ? { dir: this.rollDir, up: true, dist: d } : null;
+    if (this.leap) { Audio2.play('step', 0.5); FX.puff(this.x, this.y, 3, 22, this.rollDir + Math.PI); }
+    return r;
+  };
+  Knight.prototype.updateRoll = function (dt, mv, G) {
+    const L = this.leap;
+    if (!L || this.sliding) return ur.apply(this, arguments);
+    const r = ur.call(this, dt, { x: 0, y: 0 }, G), k = Math.min(1, this.t / TUNE.rollTime);        // (no steering in the air)
+    if (this.state === 'roll' && k < 1) {
+      this.rollDir = L.dir; this.face = L.dir; const v = L.dist / TUNE.rollTime;
+      this.vx = Math.cos(L.dir) * v; this.vy = Math.sin(L.dir) * v; this.z = 4 * Leap.H * (0.6 + 0.4 * L.dist / Leap.MAX) * k * (1 - k);
+    } else {
+      this.z = 0;
+      if (L.up) { L.up = false; FX.puff(this.x, this.y, 6, 30); FX.puff(this.x, this.y, 3, 18, L.dir); Audio2.play('step', 0.8); }
+      if (this.state !== 'roll') this.leap = null;
+    }
+    return r;
+  };
+}
+
+// ------------------------------------------------------------------ THE NEW ROOMS' FURNISHINGS
+// What stands in the crypt, the chapel, the ossuary and the shop, and what is painted into the ruin, the bridge and the crypt's
+// water. Painted things go into the floor's baked layers (Gen.hooks.paint, before the walls are laid over the floor);
+// standing things (coffins, the altar, pews, candle stands, the shop's counter) are sprites drawn here in code from a few
+// flat stone and wood tones, outlined, lit from the upper left, sorted with the bodies by their foot, solid at their
+// footprint (mask 2, as a crate is). Furnish.build runs before the props are placed, so barrels keep off them.
+const Furnish = {
+  ST: ['#1c1822', '#3a3442', '#5a5462', '#7c7682', '#9e98a0', '#bcb6b4', '#d4cec6'],      // stone, dark to light
+  WD: ['#2a1a10', '#4a2e1a', '#6a4426', '#8c5e34', '#a87a46', '#c49a62'],                    // wood
+  WATER: [26, 40, 46],
+  list: [], lights: [],
+  sprite(key, w, h, ax, ay, fn) { return typeof PropArt !== 'undefined' ? PropArt.get('fu_' + key, () => PropArt.draw(w, h, ax, ay, fn)) : null; },
+  // ---- the sprites
+  // a stone coffin lying north-south: its lid (a cross, an effigy, slid ajar, cracked through) and its front with two panels;
+  // in water its foot darkens
+  sarc(v, wet) {
+    const S = this.ST;
+    return this.sprite('sarc' + v + (wet ? 'w' : ''), 26, 46, 12, 45, put => {
+      const ox = v === 2 ? 2 : 0, oy = v === 2 ? 2 : 0;
+      if (v === 2) for (let y = 0; y < 34; y++) for (let x = 1; x < 23; x++) put(x, y, '#07060a');                       // the dark inside, where the lid has slid
+      for (let y = 34; y < 44; y++) for (let x = 1; x < 23; x++) {                                                         // the front
+        let c = S[2]; if (y === 34) c = S[1]; else if (y === 43) c = S[1]; else if (x === 1) c = S[3]; else if (x === 22) c = S[1];
+        const pan = (x >= 4 && x <= 10 || x >= 13 && x <= 19) && y >= 37 && y <= 41; if (pan) c = y === 37 ? S[0] : S[1];
+        if (wet && y >= 41) c = y === 43 ? '#1c2a2e' : '#2c3c40';
+        put(x, y, c);
+      }
+      for (let y = 0; y < 34; y++) for (let x = 1; x < 23; x++) {                                                         // the lid
+        let c = S[3]; if (x === 1 || y === 0) c = S[4]; else if (x === 22 || y === 33) c = S[2];
+        if ((x === 3 || x === 20) && y >= 2 && y <= 31 || (y === 2 || y === 31) && x >= 3 && x <= 20) c = S[2];
+        if ((x === 4 && y >= 3 && y <= 30) || (y === 3 && x >= 4 && x <= 19)) c = S[4];
+        if (v === 0 && ((x === 11 || x === 12) && y >= 7 && y <= 26 || (y === 12 || y === 13) && x >= 7 && x <= 16)) c = x === 12 || y === 13 ? S[2] : S[5];
+        if (v === 1) { const hy = y - 7, bw = y < 11 ? Math.round(3 - Math.abs(hy - 1.5) * 0.6) : y < 29 ? Math.round(5 - (y - 11) * 0.12) : 0;
+          if (y >= 6 && y < 11 && Math.abs(x - 11.5) <= bw) c = x < 11 ? S[5] : S[4];
+          else if (y >= 11 && y < 29 && Math.abs(x - 11.5) <= bw) c = x - 11.5 > bw - 1.5 ? S[2] : x < 11 ? S[4] : S[3];
+          if ((y === 17 || y === 18) && x >= 9 && x <= 14) c = y === 17 ? S[5] : S[2]; }
+        if (v === 3 && Math.abs((y - 4) * 0.55 - (x - 5)) < 0.6 && y > 4 && y < 30) c = S[0];
+        put(x + ox, y + oy, c);
+      }
+    });
+  },
+  // the altar: a block of pale stone under a white cloth with a red border, a candle at each end of it
+  altar() {
+    const S = this.ST;
+    return this.sprite('altar', 48, 34, 24, 33, put => {
+      for (let y = 18; y < 32; y++) for (let x = 1; x < 47; x++) { let c = y === 18 ? S[1] : y === 31 ? S[1] : x === 1 ? S[4] : x === 46 ? S[2] : S[3]; if ((x - 1) % 15 === 0 && y > 19) c = S[2]; put(x, y, c); }
+      for (let y = 4; y < 18; y++) for (let x = 1; x < 47; x++) put(x, y, x === 1 || y === 4 ? S[6] : x === 46 || y === 17 ? S[4] : S[5]);
+      for (let y = 5; y < 18; y++) for (let x = 9; x < 39; x++) put(x, y, x === 9 ? '#f2eadc' : x === 38 ? '#b8ae9c' : y === 5 ? '#f2eadc' : '#e0d6c4');      // the cloth over its top
+      for (let y = 18; y < 28; y++) for (let x = 15; x < 33; x++) put(x, y, y >= 25 ? (y === 27 ? '#4a1414' : '#8a2a22') : x === 15 ? '#e8e0d0' : x === 32 ? '#a89e8c' : '#d0c6b4');  // its drape down the front
+      for (const cx of [5, 42]) { for (let y = 0; y < 8; y++) { put(cx, y, '#efe4c8'); put(cx + 1, y, '#c8b890'); } put(cx - 1, 8, S[2]); put(cx, 8, S[2]); put(cx + 1, 8, S[2]); put(cx + 2, 8, S[2]); }
+    });
+  },
+  // a candle stand of black iron: three feet, a shaft, a dish, a candle in it
+  stand() {
+    return this.sprite('stand', 9, 34, 4, 33, put => {
+      const I = TrapArt.IRON;
+      for (let y = 8; y < 31; y++) { put(4, y, I[3]); put(5, y, I[1]); }
+      for (const [x, y] of [[1, 32], [2, 31], [3, 30], [7, 32], [6, 31], [4, 31], [5, 32]]) put(x, y, I[2]);
+      for (let x = 1; x < 8; x++) put(x, 8, x < 3 ? I[4] : I[2]); for (let x = 2; x < 7; x++) put(x, 9, I[1]);
+      for (let y = 1; y < 8; y++) { put(3, y, '#f0e6cc'); put(4, y, '#efe4c8'); put(5, y, '#c8b890'); }
+    });
+  },
+  // a pew: a plank seat on two trestles, a back board along its south side
+  pew(w) {
+    const D = this.WD;
+    return this.sprite('pew' + w, w + 2, 14, 0, 13, put => {
+      for (let x = 1; x <= w; x++) { for (let y = 0; y < 5; y++) put(x, y, y === 0 ? D[5] : y === 4 ? D[2] : (x * 7 + y * 3) % 23 < 2 ? D[3] : D[4]); for (let y = 5; y < 11; y++) put(x, y, y === 5 ? D[4] : y === 10 ? D[1] : x === 1 ? D[3] : D[2]); }
+      for (const x of [3, w - 2]) for (let y = 11; y < 13; y++) { put(x, y, D[1]); put(x + 1, y, D[0]); }
+    });
+  },
+  // the shopkeeper's counter: planks along the mouth of his recess, its end toward us
+  counter(h) {
+    const D = this.WD;
+    return this.sprite('counter' + h, 12, h + 12, 6, h + 11, put => {
+      for (let y = 0; y < h; y++) for (let x = 1; x < 11; x++) put(x, y, x === 1 ? D[5] : x === 10 ? D[2] : x === 5 ? D[3] : y % 21 === 0 ? D[3] : D[4]);
+      for (let y = h; y < h + 11; y++) for (let x = 1; x < 11; x++) put(x, y, y === h ? D[4] : y === h + 10 ? D[0] : x === 1 ? D[3] : (y - h) % 5 === 0 ? D[1] : D[2]);
+    });
+  },
+  // ---- painting (Gen.hooks.paint)
+  paint(A, F, L) {
+    if (!F || !F.rooms) return;
+    const g = L.ground, R = (c, col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+    const rng = Gen.rng(F.seed + '/' + F.depth + '/furnish');
+    for (const q of F.rooms) {
+      if (q.kind === 'ruin') this.paintRuin(A, q, g, R, rng);
+      else if (q.kind === 'bridge') this.paintBridge(A, q, g, R, rng);
+      else if (q.kind === 'crypt') this.paintWater(A, q, g, L.face, R, rng);
+      else if (q.kind === 'ossuary') this.paintOssuary(A, q, g, L.face, R, rng);
+      else if (q.kind === 'chapel') this.paintChapel(A, q, g, R, rng);
+      else if (q.kind === 'shop') this.paintShop(A, q, g, L.face, R, rng);
+    }
+  },
+  // rubble: a few small stones, outlined, lit on top
+  rubble(g, R, x, y, n, rng, dark = 1) {
+    for (let k = 0; k < n; k++) {
+      const sx = Math.round(x + rng.range(-6, 6)), sy = Math.round(y + rng.range(-3, 3)), w = rng.int(2, 4), h = rng.int(1, 2), v = dark;
+      R(g, TrapArt.INK, sx - 1, sy - 1, w + 2, h + 2); R(g, `rgb(${150 * v | 0},${144 * v | 0},${146 * v | 0})`, sx, sy, w, 1); if (h > 1) R(g, `rgb(${100 * v | 0},${95 * v | 0},${102 * v | 0})`, sx, sy + 1, w, h - 1);
+    }
+  },
+  crack(g, R, x, y, len, dir, rng, w = 1) {
+    let cx = x, cy = y;
+    for (let i = 0; i < len; i++) { R(g, TrapArt.INK, cx, cy, w, 1); if (i % 3 === 0) R(g, 'rgba(190,184,180,0.55)', cx + (dir > 0 ? -1 : 1), cy - 1, 1, 1); cx += dir; if (rng.chance(0.45)) cy += rng.chance(0.5) ? 1 : -1; }
+  },
+  paintRuin(A, q, g, R, rng) {
+    const P = (A.pits || []).find(p => p.ruin && p.x0 === q.x0 && p.y0 === q.ledges.yN); if (!P) return;
+    // the piers: old masonry, cracked, a few loose stones; the cracked-through ones a little more broken (the tell)
+    for (const s of q.isles) {
+      const w = s.x1 - s.x0, h = s.y1 - s.y0;
+      if (rng.chance(0.6)) this.crack(g, R, s.x0 + rng.int(4, Math.max(5, w - 10)), s.y0 + rng.int(4, Math.max(5, h - 6)), rng.int(4, 8), rng.chance(0.5) ? 1 : -1, rng);
+      if (rng.chance(0.5)) this.rubble(g, R, s.x0 + rng.int(6, Math.max(7, w - 6)), s.y0 + rng.int(5, Math.max(6, h - 5)), rng.int(1, 2), rng);
+      if (s.crumble) {
+        const y = Math.round((s.y0 + s.y1) / 2) + rng.int(-3, 3);
+        this.crack(g, R, s.x0 + 3, y, w - 6, 1, rng, 1);                                                       // a crack right across it
+        this.crack(g, R, Math.round((s.x0 + s.x1) / 2), s.y0 + 4, Math.max(3, Math.floor(h / 3)), rng.chance(0.5) ? 1 : -1, rng);
+        R(g, 'rgb(7,6,10)', s.x1 - 4, s.y0 + 3, 2, 2); R(g, 'rgb(7,6,10)', s.x0 + 3, s.y1 - 6, 2, 1);                   // chips gone, the dark showing
+        this.rubble(g, R, s.x0 + w * 0.3, s.y1 - 5, 2, rng);
+      }
+    }
+    // the ledges' broken edges: cracks running back from the rim, stones lying at it
+    for (const yy of [q.ledges.yN, q.ledges.yS]) for (let x = q.x0 + rng.int(8, 30); x < q.x1 - 10; x += rng.int(28, 60)) {
+      const north = yy === q.ledges.yN; this.crack(g, R, x, north ? yy - 3 : yy + 3, rng.int(5, 10), rng.chance(0.5) ? 1 : -1, rng);
+      if (rng.chance(0.5)) this.rubble(g, R, x + rng.int(-8, 8), north ? yy - 7 : yy + 8, rng.int(1, 3), rng);
+    }
+  },
+  paintBridge(A, q, g, R, rng) {
+    const P = (A.pits || []).find(p => p.span && p.x0 === q.x0 && p.y0 === q.ledges.yN); if (!P) return;
+    const b = P.bridges[0];
+    // the span's flags: a joint every 12 px across it, a crack here and there, a lip of stone broken off its edges
+    for (let y = b[1] + 6; y < b[3] - 2; y += 12) { R(g, 'rgba(20,16,26,0.55)', b[0] + 1, y, b[2] - b[0] - 2, 1); R(g, 'rgba(200,194,188,0.25)', b[0] + 1, y + 1, b[2] - b[0] - 2, 1); }
+    for (let y = b[1] + rng.int(10, 30); y < b[3] - 10; y += rng.int(30, 60)) this.crack(g, R, b[0] + rng.int(6, 20), y, rng.int(4, 9), rng.chance(0.5) ? 1 : -1, rng);
+    for (const yy of [q.ledges.yN, q.ledges.yS]) for (let x = q.x0 + rng.int(8, 30); x < q.x1 - 10; x += rng.int(30, 64)) if (x < b[0] - 16 || x > b[2] + 8) this.rubble(g, R, x, yy === q.ledges.yN ? yy - 6 : yy + 7, rng.int(1, 2), rng);
+  },
+  // ankle-deep black water over the crypt's flags: the stone shows through it, darker and cold; a pale line where it meets a
+  // wall or a coffin; slow long glints across it in a few places
+  paintWater(A, q, g, face, R, rng) {
+    const [x0, y0, x1, y1] = q.water, w = x1 - x0, h = y1 - y0, im = g.getImageData(x0, y0, w, h), d = im.data, Wc = this.WATER;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const o = (j * w + i) * 4, k = 0.56;
+      d[o] = d[o] * (1 - k) + Wc[0] * k; d[o + 1] = d[o + 1] * (1 - k) + Wc[1] * k; d[o + 2] = d[o + 2] * (1 - k) + Wc[2] * k;
+    }
+    g.putImageData(im, x0, y0);
+    // the waterline at the foot of every face, and round each coffin
+    for (const st of q.wallN || []) { R(g, 'rgba(120,160,160,0.55)', st.x0, st.y, st.x1 - st.x0, 1); R(g, 'rgba(10,16,20,0.5)', st.x0, st.y + 1, st.x1 - st.x0, 1); }
+    for (const c of q.sarcs || []) { R(g, 'rgba(120,160,160,0.5)', c.x - 1, c.y + 44, c.w + 2, 1); R(g, 'rgba(120,160,160,0.35)', c.x - 2, c.y + 12, 1, 32); R(g, 'rgba(120,160,160,0.35)', c.x + c.w + 1, c.y + 12, 1, 32); }
+    // glints: long thin pale strokes lying across the water, in twos and threes
+    for (let k = 0, n = Math.round(w * h / 2600); k < n; k++) {
+      const x = rng.int(x0 + 8, x1 - 30), y = rng.int(y0 + 6, y1 - 6);
+      if ((q.sarcs || []).some(c => x > c.x - 30 && x < c.x + c.w + 4 && y > c.y && y < c.y + 50)) continue;
+      for (let j = 0, m = rng.int(1, 3); j < m; j++) R(g, j ? 'rgba(130,170,172,0.28)' : 'rgba(150,190,190,0.42)', x + rng.int(-4, 4), y + j * 3, rng.int(5, 14), 1);
+    }
+    // the wet foot of the walls (on the faces' layer): the stone darker for a hand above the water
+    for (const st of q.wallN || []) R(face, 'rgba(10,20,24,0.35)', st.x0, st.y - 4, st.x1 - st.x0, 4);
+  },
+  // the ossuary: every face in the room is a wall of niches, a skull or a stack of bones in each
+  paintOssuary(A, q, g, face, R, rng) {
+    const niches = (x0, x1, top) => {
+      for (const row of [11, 27]) for (let x = x0 + 4 + (row === 27 ? 7 : 0); x + 10 <= x1 - 3; x += 14) {
+        const y = top + row;
+        R(face, TrapArt.INK, x - 1, y - 1, 12, 11);
+        R(face, 'rgb(14,11,18)', x + 2, y, 6, 1); R(face, 'rgb(14,11,18)', x + 1, y + 1, 8, 1); R(face, 'rgb(14,11,18)', x, y + 2, 10, 7);
+        R(face, 'rgb(150,144,146)', x - 1, y + 9, 12, 1); R(face, 'rgb(100,95,102)', x - 1, y + 10, 12, 1);       // the sill
+        const v = rng();
+        if (v < 0.5) {                                                                                                // a skull
+          const sx = x + 2 + rng.int(0, 1); R(face, '#b4a892', sx, y + 3, 6, 5); R(face, '#e2d8be', sx, y + 3, 5, 3); R(face, '#d0c6aa', sx + 1, y + 2, 4, 1);
+          R(face, '#2c2432', sx + 1, y + 5, 1, 1); R(face, '#2c2432', sx + 3, y + 5, 1, 1); R(face, '#7e7470', sx + 2, y + 8, 3, 1);
+        } else if (v < 0.85) {                                                                                       // long bones stacked
+          for (let b = 0; b < 3; b++) { const by = y + 8 - b * 2; R(face, b % 2 ? '#c8bca0' : '#e2d8be', x + 1, by, 8, 1); R(face, '#e2d8be', x, by - 1, 1, 2); R(face, '#e2d8be', x + 9, by - 1, 1, 2); }
+          if (rng.chance(0.4)) { R(face, '#e2d8be', x + 3, y + 2, 4, 2); R(face, '#2c2432', x + 4, y + 3, 1, 1); }
+        }
+      }
+    };
+    for (const sh of q.shelves || []) niches(sh[0], sh[2], sh[3]);
+    for (const st of q.wallN || []) niches(st.x0, st.x1, st.y - 48);
+    // bones scattered over the floor, more toward the walls
+    if (typeof PropArt !== 'undefined') for (let k = 0, n = rng.int(6, 11); k < n; k++) {
+      const x = rng.int(q.x0 + 10, q.x1 - 10), y = rng.int(q.y0 + 56, q.y1 - 8);
+      if (!A.dun.floor.grid.clearAt(x, y, 6)) continue;
+      const sp = PropArt.stray(rng.int(0, 3)); g.drawImage(sp.cv, x - sp.ax, y - sp.ay);
+    }
+  },
+  // the chapel: a worn red runner up the nave to a dais of pale flags in the crossing, where the altar stands
+  paintChapel(A, q, g, R, rng) {
+    const a = q.altar, C = q.cross, cx = Math.round((C.nx0 + C.nx1) / 2);
+    const dx0 = a.x - 44, dy0 = a.y - 40, dx1 = a.x + 44, dy1 = a.y + 18;
+    R(g, 'rgba(210,200,186,0.16)', dx0, dy0, dx1 - dx0, dy1 - dy0);
+    R(g, 'rgba(230,222,210,0.45)', dx0, dy0, dx1 - dx0, 1); R(g, 'rgba(230,222,210,0.3)', dx0, dy0, 1, dy1 - dy0);
+    R(g, 'rgba(14,10,20,0.55)', dx0, dy1, dx1 - dx0, 2); R(g, 'rgba(14,10,20,0.4)', dx1, dy0, 1, dy1 - dy0 + 2);
+    for (let x = dx0 + 22; x < dx1; x += 22) R(g, 'rgba(20,16,26,0.35)', x, dy0 + 1, 1, dy1 - dy0 - 1);
+    // the runner
+    const ry0 = dy1 + 4, ry1 = q.y1 - 6;
+    R(g, '#2a1418', cx - 11, ry0, 22, ry1 - ry0); R(g, '#45181a', cx - 10, ry0, 20, ry1 - ry0); R(g, '#5a2220', cx - 8, ry0, 16, ry1 - ry0);
+    R(g, '#7a6236', cx - 9, ry0, 1, ry1 - ry0); R(g, '#7a6236', cx + 8, ry0, 1, ry1 - ry0);
+    for (let y = ry0 + 10; y < ry1 - 6; y += 18) { R(g, '#7a6236', cx - 2, y, 4, 1); R(g, '#7a6236', cx - 1, y - 1, 2, 3); }
+    for (let y = ry0; y < ry1; y += rng.int(14, 30)) R(g, 'rgba(30,24,30,0.35)', cx - 7 + rng.int(0, 8), y, rng.int(3, 7), rng.int(2, 4));       // worn through
+    for (let x = cx - 10; x < cx + 10; x += 2) R(g, '#5a2220', x, ry0 - 2, 1, 2);
+  },
+  // the shop: a rug before the stall; shelves of jars on the back of the recess, a lantern hung in it
+  paintShop(A, q, g, face, R, rng) {
+    const N = q.nook, west = N.side === 'W', fx = west ? N.x1 + 4 : N.x0 - 64, ry0 = N.y0 + 44, ry1 = N.y1 + 14;
+    R(g, '#2a1416', fx, ry0, 60, ry1 - ry0); R(g, '#6a2a1e', fx + 1, ry0 + 1, 58, ry1 - ry0 - 2); R(g, '#8a4a26', fx + 3, ry0 + 3, 54, ry1 - ry0 - 6); R(g, '#5a1e1a', fx + 5, ry0 + 5, 50, ry1 - ry0 - 10);
+    for (let y = ry0 + 10; y < ry1 - 10; y += 12) { R(g, '#a8763a', fx + 28, y, 4, 1); R(g, '#a8763a', fx + 29, y - 1, 2, 3); }
+    for (let x = fx + 2; x < fx + 58; x += 3) { R(g, '#b48a52', x, ry0 - 2, 1, 2); R(g, '#b48a52', x, ry1, 1, 2); }
+    // the recess's back wall: two shelves with pots and bottles
+    const bx0 = N.x0 + 4, bx1 = N.x1 - 4;
+    for (const sy of [N.y0 + 18, N.y0 + 34]) {
+      R(face, '#4a2e1a', bx0, sy, bx1 - bx0, 2); R(face, '#8c5e34', bx0, sy, bx1 - bx0, 1); R(face, 'rgba(10,8,14,0.4)', bx0, sy + 2, bx1 - bx0, 2);
+      for (let x = bx0 + 2; x < bx1 - 3; x += rng.int(5, 8)) { const h = rng.int(3, 6), col = rng.pick(['#3a6a4a', '#6a3a2a', '#4a4a7a', '#8a7a4a', '#5a5a5a']); R(face, TrapArt.INK, x - 1, sy - h - 1, 5, h + 1); R(face, col, x, sy - h, 3, h); R(face, 'rgba(255,255,255,0.35)', x, sy - h, 1, Math.max(1, h - 2)); }
+    }
+    // a lantern on a chain from the recess's ceiling
+    const lx = Math.round((N.x0 + N.x1) / 2) + (west ? 6 : -6);
+    for (let y = N.y0; y < N.y0 + 8; y++) R(face, y % 2 ? '#3e3e4a' : '#5e606c', lx, y, 1, 1);
+    R(face, TrapArt.INK, lx - 3, N.y0 + 8, 7, 9); R(face, '#5e606c', lx - 2, N.y0 + 9, 5, 1); R(face, '#ffd890', lx - 2, N.y0 + 10, 5, 5); R(face, '#fff4d0', lx - 1, N.y0 + 11, 2, 3); R(face, '#3e3e4a', lx - 2, N.y0 + 15, 5, 1);
+  },
+  // ---- standing things (Gen.hooks.build, before the props)
+  build(A, F) {
+    this.list = []; this.water = []; if (!F || !F.rooms) return;
+    const put = (s, x, y, foot, o = {}) => { if (!s) return; const it = Object.assign({ s, x: Math.round(x), y: Math.round(y) }, o); this.list.push(it); if (foot) A.blockRect(foot[0], foot[1], foot[2], foot[3], 2); return it; };
+    for (const q of F.rooms) {
+      if (q.kind === 'crypt') { this.water.push(q.water); for (const c of q.sarcs || []) put(this.sarc(c.lid, true), c.x + 11, c.y + 45, [c.x, c.y + 14, c.x + c.w, c.y + 44]); }
+      if (q.kind === 'chapel') {
+        const a = q.altar; put(this.altar(), a.x, a.y + 8, [a.x - 22, a.y - 8, a.x + 22, a.y + 8], { candles: [[a.x - 19, a.y - 33], [a.x + 18, a.y - 33]] });
+        for (const [dx, dy] of [[-50, -30], [50, -30], [-50, 14], [50, 14]]) { const x = a.x + dx, y = a.y + dy; put(this.stand(), x, y, [x - 3, y - 2, x + 4, y + 1], { candles: [[x - 1, y - 33]] }); A.lights.push({ x, y: y - 30, r: 54, ph: (x + y) % 6 }); }
+        for (const p of q.pews || []) put(this.pew(p.w), p.x, p.y + 6, [p.x, p.y - 4, p.x + p.w + 1, p.y + 5]);
+      }
+      if (q.kind === 'shop') {
+        const c = q.shop.counter, N = q.nook, h = c.y1 - c.y0;
+        put(this.counter(h), (c.x0 + c.x1) / 2, c.y1 + 11, [c.x0 - 1, c.y0, c.x1 + 1, c.y1 + 2]);
+        A.lights.push({ x: Math.round((N.x0 + N.x1) / 2), y: N.y0 + 14, r: 90, ph: 1 }); A.lights.push({ x: Math.round(q.cx), y: q.y0 + 120, r: 110, ph: 3 });
+      }
+    }
+  },
+  items(G, c, list) {
+    for (const it of this.list) {
+      if (!TrapArt.onCam(it.x, it.y, 60)) continue;
+      list.push([it.y - 0.5, () => {
+        c.drawImage(it.s.cv, it.x - it.s.ax, it.y - it.s.ay);
+        for (const [x, y] of it.candles || []) { const f = Math.floor(G.time * 9 + x) % 3; c.fillStyle = '#ffb040'; c.fillRect(x, y - 3 - (f === 1 ? 1 : 0), 2, 3 + (f === 1 ? 1 : 0)); c.fillStyle = '#fff2c0'; c.fillRect(x, y - 2, 1, 2); }
+      }]);
+    }
+  },
+  // the water: he wades (slower), a ring spreads from each step, a splash from a roll
+  wet(x, y) { return (this.water || []).some(w => x >= w[0] && x < w[2] && y >= w[1] && y < w[3]); },
+  update(G, dt) {
+    if (!this.water || !this.water.length) return;
+    const P = G.player;
+    for (const b of [P].concat(G.enemies)) {
+      if (b.dead || b.z > 2 || !this.wet(b.x, b.y) || !TrapArt.onCam(b.x, b.y)) continue;
+      const sp = Math.hypot(b.vx || 0, b.vy || 0); b._wade = (b._wade || 0) - dt * Math.min(2, sp / 50);
+      if (sp > 20 && b._wade <= 0) { b._wade = 0.32; FX.ring(b.x, b.y + 1, 2, 9 + (b.r || 6) * 0.4, 0.55, '#5c8486'); if (b === P) Audio2.play('step', 0.25); }
+      if (b === P && P.state === 'roll' && !P._splash) { P._splash = true; FX.ring(P.x, P.y, 3, 16, 0.5, '#7aa2a2'); for (let k = 0; k < 6; k++) FX.dust.push({ x: P.x + rr(-5, 5), y: P.y, z: 2, vx: rr(-30, 30), vy: rr(-10, 10), vz: rr(40, 90), r: rr(0.8, 1.6), life: 0.45, max: 0.45, col: '#8ab4b4' }); Audio2.play('splat', 0.35); }
+      if (b === P && P.state !== 'roll') P._splash = false;
+    }
+  },
+};
+if (typeof Knight !== 'undefined' && Knight.prototype.runSpeed) {
+  const rs = Knight.prototype.runSpeed;
+  Knight.prototype.runSpeed = function () { const v = rs.apply(this, arguments); return Furnish.wet(this.x, this.y) ? v * 0.8 : v; };
+}
 
 // ------------------------------------------------------------------ THE COLLAPSE
 // The short stairway: its mouth has a lintel across it, already cracked, and now and then a grain of grit runs from the crack.
@@ -811,6 +1207,8 @@ const Ports = {
       const near = TrapArt.nearPlayer(G, p.x + p.w / 2, p.y, 260);
       if (want && lv <= 0) {                                       // it springs up: a clang, sparks off the slot
         for (const e of G.enemies) if (!e.dead && e.x > p.x - 4 && e.x < p.x + p.w + 4 && Math.abs(e.y - p.y) < 8) e.y = p.y + (e.y < p.y ? -10 : 10);
+        { const P = G.player, q = F && p.room !== undefined ? F.rooms[p.room] : null;            // never shut him inside the bars: out to the room's side of the slot
+          if (P && P.x > p.x - 6 && P.x < p.x + p.w + 6 && Math.abs(P.y - p.y) < 11) { const up = q ? q.cy < p.y : P.y < p.y; P.y = p.y + (up ? -13 : 13); P._py = P.y; } }
         if (near) { Audio2.play('clang', 0.7); Audio2.play('slam', 0.6); Cam.shake(0.3); }
         if (TrapArt.onCam(p.x, p.y)) for (let k = 0; k < 3; k++) FX.spark(p.x + rr(4, p.w - 4), p.y - 2, -Math.PI / 2, 2, 110, '#d8dce8');
       }
@@ -929,7 +1327,7 @@ const Crumble = {
   update(G, dt) {
     if (!this.list.length) return;
     // the blows come in through the barrels' and crates' door (Props.hitBy): taken over once Props is there
-    if (typeof Props !== 'undefined' && Props.hitBy && !Props.hitBy._crumble) { const o = Props.hitBy, f = function (G2, test, dir) { return (o.apply(this, arguments) || 0) + Crumble.struck(G2, test, dir); }; f._crumble = true; Props.hitBy = f; }
+    if (typeof Props !== 'undefined' && Props.hitBy && !Props.hitBy._crumble) { const o = Props.hitBy, f = function (G2, test, dir) { return (o.apply(this, arguments) || 0) + Crumble.struck(G2, test, dir); }; Object.assign(f, o); f._crumble = true; Props.hitBy = f; }
     const P = G.player;
     for (const c of this.list) {
       c.cd -= dt; if (c.broken) c.t += dt;
@@ -959,9 +1357,9 @@ const Crumble = {
       if (!TrapArt.onCam(q.hm, q.y, 120)) continue;
       if (!q.broken || q.t < 0.12) {
         const F = q.spr;
-        for (let y = Math.floor(F.y / 16) * 16; y < F.y + F.cv.height; y += 16) {
-          const a = Math.max(y, F.y), b = Math.min(y + 16, F.y + F.cv.height); if (b <= a) continue;
-          list.push([y + 15.52, () => { c.drawImage(F.cv, 0, a - F.y, F.cv.width, b - a, F.x, a, F.cv.width, b - a); }]);
+        for (let y = Math.floor(F.y / 2) * 2; y < F.y + F.cv.height; y += 2) {            // (2 px rows, as the wall tops are sorted)
+          const a = Math.max(y, F.y), b = Math.min(y + 2, F.y + F.cv.height); if (b <= a) continue;
+          list.push([y + 1.52, () => { c.drawImage(F.cv, 0, a - F.y, F.cv.width, b - a, F.x, a, F.cv.width, b - a); }]);
         }
         // the cracks across its capstones, opening with each blow
         list.push([q.y - 0.4, () => this.cracks(c, q)]);
@@ -1134,5 +1532,26 @@ TESTS.walls = function ({ S, press, aimAt, goTo, at }) {
     else if (step === 3) { at(t1 + 0.6, 'tp', () => { P.x = sh.x + 30; P.y = sh.y + 40; P._px = P.x; P._py = P.y; Cam.snap(P.x, P.y - 14); P.invuln = false; P.hp = 40; this.hpBefore = P.hp; }); if (t > t1 + 0.7 && goTo(sh.x + 26, sh.y + 8, 2)) { step = 4; t1 = t; } }
     else if (step === 4) { aimAt(sh.x, sh.y - 20); this.hpAfter = P.hp; }
     this.broken = c.broken; this.hits = c.hits;
+  };
+};
+// the ruin: a floor with one, walked by the walker (it leaps from pier to pier); then the knight steps off a pier on purpose
+// and falls (half his health, back at the last firm ground), and goes on across
+TESTS.parkour = function (args) {
+  const pick = () => { for (let k = 0; k < 80; k++) { const s = 'ruin-' + k, d = Gen.build(4, s); if (Gen.check(d)) continue; const q = d.floor.rooms.find(q => q.kind === 'ruin' && !q.post); if (q && q.isles.some(i => i.crumble)) return s; } return 'ruin-0'; };
+  const seed = pick(); this.level = null; this.enterFloor(4, seed); const P = this.player, F = Gen.floor, R = F.rooms.find(q => q.kind === 'ruin');
+  this.label = 'TEST  parkour'; this.sub = 'the ruin: leap pier to pier over the dark, a cracked one gives way, a fall costs half'; this.ruin = R; this.parkour = { falls: 0, leaps: 0, hp0: 0, hp1: 0 };
+  const walk = Gen.walker(this, args, { via: () => [{ x: Math.round(R.cx), y: Math.round((R.y0 + 48 + R.ledges.yN) / 2), what: 'across', done: () => P.y < R.ledges.yN - 6 }] });
+  // start at the ruin's south door; once on the second pier of the way, step off it (once); then on to the north ledge
+  const sd = R.doors.find(d => d.dir === 's'); P.x = P._px = sd.x; P.y = P._py = sd.y - 20; Cam.snap(P.x, P.y - 14);
+  const way = R.isles.filter(i => !i.side && !i.twin && !i.crumble); let phase = 0, t0 = 0;
+  for (const e of this.enemies) if (e.room === R) e.dummy = true;
+  this.scriptTick = t => {
+    const pk = this.parkour, W = this.walkState;
+    if (phase === 0) { walk(t); P.invuln = false; P.iframes = 1; const i2 = way[1] || way[0]; if (i2 && Ruins.on(P, i2, -2) && P.state === 'move') { phase = 1; t0 = t; pk.hp0 = P.hp; } }
+    else if (phase === 1) { args.S.move = { x: 1, y: 0 }; P.invuln = false; if (this.dl.falling) { phase = 2; pk.falls++; } if (t - t0 > 3) phase = 3; }
+    else if (phase === 2) { args.S.move = { x: 0, y: 0 }; if (!this.dl.falling) { pk.hp1 = P.hp; phase = 3; } }
+    else if (phase === 3) { walk(t); P.invuln = true; if (P.y < R.ledges.yN - 6) phase = 4; }
+    else args.S.move = { x: 0, y: 0 };
+    pk.leaps = W ? W.leaps || 0 : 0; pk.y = Math.round(P.y); pk.done = P.y < R.ledges.yN;
   };
 };

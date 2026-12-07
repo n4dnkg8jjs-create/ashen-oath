@@ -149,10 +149,19 @@ class BlobSkin {
     for (let y = 0; y < h; y++) { const o = (row * h + y) * sw + col * w; px.set(src.subarray(o, o + w), y * w); }
     for (let i = 0; i < px.length; i++) zb[i] = px[i] >>> 24 ? 1 : 0;
   }
-  flush(flash) {
-    if (flash > 0) {
-      const d = this.img.data, F = BLOBC.flash;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { d[i] += (F[0] - d[i]) * flash; d[i + 1] += (F[1] - d[i + 1]) * flash; d[i + 2] += (F[2] - d[i + 2]) * flash; }
+  // the hit flash, white-hot rather than a pale grey wash: the first frames the edge of the body (two pixels in from where it meets
+  // the air) goes white-hot over a warm glow, then the glow cools off in two steps and the hide shows through again
+  // (f: the flash's frames left, 4 for a heavy blow, 3 else)
+  flush(f) {
+    if (f > 0) {
+      const d = this.img.data, w = this.w, h = this.h, zb = this.zb;
+      const rim = f >= 3 ? [255, 250, 238, 1] : f === 2 ? [255, 192, 120, 0.75] : [255, 122, 48, 0.4], hot = f >= 3 ? [255, 168, 96, 0.26] : f === 2 ? [255, 122, 48, 0.16] : null;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (!zb[i]) continue;
+        const edge = x < 2 || y < 2 || x >= w - 2 || y >= h - 2 || !zb[i - 1] || !zb[i + 1] || !zb[i - w] || !zb[i + w] || !zb[i - 2] || !zb[i + 2] || !zb[i - 2 * w] || !zb[i - w - 1] || !zb[i - w + 1];
+        const C = edge ? rim : hot; if (!C) continue; const p = i * 4, k = C[3];
+        d[p] += (C[0] - d[p]) * k; d[p + 1] += (C[1] - d[p + 1]) * k; d[p + 2] += (C[2] - d[p + 2]) * k;
+      }
     }
     this.ctx.putImageData(this.img, 0, 0);
   }
@@ -298,7 +307,7 @@ class Tentacle {
   }
   anchor() { return this.o.slotAt(this.slot); }                    // (where its root is on the body's frame: from the sheet's JSON)
   register(G) { G.enemies.push(this.end); for (let i = 0; i < this.n - 1; i += 3) addHazard(new TentSection(this, i, Math.min(i + 3, this.n - 1))); }
-  get busy() { return this.state === 'rear' || this.state === 'strike' || this.state === 'wind' || this.state === 'sweep'; }
+  get busy() { return this.state === 'rear' || this.state === 'strike' || this.state === 'wind' || this.state === 'sweep' || this.state === 'hold' || this.state === 'gnaw'; }
   get ready() { return this.state === 'idle' && this.ext >= 1; }
   // how far along the ground it can strike from where it is rooted
   groundReach(a = this.anchor()) { return Math.sqrt(Math.max(100, (this.len * 0.92) ** 2 - a.z * a.z)); }
@@ -323,6 +332,10 @@ class Tentacle {
         const dx = this.tx - A.x, dy = this.ty - A.y, e = Math.pow(s, 0.9);
         q.x = A.x + dx * e; q.y = A.y + dy * e; q.z = A.z * Math.pow(1 - s, 1.5) + 5 * Math.sin(Math.PI * s); return;
       }
+      case 'hold': {                                                    // a man in its jaws: the head held up at hz over (tx, ty)
+        const dx = this.tx - A.x, dy = this.ty - A.y, e = Math.pow(s, 0.9);
+        q.x = A.x + dx * e; q.y = A.y + dy * e; q.z = A.z * Math.pow(1 - s, 1.5) + this.hz * Math.pow(s, 1.2) + 12 * Math.sin(Math.PI * s); return;
+      }
       case 'wind': case 'sweep': dir = this.sa; d = this.sR * s; z = A.z * (1 - s) * (1 - s) + (this.pk === 'wind' ? 2 + 12 * s : 2); w = this.pk === 'wind' ? Math.sin(T * 36 + i) * 1.2 * s : 0; break;
       case 'thrash': d = L * 0.8 * s; z = A.z * (1 - s) + 5 + 16 * s * Math.abs(Math.sin(T * 9 + ph)); w = Math.sin(T * 14 + ph - s * 3) * (4 + 13 * s); break;
       default:
@@ -346,6 +359,10 @@ class Tentacle {
         break;
       }
       case 'rear':
+        if (this.grabbing && this.t < this.rearT - 0.22) {                 // the grab follows him with its eyes until the last moment
+          const a = A, dx = P.x - a.x, dy = (P.y - a.y) / YK, D = Math.hypot(dx, dy) || 1, kk = Math.min(1, this.groundReach(a) / D);
+          this.tx = damp(this.tx, a.x + dx * kk, 5, dt); this.ty = damp(this.ty, a.y + dy * kk * YK, 5, dt);
+        }
         this.pk = 'rear'; k = 12; this.dir += angDiff(this.dir, Math.atan2((this.ty - A.y) / YK, this.tx - A.x)) * Math.min(1, dt * 14);
         if (this.t >= this.rearT) { this.state = 'strike'; this.t = 0; Audio2.play('swingHeavy', this.head ? 0.8 : 1.2); }
         break;
@@ -354,11 +371,17 @@ class Tentacle {
         if (this.t > 0.05 && (Math.hypot(tip.x - this.tx, tip.y - this.ty, tip.z) < 7 || this.t > 0.17)) this.impact(G);
         break;
       }
-      case 'lie': k = 0; grav = 700; if (this.t >= this.lieT) { this.state = 'idle'; this.t = 0; this.kk = 0.7; } break;
+      case 'lie': k = 0; grav = 700; if (this.t >= this.lieT) { this.state = 'idle'; this.t = 0; this.kk = 0.7; if (this.under) { this.under = false; FX.puff(this.tx, this.ty, 5, 30, null, '#5a5058'); } } break;
       case 'wind': this.pk = 'wind'; k = 9; if (this.t >= this.windT) { this.state = 'sweep'; this.t = 0; Audio2.play('swingHeavy', 0.6); } break;
       case 'sweep':
         this.pk = 'sweep'; k = 28; fr = 0.7; this.sa = this.sa0 + (this.sa1 - this.sa0) * easeInOutQuad(clamp(this.t / this.sweepT, 0, 1)); this.sweepHit(G);
         if (this.t >= this.sweepT) { this.state = 'lie'; this.t = 0; this.lieT = 0.6; }
+        break;
+      case 'hold': this.pk = 'hold'; k = 30; fr = 0.7; this.jaw = 1; break;
+      case 'gnaw':                                                         // it worries at its own neck, then the head tears free and crawls
+        this.pk = 'thrash'; k = 9; if (G.frame % 3 === 0) this.jaw = this.jaw === 3 ? 0 : 3;
+        if (G.frame % 5 === 0) { const p = N[this.n - 2]; Blood.drop(p.x, p.y, Math.max(1, p.z), rr(-40, 40), rr(-30, 30), rr(30, 90), 0.3); }
+        if (this.t > 0.65) { this.detachNow(G); return; }
         break;
       case 'stump': this.pk = 'thrash'; k = 9; this.spurt(dt, 1 - this.t / 1.5); if (this.t > 0.95) { this.state = 'retract'; this.t = 0; } break;
       case 'retract': this.ext -= dt / 0.4; k = 9; this.spurt(dt, 0.4); if (this.ext <= 0.06) { this.gone = true; this.state = 'gone'; this.end.dead = true; this.o.onGone(G, this); return; } break;
@@ -420,6 +443,20 @@ class Tentacle {
   }
   impact(G) {
     const P = G.player, x = this.tx, y = this.ty, a = Math.atan2(y - this.o.y, x - this.o.x);
+    if (this.dig) {                                                      // a burrow: it drives its head into the floor and goes under
+      const o = this.dig; this.dig = null; this.state = 'lie'; this.t = 0; this.lieT = o.hold; this.under = true;
+      FX.puff(x, y, 10, 50, null, '#5a5058'); Cam.shake(0.2); Audio2.play('slam', 1.2); Audio2.play('rock', 0.8);
+      addHazard(new Burrow(this, x, y, o)); return;
+    }
+    if (this.grabbing) {                                                 // the grab: if it closes on him, it has him
+      this.grabbing = false;
+      if (P.alive && !P.invuln && !(P.iframes > 0) && P.state !== 'roll' && Math.hypot(P.x - x, (P.y - y) * 1.2) < 13 + P.r) {
+        this.state = 'hold'; this.t = 0; this.hz = 4; this.jaw = 1; Audio2.play('latchOn'); Audio2.play('rake', 0.8); Cam.shake(0.3);
+        Blood.spray(P.x, P.y, 18, a, 0.6, 10, 120); this.o.grabbed(G, this); return;
+      }
+      this.state = 'lie'; this.t = 0; this.lieT = 1.15; this.jaw = 0; this.jawT = 0.3;                    // missed: it lies there, open
+      FX.puff(x, y, 9, 46, null, '#6a5c60'); Cam.shake(0.2); Audio2.play('slam', 1.1); return;
+    }
     this.state = 'lie'; this.t = 0; this.jaw = 0; this.jawT = 0.25;
     FX.puff(x, y, this.head ? 9 : 6, 46, null, '#6a5c60'); FX.ring(x, y, 3, this.hitR + 8, 0.25, '#c8b89a'); Cam.shake(this.head ? 0.26 : 0.16); Audio2.play('slam', this.head ? 1.1 : 1.5);
     if (Math.hypot(P.x - x, (P.y - y) * 1.2) < this.hitR + P.r && P.hurt(G, this.dmg, a) && this.head) { FX.scratch(P.x, P.y - 14, a + 1.2); Audio2.play('rake'); }
@@ -460,6 +497,15 @@ class Tentacle {
     for (let j = 0; j < 2; j++) Gore.chunk(p.x, p.y, p.z + 2, away + rr(-0.8, 0.8), rr(50, 130), { bleed: 0.8 });
     Audio2.play('gore', 1.3); this.o.onCut(G, this);
   }
+  // its head worries itself free of the neck (a few frames of tell), drops off and crawls at him; the neck is left a stump
+  detach(G) { this.state = 'gnaw'; this.t = 0; Audio2.play('growl', 1.6); }
+  detachNow(G) {
+    const N = this.nodes, tip = N[this.n - 1], P = G.player, a = Math.atan2(P.y - tip.y, P.x - tip.x);
+    const e = new HeadCrawler(tip.x, tip.y, { hp: 16, speed: 60 }); e.z = Math.max(2, tip.z); e.vz = 90; e.vx = Math.cos(a) * 70; e.vy = Math.sin(a) * 50; e.cd = 0.6; G.enemies.push(e);
+    Blood.spray(tip.x, tip.y, tip.z, a + Math.PI, 0.8, 18, 160); Blood.mistPuff(tip.x, tip.y, tip.z, a, 3); Audio2.play('gore', 1.4); Audio2.play('splat', 1.2);
+    this.n = this.n - 1; this.nodes.length = this.n; this.state = 'stump'; this.t = 0; this.end.dead = true;
+    Blob.prototype.onCut.call(this.o, G, this); this.o.regrow.push({ t: 3.2 });
+  }
   // the body is dead: the whole length drops
   drop(G, away) { if (!this.gone && this.state !== 'wake' && this.ext > 0.4 && this.n > 3) addHazard(new SeveredTentacle(this, 0, away)); this.gone = true; this.end.dead = true; }
   // nodes i0..i1 of it, drawn at their own depth by a TentSection
@@ -470,6 +516,7 @@ class Tentacle {
     if (!last) return;
     const x = S.x[S.m - 1], y = S.y[S.m - 1];
     if (this.state === 'stump' || this.state === 'retract') drawCut(c, x, y, S.d[S.m - 1]);
+    else if (this.under) return;
     else if (this.head) { const h = headCanvas(5.5, this.face, this.jaw, true, fl); c.drawImage(h, Math.round(x) - h.cx, Math.round(y) - h.cy); }
   }
   // its shadow, and the mark of where it is about to come down
@@ -483,6 +530,11 @@ class Tentacle {
       for (let j = -Math.floor(ry); j <= ry; j++) { const hw = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (j / ry) ** 2))); c.fillRect(x - hw, y + j, hw * 2 + 1, 1); }
       const R = lerp(24, this.hitR + 1, easeOutQuad(k)), n = Math.ceil(R * 5); c.fillStyle = k > 0.72 ? (G_blink() ? '#ffe2b0' : '#e8703a') : '#c0482a';
       for (let j = 0; j < n; j++) { if (k < 0.5 && j % 2) continue; const a = j / n * TAU; c.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * 0.6), 1, 1); }
+      if (this.grabbing) for (let j = 0; j < 4; j++) {                    // the grab's mark: four hooks closing in round the ring
+        const a = j / 4 * TAU + Math.PI / 4, r1 = R + 4 + 6 * (1 - k), cx = Math.cos(a), sy = Math.sin(a);
+        for (let m = 0; m < 4; m++) c.fillRect(Math.round(x + cx * (r1 - m)), Math.round(y + sy * (r1 - m) * 0.6), 1, 1);
+        c.fillRect(Math.round(x + cx * r1 - sy * 2), Math.round(y + (sy * r1 + cx * 2) * 0.6), 1, 1); c.fillRect(Math.round(x + cx * r1 + sy * 2), Math.round(y + (sy * r1 - cx * 2) * 0.6), 1, 1);
+      }
     } else if (this.state === 'wind' || this.state === 'sweep') {
       const A = this.anchor(), k = this.state === 'sweep' ? 1 : clamp(this.t / this.windT, 0, 1), n = Math.ceil(Math.abs(this.sa1 - this.sa0) * this.sR / 2.2);
       c.fillStyle = k > 0.7 ? (G_blink() ? '#ffe2b0' : '#e8703a') : '#c0482a';
@@ -578,6 +630,161 @@ class SeveredTentacle {
     drawCut(c, S.x[0], S.y[0], S.d[0]);
     if (this.tip) this.tip(c, this, S.x[S.m - 1], S.y[S.m - 1]);
     if (this.head) { const h = headCanvas(5.5, this.face, this.jaw, this.t < 1.6, false); c.drawImage(h, Math.round(S.x[S.m - 1]) - h.cx, Math.round(S.y[S.m - 1]) - h.cy); }
+    c.globalAlpha = 1;
+  }
+}
+
+// ------------------------------------------------------------------ the boss's neck under the floor
+// A neck driven into the floor: a bulge of heaved flagstones runs under the floor at the knight (a little slower than he runs,
+// so he can stay ahead of it a while, but it keeps coming), stops under him, its cracks glow (the tell), and the head bursts up
+// out of the floor and snaps there for a moment. Cut the neck where it went in and the bulge sinks back.
+const FLAG = { ink: '#120e16', d: '#2c2630', m: '#433b48', l: '#6a6070', hi: '#8a7e8c' };
+class Burrow {
+  constructor(T, x, y, o) {
+    this.T = T; this.x = x; this.y = y; this.hx = x; this.hy = y; this.lx = x; this.ly = y; this.t = 0; this.state = 'run';
+    this.v = o.v || 100; this.dur = o.dur || 1.7; this.tellT = o.tell || 0.5; this.dmg = o.dmg || 18;
+    this.trail = []; this.S = { x: [], y: [], d: [], q: [], seg: [], m: 0 }; this.jaw = 3; this.face = 0; this.jawT = 0;
+    this.dia = f => Math.max(1, Math.round(lerp(9, 5, f)));
+    addHazard({ ground: true, update: () => this.state !== 'gone', draw: c => this.drawUnder(c) });
+  }
+  update(dt, G) {
+    this.t += dt; const P = G.player, T = this.T, cut = T.gone || T.state === 'stump' || T.state === 'retract' || !T.under;
+    if (cut && (this.state === 'run' || this.state === 'tell')) { this.state = 'fizzle'; this.t = 0; Audio2.play('rock', 1.2); }
+    for (const q of this.trail) q.t += dt;
+    if (this.trail.length && this.trail[0].t > 2.4) this.trail.shift();
+    switch (this.state) {
+      case 'run': {
+        const dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy / YK);
+        if (d > 3) { const m = Math.min(d, this.v * dt), nx = this.x + dx / d * m, ny = this.y + dy / d * m; if (!G.arena.solid(nx, ny)) { this.x = nx; this.y = ny; } }
+        if (Math.hypot(this.x - this.lx, this.y - this.ly) > 3) { this.trail.push({ x: this.x, y: this.y, t: 0, a: Math.atan2(this.y - this.ly, this.x - this.lx), j: (BV() * 4) | 0 }); this.lx = this.x; this.ly = this.y; }
+        if (G.frame % 4 === 0) FX.puff(this.x + rr(-6, 6), this.y + rr(-2, 2), 1, 18, null, '#5a5058');
+        if (G.frame % 16 === 0) Audio2.play('grind', 1.3);
+        if (d < 5 || this.t > this.dur) { this.state = 'tell'; this.t = 0; Audio2.play('growl', 0.9); Cam.shake(0.12); }
+        break;
+      }
+      case 'tell': if (G.frame % 3 === 0) FX.puff(this.x + rr(-8, 8), this.y + rr(-2, 3), 1, 12, -Math.PI / 2, '#5a5058'); if (this.t > this.tellT) { this.state = 'up'; this.t = 0; this.burst(G); } break;
+      case 'up':
+        this.jawT -= dt; if (this.jawT <= 0) { this.jawT = bv(0.07, 0.16); this.jaw = this.jaw === 3 ? 1 : 3; }
+        this.face = Math.abs(P.x - this.x) > 8 ? Math.sign(P.x - this.x) : P.y > this.y ? 0 : 2;
+        if (this.t > 0.85) { this.state = 'sink'; this.t = 0; }
+        break;
+      case 'sink': if (this.t > 0.3) { this.state = 'gone'; if (T.state === 'lie' && T.under) T.lieT = Math.min(T.lieT, T.t + 0.3); return false; } break;
+      case 'fizzle': if (this.t > 0.5) { this.state = 'gone'; return false; } break;
+    }
+    return true;
+  }
+  burst(G) {
+    const P = G.player, x = this.x, y = this.y;
+    if (P.alive && Math.hypot(P.x - x, (P.y - y) / 0.7) < 14 + P.r && P.hurt(G, this.dmg, Math.atan2(P.y - y, P.x - x) || -Math.PI / 2)) { P.vz = 0; Blood.spray(P.x, P.y, 12, -Math.PI / 2, 0.8, 10, 140); }
+    FX.puff(x, y, 14, 70, null, '#5a5058'); FX.ring(x, y, 3, 28, 0.3, '#c8b89a'); for (let k = 0; k < 10; k++) FX.spark(x + rr(-6, 6), y - 2, -Math.PI / 2 + rr(-1.2, 1.2), 1, rr(90, 200), '#8a7e74');
+    Cam.shake(0.4); Audio2.play('stoneLand'); Audio2.play('growl', 1.25); Light.flash(x, y - 10, 50, '255,140,60', 0.15);
+  }
+  // the bulge running under the floor, the cracks of its tell glowing; or the head up out of the floor
+  draw(c) {
+    const x = Math.round(this.x), y = Math.round(this.y), R = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(x + a, y + b, w, h); };
+    if (this.state === 'run' || this.state === 'tell' || this.state === 'fizzle') {
+      const tell = this.state === 'tell', f = this.state === 'fizzle' ? 1 - this.t / 0.5 : 1, sh = tell ? (Game.frame % 2 ? 1 : 0) : 0;
+      const rx = Math.round((tell ? 10 : 8) * f), lift = Math.round((tell ? 4 : 3) * f + Math.sin(this.t * 22) * 0.6), ry = 3; if (rx < 2) return;
+      for (let j = -ry; j <= ry; j++) { const hw = Math.round(rx * Math.sqrt(1 - (j / (ry + 0.6)) ** 2)); R(FLAG.ink, -hw - 1 + sh, j - lift, hw * 2 + 3, 1); }
+      for (let j = -ry; j <= ry; j++) { const hw = Math.round(rx * Math.sqrt(1 - (j / (ry + 0.6)) ** 2)) - 1; if (hw < 0) continue; R(j < 0 ? FLAG.m : FLAG.d, -hw + sh, j - lift, hw * 2 + 1, 1); }
+      R(FLAG.l, -rx + 2 + sh, -ry - lift + 1, Math.max(1, rx - 2), 1); R(FLAG.hi, -rx + 2 + sh, -ry - lift + 1, 2, 1);
+      R(FLAG.ink, -rx, 1 - lift + ry, rx * 2 + 1, lift);                                                     // the raised edge's dark side
+      const hot = tell && Game.frame % 6 < 4, cc = hot ? (this.t > this.tellT * 0.6 ? '#ffe2a0' : '#ff8a30') : FLAG.ink;
+      R(cc, -1 + sh, -lift - 1, 3, 1); R(cc, 0 + sh, -lift - 2, 1, 3); R(cc, -4 + sh, -lift, 2, 1); R(cc, 3 + sh, -lift - 1, 2, 1);   // the cracks across its top
+      if (tell) { R(cc, -7 + sh, -lift + 1, 2, 1); R(cc, 6 + sh, -lift, 2, 1); }
+      return;
+    }
+    const k = this.state === 'up' ? easeOutCubic(clamp(this.t / 0.12, 0, 1)) : 1 - clamp(this.t / 0.3, 0, 1), H = 32 * k, wob = Math.sin(this.t * 9) * 2.5;
+    if (H < 2) return;
+    const N = [{ x: this.x, y: this.y, z: 0 }, { x: this.x + wob * 0.3, y: this.y, z: H * 0.35 }, { x: this.x + wob * 0.8, y: this.y, z: H * 0.7 }, { x: this.x + wob, y: this.y, z: H }];
+    tubeSamples(N, 4, this.dia, 0, 1, H, this.S); drawTube(c, this.S, 0, this.S.m, TPAL.neck, 1, DECO.neck);
+    const h = headCanvas(5.5, this.face, this.jaw, true, false); c.drawImage(h, Math.round(this.x + wob) - h.cx, Math.round(this.y - H) - h.cy);
+    for (const [a, b] of [[-9, 0], [-6, 2], [5, 1], [8, -1], [-2, 3], [2, -2]]) { R(FLAG.ink, a - 1, b - 1, 4, 3); R(FLAG.m, a, b - 1, 2, 1); R(FLAG.d, a, b, 2, 1); }   // flagstones thrown up round it
+  }
+  // its furrow, the hole the neck went into, and (the tell) the ring where it will come up
+  drawUnder(c) {
+    for (const q of this.trail) {
+      const f = 1 - q.t / 2.4; c.globalAlpha = Math.min(1, f * 1.5); const x = Math.round(q.x), y = Math.round(q.y), px = -Math.sin(q.a), py = Math.cos(q.a);
+      c.fillStyle = FLAG.ink; c.fillRect(x, y, 1, 1); c.fillRect(Math.round(x + px * (q.j - 1.5)), Math.round(y + py * (q.j - 1.5) * 0.6), 1, 1);
+      c.fillStyle = FLAG.d; c.fillRect(Math.round(x + px * 3), Math.round(y + py * 2), 1, 1); c.fillRect(Math.round(x - px * 3), Math.round(y - py * 2), 1, 1);
+    }
+    c.globalAlpha = 1;
+    const hx = Math.round(this.hx), hy = Math.round(this.hy);                        // the hole: a ragged dark mouth in the floor, a lip of broken stone
+    c.fillStyle = FLAG.ink; c.fillRect(hx - 6, hy - 2, 13, 5); c.fillRect(hx - 4, hy - 3, 9, 7);
+    c.fillStyle = '#050304'; c.fillRect(hx - 5, hy - 1, 11, 3); c.fillRect(hx - 3, hy - 2, 7, 5);
+    c.fillStyle = FLAG.l; c.fillRect(hx - 4, hy - 3, 3, 1); c.fillRect(hx - 6, hy - 1, 1, 2); c.fillStyle = FLAG.m; c.fillRect(hx + 2, hy + 3, 3, 1);
+    if (this.state === 'tell') {
+      const k = clamp(this.t / this.tellT, 0, 1), R = lerp(26, 15, easeOutQuad(k)), n = Math.ceil(R * 5), x = Math.round(this.x), y = Math.round(this.y);
+      c.fillStyle = k > 0.6 ? (Game.frame % 6 < 3 ? '#ffe2b0' : '#e8703a') : '#c0482a';
+      for (let j = 0; j < n; j++) { if (k < 0.4 && j % 2) continue; const a = j / n * TAU; c.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * 0.7), 1, 1); }
+    }
+  }
+}
+
+// ------------------------------------------------------------------ the flood
+// It brings up a torrent and the black stuff comes across the floor as a wave: a low wall of it the width of the chamber, rolling
+// away from the boss toward the way in, with gaps in it (where it parts round a seam in the floor). Step into a gap, or roll
+// through it (the roll's safe frames carry him through), or be hit, thrown along and slowed.
+class FloodWave {
+  constructor(G, o) {
+    this.A = G.arena; this.yy = o.y; this.v = o.v; this.end = o.end; this.xa = o.xa; this.xb = o.xb; this.gaps = o.gaps; this.dmg = o.dmg; this.hit = false; this.t = 0; this.drops = []; this.k = 0; this.spans = {};
+    addHazard({ ground: true, update: () => !this.done, draw: c => this.drawBack(c) });
+  }
+  get y() { return this.yy + 2; }
+  // how far x is from a gap: 0 inside one, rising to 1 over 7 px (the wave's ends are rounded)
+  gapK(x) { let k = 1; for (const g of this.gaps) k = Math.min(k, clamp((Math.abs(x - g.x) - g.w / 2) / 7, 0, 1)); return k; }
+  // the open floor along row y, as runs [x0, x1) (walls and pillars cut it)
+  row(y) {
+    y = Math.round(y); if (this.spans[y]) return this.spans[y];
+    const out = []; let s = -1;
+    for (let x = Math.floor(this.xa); x <= Math.ceil(this.xb); x++) { const o = x < this.xb && !this.A.solid(x, y); if (o && s < 0) s = x; else if (!o && s >= 0) { out.push([s, x]); s = -1; } }
+    return (this.spans[y] = out);
+  }
+  update(dt, G) {
+    this.t += dt; const P = G.player; this.yy += this.v * dt;
+    this.k = clamp(this.t / 0.3, 0, 1) * clamp((this.end - this.yy) / 30, 0, 1);
+    if (!this.hit && P.alive && this.k > 0.4 && Math.abs(P.y - this.yy) < 6 && P.z < 10 && P.x > this.xa && P.x < this.xb && this.gapK(P.x) > 0.35 && P.hurt(G, this.dmg, Math.PI / 2)) {
+      this.hit = true; P.vy += 90; P.slow = 0.8; Audio2.play('splat', 0.8);
+      for (let j = 0; j < 10; j++) Bile.drop(P.x, P.y, 10, rr(-50, 50), rr(10, 60), rr(40, 110), 0.3, 1, true);
+    }
+    if (this.k > 0.3 && !this.done) for (let j = 0; j < 3; j++) { const x = rr(this.xa, this.xb); if (this.gapK(x) > 0.8 && !this.A.solid(x, this.yy)) this.drops.push({ x, y: this.yy, z: 7 + rr(0, 5), vx: rr(-15, 15), vy: this.v * rr(0.5, 1.2), vz: rr(30, 85), s: BV() < 0.3 ? 3 : 2 }); }
+    for (const d of this.drops) { d.vz -= 400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; }
+    this.drops = this.drops.filter(d => d.z > 0);
+    if (G.frame % 12 === 0 && !this.done) Audio2.play('vomit', 0.7);
+    this.done = this.yy > this.end + 4;
+    return !this.done || this.drops.length > 0;
+  }
+  // the wall of it: column by column, a lumpy crest that rolls (its height running along it), outlined, near-black, an oily lit
+  // edge along the top, streaks of sheen flowing in it, glints on the crest; lower toward a gap's edges
+  draw(c) {
+    if (this.k > 0.02 && !this.done) {
+      const Y = Math.round(this.yy), t = this.t, cols = [];
+      for (const [x0, x1] of this.row(Y)) for (let x = x0; x < x1; x++) {
+        const gk = this.gapK(x); if (gk <= 0) continue;
+        const h = Math.round((11 + 4 * Math.sin(x * 0.19 + t * 9) + 2.5 * Math.sin(x * 0.071 - t * 5)) * this.k * (0.3 + 0.7 * gk)); if (h < 1) continue;
+        cols.push(x, h);
+      }
+      const pass = (col, f) => { c.fillStyle = col; for (let i = 0; i < cols.length; i += 2) f(cols[i], cols[i + 1]); };
+      pass(BILEC.ink, (x, h) => c.fillRect(x, Y - h - 1, 1, h + 4));
+      pass(BILEC.body, (x, h) => c.fillRect(x, Y - h, 1, h + 2));
+      pass(BILEC.shade, (x, h) => c.fillRect(x, Y + 1, 1, 1));
+      pass('#2c2a28', (x, h) => { if (h > 3 && (x + Math.floor(t * 40)) % 9 < 2) c.fillRect(x, Y - h + 2, 1, Math.min(3, h - 2)); });
+      pass(BILEC.lit, (x, h) => c.fillRect(x, Y - h, 1, 1));
+      pass(BILEC.hi, (x, h) => { if (h > 6 && (x * 7 + Math.floor(t * 18)) % 23 === 0) c.fillRect(x, Y - h, 1, 1); });
+    }
+    for (const d of this.drops) { const x = Math.round(d.x), y = Math.round(d.y - d.z); c.fillStyle = BILEC.ink; c.fillRect(x - 1, y - 1, d.s + 1, d.s + 1); c.fillStyle = BILEC.body; c.fillRect(x, y, d.s - 1, d.s - 1); c.fillStyle = BILEC.lit; c.fillRect(x - 1 + 1, y - 1 + 1, 1, 1); }
+  }
+  // where it has passed: a wet black sheen on the floor behind the crest, thinning out
+  drawBack(c) {
+    if (this.k <= 0.02 || this.done) return;
+    const Y = Math.round(this.yy);
+    for (let j = 1; j <= 22; j++) {
+      const y = Y - j; if (y < this.yy - this.t * this.v) break;
+      c.globalAlpha = 0.6 * this.k * (1 - j / 23); c.fillStyle = j < 3 ? '#0b0a0a' : '#141212';
+      for (const [x0, x1] of this.row(y)) {
+        let s = -1; for (let x = x0; x <= x1; x++) { const o = x < x1 && this.gapK(x) > 0.5 && ((x * 13 + j * 7) % 31 !== 0 || j < 6); if (o && s < 0) s = x; else if (!o && s >= 0) { c.fillRect(s, y, x - s, 1); s = -1; } }
+      }
+    }
     c.globalAlpha = 1;
   }
 }
@@ -836,7 +1043,7 @@ class Blob extends Enemy {
     if (this.torn) col = A.heap.from;
     else if (this.dieU >= 0) col = A.die.from + Math.min(7, Math.floor(this.dieU * 8));
     else if (this.hurtT > 0) col = A.hurt.from + (this.hurtT > 0.12 ? 0 : 1);
-    else if (this.state === 'convulse' || this.state === 'vomit' || this.state === 'shift' || this.conv > 0.35) col = A.heave.from + Math.floor(this.heaveT / (this.state === 'vomit' ? 0.09 : 0.07)) % 6;
+    else if (this.state === 'convulse' || this.state === 'vomit' || this.state === 'shift' || this.state === 'flood' || this.conv > 0.35) col = A.heave.from + Math.floor(this.heaveT / (this.state === 'vomit' ? 0.09 : 0.07)) % 6;
     else {
       const T = this.tent.find(T => T.state === 'rear' || T.state === 'wind' || T.state === 'strike' || T.state === 'sweep');
       col = T ? A.rear.from + (T.state === 'rear' || T.state === 'wind' ? Math.min(3, Math.floor(T.t / 0.09)) : 3) : A.idle.from + Math.floor(this.clock / 0.15) % 8;
@@ -859,8 +1066,9 @@ class Blob extends Enemy {
     if (E.bt >= 0) { E.bt += dt; if (E.bt > 0.2) E.bt = -1; }
     const att = this.tent.some(T => T.busy), wide = this.exposed > 0;
     let oT = wide ? 1 : att ? 0.94 : 0.64, oB = wide ? 1 : att ? 0.95 : 0.84;
-    if (this.state === 'vomit') { oT = 0.3; oB = 0.45; }
+    if (this.state === 'vomit' || this.state === 'flood') { oT = 0.3; oB = 0.45; }
     if (this.state === 'shift') { oT = 0.9; oB = 0.9; }
+    if (this.eyeShut > 0) { oT *= 1 - this.eyeShut; oB *= 1 - this.eyeShut; }               // (asleep in its pool: shut)
     if (E.hurt > 0 && !wide) { oT = 0.3 + 0.07 * Math.sin(this.clock * 50); oB = 0.5; }
     if (this.deflate > 0) { oT = 0.5 - 0.3 * this.deflate; oB = 0.7; }
     if (E.bt >= 0) { const b = E.bt < 0.07 ? E.bt / 0.07 : 1 - (E.bt - 0.07) / 0.13; oT *= 1 - b; oB *= 1 - b * 0.85; }
@@ -924,7 +1132,7 @@ class Blob extends Enemy {
       const E = this.eye, [rx, ry] = this.eyeR(), e = p.eye;
       paintEye(S, { cx: K.FX + e[0], cy: K.FY + e[1], rx: rx * (0.55 + 0.45 * e[2]), ry, oT: E.oT, oB: E.oB, lx: E.lx * (0.55 + 0.45 * e[2]), ly: E.ly, hot: E.hot });
     }
-    S.flush(this.flashF > 0 ? (this.flashF >= 3 ? 0.26 : 0.13) : 0);       // (not to white: a body this size would bloom into a blot)
+    S.flush(this.flashF > 0 ? this.flashF : 0);
   }
   faces_() {}
   draw(c) {
@@ -1082,8 +1290,9 @@ const BLOB_BOSS = {
 };
 class BlobBoss extends Blob {
   constructor(x, y, o = {}) {
-    super(x, y, o, BLOB_BOSS); this.hp = this.maxHp = o.hp || 1600; this.band = 2; this.boss = true; this.name = 'THE MONOLITH'; this.stage = 1; this.cd = 1.4; this.vcd = rr(3, 4);
+    super(x, y, o, BLOB_BOSS); this.hp = this.maxHp = o.hp || 2000; this.band = 2; this.boss = true; this.name = 'THE MONOLITH'; this.stage = 1; this.cd = 1.2; this.vcd = rr(2.6, 3.4);
     this.queue = []; this.pat = 0; this.pending = false; this.spawnCd = 3; this.scream = 0; this.growT = 0;
+    this.spCd = rr(3, 4.5); this.spI = 0; this.sink = 0; this.poolA = 0; this.eyeShut = 0; this.grip = null; this.rising = 9; this.poolT = 0;
     const K = this.K, at = K.pts[K.rows[1]][0].faces;                 // (where each head is, seen straight on: which side of it)
     this.faces = K.j.faces.map((f, k) => ({ k, X: at[k][0], R: f.R, stage: f.stage, em: f.stage <= 1 ? 1 : 0, up: f.stage <= 1, T: null, hole: 0, wake: 0, ph: bv(0, TAU) }));
     for (const i of [0, 1]) { const T = this.neck(null, this.faces[i], 0); T.ext = 1; T.state = 'idle'; }
@@ -1104,14 +1313,16 @@ class BlobBoss extends Blob {
     const left = this.tent.filter(T => T.slot.X < 0).length, want = left * 2 < this.tent.length ? -1 : left * 2 > this.tent.length ? 1 : 0, side = free.filter(f => !want || Math.sign(f.X) === want);
     const pool = side.length ? side : free; this.neck(G, pool[Math.floor(rnd() * pool.length)]);
   }
-  onCut(G, T) { super.onCut(G, T); this.scream = 0.4; this.regrow.push({ t: this.stage >= 3 ? 2.6 : 3.6 }); this.hp = Math.max(this.stageFloor() + 1, this.hp - 10); }
+  onCut(G, T) { super.onCut(G, T); this.scream = 0.4; this.regrow.push({ t: this.stage >= 3 ? 2.4 : 3.2 }); this.hp = Math.max(this.stageFloor() + 1, this.hp - 10); }
   onGone(G, T) { const f = T.faceSlot; if (f) { f.T = null; f.hole = 4; f.em = 0; } }
   beginShift(G) {
-    this.stage++; this.state = 'shift'; this.t = 0; this.roared = false; this.vom = null; this.queue = []; this.pending = false; this.exposed = 0;
-    for (const T of this.tent) if (T.busy) { T.state = 'idle'; T.t = 0; T.kk = 1; }
+    this.stage++; this.state = 'shift'; this.t = 0; this.roared = false; this.vom = null; this.queue = []; this.pending = false; this.exposed = 0; this.flood = null;
+    if (this.grip) this.release(G, false);
+    for (const T of this.tent) if (T.busy) { T.state = 'idle'; T.t = 0; T.kk = 1; T.grabbing = false; T.dig = null; }
     G.slow = Math.max(G.slow, 0.5); Cam.shake(0.5);
   }
   hurt(G, A, cut, away) {
+    if (this.engaged === false) return false;
     if (this.state !== 'shift') {
       // the last stage: caught with its eye wide open, it takes twice as much
       if (this.stage >= 3 && this.exposed > 0) {
@@ -1123,10 +1334,49 @@ class BlobBoss extends Blob {
     }
     return this.stagedHurt(G, A, cut, away);
   }
-  lashO() { const s = this.stage - 1; return { rear: [0.62, 0.52, 0.44][s], lie: [1.05, 0.85, 0.7][s], dmg: 16, hitR: 13 }; }
+  lashO() { const s = this.stage - 1; return { rear: [0.55, 0.46, 0.38][s], lie: [0.95, 0.78, 0.62][s], dmg: 18, hitR: 13 }; }
+
+  // ---- the entrance (BossCine drives it): sunk in a black pool to the crown, its eye shut, its necks inside it. Woken, it heaves
+  // itself up out of the pool with the black stuff sheeting off it, the heads surface in its skin, the eye opens on its ember,
+  // and it howls as the necks tear out
+  slumber() {
+    this.sink = 0.86; this.poolA = 1; this.eyeShut = 1; this.untargetable = true; this.rising = -1;
+    for (const T of this.tent) { T.state = 'wake'; T.wake = 1e9; T.t = 0; }
+    for (const f of this.faces) if (f.stage <= 1 && !f.T) f.em = 0;
+  }
+  introRise() { this.rising = 0; this.roared0 = false; this.eyeLit = false; }
+  introFinish() {
+    this.sink = 0; this.eyeShut = 0; this.untargetable = false; this.jitter = 0; this.rising = 9;
+    for (const f of this.faces) if (f.stage <= 1 && !f.T) f.em = 1;
+    this.tent.forEach((T, k) => { if (T.state === 'wake') T.wake = T.t + 0.05 + k * 0.2; });
+  }
+  engage() { this.engaged = true; this.dummy = false; this.asleep = false; this.state = 'idle'; this.t = 0; this.cd = 1.0; this.vcd = 2.2; this.spCd = rr(2.5, 3.5); }
+  introThink(dt, G) {
+    const F = this.C.foot, E = this.eye; this.fric(dt, 0.001); this.poolT += dt; this.conv = 0;
+    if (this.rising < 0) return;
+    const u = (this.rising += dt), k = clamp((u - 0.3) / 1.25, 0, 1);
+    if (u < 0.35) Cam.shake(0.04);
+    if (u > 0.3 && !this.r1) { this.r1 = true; Audio2.play('grind', 0.6); Audio2.play('vomit', 0.5); this.sqv -= 1; }
+    this.sink = 0.86 * (1 - easeInOutQuad(k)); this.jitter = k > 0 && k < 1 ? 1 : 0; if (k > 0 && k < 1) { this.conv = 0.7; Cam.shake(0.05); }
+    if (k > 0 && k < 1 && rnd() < dt * 40) Bile.drop(this.x + rr(-F[0], F[0]) * 0.8, this.y + rr(-2, 3), rr(10, this.C.top * (1 - this.sink)), rr(-15, 15), rr(-4, 10), rr(-30, 10), rr(0.3, 0.8));   // the black stuff sheeting off it
+    if (u > 0.9) for (const f of this.faces) if (f.stage <= 1 && !f.T && f.em < 1) f.em = Math.min(1, f.em + dt / 0.7);
+    if (u > 1.5) {
+      this.eyeShut = Math.max(0, this.eyeShut - dt / 0.22);
+      if (!this.eyeLit) { this.eyeLit = true; E.hot = 1; const ea = this.eyeAt(); Light.flash(ea.x, ea.sy, 70, '255,130,40', 0.5); FX.glint(ea.x, ea.sy, 6, 0.4, 'eye'); Audio2.play('glint', 0.5); }
+    }
+    E.hot = damp(E.hot, 0, 2.5, dt);
+    if (u > 1.75 && !this.roared0) {                                     // the howl: the vault shakes, the necks tear out of it
+      this.roared0 = true; this.scream = 1.2; Cam.shake(0.9); Audio2.play('bossRoar', 0.75); Audio2.play('retch', 0.8); FX.punch = 1;
+      FX.ring(this.x, this.y, 10, 170, 0.7, '#c8b89a'); FX.ring(this.x, this.y - 60, 6, 120, 0.6, '#ff9050'); Light.flash(this.x, this.y - 50, 160, '255,140,70', 0.4);
+      if (typeof Grit !== 'undefined') G.hazards.push(new Grit(G, 1.6, 10));
+      this.tent.forEach((T, k) => { if (T.state === 'wake') T.wake = T.t + 0.05 + k * 0.22; });
+      Blood.spray(this.x, this.y, 40, -Math.PI / 2, 1.2, 30, 160, { vzMin: 100, vzMax: 220 });
+    }
+  }
   think(dt, G) {
+    if (this.engaged === false) return this.introThink(dt, G);
     const P = G.player, dx = P.x - this.x, dy = P.y - this.y, d = Math.hypot(dx, dy / YK), ang = Math.atan2(dy, dx), E = this.eye, M = this.maw;
-    this.exposed = Math.max(0, this.exposed - dt); this.scream = Math.max(0, this.scream - dt);
+    this.exposed = Math.max(0, this.exposed - dt); this.scream = Math.max(0, this.scream - dt); this.poolA = Math.max(0, this.poolA - dt / 4);
     // what the stages do to the body: the maw torn wider and hanging open, the eye swollen and hot
     M.grow = damp(M.grow, this.stage >= 2 ? 1 : 0, 3, dt); M.rest = this.stage === 1 ? 0 : this.stage === 2 ? 0.28 : 0.42;
     E.grow = damp(E.grow, this.stage >= 3 ? 1 + 0.18 * (this.exposed > 0 ? 1 + Math.sin(this.clock * 14) * 0.4 : 0) : 0, 5, dt); E.hot = damp(E.hot, this.stage >= 3 ? (this.exposed > 0 ? 1 : 0.55) : 0, 4, dt);
@@ -1136,49 +1386,141 @@ class BlobBoss extends Blob {
       if (f.wake > 0) f.wake -= dt;
     }
     if (this.state === 'shift') return this.shift(dt, G, d, ang);
+    if (this.state === 'flood') return this.floodTick(dt, G);
     if (this.dummy || !P.alive) { this.fric(dt, 0.001); return; }
-    this.vcd -= dt; this.spawnCd -= dt;
+    this.vcd -= dt; this.spawnCd -= dt; this.spCd -= dt;
     for (const q of this.queue) {                                         // a barrage: lashes that go off one after another
       q.t -= dt; if (q.t > 0 || q.done) continue;
       q.done = true; const T = this.pick(P.x, P.y); if (T) { T.lash(P.x + P.vx * q.lead, P.y + P.vy * q.lead, this.lashO()); Audio2.play('growl', 0.7); }
     }
     this.queue = this.queue.filter(q => !q.done);
-    const busy = this.queue.length > 0 || this.tent.some(T => T.busy);
+    const busy = this.queue.length > 0 || this.tent.some(T => T.busy) || !!this.grip;
     // from the second stage it drags itself after him, a lurch with every heave
-    if (this.stage >= 2 && this.state === 'idle' && d > 50) {
-      const sp = (this.stage === 2 ? 12 : 16) * (0.3 + 0.7 * Math.max(0, Math.sin(this.clock * 1.6))); this.steer(dt, this.chase(G, dt), sp, 80);
+    if (this.stage >= 2 && this.state === 'idle' && d > 50 && !this.grip) {
+      const sp = (this.stage === 2 ? 15 : 20) * (0.3 + 0.7 * Math.max(0, Math.sin(this.clock * 1.6))); this.steer(dt, this.chase(G, dt), sp, 80);
       if (G.frame % 5 === 0) Blood.floor.deposit(Math.round(this.x + rr(-40, 40)), Math.round(this.y + rr(-6, 10)), 0.3, Blood.time);
     } else this.fric(dt, 0.01);
     if (this.stage >= 3) {
       // spent after an attack, the eye stands wide open for a moment: the opening
-      if (this.pending && !busy && this.state === 'idle') { this.pending = false; this.exposed = 1.9; this.cd = Math.max(this.cd, 1.7); FX.ring(this.eyeAt().x, this.eyeAt().sy, 4, 30, 0.35, '#ffd890'); Audio2.play('glint', 0.6); }
+      if (this.pending && !busy && this.state === 'idle') { this.pending = false; this.exposed = 1.7; this.cd = Math.max(this.cd, 1.5); FX.ring(this.eyeAt().x, this.eyeAt().sy, 4, 30, 0.35, '#ffd890'); Audio2.play('glint', 0.6); }
       if (this.spawnCd <= 0 && this.state === 'idle') {                   // and heads drop out of it and come crawling
-        this.spawnCd = rr(6, 8);
-        if (G.enemies.filter(e => e instanceof HeadCrawler && !e.dead).length < 3) { const m = this.mouth(), e = new HeadCrawler(m.x + rr(-8, 8), this.y + this.C.foot[1] + 6); e.vz = 90; e.vy = 50; e.z = 8; G.enemies.push(e); Blood.spray(m.x, m.y, m.z, Math.PI / 2, 0.8, 10, 90); Audio2.play('splat', 1.3); M.gape = 1; }
+        this.spawnCd = rr(7, 9);
+        if (this.crawlers(G) < 3) { const m = this.mouth(), e = new HeadCrawler(m.x + rr(-8, 8), this.y + this.C.foot[1] + 6); e.vz = 90; e.vy = 50; e.z = 8; G.enemies.push(e); Blood.spray(m.x, m.y, m.z, Math.PI / 2, 0.8, 10, 90); Audio2.play('splat', 1.3); M.gape = 1; }
       }
     }
     if (this.state !== 'idle' || busy || this.cd > 0 || this.exposed > 0.25) return;
+    // something of its own (it takes turns): a neck under the floor, the flood, the grab, a head let go to crawl
+    if (this.spCd <= 0 && this.special(G, d)) return;
     const near = this.tent.some(T => T.ready && T.canReach(P.x, P.y));
     if (this.vcd <= 0 || (!near && this.vcd < 2 && d < 260)) {
       const s = this.stage;
-      this.startVomit(G, s === 1 ? { wind: 0.65, dur: 0.75, rate: 560 } : s === 2 ? { wind: 0.55, dur: 1.3, rate: 620, arc: 0.62 } : { wind: 0.45, dur: 1.4, rate: 760, arc: 0.75, spread: 2.2 });
-      this.vcd = s === 1 ? rr(5, 6.5) : s === 2 ? rr(4.5, 6) : rr(4, 5.5); this.pending = s >= 3; return;
+      this.startVomit(G, s === 1 ? { wind: 0.6, dur: 0.85, rate: 600 } : s === 2 ? { wind: 0.5, dur: 1.35, rate: 660, arc: 0.68 } : { wind: 0.42, dur: 1.45, rate: 800, arc: 0.8, spread: 2.2 });
+      this.vcd = s === 1 ? rr(4.2, 5.5) : s === 2 ? rr(3.8, 5) : rr(3.4, 4.6); this.pending = s >= 3; return;
     }
     if (!near) return;
-    const T = this.pick(P.x, P.y), sweepOf = (T, sg) => { const a = T.anchor(), aa = Math.atan2((P.y - a.y) / YK, P.x - a.x), R = Math.hypot(P.x - a.x, (P.y - a.y) / YK) + 16; T.sweep(aa - sg * 1.2, aa + sg * 1.15, R, { wind: this.stage === 2 ? 0.62 : 0.5, dur: 0.55, dmg: 16 }); };
-    if (this.stage === 1) { T.lash(P.x + P.vx * 0.2, P.y + P.vy * 0.2, this.lashO()); this.cd = rr(1.3, 1.9); Audio2.play('growl', 0.6); }
-    else if (this.stage === 2) {
-      if (this.pat++ % 2 === 0) { sweepOf(T, rnd() < 0.5 ? 1 : -1); this.cd = rr(1.6, 2.1); }
-      else { this.queue.push({ t: 0, lead: 0.1 }, { t: 0.34, lead: 0.3 }); this.cd = rr(1.5, 2); }
+    const T = this.pick(P.x, P.y), sweepOf = (T, sg) => { const a = T.anchor(), aa = Math.atan2((P.y - a.y) / YK, P.x - a.x), R = Math.hypot(P.x - a.x, (P.y - a.y) / YK) + 16; T.sweep(aa - sg * 1.2, aa + sg * 1.15, R, { wind: this.stage === 2 ? 0.56 : 0.46, dur: 0.5, dmg: 18 }); };
+    if (this.stage === 1) {
+      if (this.pat++ % 3 === 2) { this.queue.push({ t: 0, lead: 0.1 }, { t: 0.4, lead: 0.3 }); this.cd = rr(1.4, 1.8); }    // now and then two in a row
+      else { T.lash(P.x + P.vx * 0.2, P.y + P.vy * 0.2, this.lashO()); this.cd = rr(1.0, 1.5); }
+      Audio2.play('growl', 0.6);
+    } else if (this.stage === 2) {
+      const k = this.pat++ % 3;
+      if (k === 0) { sweepOf(T, rnd() < 0.5 ? 1 : -1); this.cd = rr(1.3, 1.8); }
+      else if (k === 1) { this.queue.push({ t: 0, lead: 0.1 }, { t: 0.3, lead: 0.3 }); this.cd = rr(1.3, 1.7); }
+      else { this.queue.push({ t: 0, lead: 0.1 }, { t: 0.26, lead: 0.25 }, { t: 0.52, lead: 0.35 }); this.cd = rr(1.5, 1.9); }
       Audio2.play('growl', 0.5);
     } else {
       const k = this.pat++ % 3;
-      if (k === 0) this.queue.push({ t: 0, lead: 0.1 }, { t: 0.24, lead: 0.25 }, { t: 0.48, lead: 0.35 });
+      if (k === 0) this.queue.push({ t: 0, lead: 0.1 }, { t: 0.2, lead: 0.25 }, { t: 0.4, lead: 0.35 }, { t: 0.6, lead: 0.2 });
       else if (k === 1) { sweepOf(T, 1); const U = this.pick(P.x, P.y, T); if (U) sweepOf(U, -1); }
-      else { this.queue.push({ t: 0, lead: 0.1 }, { t: 0.3, lead: 0.3 }); this.vcd = Math.min(this.vcd, 0.9); }
-      this.cd = rr(1.2, 1.6); this.pending = true; Audio2.play('bossRoar', 1.5);
+      else { this.queue.push({ t: 0, lead: 0.1 }, { t: 0.26, lead: 0.3 }); this.vcd = Math.min(this.vcd, 0.8); }
+      this.cd = rr(1.0, 1.4); this.pending = true; Audio2.play('bossRoar', 1.5);
     }
   }
+  crawlers(G) { return G.enemies.filter(e => e instanceof HeadCrawler && !e.dead).length; }
+  // ---- its own moves, in turn; one that can't be done now is passed over
+  special(G, d) {
+    const L = this.stage === 1 ? ['burrow'] : this.stage === 2 ? ['grab', 'flood', 'burrow', 'detach'] : ['flood', 'grab', 'burrow', 'detach'];
+    for (let k = 0; k < L.length; k++) {
+      const s = L[(this.spI + k) % L.length];
+      if (this.trySpecial(G, s, d)) { this.spI = (this.spI + k + 1) % L.length; this.spCd = this.stage === 1 ? rr(6, 8) : this.stage === 2 ? rr(4.2, 5.6) : rr(3.2, 4.4); this.cd = Math.max(this.cd, 0.5); return true; }
+    }
+    this.spCd = 1; return false;
+  }
+  trySpecial(G, s, d) {
+    const P = G.player, st = this.stage - 1;
+    if (s === 'burrow') {                                                  // a neck dives into the floor and comes at him under it
+      const n = this.stage >= 3 ? 2 : 1, free = this.tent.filter(T => T.ready && T.head).sort((a, b) => Math.hypot(a.anchor().x - P.x, a.anchor().y - P.y) - Math.hypot(b.anchor().x - P.x, b.anchor().y - P.y));
+      if (!free.length) return false;
+      free.slice(0, n).forEach((T, i) => {
+        const a = T.anchor(), aa = Math.atan2((P.y - a.y) / YK, P.x - a.x) + (i ? 0.6 : 0), D = Math.min(T.groundReach(a) * 0.5, Math.max(20, Math.hypot(P.x - a.x, (P.y - a.y) / YK) - 20));
+        T.dig = { v: [95, 108, 120][st], dur: [1.7, 1.9, 2.1][st] + i * 0.4, tell: [0.55, 0.48, 0.42][st], dmg: 18 }; T.dig.hold = T.dig.dur + T.dig.tell + 1.6;
+        T.lash(a.x + Math.cos(aa) * D, a.y + Math.sin(aa) * D * YK, { rear: 0.34 + i * 0.15, lie: 9, dmg: 0, hitR: 0 });
+      });
+      Audio2.play('growl', 0.55); return true;
+    }
+    if (s === 'flood') {                                                   // the flood: only toward him, when he is out in front of it
+      if (P.y < this.y + 40 || d > 330) return false;
+      this.state = 'flood'; this.t = 0; this.flood = { wind: this.stage >= 3 ? 0.75 : 0.9, n: this.stage >= 3 ? 2 : 1, done: 0 }; Audio2.play('retch', 0.9); Audio2.play('growl', 0.5); this.sqv -= 0.8; return true;
+    }
+    if (s === 'grab') {                                                    // a neck rears and lunges at him, jaws wide, to take him up
+      const T = this.pick(P.x, P.y); if (!T || !T.head) return false;
+      T.grabbing = true; T.lash(P.x, P.y, { rear: this.stage >= 3 ? 0.62 : 0.75, lie: 1.1, dmg: 0, hitR: 13 }); Audio2.play('shriek', 0.7); Audio2.play('growl', 0.45); return true;
+    }
+    if (s === 'detach') {                                                  // a head tears itself off its neck and crawls at him
+      if (this.crawlers(G) >= (this.stage >= 3 ? 3 : 2)) return false;
+      const T = this.tent.find(T => T.ready && T.head && T.n === T.n0); if (!T) return false;
+      T.detach(G); return true;
+    }
+    return false;
+  }
+  // the flood: it convulses, the maw opens on the torrent, and the wave goes out (two in the last stage, the gaps moved)
+  floodTick(dt, G) {
+    const F = this.flood, M = this.maw, m = this.mouth(); this.conv = 1; this.fric(dt, 0.01);
+    M.gape = damp(M.gape, this.t < F.wind ? 0.5 : 1, 8, dt); M.bile = this.t > F.wind * 0.5 ? 1 : 0;
+    if (rnd() < dt * 12) Bile.drop(m.x + rr(-4, 4), m.y, m.z, rr(-20, 20), rr(4, 24), rr(0, 20), 0.35);
+    if (F.done < F.n && this.t >= F.wind + F.done * 1.25) { this.launchWave(G, F.done); F.done++; }
+    if (this.t > F.wind + (F.n - 1) * 1.25 + 0.7) { this.state = 'idle'; this.t = 0; this.cd = 0.6; this.flood = null; if (this.stage >= 3) this.pending = true; }
+  }
+  launchWave(G, i) {
+    const P = G.player, q = this.room || (Gen.floor ? Gen.roomAt(this.x, this.y) : null), xa = q ? q.x0 + 8 : this.x - 320, xb = q ? q.x1 - 8 : this.x + 320;
+    const y0 = this.y + this.C.foot[1] + 6, end = q ? q.y1 - 4 : this.y + 330, gw = this.stage >= 3 ? 40 : 48, m = this.mouth();
+    let g1 = i === 0 ? P.x + (rnd() < 0.5 ? 1 : -1) * rr(50, 110) : this.lastGap + (rnd() < 0.5 ? 1 : -1) * rr(120, 180);
+    if (g1 < xa + 40 || g1 > xb - 40) g1 = i === 0 ? P.x - (g1 - P.x) : this.lastGap - (g1 - this.lastGap);
+    g1 = clamp(g1, xa + 40, xb - 40); this.lastGap = g1;
+    let g2 = g1; for (let k = 0; k < 20 && Math.abs(g2 - g1) < 140; k++) g2 = rr(xa + 40, xb - 40);
+    addHazard(new FloodWave(G, { y: y0, v: this.stage >= 3 ? 96 : 84, end, xa, xb, gaps: [{ x: g1, w: gw }, { x: g2, w: gw }], dmg: 16 }));
+    for (let k = 0; k < 26; k++) Bile.lob(m.x + rr(-3, 3), m.y, m.z, this.x + rr(-34, 34), y0 + rr(0, 10), rr(0.4, 1), 1);
+    Audio2.play('vomit'); Audio2.play('splat', 0.6); Cam.shake(0.3); this.sqv -= 1.2;
+  }
+  // ---- the grab: it has him in its jaws, lifts him, shakes him and slams him down
+  grabbed(G, T) {
+    const P = G.player, a = Math.atan2(P.y - this.y, P.x - this.x); let sx = this.x + Math.cos(a) * 62, sy = this.y + Math.max(20, Math.sin(a) * 62);
+    if (G.arena.blocked(sx, sy, 6)) { sx = P.x; sy = P.y; }
+    this.grip = { T, t: 0, x0: P.x, y0: P.y, sx, sy }; BossCine.grip = true; this.scream = 0.5;
+  }
+  gripTick(dt, G) {
+    const g = this.grip, T = g.T, P = G.player; g.t += dt;
+    if (T.state !== 'hold' || T.gone || !P.alive || this.gone) return this.release(G, false);
+    const t = g.t;
+    if (t < 0.45) { const u = easeOutQuad(t / 0.45); T.hz = 4 + 40 * u; T.tx = lerp(g.x0, g.sx, u); T.ty = lerp(g.y0, g.sy, u); }
+    else if (t < 0.8) { T.hz = 44 + Math.sin(t * 40) * 2.5; if (G.frame % 6 === 0) Blood.drop(P.x, P.y, P.z + 14, rr(-30, 30), rr(-10, 20), rr(10, 40), 0.3); }
+    else if (t < 0.92) T.hz = 44 * (1 - (t - 0.8) / 0.12);
+    else return this.release(G, true);
+    const tip = T.nodes[T.n - 1]; P.x = tip.x; P.y = tip.y + 3; P.z = Math.max(0, tip.z - 15); P.vx = P.vy = 0; P.state = 'hurt'; P.t = 0;
+    BossCine.grip = true;
+  }
+  release(G, slam) {
+    const g = this.grip, T = g.T, P = G.player; this.grip = null; BossCine.grip = false; P.z = 0;
+    if (T.state === 'hold') { T.state = 'lie'; T.t = 0; T.lieT = 1.0; T.hz = 0; }
+    if (slam && P.alive) {
+      const a = Math.atan2(P.y - this.y, P.x - this.x);
+      P.hurt(G, 24, a); Cam.shake(0.8); G.hitstop = Math.max(G.hitstop, 7); FX.ring(P.x, P.y, 4, 40, 0.4, '#c8b89a'); FX.puff(P.x, P.y, 14, 70); Audio2.play('slam'); Audio2.play('hitHeavy');
+      Blood.spray(P.x, P.y, 6, a, 1, 20, 160); Light.flash(P.x, P.y - 8, 60, '255,200,150', 0.15);
+    }
+  }
+  update(dt, G) { super.update(dt, G); if (this.grip) this.gripTick(dt, G); }
+  die(G, A, cut, away) { if (this.grip) this.release(G, false); super.die(G, A, cut, away); }
   // between stages: it can't be hurt. It convulses, tears open with a howl that throws the knight back, vomits high in the
   // air, more heads push up through its skin and more necks come out; lesser things are called in.
   shift(dt, G, d, ang) {
@@ -1192,12 +1534,14 @@ class BlobBoss extends Blob {
       Blood.spray(this.x, this.y, 30, -Math.PI / 2, 1.4, 60, 200, { vzMin: 120, vzMax: 280 });
       for (const f of this.faces) if (f.stage === this.stage) { f.em = 0.02; f.em0 = bv(0.5, 1.2); }
       const m = this.mouth(); for (let q = 0; q < 2 + this.stage * 2; q++) { const gx = P.x + rr(-120, 120), gy = P.y + rr(-90, 90); for (let k = 0; k < 16; k++) Bile.lob(m.x, m.y, m.z + 8, gx + rr(-7, 7), gy + rr(-5, 5), rr(0.5, 1.4), 1.2); }      // it throws up gouts of it, all round him
-      if (this.stage === 2) this.summon(G, (x, y) => new Bloater(x, y), 1, 100, 150);
-      else this.summon(G, (x, y) => new HeadCrawler(x, y), 2, 70, 110);
+      // what it calls: a bloater and demons (II); crawling heads, a gullet and a demon (III)
+      const mk = this.stage === 2 ? (x, y, k) => k === 0 ? new Bloater(x, y) : new Demon(x, y, { hp: 46 })
+        : (x, y, k) => k < 2 ? new HeadCrawler(x, y) : k === 2 ? new Gullet(x, y, { hp: 40 }) : new Demon(x, y, { hp: 46 });
+      this.summon(G, (x, y, k) => { const e = mk(x, y, k); e.cd = rr(0.8, 1.6); return e; }, this.stage === 2 ? 3 : 4, 90, 150);
       this.growT = 0.5;
     }
     if (this.roared && this.tent.length < this.cap()) { this.growT -= dt; if (this.growT <= 0) { this.growT = 0.25; this.sprout(G); } }
-    if (this.t > 2.5) { this.state = 'idle'; this.t = 0; this.cd = 0.8; this.vcd = 2.4; this.regrow = []; }
+    if (this.t > 2.3) { this.state = 'idle'; this.t = 0; this.cd = 0.6; this.vcd = 2.2; this.spCd = 1.6; this.regrow = []; }
   }
   // the heads are in the sheet; where one has come out on its neck (or is tearing out, or the skin is closing over the place
   // again) a raw hole is painted over it
@@ -1211,6 +1555,43 @@ class BlobBoss extends Blob {
       else if (f.up && f.em < 1) r = R * (1 - f.em);
       if (r > 0.9) paintHole(S, K.FX + q[3], K.FY + q[4], r * (0.5 + 0.5 * q[5]), r * 1.05);
     }
+  }
+  // sunk in its pool: only what stands above the floor is drawn, the black stuff closing round it at the floor line
+  draw(c) {
+    if (this.sink <= 0.002) return super.draw(c);
+    this.render(); const K = this.K, sk = Math.round(this.sink * this.C.top), x = Math.round(this.x) + (this.jitter > 0 ? (Game.frame % 2 ? 1 : -1) : 0), y = Math.round(this.y - this.z), hh = K.FY + 1 - sk;
+    if (hh > 0) c.drawImage(this.skin.cv, 0, 0, K.W, hh, x - K.FX, y - K.FY + sk, K.W, hh);
+    // the meniscus round it where it stands out of the pool: a lip of the stuff, lit along its top
+    const zb = this.skin.zb, r = clamp(hh - 1, 0, K.H - 1); let a = -1, b = -1;
+    for (let i = 0; i < K.W; i++) if (zb[r * K.W + i]) { if (a < 0) a = i; b = i; }
+    if (a >= 0) {
+      const x0 = x - K.FX + a - 3, w = b - a + 7, wob = Math.round(Math.sin(this.poolT * 5) * 0.6);
+      c.fillStyle = BILEC.ink; c.fillRect(x0, y - 1 + wob, w, 4); c.fillStyle = BILEC.body; c.fillRect(x0 + 1, y + wob, w - 2, 2);
+      c.fillStyle = BILEC.lit; c.fillRect(x0 + 1, y + wob - 1, Math.round(w * 0.4), 1); c.fillStyle = BILEC.hi; c.fillRect(x0 + 2, y + wob - 1, 1, 1);
+    }
+  }
+  // its pool (asleep, and for a while after it rises): a wide flat ellipse of the black stuff, an oily lit lip, rings running out
+  drawShadow(c) {
+    if (this.poolA > 0.01) {
+      const x = Math.round(this.x), y = Math.round(this.y + 2), rx = 58, ry = 17, t = this.poolT;
+      c.globalAlpha = Math.min(1, this.poolA * 1.4);
+      for (let j = -ry - 1; j <= ry + 1; j++) { const hw = Math.round((rx + 1) * Math.sqrt(Math.max(0, 1 - (j / (ry + 1.5)) ** 2))); c.fillStyle = BILEC.ink; c.fillRect(x - hw, y + j, hw * 2 + 1, 1); }
+      for (let j = -ry; j <= ry; j++) {
+        const hw = Math.round((rx - 1) * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))); if (hw <= 0) continue;
+        c.fillStyle = j > ry * 0.4 ? BILEC.shade : BILEC.body; c.fillRect(x - hw, y + j, hw * 2 + 1, 1);
+        if (j < -ry * 0.3) { c.fillStyle = BILEC.lit; c.fillRect(x - hw, y + j, Math.max(1, Math.round(hw * 0.35)), 1); }
+      }
+      // rings spreading from it (faster as it rises), and a bubble swelling now and then
+      const fast = this.rising >= 0 && this.rising < 2 ? 3 : 1;
+      for (let k = 0; k < 3; k++) {
+        const u = ((t * 0.35 * fast + k / 3) % 1), R = 22 + u * (rx - 26), n = Math.ceil(R * 4); c.fillStyle = '#2c2a28';
+        for (let j = 0; j < n; j++) { if ((j >> 1) % 3 === 0) continue; const a = j / n * TAU; c.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * (ry / rx)), 1, 1); }
+      }
+      const bp = (t * 0.7) % 1, bx = x + Math.round(Math.sin(Math.floor(t * 0.7) * 2.3) * 40), by = y + Math.round(Math.cos(Math.floor(t * 0.7) * 1.7) * 9);
+      if (bp < 0.3) { c.fillStyle = BILEC.ink; c.fillRect(bx - 2, by - 2, 5, 4); c.fillStyle = '#26242a'; c.fillRect(bx - 1, by - 1, 3, 2); c.fillStyle = BILEC.hi; c.fillRect(bx - 1, by - 1, 1, 1); }
+      c.globalAlpha = 1;
+    }
+    if (this.sink < 0.5) super.drawShadow(c); else for (const T of this.tent) T.drawShadow(c);
   }
 }
 Object.assign(BlobBoss.prototype, Staged);
@@ -1398,3 +1779,129 @@ TESTS.spitter = function ({ S, press, aimAt, goTo, at }) {
 
 Gen.bestiary.push({ name: 'gullet', min: 2, cost: 2, w: d => Math.min(4.5, 1.2 + d * 0.4), make: (x, y, d) => new Gullet(x, y, { hp: 30 + Math.min(30, d * 2.5) }) });
 Monolith = BlobMonolith; MonolithBoss = BlobBoss;
+
+// ------------------------------------------------------------------ a run's bosses: tougher, and waiting for him
+// (Gen.bosses is gen.js's; each is made a quarter stronger and asleep: no bar, no fight until its entrance has played)
+for (const bs of Gen.bosses) {
+  const make0 = bs.make;
+  bs.make = (x, y, d) => { const e = make0(x, y, d); if (e && e.boss) { e.hp = e.maxHp = Math.round(e.maxHp * 1.25); e.engaged = false; if (e.slumber) e.slumber(); } return e; };
+}
+BossCine.install();
+
+// ------------------------------------------------------------------ boss tests
+// a floor's boss chamber, the knight put down outside its way in: he walks in and the entrance plays (the ram, then the monolith)
+const introTest = (depth, seed, label) => function ({ S, press, aimAt, goTo, at }) {
+  this.level = null; this.enterFloor(depth, seed); this.player.invuln = true;
+  const q = Gen.floor.rooms.find(q => q.kind === 'boss'), P = this.player, b = q.enemies.find(e => e.boss);
+  P.x = q.aisle; P.y = q.y1 + 34; this.snap(); Cam.snap(P.x, P.y - 14);
+  this.label = label; this.sub = 'the grate, the bars, the camera to it, its waking and its name; then the fight';
+  TESTS.bot.call(this, S, press, aimAt, goTo, { range: 30 }); const bot = this.scriptTick;
+  this.scriptTick = t => { if (!this.cine && !b.engaged) { aimAt(P.x, P.y - 40); goTo(q.aisle, q.y1 - 60); return; } bot(t); };
+};
+TESTS.bossintro = introTest(4, 'bi', 'TEST  the ram\'s entrance');
+TESTS.bossintro2 = introTest(8, 'bi', 'TEST  the monolith\'s entrance');
+
+// ------------------------------------------------------------------ fair fights (a bot that can be hurt, dodging by the tells)
+// The knight is not made immortal here: he reads each tell (the smash's wind-up, the leap's mark, a charge's lane, a falling
+// stone's ring, a shock ring coming, a lash's mark, the grab, the flood's gaps, a burrow's bulge) and rolls or steps clear, and
+// hits back when he can. `this.duel` counts what he took and how often he went down (the lab refills him): a fight that a
+// simple bot can win without going down is fair, if not easy.
+function duelBot(b, S, press, aimAt, goTo) {
+  const G = this, D = this.duel = { took: 0, downs: 0, rolls: 0, hits: 0, won: false, t: 0 }; let next = 0, last = G.player.hp, side = 1;
+  const away = (P, x, y) => { const a = Math.atan2(P.y - y, P.x - x); return { x: Math.cos(a), y: Math.sin(a) }; };
+  this.scriptTick = t => {
+    const P = G.player; S.move = { x: 0, y: 0 }; D.t = t;
+    if (P.hp > last + 40) D.downs++; else if (P.hp < last) D.took += last - P.hp; last = P.hp;
+    if (b.dead) { D.won = D.won || t; return; }
+    if (G.cine || b.engaged === false) return;
+    let mv = null, roll = null;                                            // a step to take, a roll to make
+    const flee = (x, y, k = 1) => { const v = away(P, x, y); mv = { x: (mv ? mv.x : 0) + v.x * k, y: (mv ? mv.y : 0) + v.y * k }; };
+    if (b instanceof Ram) {
+      const dB = Math.hypot(P.x - b.x, P.y - b.y);
+      if (b.state === 'attack') {
+        const an = b.P.anim.attack, K = b.P.json.animations.attack.keys, sf = K ? K.indexOf(b.P.json.strike.key) : b.P.json.strike.frame, tts = an.starts[sf] - b.t;
+        const ex = b.x + Math.cos(b.lock) * 36, ey = b.y + Math.sin(b.lock) * 30;
+        if (Math.hypot(P.x - ex, P.y - ey) < 52 && tts > -0.02) { if (tts < 0.2) roll = away(P, ex, ey); else flee(ex, ey); }
+      }
+      if (b.state === 'leapWind' || b.state === 'leap') {
+        const dd = Math.hypot(P.x - b.tx, (P.y - b.ty) * 1.25);
+        if (dd < 58) { flee(b.tx, b.ty, 2); if (b.state === 'leap' && b.airT - b.t < 0.22) roll = away(P, b.tx, b.ty); }
+      }
+      if (b.state === 'wind' || b.state === 'charge' || b.state === 'skid') {
+        const c = Math.cos(b.lock), s = Math.sin(b.lock), ax = P.x - b.x, ay = P.y - b.y, along = ax * c + ay * s, perp = -ax * s + ay * c;
+        if (along > -10 && Math.abs(perp) < 30) { const sg = perp >= 0 ? 1 : -1; mv = { x: -s * sg, y: c * sg }; if (b.state === 'charge' && along < 90) roll = mv; }
+      }
+      if (b.state === 'stomp' && dB < 46) flee(b.x, b.y);
+      if (b.state === 'roar' && dB < 90) flee(b.x, b.y);
+    } else {
+      for (const T of b.tent) {
+        if ((T.state === 'rear' || T.state === 'strike') && Math.hypot(T.tx - P.x, (T.ty - P.y) * 1.2) < T.hitR + P.r + 8) {
+          if (T.state === 'strike' || T.t > T.rearT - 0.2) roll = away(P, b.x, b.y), roll = { x: -roll.y * side, y: roll.x * side }; else flee(T.tx, T.ty);
+        }
+        if ((T.state === 'wind' || T.state === 'sweep') && Math.hypot(P.x - b.x, P.y - b.y) < T.sR + 40) { flee(b.x, b.y, 2); if (T.state === 'sweep' || T.t > T.windT - 0.15) roll = away(P, b.x, b.y); }
+      }
+      if (b.state === 'convulse' || b.state === 'vomit') { const v = away(P, b.x, b.y); mv = { x: -v.y * side, y: v.x * side }; }
+    }
+    // a wet puddle eats at him: step to the driest side
+    const wet = (x, y) => Bile.pools.reduce((m, q) => q.fresh < BilePool.HURT ? Math.max(m, q.depth(x, y)) : m, 0);
+    if (wet(P.x, P.y) > 0.2) { let best = null, bw = 9; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, w = wet(P.x + Math.cos(a) * 22, P.y + Math.sin(a) * 22); if (w < bw) { bw = w; best = a; } } if (best !== null) mv = { x: Math.cos(best) * 2 + (mv ? mv.x : 0), y: Math.sin(best) * 2 + (mv ? mv.y : 0) }; }
+    for (const h of G.hazards) {
+      if (h instanceof RamRock && h.state === 'fall' && h.dmg > 0 && h.t > -0.1 && Math.hypot(P.x - h.x, (P.y - h.y) / 0.7) < h.R + P.r + 10) { flee(h.x, h.y, 2); if (h.T - h.t < 0.2) roll = away(P, h.x, h.y); }
+      if (h instanceof ShockRing) { const e = Math.hypot(P.x - h.x, (P.y - h.y) / 0.6), R = h.R; if (R < e && e - R < 38 && R < h.Rmax && R > h.r0 + 4) roll = { x: (h.x - P.x) / (e || 1), y: (h.y - P.y) / (e || 1) }; }
+      if (h instanceof Burrow && (h.state === 'run' || h.state === 'tell')) { const dd = Math.hypot(P.x - h.x, P.y - h.y); if (dd < 40) { const v = away(P, h.x, h.y); mv = { x: v.x - v.y * side, y: v.y + v.x * side }; } if (h.state === 'tell' && dd < 26 && h.t > h.tellT - 0.25) roll = away(P, h.x, h.y); }
+      if (h instanceof FloodWave && !h.done && h.yy < P.y && P.y - h.yy < 90 && h.gapK(P.x) > 0.3) {
+        let best = null; for (const g of h.gaps) if (!best || Math.abs(g.x - P.x) < Math.abs(best.x - P.x)) best = g;
+        const tArr = (P.y - h.yy) / h.v, need = Math.abs(best.x - P.x) / 100;
+        if (need < tArr - 0.1) mv = { x: Math.sign(best.x - P.x), y: 0.15 }; else if (P.y - h.yy < 16) roll = { x: 0, y: -1 };
+      }
+    }
+    if (roll && !(P.state === 'roll' && P.t < 0.24)) { S.move = roll; press('roll'); D.rolls++; side = -side; return; }
+    if (mv) { const m = Math.hypot(mv.x, mv.y) || 1; S.move = { x: mv.x / m, y: mv.y / m }; }
+    // otherwise: go at the nearest thing that can be hit (adds near him first, then the boss or a neck lying open) and cut
+    const es = G.enemies.filter(e => !e.dead && !e.untargetable && e !== b && Math.hypot(e.x - P.x, e.y - P.y) < 70);
+    const tg = es.sort((u, v) => Math.hypot(u.x - P.x, u.y - P.y) - Math.hypot(v.x - P.x, v.y - P.y))[0] || b;
+    const reach = tg === b ? (b instanceof Ram ? b.r + 16 : 40) : tg.r + 16, dd = tg === b && !(b instanceof Ram) ? Math.hypot(P.x - b.x, (P.y - b.y) / YK) : Math.hypot(tg.x - P.x, tg.y - P.y);
+    aimAt(tg.x, tg.y - 10);
+    const busy = b instanceof Ram ? (b.state === 'attack' || b.state === 'leapWind' || b.state === 'leap' || b.state === 'charge' || b.state === 'stomp') : (b.state === 'convulse' || b.state === 'vomit');
+    if (busy && tg === b && !(b instanceof Ram)) return;                   // (the stream: keep moving across it, don't stand and cut)
+    if (!mv) { if (dd > reach) { if (tg === b && !(b instanceof Ram)) goTo(b.x + (P.x < b.x ? -30 : 30), b.y + 30); else if (!busy || dd > 90) goTo(tg.x, tg.y); } }
+    if (dd < reach + 8 && t > next && P.state !== 'roll') { press('attack'); next = t + 0.22; }
+  };
+}
+TESTS.ramduel = function ({ S, press, aimAt, goTo }) {
+  this.enterDungeon({ px: 480, py: 540 }); this.label = 'TEST  the ram, fought fair'; this.sub = 'a bot that can be hurt: rolls the smash, clears the leap\'s mark, steps out of the charge\'s lane, rolls through the rings';
+  const b = new Ram(480, 380); this.enemies.push(b); duelBot.call(this, b, S, press, aimAt, goTo);
+};
+TESTS.blobduel = function ({ S, press, aimAt, goTo }) {
+  this.enterDungeon({ px: 480, py: 540 }); this.label = 'TEST  the monolith, fought fair'; this.sub = 'a bot that can be hurt: rolls the lashes and the grab, takes the flood\'s gaps, outruns the burrow';
+  const b = new MonolithBoss(480, 352); this.enemies.push(b); duelBot.call(this, b, S, press, aimAt, goTo);
+};
+// the new moves one after another, for a look at them (the boss is put in its last stage; the knight stands and takes it)
+TESTS.rammoves = function ({ S, press, aimAt, goTo, at }) {
+  this.enterDungeon({ px: 480, py: 520 }); this.label = 'TEST  the ram\'s moves'; this.sub = 'the leap at his mark; a charge off the wall, stones down; the stomp\'s rings; the roar brings the vault down';
+  const b = new Ram(480, 400); b.stage = 3; b.hp = b.maxHp * 0.3; b.speed = RAMST[3].speed; b.state = 'chase'; b.cd = b.leapCd = b.chargeCd = b.stompCd = b.roarCd = 99; this.enemies.push(b);
+  const P = this.player, ang = () => Math.atan2(P.y - b.y, P.x - b.x), free = () => ['chase', 'idle'].includes(b.state);
+  this.scriptTick = t => {
+    S.move = { x: 0, y: 0 }; aimAt(b.x, b.y - 20); b.cd = b.leapCd = b.chargeCd = b.stompCd = b.roarCd = 99;
+    at(0.8, 'leap', () => b.startLeap(this));
+    if (t > 1.2 && t < 2.6) goTo(560, 470);
+    P.hp = Math.max(P.hp, 50);
+    at(4.0, 'apart', () => { b.state = 'chase'; b.x = 470; b.y = 450; b.vx = b.vy = 0; P.x = 330; P.y = 520; P.vx = P.vy = 0; });
+    at(4.3, 'charge', () => { b.state = 'wind'; b.t = 0; b.lock = -Math.PI / 2 - 0.15; b.bounces = 0; });
+    at(9, 'stomp', () => { if (free()) { b.state = 'stomp'; b.t = 0; b.slams = 0; } });
+    at(12.5, 'roar', () => { if (free()) { b.state = 'roar'; b.t = 0; b.roared = false; } });
+  };
+};
+TESTS.blobmoves = function ({ S, press, aimAt, goTo, at }) {
+  this.enterDungeon({ px: 480, py: 500 }); this.label = 'TEST  the monolith\'s moves'; this.sub = 'a neck under the floor; the flood and its gaps; the grab and the slam; a head torn free to crawl';
+  const b = new MonolithBoss(480, 352); b.stage = 2; b.hp = b.maxHp * 0.6; b.cd = 99; b.vcd = 99; b.spCd = 99; this.enemies.push(b);
+  const P = this.player, G = this, sp = n => () => { b.state = 'idle'; b.cd = 0; b.trySpecial(G, n, Math.hypot(P.x - b.x, (P.y - b.y) / YK)); };
+  this.scriptTick = t => {
+    S.move = { x: 0, y: 0 }; aimAt(b.x, b.y - 30); b.cd = Math.max(b.cd, 2); b.vcd = 99; b.spCd = 99; P.hp = Math.max(P.hp, 60);
+    at(1.4, 'burrow', sp('burrow'));
+    if (t > 2.4 && t < 3.6) S.move = { x: 1, y: 0.2 };
+    at(6.2, 'flood', sp('flood')); const w = this.hazards.find(h => h instanceof FloodWave); if (w && t > 7 && t < 9) goTo(w.gaps[0].x, 500);
+    if (t > 9.4 && t < 10.4) goTo(500, 440); at(10.5, 'grab', sp('grab'));
+    at(14.5, 'detach', sp('detach'));
+  };
+};

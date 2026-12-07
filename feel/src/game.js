@@ -96,7 +96,7 @@ const Game = {
           solid: (x, y) => !open.some(f => f(x, y)) || pillars.some(f => f(x, y)),
           wallH: (x, y) => y < 600 ? 280 : 48,
           stairs: [{ x: 448, y: 2640, w: 64, h: 96 }, { x: 448, y: 2256, w: 64, h: 96 }, { x: 448, y: 1336, w: 64, h: 120 }, { x: 432, y: 736, w: 96, h: 112 }],
-          pilasters: [-240, -168, -88, 88, 168, 240].map(dx => [X + dx, 352 - Math.sqrt(320 * 320 - dx * dx), 26]),
+          pilasters: [-240, -168, -88, 88, 168, 240].map(dx => [X + dx, 352 - Math.sqrt(320 * 320 - dx * dx), 26]), pillars: [[368, 2416, 400, 2448], [560, 2416, 592, 2448], [368, 2544, 400, 2576], [560, 2544, 592, 2576]],
           pits: [pit],
           sky: [{ x: X, y: 500, r: 250, k: 1.0 }, { x: X, y: 994, r: 110, k: 0.7 }, { x: X, y: 1400, r: 78, k: 0.6 }, { x: X, y: 1556, r: 96, k: 0.4 }, { x: 808, y: 1410, r: 136, k: 0.6 }, { x: X, y: 1880, r: 200, k: 0.3 },
             { x: X, y: 2500, r: 150, k: 0.6 }, { x: X, y: 2830, r: 120, k: 0.55 }, { x: 150, y: 2524, r: 60, k: 0.5 }],
@@ -117,7 +117,14 @@ const Game = {
       const rng = Gen.rng(F.seed + '/' + F.depth + '/build');
       for (const f of Gen.hooks.build) { try { f(this.arena, F, rng); } catch (e) { console.error('Gen.hooks.build', e); } }
       Gen.populate(this, d); this.navs = {};
+      // a bridge's rear guard: the ones on the near ledge are not there yet; they climb up out of the gulf behind him once he
+      // is out on the span (DunLogic.update)
+      for (const q of F.rooms) if (q.kind === 'bridge') for (const sp of q.spawns.filter(s => s.rear)) {
+        const e = q.enemies.find(e => e.home && e.home.x === sp.x && e.home.y === sp.y); if (!e) continue;
+        e.hidden = true; e.rear = true; this.enemies = this.enemies.filter(o => o !== e);
+      }
     }
+    this.arena.unblock(9); this.navs = {};                     // (the floor dressed: the strips behind the pillars open)
     Cam.snap(this.player.x, this.player.y - 14);
   },
   // one floor's baked layers at a time: the last arena's canvases are let go before the next is painted
@@ -131,7 +138,10 @@ const Game = {
   // same one every time), entered at its start
   enterFloor(depth, seed, o = {}) {
     let d = null;
-    for (let k = 0; k < 12; k++) { d = Gen.build(depth, k ? seed + '~' + k : seed); if (!Gen.check(d)) break; }
+    for (let k = 0; k < 12; k++) {                                     // (a plan that can't be laid, or fails its check, is laid again on a turned seed)
+      try { d = Gen.build(depth, k ? seed + '~' + k : seed); } catch (err) { console.warn('floor', depth, k, err && err.message); d = null; continue; }
+      if (!Gen.check(d)) break;
+    }
     this.level = { depth, seed };
     this.enterLevel(d, o);
   },
@@ -368,7 +378,10 @@ const Game = {
     for (const j of this.javelins) list.push([j.y, () => j.draw(c)]);
     for (const h of this.hazards) if (!h.ground) list.push([h.y, () => h.draw(c)]);
     // the dungeon's wall tops, in 16 px rows, sorted with the bodies: a wall nearer the camera hides what stands behind it
-    if (A.dun) for (let y = Math.max(0, cy - (cy % 16)); y < Math.min(A.h, cy + SH); y += 16) list.push([y + 15.5, () => c.drawImage(A.topC, cx, y, SW, 16, cx, y, SW, 16)]);
+    // (in 2 px rows: a row drawn over a body is one wholly south of its feet, so a side wall's top never clips his legs)
+    if (A.dun) for (let y = Math.max(0, cy - (cy % 2)); y < Math.min(A.h, cy + SH); y += 2) list.push([y + 1.5, () => c.drawImage(A.topC, cx, y, SW, 2, cx, y, SW, 2)]);
+    // the free-standing pillars, by the foot of their faces
+    if (A.standing) for (const s of A.standing) if (s.x1 > cx - 4 && s.x < cx + SW + 4 && s.base > cy && s.y < cy + SH) list.push([s.base - 0.5, () => c.drawImage(s.cv, s.x, s.y)]);
     if (this.dl) this.dl.items(this, c, list);
     for (const h of this.hazards) if (h.items) h.items(this, c, list);       // the standing parts of a trap (spikes, flames), each in its own row
     for (const r of FX.rakes) { list.push([r.y - 0.5, () => FX.drawRake(c, r, false)]); list.push([r.y + 0.5, () => FX.drawRake(c, r, true)]); }
@@ -418,16 +431,20 @@ const Game = {
   // the knight's outline, shown through whatever wall stands in front of him, so he's never lost behind one
   behindOutline(c) {
     const P = this.player, S = P.S.sheet, A = this.arena, fw = S.fw, fh = S.fh;
-    const yS = Math.max(0, Math.ceil((P.y - 15.5) / 16) * 16), x0 = Math.round(P.x) - S.ax, y0 = Math.round(P.y - P.z) - S.ay;
-    if (yS >= y0 + fh) return;
-    if (!this.oc) { this.oc = makeCanvas(fw + 2, fh + 2); this.ox = this.oc.getContext('2d'); }
-    const o = this.ox, T = S.tinted('#cfe6ff'), sx = P.col * fw, sy = S.oy + P.row * fh;
+    const yS = Math.max(0, Math.ceil((P.y - 1.5) / 2) * 2), x0 = Math.round(P.x) - S.ax, y0 = Math.round(P.y - P.z) - S.ay;
+    const cols = (A.standing || []).filter(s => s.base - 0.5 > P.y && s.x < x0 + fw + 1 && s.x1 > x0 - 1 && s.y < y0 + fh + 1 && s.base > y0 - 1);
+    if (yS >= y0 + fh && !cols.length) return;
+    if (!this.oc) { this.oc = makeCanvas(fw + 2, fh + 2); this.ox = this.oc.getContext('2d'); this.mc = makeCanvas(fw + 2, fh + 2); this.mx = this.mc.getContext('2d'); }
+    if (this.oc.width !== fw + 2 || this.oc.height !== fh + 2) { this.oc.width = this.mc.width = fw + 2; this.oc.height = this.mc.height = fh + 2; }
+    const o = this.ox, m = this.mx, T = S.tinted('#cfe6ff'), sx = P.col * fw, sy = S.oy + P.row * fh;
+    // what stands in front of him: the wall tops south of his feet, and any pillar whose foot is south of his
+    m.clearRect(0, 0, fw + 2, fh + 2);
+    const top = Math.max(yS, y0 - 1), hh = y0 - 1 + fh + 2 - top; if (hh > 0) m.drawImage(A.topC, x0 - 1, top, fw + 2, hh, 0, top - (y0 - 1), fw + 2, hh);
+    for (const s of cols) m.drawImage(s.cv, s.x - (x0 - 1), s.y - (y0 - 1));
     o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, fw + 2, fh + 2);
     for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) o.drawImage(T, sx, sy, fw, fh, dx, dy, fw, fh);
     o.globalCompositeOperation = 'destination-out'; o.drawImage(T, sx, sy, fw, fh, 1, 1, fw, fh);
-    o.globalCompositeOperation = 'destination-in';
-    const top = Math.max(yS, y0 - 1), hh = y0 - 1 + fh + 2 - top; if (hh <= 0) return;
-    o.drawImage(A.topC, x0 - 1, top, fw + 2, hh, 0, top - (y0 - 1), fw + 2, hh);
+    o.globalCompositeOperation = 'destination-in'; o.drawImage(this.mc, 0, 0);
     o.globalCompositeOperation = 'source-over';
     c.globalAlpha = 0.85; c.drawImage(this.oc, x0 - 1, y0 - 1); c.globalAlpha = 1;
   },
@@ -512,13 +529,24 @@ const DunLogic = {
     const D = this.s.door, A = G.arena; if (!D.none) A.blockRect(D.x, D.y - 48, D.x + 64, D.y, 3); this.falling = false;
     this.fields = (d.spikes || []).map(o => new SpikeField(G, o)); this.jets = (d.jets || []).map(o => new FlameRow(G, o)); this.crushers = (d.crushers || []).map(o => new Crusher(G, o));
     for (const h of this.fields.concat(this.jets, this.crushers)) G.hazards.push(h);
-    Pits.init(G); if (!this.s.col.none) Rockfall.init(G, this.s.col); Ports.init(G, d.ports); Crumble.init(G, d.crumbles); Shrines.init(G, d.shrines);
+    this.keyInit(G);
+    Pits.init(G); Ruins.init(G); if (!(G.arena.dun && G.arena.dun.floor)) { Furnish.list = []; Furnish.water = []; } if (!this.s.col.none) Rockfall.init(G, this.s.col); Ports.init(G, d.ports); Crumble.init(G, d.crumbles); Shrines.init(G, d.shrines);
     // blood doesn't lie on nothing: what lands over the chasm is gone
     if (A.pitM) { const M = A.mask, PM = A.pitM; Blood.floor.canHold = i => !M[i] && !PM[i]; }
   },
   update(G, dt) {
     const S = this.s, P = G.player, K = S.key, D = S.door, C = S.col;
-    if (!K.taken && P.alive && Math.hypot(P.x - K.x, P.y - K.y) < 16) { K.taken = true; Audio2.play('pickup'); FX.ring(K.x, K.y - 8, 2, 16, 0.3, '#ffe08a'); Light.flash(K.x, K.y - 8, 40, '255,220,140', 0.3); }
+    this.keyUpdate(G, dt);
+    // the bridge: halfway over, the rear guard comes up over the near edge behind him
+    if (Gen.floor) for (const q of Gen.floor.rooms) if (q.kind === 'bridge' && !q.sprung && P.alive && P.x > q.x0 && P.x < q.x1 && P.y < (q.ledges.yN + q.ledges.yS) / 2 && P.y > q.ledges.yN) {
+      q.sprung = true; let n = 0;
+      for (const e of q.enemies) if (e.rear && e.hidden && !e.dead) {
+        e.hidden = false; e.asleep = false; e.dummy = false; e.pace = null; e.cd = rr(0.6, 1.2); e.face = -Math.PI / 2; G.enemies.push(e); n++;
+        FX.puff(e.x, e.y, 6, 22, -Math.PI / 2, '#4a4650'); for (let k = 0; k < 4; k++) FX.dust.push({ x: e.x + rr(-6, 6), y: e.y + 2, z: rr(0, 6), vx: rr(-10, 10), vy: rr(0, 10), vz: rr(-30, -6), r: rr(1, 2), life: 0.6, max: 0.6, col: '#6e6874' });
+      }
+      if (n) { Audio2.play('growl', 1); G.navs = {}; }
+    }
+    if (!K.taken && !K.hid && !K.fly && P.alive && Math.hypot(P.x - K.x, P.y - K.y) < 16) { K.taken = true; Audio2.play('pickup'); FX.ring(K.x, K.y - 8, 2, 16, 0.3, '#ffe08a'); Light.flash(K.x, K.y - 8, 40, '255,220,140', 0.3); }
     if (!D.none) {
       const near = Math.abs(P.x - (D.x + 32)) < 44 && P.y > D.y - 6 && P.y < D.y + 34;
       S.hint = !D.unlocked && near && !K.taken ? 1 : 0;
@@ -532,17 +560,132 @@ const DunLogic = {
       Rockfall.update(G, dt);
       if (C.t >= 0 && !C.done) { C.t += dt; if (Rockfall.settled) C.done = true; }
     }
-    Pits.update(G, dt); Ports.update(G, dt); Crumble.update(G, dt); Shrines.update(G, dt);
+    Ruins.update(G, dt); Furnish.update(G, dt); Pits.update(G, dt); Ports.update(G, dt); Crumble.update(G, dt); Shrines.update(G, dt);
     // the traps keep time even when a boss or a spell has cleared the hazards list
     for (const h of this.fields.concat(this.jets, this.crushers)) if (!G.hazards.includes(h)) G.hazards.push(h);
   },
-  ground(G, c) { if (!this.s.col.none) Rockfall.ground(G, c); Crumble.ground(G, c); },
+  ground(G, c) { if (!this.s.col.none) Rockfall.ground(G, c); Crumble.ground(G, c); Ruins.ground(G, c); this.keyGround(G, c); },
   items(G, c, list) {
     const S = this.s, K = S.key, D = S.door, P = Pack.dungeon;
     if (!D.none) Gate.items(G, c, list, D);
     Ports.items(G, c, list);
-    if (!K.taken) list.push([K.y, () => { const b = Math.round(Math.sin(G.time * 3) * 2); c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(K.x - 5, K.y, 10, 2); c.drawImage(P.key, K.x - 7, K.y - 14 + b); if (Math.floor(G.time * 2) % 3 === 0) { c.fillStyle = '#fff6d0'; c.fillRect(K.x - 5, K.y - 13 + b, 1, 1); } }]);
-    if (!S.col.none) Rockfall.items(G, c, list); Pits.items(G, c, list); Crumble.items(G, c, list); Shrines.items(G, c, list);
+    this.keyItems(G, c, list);
+    if (!S.col.none) Rockfall.items(G, c, list); Furnish.items(G, c, list); Pits.items(G, c, list); Crumble.items(G, c, list); Shrines.items(G, c, list);
+  },
+  // ---------------------------------------------------------------- the key, and where it is hidden
+  // how (from Gen): 'glow' lying out, bobbing, glinting; 'isle' the same, out on a ruin's side island; 'dark' lying flat in a
+  // dark room, only a glint now and then; 'bones' under a heap of bones (stand at it and press E, or strike it: they scatter
+  // and it is thrown out); 'urn' in one of a huddle of clay urns (break them: the key spills out of one; scratches on the
+  // floor in front of that one, where it was dragged); 'elite' hung at the belt of the strongest in a room before the gate
+  // (it glints there; it drops where that one dies); 'alcove' in a room walled up behind a crumbling wall (scratches at the
+  // wall's foot). this.hides: where the hiding places are (Gen.audit checks he can get to them)
+  keyInit(G) {
+    const K = this.s.key, A = G.arena; this.hides = []; K.hid = false; K.fly = null; K.prompt = 0;
+    if (K.none) return;
+    K.how = K.how || 'glow';
+    if (K.how === 'bones') { K.hid = true; K.heap = { x: K.x, y: K.y, searched: false, t: 0 }; this.hides.push({ how: 'bones', x: K.x, y: K.y }); }
+    if (K.how === 'urn') {
+      K.hid = true;
+      for (const u of K.urns) { u.broken = false; u.cells = []; for (let y = u.y - 3; y <= u.y + 1; y++) for (let x = u.x - 4; x <= u.x + 4; x++) { const i = y * A.w + x; if (!A.mask[i]) { A.mask[i] = 2; u.cells.push(i); } } this.hides.push({ how: 'urn', x: u.x, y: u.y }); }
+    }
+    if (K.how === 'elite') { K.hid = true; K.carrier = Object.assign({ e: null }, K.carrier); }
+  },
+  // the key thrown out of where it was: it arcs to the floor beside, and can be taken once it lands
+  keyOut(G, x, y) {
+    const K = this.s.key, A = G.arena; let tx = x + rr(-10, 10), ty = y + 10;
+    for (let k = 0; k < 24 && (A.blocked(tx, ty, 5) || A.pitNear(tx, ty, 6)); k++) { tx = x + rr(-18, 18); ty = y + rr(-6, 18); }
+    if (A.blocked(tx, ty, 5) || A.pitNear(tx, ty, 6)) { tx = x; ty = y; }
+    K.hid = false; K.how = 'glow'; K.fly = { t: 0, x0: x, y0: y, x1: tx, y1: ty }; K.x = tx; K.y = ty;
+    Audio2.play('pickup', 0.5); Light.flash(x, y - 10, 36, '255,220,140', 0.25);
+  },
+  // a blow (Props.hitBy's door): the urns break, the bones scatter
+  keyStruck(G, test) {
+    const K = this.s.key; if (K.taken || K.none) return 0; let n = 0;
+    if (K.how === 'urn') for (const u of K.urns) if (!u.broken && test(u.x, u.y - 4, 5)) { this.breakUrn(G, u); n++; }
+    if (K.heap && !K.heap.searched && test(K.heap.x, K.heap.y - 3, 8)) { this.search(G); n++; }
+    return n;
+  },
+  breakUrn(G, u) {
+    const A = G.arena; u.broken = true; for (const i of u.cells) if (A.mask[i] === 2) A.mask[i] = 0; u.cells = []; G.navs = {};
+    Audio2.play('rock', 0.7); Audio2.play('hit', 0.4); Cam.shake(0.15);
+    for (let k = 0; k < 7; k++) FX.dust.push({ x: u.x + rr(-3, 3), y: u.y - rr(1, 3), z: rr(2, 9), vx: rr(-50, 50), vy: rr(-25, 25), vz: rr(30, 90), r: rr(0.8, 1.6), life: 0.55, max: 0.55, col: rnd() < 0.5 ? '#9a5a36' : '#6a3a22' });
+    FX.puff(u.x, u.y - 3, 4, 20, null, '#7a6a5e');
+    u.shards = [0, 1, 2, 3].map(k => ({ x: u.x + rr(-6, 6), y: u.y + rr(-2, 4), w: 1 + (k % 2) }));
+    if (u.key) this.keyOut(G, u.x, u.y - 4);
+    else if (typeof Coins !== 'undefined' && Coins.drop && rnd() < 0.35) Coins.drop(u.x, u.y - 4, 1 + Math.floor(rnd() * 2), { z: 6 });
+  },
+  search(G) {
+    const K = this.s.key, h = K.heap; if (!h || h.searched) return;
+    h.searched = true; h.t = 0; Audio2.play('pickup', 0.4); Audio2.play('step', 0.6);
+    for (let k = 0; k < 8; k++) FX.dust.push({ x: h.x + rr(-6, 6), y: h.y - rr(0, 4), z: rr(0, 6), vx: rr(-40, 40), vy: rr(-14, 14), vz: rr(20, 60), r: rr(0.8, 1.5), life: 0.5, max: 0.5, col: rnd() < 0.6 ? '#d8ceb4' : '#8a8490' });
+    this.keyOut(G, h.x, h.y - 3);
+  },
+  keyUpdate(G, dt) {
+    const K = this.s.key, P = G.player, A = G.arena; if (K.none || K.taken) return;
+    if (typeof Props !== 'undefined' && Props.hitBy && !Props.hitBy._keys) { const o = Props.hitBy, f = function (G2, test, dir) { return (o.apply(this, arguments) || 0) + DunLogic.keyStruck(G2, test, dir); }; Object.assign(f, o); f._keys = true; Props.hitBy = f; }
+    if (K.fly) { K.fly.t += dt; if (K.fly.t > 0.5) K.fly = null; }
+    // the heap: stand at it and press E
+    if (K.heap && !K.heap.searched) {
+      const near = P.alive && Math.hypot(P.x - K.heap.x, P.y - K.heap.y) < 22;
+      K.prompt = near ? Math.min(1, K.prompt + dt * 6) : Math.max(0, K.prompt - dt * 6);
+      if (near && Input.pressed && Input.pressed.has('KeyE')) this.search(G);
+    }
+    // the carrier: bound to its body once the floor is peopled; the key rides with it and drops where it falls
+    if (K.how === 'elite' && K.carrier) {
+      const c = K.carrier;
+      if (!c.e) { const F = Gen.floor, q = F && F.rooms[K.room]; c.e = q && q.enemies.find(e => e.home && Math.abs(e.home.x - c.x) < 1 && Math.abs(e.home.y - c.y) < 1) || null; if (c.e) c.e.keyed = true; }
+      const e = c.e;
+      if (!e) { K.hid = false; K.how = 'glow'; return; }
+      if (!e.dead) { K.x = e.x; K.y = e.y; }
+      else {
+        let x = e.x, y = e.y;
+        if (A.pitNear(x, y, 6) || A.blocked(x, y, 6)) { const S = Pits.safe; let best = null, bd = 1e9; for (let k = 0; k < 64; k++) { const a = k * 0.4, d = 8 + k * 2, xx = e.x + Math.cos(a) * d, yy = e.y + Math.sin(a) * d * 0.8; if (!A.pitNear(xx, yy, 8) && !A.blocked(xx, yy, 6) && d < bd) { bd = d; best = [xx, yy]; break; } } if (best) [x, y] = best; else if (S) { x = S.x; y = S.y; } }
+        K.carrier = null; this.keyOut(G, x, y - 6);
+      }
+    }
+  },
+  // on the floor: the scratches that give a hiding place away (in front of the key's urn; at the foot of the walled-up
+  // way to the key's room), and the shards of broken urns
+  keyGround(G, c) {
+    const K = this.s.key; if (K.none) return;
+    const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    if (K.urns) for (const u of K.urns) {
+      if (u.key && !u.broken) for (let k = 0; k < 3; k++) { R('rgba(14,10,20,0.5)', u.x - 5 + k * 4, u.y + 4 + k, 5, 1); R('rgba(190,182,176,0.3)', u.x - 5 + k * 4, u.y + 3 + k, 3, 1); }
+      if (u.shards) for (const sh of u.shards) { R('#2a1a10', sh.x - 1, sh.y - 1, sh.w + 2, 3); R('#8a4e2c', sh.x, sh.y, sh.w, 1); }
+    }
+    if (K.heap && K.heap.searched) for (let k = 0; k < 5; k++) R('#b4a892', K.heap.x - 12 + k * 6, K.heap.y + 3 + (k % 2) * 3, 3, 1);
+    if (!K.taken && K.room !== undefined) for (const w of Crumble.list || []) if (w.room === K.room && !w.broken) for (let k = 0; k < 3; k++) { const x = w.hm - w.s * (6 + k * 5); R('rgba(14,10,20,0.45)', x - (w.s > 0 ? 4 : 0), w.y - 10 - k * 9, 4, 1); R('rgba(190,182,176,0.28)', x - (w.s > 0 ? 4 : 0), w.y - 11 - k * 9, 3, 1); }
+  },
+  keyItems(G, c, list) {
+    const K = this.s.key, D = Pack.dungeon; if (K.none || K.taken) return;
+    const glint = (x, y, every) => { const ph = (G.time % every) / every; if (ph < 0.08) { const k = ph < 0.04 ? 2 : 1; c.fillStyle = '#fff6d0'; c.fillRect(x, y - k, 1, k * 2 + 1); c.fillRect(x - k, y, k * 2 + 1, 1); } };
+    if (K.heap && !K.heap.searched) {
+      const h = K.heap, sp = typeof PropArt !== 'undefined' && PropArt.pile ? PropArt.pile(1, '', false) : null;
+      list.push([h.y, () => {
+        if (sp) c.drawImage(sp.cv, h.x - sp.ax, h.y - sp.ay + 4); else { c.fillStyle = '#b4a892'; c.fillRect(h.x - 8, h.y - 6, 16, 6); }
+        glint(h.x + 3, h.y - 6, 3.2);
+        if (K.prompt > 0.05) { const y = h.y - 30 - Math.round(K.prompt * 3); c.globalAlpha = K.prompt; c.fillStyle = 'rgba(8,6,12,0.75)'; c.fillRect(h.x - 5, y - 1, 11, 10); c.fillStyle = '#e8dcc0'; c.fillRect(h.x - 4, y, 9, 1); c.fillRect(h.x - 4, y + 7, 9, 1); c.fillRect(h.x - 4, y, 1, 8); c.fillRect(h.x + 4, y, 1, 8); c.fillRect(h.x - 2, y + 2, 4, 1); c.fillRect(h.x - 2, y + 2, 1, 4); c.fillRect(h.x - 2, y + 3, 3, 1); c.fillRect(h.x - 2, y + 5, 4, 1); c.globalAlpha = 1; }
+      }]);
+    }
+    if (K.urns) for (const u of K.urns) if (!u.broken) list.push([u.y, () => { this.drawUrn(c, u); if (u.key) glint(u.x + 2, u.y - 11, 3.7); }]);
+    if (K.how === 'elite') { const e = K.carrier && K.carrier.e; if (e && !e.dead && !e.hidden) list.push([e.y + 0.3, () => { const s = Math.sin((e.face || 0)) > 0 ? 1 : -1, x = Math.round(e.x + 6 * s), y = Math.round(e.y - e.z - (e.hitZ || 12) + 2); c.drawImage(D.key, 0, 0, D.key.width, D.key.height, x - 3, y - 4, Math.round(D.key.width / 2), Math.round(D.key.height / 2)); glint(x - 1, y - 3, 2.6); }]); return; }
+    if (K.hid) return;
+    if (K.fly) { const f = K.fly, t = Math.min(1, f.t / 0.5), x = lerp(f.x0, f.x1, t), y = lerp(f.y0, f.y1, t) - Math.sin(t * Math.PI) * 18; list.push([f.y1, () => { c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(Math.round(lerp(f.x0, f.x1, t)) - 5, Math.round(lerp(f.y0, f.y1, t)), 10, 2); c.drawImage(D.key, Math.round(x) - 7, Math.round(y) - 14); }]); return; }
+    if (K.how === 'dark') { list.push([K.y, () => { c.globalAlpha = 0.8; c.drawImage(D.key, K.x - 7, K.y - 11); c.globalAlpha = 1; glint(K.x - 4, K.y - 9, 2.6); }]); return; }
+    list.push([K.y, () => { const b = Math.round(Math.sin(G.time * 3) * 2); c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(K.x - 5, K.y, 10, 2); c.drawImage(D.key, K.x - 7, K.y - 14 + b); if (Math.floor(G.time * 2) % 3 === 0) { c.fillStyle = '#fff6d0'; c.fillRect(K.x - 5, K.y - 13 + b, 1, 1); } }]);
+  },
+  // a clay urn: a round belly, a neck and a lip, a dark band; three shapes
+  drawUrn(c, u) {
+    const key = 'urn' + u.v;
+    if (!this.urnS) this.urnS = {};
+    if (!this.urnS[key] && typeof PropArt !== 'undefined') this.urnS[key] = PropArt.draw(11, 14, 5, 13, put => {
+      const C = ['#c88a5a', '#a86a40', '#844e2e', '#5e341e'], hw = y => u.v === 1 ? [2, 3, 4, 5, 5, 5, 5, 5, 4, 4, 3, 3, 2][y] : u.v === 2 ? [2, 2, 3, 4, 5, 5, 5, 4, 4, 3, 3, 2, 2][y] : [2, 2, 3, 4, 5, 5, 5, 5, 5, 4, 4, 3, 2][y];
+      for (let y = 0; y < 13; y++) { const w = y < 2 ? 3 : hw(y); for (let x = -w; x < w; x++) { let col = x < -w * 0.4 ? C[0] : x < w * 0.3 ? C[1] : C[2]; if (y === 0) col = C[3]; if (y === 1) col = x < 0 ? C[0] : C[2]; if (y === 6 || y === 7) col = x < 0 ? '#6a3a22' : '#4a2616'; if (y === 12) col = C[3]; put(5 + x, y, col); } }
+      put(4, 0, '#2a1810'); put(5, 0, '#2a1810'); put(6, 0, '#2a1810');
+    });
+    const s = this.urnS[key]; if (!s) return;
+    c.fillStyle = 'rgba(8,6,12,0.35)'; c.fillRect(u.x - 5, u.y, 11, 2);
+    c.drawImage(s.cv, u.x - s.ax, u.y - s.ay);
   },
   hud(G, c) {
     const S = this.s;
@@ -816,4 +959,23 @@ const TESTS = {
     this.enemies.push(r, m);
     TESTS.bot.call(this, S, press, aimAt, goTo, { range: 26 });
   },
+};
+// the key, hidden each way in turn (a floor found for each, with no crusher on it: the walker is slow past one): the walker goes for it - searches the heap, breaks the urns,
+// strikes down the walled-up way, cuts down its carrier, leaps out to the ruin's side island - and takes it
+TESTS.keys = function (args) {
+  const modes = ['bones', 'urn', 'dark', 'alcove', 'elite', 'isle'], find = how => { for (const d of [3, 4, 5]) for (let k = 0; k < 120; k++) { const s = 'key-' + how + '-' + k, b = Gen.build(d, s); if (!Gen.check(b) && b.logic.key.how === how && !b.floor.rooms.some(q => q.kind === 'crusher')) return [d, s]; } return null; };
+  let i = -1, walk = null, T0 = 0; this.keyLog = [];
+  const next = t => {
+    i++; const f = find(modes[i]); if (!f) { this.keyLog.push(modes[i] + ': no floor'); return; }
+    this.level = null; this.enterFloor(f[0], f[1]); this.player.invuln = true; T0 = t;
+    this.label = 'TEST  keys  ' + modes[i]; this.sub = 'the key under bones, in an urn, in the dark, walled up, carried, out on an island';
+    walk = Gen.walker(this, args); this.keyLog.push({ how: modes[i], seed: f[1], depth: f[0], taken: false });
+  };
+  next(0);
+  this.scriptTick = t => {
+    const cur = this.keyLog[this.keyLog.length - 1], K = this.dl.s.key;
+    if (K.taken && cur && !cur.taken) { cur.taken = true; cur.t = +(t - T0).toFixed(1); }
+    if ((K.taken && t - T0 > cur.t + 1) || t - T0 > 40) { if (i < modes.length - 1) next(t); else { args.S.move = { x: 0, y: 0 }; return; } }
+    walk(t);
+  };
 };

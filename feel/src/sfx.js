@@ -19,6 +19,7 @@
     let s; try { s = typeof sc === 'function' ? sc.call(this, ...a) : sc; } catch (e) { s = {}; }
     return A.within(s || {}, orig, this, a);
   });
+  let frame = null;                              // (the beam's sound, set below, run every frame after the ambience)
   const P = () => has(typeof Game !== 'undefined' && Game) && Game.player;
   const nearest = (list, fx, fy) => {            // the member of a list nearest the knight, as a point { x, y }
     const K = P(); if (!K || !list || !list.length) return null; let best = null, bd = 1e9;
@@ -38,7 +39,7 @@
   wrap(Game, 'update', orig => function (dt) {
     if (A.ready) { try { for (const e of this.enemies) placed(e); for (const h of this.hazards) placed(h); } catch (e) {} }
     const r = orig.call(this, dt);
-    if (A.ready) A.tick(this, dt);
+    if (A.ready) { A.tick(this, dt); if (frame) { try { frame(this, dt); } catch (e) {} } }
     return r;
   });
   // a blow lands where the victim stands
@@ -56,7 +57,7 @@
       const run = clamp((sp || 0) / ((typeof TUNE !== 'undefined' && TUNE.runSpeed) || 100), 0.3, 1.2);
       A.play(wet ? 'stepWet' : grass ? 'stepGrass' : 'stepStone', 1, { vol: 0.6 + 0.4 * run });
       if (wet) A.play('splat', 1.1, { vol: 0.5 });
-      A.play(this.armour === 'mail' ? 'mail' : 'plate', 1, { vol: 0.5 + 0.5 * run });
+      const ar = this.armour; A.play(ar === 'mail' || ar === 'brig' ? 'mail' : ar === 'leather' ? 'leatherStep' : 'plate', 1, { vol: 0.5 + 0.5 * run });
     } catch (e) {}
   });
 
@@ -108,6 +109,45 @@
     if (!A.ready || !ev || !A.groups[g]) return orig.apply(this, arguments);
     A.play(ev, name === 'squelch' ? clamp(1.25 - (p - 0.6) * 0.4, 0.8, 1.3) : 1, { vol: name === 'squelch' || name === 'crack' ? clamp(p, 0.5, 1.3) : 1 });
   });
+
+  // ---- the knight hurt: his own layered hurt (armour, body, a grunt), heavier for a big blow, placed where he stands
+  if (has(typeof Knight !== 'undefined' && Knight)) wrap(Knight.prototype, 'hurt', orig => function (G, dmg, ang) {
+    if (!A.ready) return orig.apply(this, arguments);
+    const r = A.within({ map: { hurt: null } }, orig, this, arguments);
+    if (r) { const big = dmg >= 20 || dmg >= (this.maxHp || 100) * 0.2; A.play(big ? 'hurtBig' : 'hurt', 1, { x: this.x, y: this.y, vol: clamp(0.8 + (dmg || 10) / 50, 0.85, 1.25) }); }
+    return r;
+  });
+
+  // ---- the books in Items: opening and shutting, the beam's own sounds (driven every frame below), the well
+  if (has(typeof Items !== 'undefined' && Items)) {
+    scoped(Items, 'use', { map: (n, p) => n === 'book' ? (p >= 1 ? 'bookOpen' : 'bookClose') : n });
+    scoped(Items, 'castWell', { map: { book: 'bookOpen', cast: 'wellOpen' } });
+    scoped(Items, 'beamStep', { map: { cast: null, orb: null } });
+    scoped(Items, 'update', { map: { slam: 'wellClose' } });
+  }
+  // the beam: a hum that builds while the book is held open; while it fires a burning loop (drone, roar, hiss, crackle), a
+  // catch as it lights, a hot snap as it stops, and a sizzle each time it crosses flesh
+  let was = false, sear = 0;
+  const beam = (G, dt) => {
+    if (!has(typeof Items !== 'undefined' && Items)) return;
+    const I = Items, P = G.player, out = !!(I.out && P && P.alive && !G.trans), fire = !!(out && I.beaming && I.end);
+    A.loop('beamHum', 'beam_hum', out ? (fire ? 0.08 : 0.16) : 0, { tau: out ? 0.35 : 0.08, verb: 0.15 });
+    const pan = fire ? clamp(Math.cos(I.bang) * 0.35, -0.35, 0.35) : 0;
+    A.loop('beam', 'beam_loop', fire ? 0.4 : 0, { tau: fire ? 0.04 : 0.05, pan, rate: 1 + 0.03 * Math.sin(G.time * 1.7), verb: 0.3 });
+    if (fire && !was) A.play('beamOn', 1, { x: P.x, y: P.y });
+    if (!fire && was) A.play('beamOff', rr(0.95, 1.05), { x: P.x, y: P.y });
+    was = fire;
+    if (fire && (sear -= dt) <= 0 && I.o) {
+      const c = Math.cos(I.bang), s = Math.sin(I.bang), [ox, oy] = I.o, L = Math.hypot(I.end[0] - ox, I.end[1] - oy);
+      for (const e of G.enemies) {
+        if (e.dead || e.untargetable) continue;
+        const ex = e.x - ox, ey = e.y - (I.gy || 0) - oy, t = ex * c + ey * s;
+        if (t < 0 || t > L || Math.abs(-ex * s + ey * c) > (e.r || 7) + 12) continue;
+        A.play('beamSear', rr(0.9, 1.15), { x: e.x, y: e.y }); sear = rr(0.11, 0.18); break;
+      }
+    }
+  };
+  frame = beam;
 
   // ---- his death: a deep bell under everything, the world muffled
   if (has(typeof UI !== 'undefined' && UI)) wrap(UI, 'die', orig => function () {

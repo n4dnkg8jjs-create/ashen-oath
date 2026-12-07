@@ -47,7 +47,7 @@ Object.assign(Gen, {
   MAXW: 1008,                                   // the widest a floor may spread (rooms and passages), less its margins
   // how much a room of the given floor area is stocked with at a depth (the bestiary's costs are spent against it)
   budget(depth, area, kind) {
-    const k = { entry: 0, exit: 0.4, key: 0.5, vault: 0.5, shrine: 0, hall: 0.6, landing: 0.5, gate: 0.5, fork: 0.7, chasm: 0.6, traps: 0.5, crusher: 0.4, ambush: 1.7, boss: 0 }[kind];
+    const k = { entry: 0, exit: 0.4, key: 0.5, vault: 0.5, shrine: 0, hall: 0.6, landing: 0.5, gate: 0.5, fork: 0.7, chasm: 0.6, traps: 0.5, crusher: 0.4, ambush: 1.7, boss: 0, shop: 0, ruin: 0, bridge: 0.9, crypt: 0.85, ossuary: 0.8, chapel: 0.6 }[kind];
     return (1.6 + depth * 0.75) * clamp(area / 60000, 0.45, 1.5) * (k === undefined ? 1 : k);
   },
   AREA: 3.25e6,                                  // a floor bigger than this (px) is laid again, plainer: painting it takes too long
@@ -125,12 +125,18 @@ Object.assign(Gen, {
       else if (kind === 'keyT') { p.kind = 'key'; p.w = r.pick([144, 160]); p.h = r.pick([176, 192]); }      // (one passed through: room for its two doors)
       else if (kind === 'key') { p.w = r.pick([112, 128, 144]); p.h = r.pick([144, 160]); }
       else if (kind === 'shrine') { p.w = r.pick([144, 160]); p.h = r.pick([160, 176]); }
+      else if (kind === 'ruin') { p.w = r.pick([352, 384]); p.h = r.pick([400, 432, 464]); }
+      else if (kind === 'bridge') { p.w = r.pick([320, 352]); p.h = r.pick([368, 400, 432]); }
+      else if (kind === 'crypt') { p.w = r.pick([320, 352, 384]); p.h = r.pick([288, 320]); }
+      else if (kind === 'ossuary') { p.w = r.pick([320, 352, 384]); p.h = r.pick([368, 400]); }
+      else if (kind === 'chapel') { p.w = r.pick([320, 352]); p.h = r.pick([352, 384]); }
+      else if (kind === 'shop') { p.w = r.pick([256, 288]); p.h = r.pick([208, 224]); p.side = r.chance(0.5) ? 'W' : 'E'; }
       return Object.assign(p, o);
     };
     // how far a room may sit off its aisle (the column its north and south doorways share): as far as its own features let
     // the doorways fall clear of them
-    const SHIFT = { entry: 48, pillars: 24, hall: 999, traps: 64, dark: 48, garden: 64, crusher: 999, ambush: 24, gate: 64, chasm: 96, exit: 48, fork: 48, landing: 48, vault: 8, key: 8 };
-    const NOSIDE = new Set(['round', 'ambush', 'boss']);
+    const SHIFT = { entry: 48, pillars: 24, hall: 999, traps: 64, dark: 48, garden: 64, crusher: 999, ambush: 24, gate: 64, chasm: 96, exit: 48, fork: 48, landing: 48, vault: 8, key: 8, ruin: 64, bridge: 0, crypt: 48, ossuary: 0, chapel: 0, shop: 0 };
+    const NOSIDE = new Set(['round', 'ambush', 'boss', 'ruin', 'bridge', 'chapel', 'shop']);
     const x0For = (p, aisle, off) => p.kind === 'round' || p.kind === 'boss' ? aisle - p.w / 2 : 16 * Math.round((aisle + off - p.w / 2) / 16);
     const offs = p => { const m = Math.min(SHIFT[p.kind] || 0, p.w / 2 - 48), k = Math.max(0, Math.floor(m / 16)); return 16 * r.int(-k, k); };
 
@@ -147,6 +153,15 @@ Object.assign(Gen, {
         V.exit = { x: aisle, y: t0 - 40 }; arches.push({ x: aisle, y: t0 - 48 }); L.ports.push({ x: aisle - 32, y: t0 + 284, w: 64, boss: true, shut: true });
         S.doors.push({ x: aisle, y: t0 + 296, w: 64, dir: 'n' }); S.avoid.push([aisle - 60, t0 + 280, aisle + 60, t0 + 340]);
         sky.push({ x: aisle, y: t0 - 20, r: 70, k: 0.9 });
+      } else if (kind === 'chapel') {
+        // a cross: the nave from door to door, the transept across it two-thirds of the way up
+        const ty0 = y0 + 96; open(cx - 64, y0, cx + 64, yb); open(x0, ty0, x1, ty0 + 144);
+        S = room(kind, x0, y0, x1, yb); S.cy = ty0 + 48 + 48; S.cross = { nx0: cx - 64, nx1: cx + 64, ty0, ty1: ty0 + 144 };
+      } else if (kind === 'shop') {
+        // a plain room, and in one side wall a recess for the keeper's stall
+        const west = p.side === 'W', nx0 = west ? x0 : x1 - 48, ny0 = y0 + 48;
+        open(west ? x0 + 48 : x0, y0, west ? x1 : x1 - 48, yb); open(nx0, ny0, nx0 + 48, ny0 + 112);
+        S = room(kind, x0, y0, x1, yb); S.nook = { x0: nx0, x1: nx0 + 48, y0: ny0, y1: ny0 + 112, side: p.side };
       } else { open(x0, y0, x1, yb); S = room(kind, x0, y0, x1, yb); }
       S.aisle = aisle; S.post = V.post;
       if (kind === 'entry') {
@@ -193,8 +208,51 @@ Object.assign(Gen, {
         open(aisle - 32, y0 - 112, aisle + 32, y0 + 8); occ.push([aisle - 32, y0 - 112, aisle + 32, y0, tag(S)]); stairs.push({ x: aisle - 32, y: y0 - 64, w: 64, h: 64 });
         V.exit = { x: aisle, y: y0 - 56 }; arches.push({ x: aisle, y: y0 - 64 }); S.doors.push({ x: aisle, y: y0 + 48, w: 64, dir: 'n' }); S.avoid.push([aisle - 44, y0 + 48, aisle + 44, y0 + 90]);
         sky.push({ x: aisle, y: y0 - 40, r: 70, k: 0.9 });
-      } else if (kind === 'key') { L.key = { x: Math.round(S.cx), y: Math.round(S.cy + 6) }; S.avoid.push([L.key.x - 20, L.key.y - 20, L.key.x + 20, L.key.y + 20]); }
+      } else if (kind === 'key') { L.key = { x: Math.round(S.cx), y: Math.round(S.cy + 6), room: S.id }; S.avoid.push([L.key.x - 20, L.key.y - 20, L.key.x + 20, L.key.y + 20]); }
       else if (kind === 'shrine') { const sx = Math.round(cx); L.shrines.push({ x: sx, y: y0 + 62, room: S.id }); S.avoid.push([sx - 30, y0 + 48, sx + 30, y0 + 96]); }
+      else if (kind === 'ruin') {
+        // the floor fallen in: a ledge at each door, and between them what is left standing of it, tops of the piers it was
+        // laid on, to be leapt from one to the next (Gen.ruinLayout)
+        const yN = y0 + 48 + r.pick([48, 56, 64]), yS = yb - r.pick([56, 64]), lay = this.ruinLayout(r, x0, x1, yN, yS, aisle, depth);
+        mats.push([x0, y0, x1, yb, 2]);
+        pits.push({ x0, y0: yN, x1, y1: yS, land: lay.land, bridges: [], ruin: true, links: lay.links });
+        S.isles = lay.isles; S.ledges = { yN, yS }; S.avoid.push([x0, yN - 12, x1, yS + 12]);
+      } else if (kind === 'bridge') {
+        // a gulf across the room, one narrow span over it from door to door, a pier or two off its sides
+        const yN = y0 + 48 + 56, yS = yb - 64, bx = aisle, my = Math.round((yN + yS) / 2 / 8) * 8, br = [[bx - 16, yN, bx + 16, yS]], land = [];
+        if (r.chance(0.7)) { const s = r.chance(0.5) ? 1 : -1, py = my + r.int(-3, 3) * 8; land.push(s > 0 ? [bx + 16, py - 20, bx + 56, py + 20] : [bx - 56, py - 20, bx - 16, py + 20]); }
+        if (r.chance(0.4)) { const py = yN + 40 + r.int(0, 2) * 8; land.push([bx - 44, py - 14, bx - 16, py + 14]); }
+        mats.push([x0, y0, x1, yb, 2]);
+        pits.push({ x0, y0: yN, x1, y1: yS, land, bridges: br, span: true }); S.avoid.push([x0, yN - 12, x1, yS + 12]); S.ledges = { yN, yS };
+      } else if (kind === 'crypt') {
+        // stone coffins in ranks either side of the aisle, the floor under a hand of still black water
+        const fy = y0 + 48; S.water = [x0, fy, x1, yb]; S.sarcs = [];
+        const xs = []; for (let x = x0 + 34; x + 22 <= x1 - 30; x += r.pick([52, 56, 60])) if (Math.abs(x + 11 - aisle) > 44) xs.push(x);
+        for (let y = fy + 44; y + 46 <= yb - 50; y += r.pick([72, 80])) for (const x of xs) if (r.chance(0.82)) { S.sarcs.push({ x, y, w: 22, d: 34, f: 10, lid: r.int(0, 3) }); S.avoid.push([x - 6, y - 4, x + 28, y + 50]); }
+      } else if (kind === 'ossuary') {
+        // the dead stacked in walls of niches across the room: rows of them, broken by a gap now at one end, now at the other
+        const fy = y0 + 48; let y = fy + 64, k = r.int(0, 1); S.shelves = [];
+        while (y + 128 <= yb) {
+          const gw = 48, gaps = [];
+          const mode = r.pick(['end', 'end', 'two']);
+          if (mode === 'two') gaps.push(x0 + 16, x1 - 16 - gw); else gaps.push(k % 2 ? x1 - gw : x0);
+          if (mode !== 'two' && r.chance(0.5)) gaps.push(16 * Math.round((k % 2 ? x0 + (x1 - x0) * 0.3 : x0 + (x1 - x0) * 0.7 - gw) / 16));
+          let a = x0;
+          for (const g of gaps.sort((u, v) => u - v)) { if (g - a >= 32) { pill.push([a, y, g, y + 16]); S.shelves.push([a, y, g, y + 16]); } a = g + gw; }
+          if (x1 - a >= 32) { pill.push([a, y, x1, y + 16]); S.shelves.push([a, y, x1, y + 16]); }
+          y += 112; k++;
+        }
+      } else if (kind === 'chapel') {
+        const ay = S.cross.ty0 + 48 + 40; S.altar = { x: Math.round(cx), y: ay }; S.avoid.push([cx - 56, ay - 34, cx + 56, ay + 18]);
+        S.pews = []; for (let y = S.cross.ty1 + 28; y < yb - 44; y += 30) for (const x of [cx - 58, cx + 18]) S.pews.push({ x: Math.round(x), y, w: 40 });
+        for (const pw of S.pews) S.avoid.push([pw.x - 4, pw.y - 14, pw.x + pw.w + 4, pw.y + 6]);
+      } else if (kind === 'shop') {
+        const N = S.nook, west = N.side === 'W', kx = N.x0 + 24, ky = N.y0 + 48 + 34, fx = west ? N.x1 : N.x0;
+        S.safe = true; S.shop = { x: kx, y: ky, side: N.side, counter: { x0: west ? N.x1 - 6 : N.x0 - 2, x1: west ? N.x1 + 2 : N.x0 + 6, y0: N.y0 + 48, y1: N.y1 } };
+        S.wares = []; const n = 3 + r.int(0, 2);
+        for (let i = 0; i < n; i++) S.wares.push({ x: Math.round(fx + (west ? 1 : -1) * (26 + (i % 2) * 22)), y: Math.round(N.y0 + 48 + 10 + i * (64 / Math.max(1, n - 1))) });
+        S.avoid.push([Math.min(fx, fx + (west ? 80 : -80)), N.y0 + 30, Math.max(fx, fx + (west ? 80 : -80)), N.y1 + 26]);
+      }
       return S;
     };
 
@@ -363,8 +421,9 @@ Object.assign(Gen, {
     };
 
     // ---------- the plan: which rooms, bottom to top ----------
-    const pool = [['pillars', 1, 3], ['hall', 1, 2], ['traps', 1, 2.2], ['round', 1, 2], ['chasm', 2, 1.6], ['dark', 2, 1.4 + depth * 0.12], ['garden', 2, 1.3], ['crusher', 2, 1.5], ['ambush', 3, 1.3 + depth * 0.1]];
-    const once = new Set(['garden', 'crusher', 'ambush', 'chasm', 'round']);
+    const pool = [['pillars', 1, 3], ['hall', 1, 2], ['traps', 1, 2.2], ['round', 1, 2], ['chasm', 2, 1.6], ['dark', 2, 1.4 + depth * 0.12], ['garden', 2, 1.3], ['crusher', 2, 1.5], ['ambush', 3, 1.3 + depth * 0.1],
+      ['chapel', 1, 1.6], ['crypt', 2, 1.9], ['ruin', 2, depth < 3 ? 2.0 : 3.2], ['ossuary', 3, 1.9], ['bridge', 3, 1.7 + depth * 0.05]];   // (the new rooms weighted up: each about a floor in three)
+    const once = new Set(['garden', 'crusher', 'ambush', 'chasm', 'round', 'chapel', 'crypt', 'ruin', 'ossuary', 'bridge']);
     const forkOn = depth >= 2 && r.chance(boss ? 0.4 : 0.55) && small < 3, nSplit = depth === 1 ? (r.chance(0.65) ? 1 : 0) : (forkOn ? 0 : 1) + (r.chance(Math.min(0.5, 0.15 + depth * 0.04)) ? 1 : 0);
     const nMid = clamp(2 + Math.floor((depth + 1) / 3) + r.int(0, 1) - nSplit - small, 2, boss ? 3 : 4);
     const mid = depth === 1 ? ['pillars'] : [];                                    // the first floor opens gently
@@ -379,6 +438,10 @@ Object.assign(Gen, {
     mid.forEach((k, i) => { if (i === gateAt) seq.push({ p: size('gate'), gate: true }); seq.push({ p: size(k) }); });
     if (gateAt >= mid.length) seq.push({ p: size('gate'), gate: true });
     seq.push({ p: size(boss ? 'boss' : 'exit') });
+    // the shop: a safe room on the way, every third floor or so from the second (always on the third, sixth, ...), never the
+    // first room; ?shoproom=1 makes the first floor's second room one
+    const forceShop = depth === 1 && typeof location !== 'undefined' && /[?&]shoproom=1/.test(location.search || '');
+    if (forceShop || (depth >= 2 && (depth % 3 === 0 || (depth % 3 === 2 && r.chance(0.35))))) { const gi0 = seq.findIndex(x => x.gate); seq.splice(forceShop ? 1 : r.int(1, Math.max(1, gi0)), 0, { p: size('shop') }); }
     // the long ways: a tall single room, or a column of two or three (a reward on the way: a vault)
     const longWays = (withM, key) => {
       const alts = [];
@@ -428,12 +491,26 @@ Object.assign(Gen, {
 
     // ---------- off the way: the key, side loops, vaults (one perhaps walled up), a shrine ----------
     const gi = spine.indexOf(V.gateRoom), all = () => rooms.filter(q => !q.circ && !q.dead && !NOSIDE.has(q.kind) && q.kind !== 'traps');
+    // THE KEY, and how it is hidden (DunLogic finds it): on the first floor it lies out in its room, glowing, or under a heap
+    // of bones; deeper it is under bones to be searched, in one of a cluster of urns to be broken, in a dark room with no
+    // glow to it, in a room walled up behind a crumbling wall, carried by the strongest of a room before the gate (it drops
+    // when that one dies), or out on a side island of a ruin. Each with a tell: a glint now and then, scratches on the floor.
+    const hows = depth <= 1 ? ['glow', 'glow', 'bones'] : depth === 2 ? ['bones', 'urn', 'urn', 'dark', 'alcove'] : ['bones', 'urn', 'dark', 'alcove', 'elite', 'elite', 'urn'];
+    let how = r.pick(hows);
+    const ruinPre = rooms.find(q => q.kind === 'ruin' && !q.post && q.isles.some(s => s.side)), eliteQ = spine.filter(q => !q.post && !['entry', 'gate', 'shop', 'ruin', 'bridge', 'chasm', 'traps', 'crusher', 'ambush', 'landing', 'fork', 'boss', 'exit'].includes(q.kind));
+    if (ruinPre && depth >= 2 && !L.key && r.chance(0.55)) how = 'isle';
+    if (how === 'elite' && !eliteQ.length) how = 'bones';
+    if (L.key && !['glow', 'bones', 'urn', 'dark'].includes(how)) how = r.pick(['bones', 'urn', 'dark']);      // (a key room on a long way)
+    if (!L.key && how === 'isle') { const s = r.pick(ruinPre.isles.filter(s => s.side)); L.key = { x: s.x, y: s.y, room: ruinPre.id }; s.key = true; }
+    else if (!L.key && how === 'elite') { const q = r.pick(eliteQ); L.key = { x: Math.round(q.cx), y: Math.round(q.cy), room: q.id }; }
     if (!L.key) {
-      const pre = shuffle(all().filter(q => !q.post && q.kind !== 'gate' && q.kind !== 'entry')).concat(all().filter(q => q.kind === 'entry' || q.kind === 'gate'));
-      let kq = r.chance(0.35) ? wing(pre, [size(r.pick(['hall', 'darkS'])), size('key')]) : null;
+      const pre = shuffle(all().filter(q => !q.post && q.kind !== 'gate' && q.kind !== 'entry' && q.kind !== 'shop')).concat(all().filter(q => q.kind === 'entry' || q.kind === 'gate'));
+      let kq = how === 'alcove' ? wing(pre, [size('key')], { crumble: true }) : r.chance(0.35) ? wing(pre, [size(r.pick(['hall', 'darkS'])), size('key')]) : null;
+      if (!kq && how === 'alcove') how = 'bones';
       if (!kq) kq = wing(pre, [size('key')]);
-      if (!kq) { const q0 = spine[0]; L.key = { x: q0.x0 + 40, y: q0.y0 + 86 }; q0.avoid.push([L.key.x - 20, L.key.y - 20, L.key.x + 20, L.key.y + 20]); }   // (no side would take it: the key lies in the first room)
+      if (!kq) { const q0 = spine[0]; L.key = { x: q0.x0 + 40, y: q0.y0 + 86 }; q0.avoid.push([L.key.x - 20, L.key.y - 20, L.key.x + 20, L.key.y + 20]); if (how === 'urn' || how === 'dark') how = 'bones'; }   // (no side would take it: the key lies in the first room)
     }
+    L.key.how = how;
     // a side loop: two small rooms out of a room's side and back into it higher up
     if (r.chance(depth >= 2 ? 0.55 : 0.3) && small < 2) for (const H of shuffle(all().filter(q => q.y1 - q.y0 >= 256 && !q.way))) {
       const sn = snap(), got = column(H, H, r.chance(0.5) ? [size('hall', { w: 128, h: 144 }), size('vault', { w: 144, h: 144 })] : [size('vault', { w: 144, h: 144 }), size('hall', { w: 128, h: 144 })], r.chance(0.5) ? 1 : -1, { loop: true });
@@ -497,8 +574,28 @@ Object.assign(Gen, {
         const px = Math.round(x + r.range(-7, 7)), py = Math.round(y + r.range(-7, 7));
         if (clearAt(px, py, 13) && !nearDoor(px, py, 46) && !avoided(px, py)) fr.push({ x: px, y: py });
       }
-      q.free = shuffle(fr);
+      q.free = shuffle(q.nook ? fr.filter(f => !(f.x >= q.nook.x0 - 8 && f.x < q.nook.x1 + 8 && f.y < q.nook.y1 + 8)) : fr);
     }
+
+    // ---------- the key's hiding place ----------
+    const K = L.key, KQ = K && K.room !== undefined ? rooms[K.room] : null;
+    if (K && KQ && (K.how === 'bones' || K.how === 'urn')) {
+      // against the room's far wall, or in a corner: a heap of bones, or a huddle of urns with the key in one of them
+      const spots = [], fyK = KQ.y0 + 48;
+      for (const st of KQ.wallN) for (let x = st.x0 + 18; x <= st.x1 - 18; x += 8) spots.push({ x, y: st.y + 12 });
+      for (const c of KQ.corners) spots.push({ x: c.x + c.sx * 6, y: c.y + c.sy * 4 });
+      const ok = p => clearAt(p.x, p.y, 10) && !KQ.doors.some(d => Math.hypot(d.x - p.x, d.y - p.y) < 50) && p.y >= fyK + 8;
+      const at = shuffle(spots.filter(ok))[0] || { x: Math.round(KQ.cx), y: Math.round(KQ.cy) };
+      if (K.how === 'bones') { K.x = at.x; K.y = at.y; }
+      else {
+        const urns = [], offs = [[0, 0], [12, 2], [-11, 3], [5, 11], [-6, 12], [17, 12]].slice(0, r.int(4, 6));
+        for (const [dx, dy] of offs) { const x = at.x + dx, y = at.y + dy; if (clearAt(x, y, 7)) urns.push({ x, y, v: r.int(0, 2) }); }
+        if (!urns.length) urns.push({ x: at.x, y: at.y, v: 0 });
+        const ku = r.pick(urns); ku.key = true; K.urns = urns; K.x = ku.x; K.y = ku.y;
+      }
+      KQ.avoid.push([K.x - 30, K.y - 24, K.x + 30, K.y + 20]); const rest = KQ.free.filter(f => Math.hypot(f.x - K.x, f.y - K.y) > 30); if (rest.length) KQ.free = rest;
+    }
+    if (K && KQ && K.how === 'dark') KQ.keyDark = true;
 
     // ---------- themes ----------
     // growth climbs a step a room toward the garden and falls away after it; some rooms are dark from the second floor on;
@@ -507,28 +604,38 @@ Object.assign(Gen, {
     for (let i = 0; i < spine.length; i++) {
       const q = spine[i];
       if (gdn >= 0) q.theme.growth = clamp(3 - Math.abs(i - gdn), 0, 3); else if (depth >= 3 && r.chance(0.2)) q.theme.growth = 1;
-      q.theme.dark = q.kind === 'dark' || (depth >= 2 && ['pillars', 'hall', 'round', 'landing', 'crusher'].includes(q.kind) && r.chance(Math.min(0.3, 0.05 * depth)));
+      q.theme.dark = q.kind === 'dark' || (depth >= 2 && ['pillars', 'hall', 'round', 'landing', 'crusher', 'crypt', 'ossuary'].includes(q.kind) && r.chance(Math.min(0.3, 0.05 * depth)));
     }
     const rotBase = depth < 8 ? 0 : Math.min(3, (depth - 7) * 0.5);    // (only really deep: patchy from the eighth floor, a room here and there, all swallowed by the thirteenth)
     for (const q of rooms) {
       if (!spine.includes(q)) { const host = q.next[0]; q.theme.growth = q.kind === 'chasm' ? Math.max(0, host.theme.growth - 1) : host.theme.growth; q.theme.dark = q.kind === 'dark' || (q.kind !== 'chasm' && q.kind !== 'shrine' && depth >= 2 && r.chance(0.25)); }
+      if (q.keyDark) q.theme.dark = true;
       q.theme.rot = clamp(Math.round(rotBase + (rotBase > 0 ? r.range(-0.6, 0.6) : 0)), 0, 3);
-      if (!q.theme.dark && q.kind !== 'exit') sky.push({ x: q.cx, y: q.cy, r: clamp(Math.min(q.x1 - q.x0, q.y1 - q.y0 - 48) * 0.62, 56, 250), k: q.kind === 'boss' ? 1 : q.kind === 'garden' ? 0.85 : q.kind === 'traps' ? 0.34 : q.kind === 'entry' ? 0.6 : q.kind === 'shrine' ? 0.7 : r.range(0.42, 0.62) });
+      if (!q.theme.dark && q.kind !== 'exit') sky.push({ x: q.cx, y: q.cy, r: clamp(Math.min(q.x1 - q.x0, q.y1 - q.y0 - 48) * 0.62, 56, 250), k: q.kind === 'boss' ? 1 : q.kind === 'garden' ? 0.85 : q.kind === 'traps' ? 0.34 : q.kind === 'entry' ? 0.6 : q.kind === 'shrine' ? 0.7 : q.kind === 'shop' ? 0.85 : q.kind === 'chapel' ? 0.8 : r.range(0.42, 0.62) });
     }
 
     // ---------- who is waiting in each room ----------
     for (const q of rooms) {
       let b = this.budget(depth, (q.x1 - q.x0) * (q.y1 - q.y0 - 48), q.kind) * (q.hard ? 1.45 : 1) + r.range(-0.4, 0.6); const list = [];
-      const spots = q.free.filter(f => !q.doors.some(d => Math.hypot(d.x - f.x, d.y - f.y) < 70) && Math.hypot(f.x - start.x, f.y - start.y) > 120);
+      let spots = q.free.filter(f => !q.doors.some(d => Math.hypot(d.x - f.x, d.y - f.y) < 70) && Math.hypot(f.x - start.x, f.y - start.y) > 120);
+      if (q.kind === 'bridge') spots = q.free.filter(f => !q.doors.some(d => Math.hypot(d.x - f.x, d.y - f.y) < 40) && (f.y < q.ledges.yN || f.y > q.ledges.yS)).sort((a, b) => b.y - a.y);   // (the ledges; the near one's last: they come up behind him)
       const can = this.bestiary.filter(e => e.min <= depth);
       while (b >= 1 && spots.length && can.length && list.length < 9) {
         const ok = can.filter(e => e.cost <= b + 0.3); if (!ok.length) break;
         let t = r() * ok.reduce((s, e) => s + e.w(depth), 0), e = ok[0]; for (const o of ok) { t -= o.w(depth); if (t <= 0) { e = o; break; } }
         const at = spots.pop(); list.push({ name: e.name, make: e.make, x: at.x, y: at.y }); b -= e.cost;
       }
+      if (q.kind === 'bridge') { const k = Math.min(list.length - 1, list.length > 2 ? 2 : 1); list.sort((a, b) => b.y - a.y); for (let i = 0; i < list.length; i++) if (i < k && list[i].y > q.ledges.yS) list[i].rear = true; }
+      if (q.kind === 'ruin' && depth >= 4 && r.chance(0.65)) { const g = this.bestiary.find(e => e.name === 'gullet'), f = q.free.filter(f => f.y < q.ledges.yN).sort((a, b) => Math.abs(a.x - q.cx) - Math.abs(b.x - q.cx)).pop(); if (g && f) list.push({ name: g.name, make: g.make, x: f.x, y: f.y }); }
       if (q.kind === 'boss' && this.bosses.length) { const bs = this.bosses[(depth / 4 - 1) % this.bosses.length | 0]; list.push({ name: bs.name, make: bs.make, x: q.aisle, y: q.y0 + 380, boss: true }); }
       for (const f of this.hooks.spawn) f(q, r, list);
-      q.spawns = list;
+      q.spawns = q.safe ? [] : list;                                                         // (a safe room stays empty, whatever was added)
+    }
+    // the key's carrier: the strongest that waits in its room (the last spawned of the heaviest kind); none, and it lies under bones
+    if (K && K.how === 'elite') {
+      const q = rooms[K.room], rank = s => ({ brute: 9, monolith: 5, bloater: 2, gullet: 2 }[s.name] || 1), c = q.spawns.filter(s => !s.boss).sort((a, b) => rank(b) - rank(a))[0];
+      if (c) { K.x = c.x; K.y = c.y; K.carrier = { name: c.name, x: c.x, y: c.y }; c.keyed = true; }
+      else { K.how = 'bones'; const f = q.free[0] || { x: Math.round(q.cx), y: Math.round(q.cy) }; K.x = f.x; K.y = f.y; }
     }
 
     // ---------- floor materials at the tile corners ----------
@@ -541,8 +648,93 @@ Object.assign(Gen, {
     return {
       cols: W / 32, rows, px: start.x, py: start.y, logic: L, floor,
       arena: { ambient: `rgb(${amb},${amb - 2},${amb + 4})`, torches: [], trees: [], rocks: [], bones: [], decor: [], flat: 0, tufts: 0, mat: (vx, vy) => mg[clamp(vy, 0, VH - 1) * VW + clamp(vx, 0, VW - 1)],
-        dungeon: { solid, wallH, stairs, pilasters: pil, pits, sky, floor } },
+        dungeon: { solid, wallH, stairs, pilasters: pil, pits, sky, floor, pillars: pill } },
     };
+  },
+
+  // ---------------------------------------------------------------- the ruin's floor
+  // What is left standing between its two ledges (yN: the north ledge's edge, yS: the south's): the tops of the piers the floor
+  // was laid on, each a leap from the last (edge to edge 12 px up to gmax, more deeper down: 24 on the third floor, 38 by the
+  // ninth), climbing north from the south door with now and then a step sideways. Then a side island or two off the way (a
+  // chest, the key), a twin here and there beside a pier of the way, and some piers cracked through: they fall a moment after
+  // he lands (Ruins in traps.js). None that the way across needs is cracked: the way is checked with every cracked one gone,
+  // and from every pier still standing the far ledge can be reached. Returns { land, isles, links }: land for the pit (each
+  // pier a few rects, its edges chipped), isles [{ x, y, x0, y0, x1, y1, crumble, side, twin }], links (centre to centre,
+  // the way across: Gen.check walks them as if they were floor)
+  ruinLayout(r, x0, x1, yN, yS, aisle, depth) {
+    const gmin = 12, dist = (a, b) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
+    const rect = (cx, cy, w, h) => { const a = Math.round(cx - w / 2), b = Math.round(cy - h / 2); return { x0: a, y0: b, x1: a + w, y1: b + h }; };
+    const S = { x0, y0: yS, x1, y1: yS + 48, ledge: 'S' }, N = { x0, y0: yN - 48, x1, y1: yN, ledge: 'N' };
+    const sizeAt = () => depth >= 4 && r.chance(0.12 + depth * 0.02) ? [r.pick([18, 20, 22]), r.pick([16, 18, 20])] : [r.pick([26, 30, 34, 40, 46]), r.pick([22, 26, 30, 34])];
+    let best = null;
+    for (let att = 0; att < 60 && !best; att++) {
+      const g1 = att < 40 ? clamp(18 + depth * 2.2, 22, 38) : 22, isles = []; let cur = { x0: aisle - 20, y0: yS, x1: aisle + 20, y1: yS + 48 }, guard = 0;
+      while (cur.y0 - yN > g1 && guard++ < 40) {
+        const [w, h] = sizeAt(), side = isles.length > 0 && r.chance(0.26), g = r.range(gmin + 3, g1);
+        let cx, cy;
+        if (side) { const s = r.chance(0.5) ? 1 : -1; cx = s > 0 ? cur.x1 + g + w / 2 : cur.x0 - g - w / 2; cy = (cur.y0 + cur.y1) / 2 - r.range(0, 8); }
+        else { cx = (cur.x0 + cur.x1) / 2 + r.range(-36, 36); cy = cur.y0 - g - h / 2; }
+        cx = clamp(cx, x0 + 20 + w / 2, x1 - 20 - w / 2);
+        if (!side && cy - h / 2 - yN < gmin + 6) cy = yN + r.range(gmin + 2, g1 - 2) + h / 2;        // (the last pier: a leap short of the north ledge)
+        const isl = rect(cx, cy, w, h), d = dist(isl, cur);
+        if (d > g1 || d < 8 || isl.y0 < yN + 8 || isl.y1 > yS - 8 || isles.some(o => o !== cur && dist(o, isl) < gmin)) continue;
+        isles.push(isl); cur = isl;
+      }
+      if (cur.y0 - yN > g1 || isles.length < 2) continue;
+      const way = isles.slice();
+      // twins beside a pier of the way (either may be the cracked one), side islands off it
+      for (let i = 0; i < way.length; i++) {
+        if (!r.chance(depth >= 3 ? 0.35 : 0.15)) continue;
+        const a = i ? way[i - 1] : S, b = way[i + 1] || N, o = way[i], [w, h] = sizeAt(), s = r.chance(0.5) ? 1 : -1, g = r.range(gmin + 2, g1 - 4);
+        const isl = rect(s > 0 ? o.x1 + g + w / 2 : o.x0 - g - w / 2, (o.y0 + o.y1) / 2 + r.range(-6, 6), w, h);
+        if (isl.x0 < x0 + 20 || isl.x1 > x1 - 20 || isl.y0 < yN + 8 || isl.y1 > yS - 8 || dist(isl, a) > g1 || dist(isl, b) > g1 || isles.some(q => q !== o && dist(q, isl) < gmin)) continue;
+        isl.twin = true; isles.push(isl);
+      }
+      for (let k = 0, n = r.int(1, 2); k < n; k++) for (let t = 0; t < 12; t++) {
+        const o = r.pick(way), [w, h] = [r.pick([28, 34, 40]), r.pick([26, 30])], s = r.chance(0.5) ? 1 : -1, g = r.range(gmin + 4, g1);
+        const isl = rect(s > 0 ? o.x1 + g + w / 2 : o.x0 - g - w / 2, (o.y0 + o.y1) / 2 + r.range(-8, 8), w, h);
+        if (isl.x0 < x0 + 16 || isl.x1 > x1 - 16 || isl.y0 < yN + 30 || isl.y1 > yS - 30 || isles.some(q => q !== o && dist(q, isl) < gmin + 6)) continue;
+        isl.side = true; isles.push(isl); break;
+      }
+      // which may crack: none the crossing needs (from the south ledge to the north, and back from every pier left standing)
+      const nodes = [S, N].concat(isles), reach = gone => {
+        const seen = new Set([N]), q = [N];
+        while (q.length) { const a = q.pop(); for (const b of nodes) if (!seen.has(b) && !gone.has(b) && dist(a, b) <= g1 + 1) { seen.add(b); q.push(b); } }
+        return nodes.every(b => gone.has(b) || seen.has(b));
+      };
+      if (!reach(new Set())) continue;
+      const gone = new Set(), want = depth < 2 ? 0 : depth < 4 ? r.int(1, 2) : r.int(2, 4);
+      for (const o of r.chance(0.5) ? isles.slice().reverse() : isles.slice()) {
+        if (gone.size >= want || o.side) continue;
+        gone.add(o); if (!reach(gone)) gone.delete(o);
+      }
+      for (const o of gone) o.crumble = true;
+      best = { isles, way, g1 };
+    }
+    const land = [], links = [], isles = [];
+    if (!best) {                                                       // (never yet: a plain span of piers up the aisle)
+      for (let y = yS - 34; y > yN + 30; y -= 44) best = best || { isles: [], way: [] }, best.isles.push(rect(aisle, y, 40, 28)), best.way.push(best.isles[best.isles.length - 1]);
+      best.g1 = 22;
+    }
+    // each pier as land: its top, chipped (a notch out of a corner, a lip of broken flags on a side)
+    for (const o of best.isles) {
+      const cx = (o.x0 + o.x1) / 2, cy = (o.y0 + o.y1) / 2, w = o.x1 - o.x0, h = o.y1 - o.y0, ch = Math.min(5, Math.floor(Math.min(w, h) / 5));
+      const cut = r.int(0, 3);                                                                      // the corner that has broken away
+      land.push([o.x0 + (cut === 0 || cut === 2 ? ch : 0), o.y0, o.x1 - (cut === 1 || cut === 3 ? ch : 0), o.y1]);
+      land.push([o.x0, o.y0 + (cut <= 1 ? ch : 0), o.x1, o.y1 - (cut >= 2 ? ch : 0)]);
+      if (w >= 30 && r.chance(0.6)) { const a = o.x0 + r.int(4, w - 14); land.push([a, o.y1, a + r.int(6, 10), o.y1 + r.int(2, 3)]); }
+      isles.push({ x: Math.round(cx), y: Math.round(cy), x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, crumble: !!o.crumble, side: !!o.side, twin: !!o.twin, tiny: w < 24 });
+    }
+    // the ledges' edges broken back and forth
+    for (let x = x0 + r.int(0, 20); x < x1 - 12; x += r.int(18, 40)) { const w = r.int(8, 18); if (r.chance(0.6)) land.push([x, yN, Math.min(x1, x + w), yN + r.int(2, 6)]); }
+    for (let x = x0 + r.int(0, 20); x < x1 - 12; x += r.int(18, 40)) { const w = r.int(8, 18); if (r.chance(0.6)) land.push([x, yS - r.int(2, 6), Math.min(x1, x + w), yS]); }
+    // the way across, for Gen.check: centre to centre along the chain, and out to the side islands
+    const ctr = o => [Math.round((o.x0 + o.x1) / 2), Math.round((o.y0 + o.y1) / 2)];
+    let a = [aisle, yS + 8];
+    for (const o of best.way) { const b = ctr(o); links.push([a[0], a[1], b[0], b[1]]); a = b; }
+    links.push([a[0], a[1], a[0], yN - 8]);
+    for (const o of best.isles) if (!best.way.includes(o)) { const b = ctr(o); let m = null, md = 1e9; for (const w of best.way) { const d = dist(o, w); if (d < md) { md = d; m = w; } } if (m) links.push(ctr(m).concat(b)); }
+    return { land, isles, links, gmax: best.g1 };
   },
 
   // ---------------------------------------------------------------- is a floor sound?
@@ -563,6 +755,8 @@ Object.assign(Gen, {
       if (L.collapse && x >= L.collapse.x0 && x < L.collapse.x1 && y >= L.collapse.y - 66 && y < L.collapse.y + 13) continue;
       base[gy * gw + gx] = 1;
     }
+    // a ruin: the way across (leaps from pier to pier) counted as floor
+    for (const p of d.arena.dungeon.pits || []) for (const [ax, ay, bx, by] of p.links || []) { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 4); for (let k = 0; k <= n; k++) { const gx = (lerp(ax, bx, k / n) / cs) | 0, gy = (lerp(ay, by, k / n) / cs) | 0; base[gy * gw + gx] = base[gy * gw + gx + 1] = base[(gy + 1) * gw + gx] = 1; } }
     const flood = (gate, block = [], from = F.start) => {
       const okM = base.slice();
       const wall = (x0, y0, x1, y1) => { for (let gy = Math.max(0, Math.floor(y0 / cs)); gy < Math.min(gh, Math.ceil(y1 / cs)); gy++) for (let gx = Math.max(0, Math.floor(x0 / cs)); gx < Math.min(gw, Math.ceil(x1 / cs)); gx++) okM[gy * gw + gx] = 0; };
@@ -616,6 +810,70 @@ Object.assign(Gen, {
     }
     return { floors, bad, kinds, shapes, msPerFloor: +(ms / floors).toFixed(2), maxH, maxW, meanMpx: +(area / floors / 1e6).toFixed(2), maxMpx: +(maxA / 1e6).toFixed(2) };
   },
+  // ---------------------------------------------------------------- is the floor as built (props, chests, traps and all) what it looks like?
+  // Gen.check reads the plan; this reads the arena the knight actually walks: the collision mask after every hook has run.
+  // A flood over a 2 px grid of the places his body fits (r 6: the mask's eight probes), the gate, grates and crumbling walls
+  // counted open (they open), the drops not, but a leap (a roll over a gap, up to `leap` px) joins two edges. Then:
+  //  * everything he has to get to: every room (some free floor of it), every doorway, the key (or what hides it), the gate,
+  //    the stair out, every chest, the shrines, the shop's counter; and the islands of a ruin
+  //  * pockets: open floor (nothing drawn there that stops him: no wall, prop, pit) that his body never covers. A pocket is
+  //    floor that looks walkable and is not: a gap too narrow between two things, a corner a prop has sealed, a ledge cut off
+  // Returns { bad: [what, x, y]..., pockets: [[x, y, px]...], ms }
+  audit(G, o = {}) {
+    const t0 = performance.now(), A = G.arena, F = this.floor, L = G.dl && G.dl.s, cs = 2, gw = Math.ceil(A.w / cs), gh = Math.ceil(A.h / cs), r = o.r || 6, LEAP = o.leap || 50;
+    const M = A.mask, w = A.w, OPEN = { 0: 1, 3: 1, 5: 1, 6: 1, 7: 1 };          // (gate, crumbling wall, crusher, grate: they open)
+    const solidK = (x, y) => { x |= 0; y |= 0; return x < 0 || y < 0 || x >= w || y >= A.h || !OPEN[M[y * w + x]]; };
+    const blk = (x, y) => { for (const [ox, oy] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6], [-r * 0.7, -r * 0.4], [r * 0.7, -r * 0.4], [-r * 0.7, r * 0.4], [r * 0.7, r * 0.4]]) if (solidK(x + ox, y + oy)) return true; return false; };
+    const deep = (x, y) => A.pitM && A.pitAt(x, y) && A.pitAt(x - 2, y) && A.pitAt(x + 2, y) && A.pitAt(x, y - 2) && A.pitAt(x, y + 2);
+    const stand = new Uint8Array(gw * gh);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const x = gx * cs + 1, y = gy * cs + 1; if (!blk(x, y) && !deep(x, y) && !(this.extraVoid && this.extraVoid(x, y))) stand[gy * gw + gx] = 1; }
+    const seen = new Uint8Array(gw * gh), q = [], idx = (x, y) => ((y / cs) | 0) * gw + ((x / cs) | 0);
+    const push = i => { if (i >= 0 && i < seen.length && stand[i] && !seen[i]) { seen[i] = 1; q.push(i); } };
+    const near = (x, y, m = 2) => { let best = -1, bd = 1e9; for (let dy = -m; dy <= m; dy++) for (let dx = -m; dx <= m; dx++) { const i = idx(x + dx * cs, y + dy * cs); if (i >= 0 && i < stand.length && stand[i] && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = i; } } return best; };
+    const s0 = near(F.start.x, F.start.y, 4); if (s0 >= 0) push(s0);
+    const DIRS = []; for (let k = 0; k < 16; k++) DIRS.push([Math.cos(k * TAU / 16), Math.sin(k * TAU / 16)]);
+    while (q.length) {
+      const i = q.pop(), gx = i % gw, gy = (i / gw) | 0;
+      if (gx > 0) push(i - 1); if (gx < gw - 1) push(i + 1); if (gy > 0) push(i - gw); if (gy < gh - 1) push(i + gw);
+      const x = gx * cs + 1, y = gy * cs + 1;
+      if (A.pitM && A.pitNear(x, y, 7)) for (const [dx, dy] of DIRS) {
+        if (!A.pitAt(x + dx * 8, y + dy * 8) && !A.pitAt(x + dx * 12, y + dy * 12)) continue;
+        for (let d = 14; d <= LEAP; d += 2) { const j = idx(x + dx * d, y + dy * d); if (stand[j] && !A.pitNear(x + dx * d, y + dy * d, 3)) { push(j); break; } }
+      }
+    }
+    const bad = [], reach = (x, y, m = 3) => { for (let dy = -m; dy <= m; dy++) for (let dx = -m; dx <= m; dx++) { const i = idx(x + dx * cs, y + dy * cs); if (i >= 0 && i < seen.length && seen[i]) return true; } return false; };
+    const need = (what, x, y, m) => { if (!reach(x, y, m)) bad.push([what, Math.round(x), Math.round(y)]); };
+    need('the exit', F.exit.x, F.exit.y + 6, 5);
+    if (L && !L.key.none && !L.key.taken) need('the key', L.key.x, L.key.y, 6);
+    if (L && !L.door.none) need('the gate', L.door.x + 32, L.door.y + 14, 6);
+    for (const R of F.rooms) {
+      if (R.kind !== 'boss' && !(R.free || []).some(f => reach(f.x, f.y, 4)) && !(R.isles || []).length) bad.push(['room ' + R.id + ' (' + R.kind + ')', Math.round(R.cx), Math.round(R.cy)]);
+      for (const d of R.doors) { const x = d.dir === 'e' ? d.x - 9 : d.dir === 'w' ? d.x + 9 : d.x, y = d.dir === 's' ? d.y - 7 : d.dir === 'n' ? d.y + 7 : d.y + 12; need('a doorway of room ' + R.id + ' (' + R.kind + ', ' + d.dir + ')', x, y, 6); }
+      for (const s of R.isles || []) need('an island of room ' + R.id, s.x, s.y, 4);
+      if (R.shop) for (const p of R.wares || []) need('a ware of the shop', p.x, p.y + 6, 6);
+    }
+    if (typeof Loot !== 'undefined' && Loot.field && Loot.field.A === A) for (const ch of Loot.field.chests) need('a chest', ch.x, ch.y + 9, 6);
+    if (typeof Shrines !== 'undefined') for (const s of Shrines.list || []) need('a shrine', s.x, s.y + 9, 6);
+    for (const h of (G.dl && G.dl.hides) || []) need('the key\'s hiding place (' + h.how + ')', h.x, h.y + (h.how === 'urn' ? 9 : 2), 7);
+    // pockets: open floor no part of him ever covers
+    const pockets = [];
+    if (o.pockets !== false) {
+      const cov = new Uint8Array(gw * gh), R2 = Math.ceil((r + 1) / cs);
+      for (let i = 0; i < seen.length; i++) if (seen[i]) { const gx = i % gw, gy = (i / gw) | 0; for (let dy = -R2; dy <= R2; dy++) for (let dx = -R2; dx <= R2; dx++) { const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < gw && y < gh && dx * dx * 0.7 + dy * dy * 1.6 <= R2 * R2 + 1) cov[y * gw + x] = 1; } }
+      // (floor tucked behind a prop - a crate in a corner, a heap of bones - is hidden by it: not a pocket)
+      const prop = new Uint8Array(gw * gh); for (let y = 0; y < A.h; y += 2) for (let x = 0; x < A.w; x += 2) if (M[y * w + x] === 2) for (let dy = -6; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { const gx = (x >> 1) + dx, gy = (y >> 1) + dy; if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) prop[gy * gw + gx] = 1; }
+      const floorish = (gx, gy) => { const x = gx * cs + 1, y = gy * cs + 1; return !prop[gy * gw + gx] && !F.rooms.some(q => q.nook && x >= q.nook.x0 && x < q.nook.x1 + 4 && y >= q.nook.y0 && y < q.nook.y1) && !solidK(x, y) && !(A.pitM && A.pitAt(x, y)) && !(this.extraVoid && this.extraVoid(x, y)) && !!this.roomAt(x, y); };
+      const done = new Uint8Array(gw * gh);
+      for (let i = 0; i < cov.length; i++) {
+        if (cov[i] || done[i]) continue; const gx = i % gw, gy = (i / gw) | 0; if (!floorish(gx, gy)) continue;
+        const st = [i]; done[i] = 1; let n = 0, sx = 0, sy = 0;
+        while (st.length) { const j = st.pop(), x = j % gw, y = (j / gw) | 0; n++; sx += x; sy += y; for (const k of [j - 1, j + 1, j - gw, j + gw]) { const kx = k % gw, ky = (k / gw) | 0; if (k >= 0 && k < cov.length && !done[k] && !cov[k] && Math.abs(kx - x) <= 1 && floorish(kx, ky)) { done[k] = 1; st.push(k); } } }
+        if (n * cs * cs >= (o.minPocket || 120)) pockets.push([Math.round(sx / n * cs), Math.round(sy / n * cs), n * cs * cs]);
+      }
+    }
+    this._audit = { seen, stand, cs, gw };
+    return { bad, pockets, ms: Math.round(performance.now() - t0) };
+  },
 
   // ---------------------------------------------------------------- a floor in play
   // put what the floor was planned with into the world: the sleepers, the gates of an ambush, the way out
@@ -657,9 +915,21 @@ Object.assign(Gen, {
     return n;
   },
   los(A, x0, y0, x1, y1) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 8); for (let k = 1; k < n; k++) if (A.solid(lerp(x0, x1, k / n), lerp(y0, y1, k / n))) return false; return true; },
+  // one sleeper's senses, once a step; true if it roused its room. (The plain fallback: src/ai.js replaces this with the
+  // sight cone, hearing and the startle, and `wake` with one that rouses them a beat apart.)
+  sleeper(G, q, e, dt) {
+    const P = G.player;
+    if (e.hp < e.maxHp) { this.wake(G, q); return true; }                                               // struck in its sleep
+    if (P.alive && Math.hypot(P.x - e.x, P.y - e.y) < 150 && this.los(G.arena, e.x, e.y - 4, P.x, P.y - 4)) { this.wake(G, q); return true; }   // it has seen him
+    if (e.pace) {                                                                                       // walking its beat
+      const p = e.pace, t = p.to ? p.b : p.a, d2 = Math.hypot(t.x - e.x, t.y - e.y);
+      if (p.wait > 0) p.wait -= dt; else if (d2 < 5) { p.to = 1 - p.to; p.wait = rr(1.2, 3.5); } else { const a = Math.atan2(t.y - e.y, t.x - e.x); e.vx = Math.cos(a) * 24; e.vy = Math.sin(a) * 24; e.face = a; }
+    }
+    return false;
+  },
   update(G, dt) {
     const F = this.floor; if (!F) return; const P = G.player, A = G.arena, here = this.roomAt(P.x, P.y);
-    if (here && !here.entered && P.alive) { here.entered = true; this.wake(G, here); for (const f of this.hooks.enter) f(here); }
+    if (here && !here.entered && P.alive) { here.entered = true; this.wake(G, here, 'enter'); for (const f of this.hooks.enter) f(here); }
     for (const q of F.rooms) {
       if (q.cleared) continue;
       let alive = 0, noise = false;
@@ -667,13 +937,7 @@ Object.assign(Gen, {
         if (e.dead) { if (!e.counted) { e.counted = true; noise = true; } continue; }
         alive++;
         if (e.hidden || !e.asleep) continue;
-        if (e.hp < e.maxHp) { this.wake(G, q); break; }                                                   // struck in its sleep
-        const dd = Math.hypot(P.x - e.x, P.y - e.y);
-        if (P.alive && dd < 150 && this.los(A, e.x, e.y - 4, P.x, P.y - 4)) { this.wake(G, q); break; }       // it has seen him
-        if (e.pace) {                                                                                     // walking its beat
-          const p = e.pace, t = p.to ? p.b : p.a, d2 = Math.hypot(t.x - e.x, t.y - e.y);
-          if (p.wait > 0) p.wait -= dt; else if (d2 < 5) { p.to = 1 - p.to; p.wait = rr(1.2, 3.5); } else { const a = Math.atan2(t.y - e.y, t.x - e.x); e.vx = Math.cos(a) * 24; e.vy = Math.sin(a) * 24; e.face = a; }
-        }
+        if (this.sleeper(G, q, e, dt)) break;                                                             // (src/ai.js: its senses)
       }
       // a fight is heard next door: the neighbours stir a little later
       if (noise) for (const n of q.next) if (!n.cleared && !n.heardT && n.enemies.some(e => e.asleep && !e.dead && !e.boss)) n.heardT = rr(1.0, 2.6);
@@ -714,7 +978,14 @@ Object.assign(Gen, {
     }
   },
 });
-Gen.hooks.paint.push((arena, floor, L) => Gen.paint(arena, floor, L));
+Gen.hooks.paint.push((arena, floor, L) => Gen.paint(arena, floor, L), (arena, floor, L) => Furnish.paint(arena, floor, L));
+Gen.hooks.build.push((arena, floor) => Furnish.build(arena, floor));          // (before the props: they keep off what stands here)
+// a safe room (the shop) holds no chest: the loot is placed as if it were not there (Loot.build wrapped once, from here)
+Gen.hooks.build.push(() => {
+  if (typeof Loot === 'undefined' || !Loot.build || Loot.build._safe) return;
+  const b = Loot.build, f = function (A, floor, rng) { if (!floor || !floor.rooms || !floor.rooms.some(q => q.safe)) return b.apply(this, arguments); const F2 = Object.assign({}, floor, { rooms: floor.rooms.filter(q => !q.safe), spine: (floor.spine || floor.rooms).filter(q => !q.safe) }); return b.call(this, A, F2, rng); };
+  f._safe = true; Loot.build = f;
+});
 Gen.bestiary.push(
   { name: 'demon', min: 1, cost: 1, w: d => 10, make: (x, y, d) => new Demon(x, y, { hp: 38 + Math.min(40, d * 3) }) },
   { name: 'bloater', min: 2, cost: 2, w: d => 2 + Math.min(5, d * 0.5), make: (x, y, d) => new Bloater(x, y) },
@@ -729,24 +1000,40 @@ Gen.bosses.push(
 // whatever comes at it, and fights an ambush or a boss out when the grates shut it in. Each new floor starts it over.
 Gen.walker = function (G, { S, press, aimAt }, opt = {}) {
   const W = { F: null, goals: [], dist: null, t: 0, plan: -1, nextA: 0, last: null, stuckT: 0, log: [] }, cs = 8;
-  const fitsAt = (A, x, y, r) => { const M = A.mask, w = A.w; for (const [ox, oy] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6], [-r * 0.7, -r * 0.4], [r * 0.7, -r * 0.4], [-r * 0.7, r * 0.4], [r * 0.7, r * 0.4]]) { const xx = (x + ox) | 0, yy = (y + oy) | 0; if (xx < 0 || yy < 0 || xx >= w || yy >= A.h) return false; const v = M[yy * w + xx]; if (v && v !== 6) return false; } return true; };
+  const fitsAt = (A, x, y, r) => { const M = A.mask, w = A.w; for (const [ox, oy] of [[-r, 0], [r, 0], [0, -r * 0.6], [0, r * 0.6], [-r * 0.7, -r * 0.4], [r * 0.7, -r * 0.4], [-r * 0.7, r * 0.4], [r * 0.7, r * 0.4]]) { const xx = (x + ox) | 0, yy = (y + oy) | 0; if (xx < 0 || yy < 0 || xx >= w || yy >= A.h) return false; const v = M[yy * w + xx]; if (v && v !== 6 && v !== 5) return false; } return true; };
   const field = (A, tx, ty) => {
     const gw = Math.ceil(A.w / cs), gh = Math.ceil(A.h / cs), D = new Float32Array(gw * gh).fill(1e9), open = new Uint8Array(gw * gh);
     // a gap in a bridge (deck on both sides of it within a few pixels) is open too, at a cost: he rolls over it
     const deck = (x, y) => !!A.brM && x >= 0 && y >= 0 && x < A.w && y < A.h && A.brM[(y | 0) * A.w + (x | 0)] === 1;
     const gap = (x, y) => (deck(x, y - 9) && deck(x, y + 9)) || (deck(x - 9, y) && deck(x + 9, y)) || (deck(x, y - 12) && deck(x, y + 6)) || (deck(x, y - 6) && deck(x, y + 12));
     for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const x = gx * cs + 4, y = gy * cs + 4; open[gy * gw + gx] = !fitsAt(A, x, y, 7) ? 0 : !A.pitNear(x, y, 4) ? 1 : gap(x, y) ? 2 : 0; }
+    // leaps: from the edge of a drop, straight over it to ground again 3 to 5 cells on (a ruin's piers)
+    const jumps = new Map();
+    if (A.pitM) for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const i = gy * gw + gx; if (open[i] !== 1) continue; const x = gx * cs + 4, y = gy * cs + 4; if (!A.pitNear(x, y, 14)) continue;
+      for (let k = 0; k < 32; k++) {
+        const dx = Math.cos(k * Math.PI / 16), dy = Math.sin(k * Math.PI / 16); if (!A.pitAt(x + dx * 9, y + dy * 9) && !A.pitAt(x + dx * 13, y + dy * 13) && !A.pitAt(x + dx * 17, y + dy * 17)) continue;
+        for (let d = 14; d <= 44; d += 2) { const nx = ((x + dx * d) / cs) | 0, ny = ((y + dy * d) / cs) | 0; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) break; const j = ny * gw + nx; if (open[j] === 1 && !A.pitNear(nx * cs + 4, ny * cs + 4, 3)) { const L = jumps.get(j) || jumps.set(j, []).get(j); if (!L.includes(i)) L.push(i); break; } }
+      }
+    }
     let s = ((ty / cs) | 0) * gw + ((tx / cs) | 0);
     if (!open[s]) { let best = -1, bd = 1e9; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const i = s + dy * gw + dx; if (i >= 0 && i < open.length && open[i] && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = i; } } s = best; }
     if (s < 0) return null;
     const q = [s]; D[s] = 0;
-    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % gw, y = (i / gw) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue; const j = ny * gw + nx, c = open[j] === 2 ? 6 : 1; if (open[j] && D[j] > D[i] + c) { D[j] = D[i] + c; q.push(j); } } }
-    return { D, open, gw, gh };
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % gw, y = (i / gw) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue; const j = ny * gw + nx, c = open[j] === 2 ? 6 : 1; if (open[j] && D[j] > D[i] + c) { D[j] = D[i] + c; q.push(j); } }
+      for (const j of jumps.get(i) || []) if (D[j] > D[i] + 10) { D[j] = D[i] + 10; q.push(j); }        // (j leaps to i)
+    }
+    const from = new Map(); for (const [i, js] of jumps) for (const j of js) (from.get(j) || from.set(j, []).get(j)).push(i);
+    return { D, open, gw, gh, from };
   };
   const step = (P, f) => {                  // toward the lowest neighbour a couple of cells out (straight lines, not stairs of cells)
     const { D, gw } = f, cx = (P.x / cs) | 0, cy = (P.y / cs) | 0; let bi = -1, bd = 1e9;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (cy + dy) * gw + cx + dx; if (i < 0 || i >= D.length || D[i] >= 1e9) continue; const v = D[i] + Math.hypot(dx, dy) * 0.3; if (v < bd) { bd = v; bi = i; } }
     if (bi < 0) return null;
+    // a leap from here (or a cell beside) that comes out lower than walking does
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (cy + dy) * gw + cx + dx; for (const j of (f.from && f.from.get(i)) || []) if (D[j] + 10 <= D[i] + 0.01 && D[j] + 10 <= bd + 0.01) return { x: (j % gw) * cs + 4, y: ((j / gw) | 0) * cs + 4, d: D[j], leap: true, fx: (i % gw) * cs + 4, fy: ((i / gw) | 0) * cs + 4 }; }
     return { x: (bi % gw) * cs + 4, y: ((bi / gw) | 0) * cs + 4, d: D[bi] };
   };
   let now = 0; const t0 = () => now;
@@ -757,7 +1044,7 @@ Gen.walker = function (G, { S, press, aimAt }, opt = {}) {
     if (W.F !== F) {
       W.F = F; W.plan = -1; W.goals = opt.via ? opt.via(F) : [];
       const K = L.s.key, D = L.s.door;
-      if (!K.none) W.goals.push({ x: K.x, y: K.y, what: 'key', done: () => K.taken });
+      if (!K.none) W.goals.push({ get x() { return K.x; }, get y() { return K.y + (K.urns && K.hid ? 12 : K.heap && K.hid ? 6 : 0); }, what: 'key', done: () => K.taken });
       if (!D.none) W.goals.push({ x: D.x + 32, y: D.y + 22, what: 'gate', done: () => D.open >= 1 });
       const BR = F.rooms.find(q => q.kind === 'boss');                         // (the stair out of the boss chamber is barred until it is dead)
       if (BR) W.goals.push({ x: BR.aisle, y: BR.y1 - 110, what: 'boss', done: () => !G.enemies.some(e => e.boss && !e.dead) && t0() > 1 });
@@ -773,6 +1060,11 @@ Gen.walker = function (G, { S, press, aimAt }, opt = {}) {
     const foe = (room && live.find(e => room.enemies.includes(e))) || live[0];                    // (shut in: what is in here with him first)
     if (foe) { aimAt(foe.x, foe.y - 10); if (Math.hypot(foe.x - P.x, foe.y - P.y) < 34 + (foe.r || 6) && t > W.nextA) { press('attack'); W.nextA = t + 0.26; } }
     else aimAt(P.x, P.y - 60);
+    // a hidden key: search the heap (E), break the urns; a walled-up way: strike the wall down
+    const KK = L.s.key;
+    if (goal.what === 'key' && KK.hid && KK.heap && Math.hypot(P.x - KK.heap.x, P.y - KK.heap.y) < 20) Input.pressed.add('KeyE');
+    if (goal.what === 'key' && KK.hid && KK.urns && !foe) { const u = KK.urns.filter(u => !u.broken).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0]; if (u && Math.hypot(u.x - P.x, u.y - P.y) < 24) { aimAt(u.x, u.y - 4); if (t > W.nextA) { press('attack'); W.nextA = t + 0.3; } } }
+    if (typeof Crumble !== 'undefined') for (const cw of Crumble.list || []) if (!cw.broken && Math.abs(P.x - cw.hm) < 22 && P.y > cw.y - 52 && P.y < cw.y + 4 && !foe) { aimAt(cw.hm + cw.s * 8, P.y - 10); if (t > W.nextA) { press('attack'); W.nextA = t + 0.3; } }
     if (L.falling) return;
     let tx = goal.x, ty = goal.y;
     if (room && foe) { tx = foe.x; ty = foe.y + 6; if (Math.hypot(foe.x - P.x, foe.y - P.y) < 26) return; }
@@ -780,10 +1072,19 @@ Gen.walker = function (G, { S, press, aimAt }, opt = {}) {
     if (!W.dist || t > W.plan + 1 || W.dist.tx !== Math.round(tx / 24) || W.dist.ty !== Math.round(ty / 24)) { W.dist = field(G.arena, tx, ty); if (W.dist) { W.dist.tx = Math.round(tx / 24); W.dist.ty = Math.round(ty / 24); } W.plan = t; }
     if (Math.hypot(P.x - tx, P.y - ty) < 6) return;
     const n = W.dist && step(P, W.dist);
+    W.n = n; W.goal = goal;
     if (!n) { if ((W.lost = (W.lost || 0) + 1 / 60) > 3 && goal.what !== 'exit') { W.log.push('  no way to ' + goal.what); W.goals.shift(); W.dist = null; W.lost = 0; } return; }
     W.lost = 0;
     // a crusher's lane ahead: wait at its edge for the ram to be home
     for (const c of L.crushers || []) { const inL = y => y > c.y - c.d - 10 && y < c.y + 10; if (inL(n.y) && !inL(P.y) && c.safeFor() < 0.8) return; }
+    if (n.leap) {                         // a leap: to its edge cell, square up, and roll at the far side
+      if (P.state === 'roll') { S.move = { x: 0, y: 0 }; return; }
+      const ex = n.fx - P.x, ey = n.fy - P.y, ed = Math.hypot(ex, ey);
+      if (ed > 3.5) { S.move = { x: ex / ed, y: ey / ed }; return; }
+      const lx = n.x - P.x, ly = n.y - P.y, ld = Math.hypot(lx, ly) || 1; S.move = { x: lx / ld, y: ly / ld };
+      if (P.state === 'move') { press('roll'); W.leaps = (W.leaps || 0) + 1; }
+      W.last = { x: P.x, y: P.y }; return;
+    }
     const dx = n.x - P.x, dy = n.y - P.y, d = Math.hypot(dx, dy) || 1; S.move = { x: dx / d, y: dy / d };
     // a gap in the bridge ahead: straighten up along the span and roll over it
     if (G.arena.pitNear(P.x + dx / d * 10, P.y + dy / d * 10, 3) && !G.arena.pitNear(P.x, P.y, 3) && P.state === 'move') { const ax = Math.abs(dx) > Math.abs(dy); S.move = ax ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) }; press('roll'); }
@@ -825,4 +1126,31 @@ TESTS.gendeep = function (args) {
   this.level = null; this.enterFloor(9, 'deep-a'); this.player.invuln = true;
   this.label = 'TEST 30  depth 9'; this.sub = 'a deep floor walked: more of them, darker rooms, rot';
   this.scriptTick = Gen.walker(this, args);
+};
+// the new rooms, one after another: a floor holding each (the first seed that has one), the knight set down at its south
+// door and walked through it to its far door: the crypt (wading), the ossuary's maze, the chapel, the bridge over the gulf,
+// the ruin (leaps), the shop. Gen.tourSeed(kind, depth) finds the floor
+Gen.tourSeed = function (kind, depth) {
+  for (let k = 0; k < 120; k++) { const s = 'tour-' + kind + '-' + k, d = this.build(depth, s); if (this.check(d)) continue; const q = d.floor.rooms.find(q => q.kind === kind && q.doors.some(o => o.dir === 's') && q.doors.some(o => o.dir === 'n')); if (q) return { seed: s, id: q.id }; }
+  return null;
+};
+TESTS.rooms2 = function (args) {
+  const tour = [['crypt', 3], ['ossuary', 4], ['chapel', 3], ['bridge', 5], ['ruin', 3], ['shop', 3]], SEG = 9;
+  let i = -1, walk = null, R = null; this.tour = [];
+  const next = () => {
+    i++; const [kind, depth] = tour[i], f = Gen.tourSeed(kind, depth); this.level = null; this.enterFloor(depth, f.seed); this.player.invuln = true;
+    R = Gen.floor.rooms[f.id]; const sd = R.doors.find(d => d.dir === 's'), nd = R.doors.find(d => d.dir === 'n'), P = this.player;
+    this.enemies = this.enemies.filter(e => e.room !== R); R.enemies.length = 0;          // (the room to itself: it is the room being shown)
+    P.x = P._px = sd.x; P.y = P._py = sd.y - 14; Cam.snap(P.x, P.y - 14);
+    this.label = 'TEST  rooms2  ' + kind; this.sub = 'the new rooms: crypt, ossuary, chapel, bridge, ruin, shop';
+    walk = Gen.walker(this, args, { via: () => [{ x: nd.x, y: nd.y + 14, what: kind + ' crossed', done: () => P.y < nd.y + 20 }] });
+    this.tour.push({ kind, seed: f.seed, crossed: false });
+  };
+  next();
+  this.scriptTick = t => {
+    if (Math.floor(t / SEG) > i && i < tour.length - 1) next();
+    const P = this.player, cur = this.tour[i], nd = R.doors.find(d => d.dir === 'n');
+    if (P.y < nd.y + 22) { cur.crossed = true; args.S.move = { x: 0, y: 0 }; return; }
+    walk(t);
+  };
 };

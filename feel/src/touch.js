@@ -44,10 +44,13 @@ const Touch = {
     btn('b-roll', () => { Input.buf.roll = TUNE.bufferTime; });
     btn('b-heavy', () => { Input.buf.heavy = TUNE.bufferTime; this.heavy = true; }, () => { this.heavy = false; });
     btn('b-wpn', () => { Input.weapon = WEAPON_ORDER[(WEAPON_ORDER.indexOf(Game.player.weapon) + 1) % 4]; });
-    const spawns = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'], names = ['DEMONS', 'BLOATERS', 'MONOLITH', 'RAM', 'MONOLITH BOSS'];
-    let si = 0; const sb = document.getElementById('b-spawn');
-    btn('b-spawn', () => { Input.pressed.add(spawns[si]); sb.dataset.next = names[(si + 1) % 5]; si = (si + 1) % 5; });
+    const spawns = ['KeyZ', 'KeyX', 'KeyC', 'KeyN', 'KeyV', 'KeyB', 'KeyK'], names = ['DEMONS', 'BLOATERS', 'MONOLITH', 'BRUTE', 'RAM', 'MONOLITH BOSS', 'SHOPKEEPER'];
+    let si = 0; const sb = document.getElementById('b-spawn'), n = spawns.length;
+    btn('b-spawn', () => { Input.pressed.add(spawns[si]); sb.dataset.next = names[(si + 1) % n]; si = (si + 1) % n; });
     sb.dataset.next = names[0];
+    if (!/[?&](lab|map)=/.test(location.search)) sb.style.display = 'none';          // (spawning is the lab's)
+    // the pause menu (src/menu.js)
+    if (document.getElementById('b-pause')) btn('b-pause', () => { if (typeof Menu !== 'undefined' && !Menu.on && Game.ready && !Game.manual) Menu.open('pause'); });
     if (matchMedia('(pointer: coarse)').matches) show();
   },
 };
