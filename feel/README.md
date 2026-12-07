@@ -89,7 +89,7 @@ A black mouth on four legs, rendered to its own sheet the way the demon and bloa
 - **Enemies.**
   - Demon: chase/attack on its sheet, the hit on the sheet's strike frame.
   - Bloater: trigger distance, swell, fuse, then pop on column 23. The blast chains into other bloaters. Stain and spore cloud follow (slows and chips the knight).
-  - Monolith and monolith boss: drawn in code now (see The monoliths).
+  - Monolith and monolith boss: see The monoliths.
   - Ram boss: smash on column 18, roar.
 
 ## The dungeon (source/make_dungeon.py, `paintDungeon` in src/world.js)
@@ -130,13 +130,13 @@ Four dark slots along the bottom edge (no numbers on them): `5` a healing draugh
 - **The beam** is a broad violet shaft (about 18 px) with a white heart, running pulses, a flare where it lands and its glow on the floor. It follows the aim slowly, burns what it crosses, lasts about 3 s and refills when the book is shut.
 
 ## The monoliths (src/blob.js)
-Drawn in code, no sheets. In the sandbox C spawns the small one, B the boss (`?test=blob`, `?test=blobboss`).
-- **Colour.** Nearly all black, like the demons: colour only in the eye, the inside of the maw, raw cuts and holes; the sunken faces a dead grey; the vomit black with a violet sheen.
-- **Body.** A tall standing column of dark flesh, like the old monoliths: rolls that swell from the bottom up as it breathes and sag, a foot spreading into the floor, lumps and warts, a heap of lumps for a crown. The eye is high up, the maw below it, the arms come out of its sides; the boss's faces are spread up its height.
-- **Eye.** One large wet eye that follows the knight: veins (more as it weakens), a sick green iris, a slit that narrows as it attacks, heavy lids that blink and squeeze shut when it is hurt.
+Bodies rendered to sheets (`source/make_monolith2.py`); eye, maw, tentacles and vomit drawn in code. In the sandbox C spawns the small one, B the boss (`?test=blob`, `?test=blobboss`).
+- **Colour.** Black: a neutral near-black in three flat tones, a little darker than the demon's hide, with a dull grey rim and a few small wet glints. The only hot colour is the eye. The heads are a dead grey, the vomit black with an oily sheen.
+- **Body.** A tall column of black flesh: fat rolls stacked up it that swell in turn as it breathes, a foot spreading into the floor in roots, lumps on its flanks, a lumpy crown. Rendered like the demon and the Gullet in three facings, so it turns its eye toward the knight: idle, heave (before it vomits), rear (as an arm lashes), hurt, the death slump and the torn heap. The JSON says where the eye, maw, arm roots and heads are on every frame.
+- **Eye.** A slit down a swollen almond of flesh under the brow, parting on an ember glow. It turns toward the knight, shuts to a seam to blink, is squeezed thin when hurt and opens wide when it attacks. In the boss's last stage it swells white-hot: the weak point.
 - **Tentacles.** Long chains (78 px on the small one, 128 on the boss) that sway, rear over a mark on the floor, whip down on it and lie spent. Hit any low stretch twice (or once, heavily) and it is cut there: the stump sprays and pulls in, the cut length writhes and bleeds, another pushes out in a few seconds.
 - **Vomit.** It convulses, then the sludge comes up in gulps, each a few big glossy black gobbets that fly in an arc, run together and splash smaller globs as they land. They pool into a solid puddle with a thick dark lip that slows and hurts for 5 s, then dries and fades.
-- **The boss** (1600 health, three stages). Sixteen faces are sunk all over it; its tentacles are necks ending in heads, and each new one pushes out of a face and leaves a raw hole.
+- **The boss** (1600 health, three stages). Eight dead grey heads are sunk in it, more surfacing each stage; its tentacles are necks ending in heads, and each neck comes out of one and leaves a raw hole that closes again.
   - I: two necks, single lashes, short vomits, rooted.
   - Between stages it can't be hurt: it convulses, howls, throws the knight back and vomits around him, and new necks come out. It calls a bloater at II and two crawling heads at III.
   - II: it tears open; four necks, floor sweeps (roll through or back off), double lashes, vomit in a moving arc, and it drags itself after you.
@@ -195,6 +195,7 @@ Drawn in code, no sheets. In the sandbox C spawns the small one, B the boss (`?t
 - `make_demon.py`: the arms again. They merged with the trunk into one cloak-like block from the front; now they are longer and held a little out from the body with the elbows soft, so there is ground showing between arm and waist. The hands are dark fists with the claws hanging together (they spread to strike).
 - `make_boss.py`: in-betweens for the ram's smash and roar (above).
 - `make_knight.py`: `KNIGHT_ARMOUR=mail` paints the same skeleton, poses and holds as a conical nasal helm over a mail coif and face, a hauberk to the knee under the red surcoat, leather gloves and boots, the rings a regular texture tied to each body part. `KNIGHT_INSTALL=1` writes into `sprites/knight_mail/<weapon>/` (with `KNIGHT_BOOK=1` for the book pose). Hand positions are worked out on the plate, so `weapon_per_frame` matches exactly.
+- `make_monolith2.py` (new): the monoliths' bodies, sheets and JSON in `sprites/enemies/monolith2/` and `monolith2_boss/` (the boss has one set of rows per stage).
 - `make_gullet.py` (new): the gullet's sheet, shadow and JSON (with the mouth point per row and frame) in `sprites/enemies/gullet/`.
 Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow and JSON into `sprites/enemies/<name>/`, then `python3 tools/bake.py`.
 
@@ -228,7 +229,7 @@ Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow an
 | `src/spear.js` | taking javelins back off corpses; the tests `spear`, `jstuck`, `spears` |
 | `src/enemy.js` | shared hit reaction, demon, bloater (+ stain, spore cloud), monolith |
 | `src/boss.js` | ram boss, boss stages (the old monolith boss and sludge, unused) |
-| `src/blob.js` | the monolith and the monolith boss, drawn in code: body, eye, tentacles, vomit, stages |
+| `src/blob.js` | the monolith and the monolith boss: sheet bodies, eye, tentacles, vomit, stages |
 | `src/gore.js` | sprite slicing and deaths |
 | `src/blood.js` | droplets, fluid floor, cliff spatter and drips, arterial spurts, gibs |
 | `src/fx.js` | dust, sparks, embers, impact bursts, shock rings, slash arcs, afterimages |
