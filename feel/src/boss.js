@@ -198,13 +198,19 @@ class Ram extends Enemy {
   keyCol(key) { const an = this.P.anim.attack, K = this.P.json.animations.attack.keys, i = K ? K.indexOf(key) : key; return an.from + Math.max(0, i); }
   // ---- the entrance (BossCine drives it): it kneels, head bowed, until he comes in; then it rises and roars
   slumber() { this.state = 'slumber'; this.t = 0; this.face = Math.PI / 2; this.vx = this.vy = 0; }
-  introRise() { this.state = 'rise'; this.t = 0; Audio2.play('growl', 0.45); Audio2.play('bossRise', 0.8); }
+  introRise() { this.state = 'rise'; this.t = 0; this.cracked = false; Audio2.play('growl', 0.45); Audio2.play('chainStrain', 0.8); Audio2.play('chainStrain', 0.65); }
+  // bound to the floor where it kneels: four chains from rings let into the flags, to its wrists and its shoulders
+  bind(G) {
+    this.chains = [[[-40, 12], [-18, -2], [5, 20], 0.3], [[40, 12], [18, -2], [5, 20], 0.36], [[-47, -13], [-20, -6], [26, 52], 0.43], [[47, -13], [20, -6], [26, 52], 0.5]]
+      .map(([r, a, z, s], k) => { const C = new RamChain(this, r, a, z); C.snapAt = s; C.quiet = k % 2 === 1; G.hazards.push(C); return C; });
+  }
   introRoar() { this.state = 'iroar'; this.t = 0; this.roared = false; }
   introFinish() { if (this.state === 'slumber' || this.state === 'rise' || this.state === 'iroar') { this.state = 'idle'; this.t = 0; } }
   engage() { this.engaged = true; this.dummy = false; this.asleep = false; this.state = 'chase'; this.t = 0; this.cd = 0.7; this.roarCd = rr(7, 10); this.leapCd = rr(2.5, 4); }
   introTick(dt, G) {
     const A = this.P.anim, rise = A.rise;
     if (this.state !== 'rise' && this.state !== 'iroar') this.state = 'slumber';
+    if (!this.chains) this.bind(G);
     this.fric(dt, 0.001);
     if (this.state === 'slumber') {
       this.face = Math.PI / 2; this.col = rise ? rise.from + (Math.sin(this.animT * 1.6) > 0.6 ? 1 : 0) : this.keyCol(0);
@@ -212,16 +218,22 @@ class Ram extends Enemy {
     } else if (this.state === 'rise') {
       const t0 = rise ? rise.starts[2] : 0, T = rise ? rise.total : 0.9; this.col = rise ? rise.col(Math.min(t0 + this.t, T - 0.01)) : (this.t < 0.45 ? this.keyCol(0) : this.keyCol(7));
       if (G.frame % 4 === 0) FX.puff(this.x + rr(-16, 16), this.y + rr(-2, 3), 1, 16, null, '#5a4c4a');
+      if (this.t > 0.08 && !this.cracked) {                                // its fists drive into the floor as it heaves itself up: the flags crack
+        this.cracked = true; Cam.shake(0.3); G.hitstop = Math.max(G.hitstop, 3); BossCine.snd('floorCrack', 'thornRupture', 1.1);
+        for (const sd of [-1, 1]) { const cx = this.x + sd * 19, cy = this.y + 1; G.hazards.push(new FloorCrack(cx, cy, { n: 6, R: 15, hot: 0.9 })); FX.puff(cx, cy, 6, 40, null, '#5a4c4a'); FX.spark(cx, cy - 2, -Math.PI / 2, 5, 120, '#8a7e74'); }
+      }
       if (this.t > 0.15 && !this.eyeLit) { this.eyeLit = true; const hp = this.headPoint(); if (hp) { FX.glint(hp.x - 3, hp.y + 2, 3, 0.4, 'eye'); FX.glint(hp.x + 3, hp.y + 2, 3, 0.4, 'eye'); Light.flash(hp.x, hp.y, 40, '255,120,40', 0.4); } }
       Cam.shake(0.03);
     } else {                                                 // the roar that shakes the vault: grit pours, stones come down round it
       const an = A.roar, RK = this.P.json.animations.roar.keys, i = RK ? RK[an.index(Math.min(this.t, an.total - 0.01))] : an.index(this.t); this.col = an.col(Math.min(this.t, an.total - 0.01));
       if (i >= 3 && !this.roared) {
-        this.roared = true; Cam.shake(0.85); Audio2.play('bossRoar'); Audio2.play('caveIn', 0.7); FX.punch = 1;
-        FX.ring(this.x, this.y - 30, 6, 120, 0.6, '#8a7a9a'); FX.ring(this.x, this.y, 10, 160, 0.8, '#ffb070'); Light.flash(this.x, this.y - 40, 150, '255,140,80', 0.45);
+        // the beat: the world slows, a shockwave runs out across the floor blowing the dust and the braziers' embers before it
+        this.roared = true; Cam.shake(0.9); Audio2.play('bossRoar'); Audio2.play('caveIn', 0.7); FX.punch = 1; G.hitstop = Math.max(G.hitstop, 5); G.slow = Math.max(G.slow, 0.55);
+        FX.ring(this.x, this.y - 30, 6, 120, 0.6, '#8a7a9a'); FX.ring(this.x, this.y, 10, 210, 0.9, '#ffb070'); FX.ring(this.x, this.y, 6, 150, 0.7, '#e8d8c8'); Light.flash(this.x, this.y - 40, 170, '255,140,80', 0.5);
         G.hazards.push(new Grit(G, 1.8, 11));
-        for (let k = 0; k < 7; k++) { const a = rr(0, TAU), d = rr(40, 150); dropRock(G, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d * 0.7, rr(0.1, 1.1), { dmg: 0, mark: false }); }
-        for (let k = 0; k < 18; k++) FX.puff(this.x + rr(-20, 20), this.y + rr(-4, 4), 1, rr(30, 70), null, '#6a5a54');
+        for (let k = 0; k < 6; k++) { const a = rr(0, TAU), d = rr(50, 150); dropRock(G, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d * 0.7, rr(0.3, 1.2), { dmg: 0, mark: false }); }
+        for (let k = 0; k < 44; k++) { const a = k / 44 * TAU + rr(-0.05, 0.05), sp = rr(150, 260), life = rr(0.5, 0.9), col = k % 3 ? '#6a5a54' : '#8a7a70'; FX.dust.push({ x: this.x + Math.cos(a) * 16, y: this.y + Math.sin(a) * 10, z: rr(0, 4), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: rr(4, 20), r: rr(1.5, 3), life, max: life, col, hi: FX.tone(col, 0.3), lo: FX.tone(col, -0.38) }); }
+        for (let k = 0; k < 22; k++) { const a = rr(0, TAU), sp = rr(90, 190); FX.embers.push({ x: this.x + Math.cos(a) * 24, y: this.y - 20 + Math.sin(a) * 12, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6 - 20, ph: rr(0, TAU), life: rr(0.6, 1.2), max: 1.2, col: '#ffb050' }); }
       }
     }
     this.row = rowOf(this.face);
@@ -463,96 +475,343 @@ class Ram extends Enemy {
   }
 }
 
+// ------------------------------------------------------------------ THE CHAMBER
+// A run's boss chamber is dark until he comes: no daylight down its middle, the torches by the stair out not lit, only the
+// faint light he carries. Braziers stand round it in pairs (iron bowls on stone plinths, solid), cold. The entrance lights
+// them one pair after another toward the far end.
+const BRZ = { ink: '#120e16', i1: '#221d26', i2: '#3a333f', i3: '#5c5462', i4: '#857b88', s0: '#2a2430', s1: '#3f3846', s2: '#5a5262', s3: '#7c7484', s4: '#9a92a0',
+  coal: ['#1a1214', '#2c1a18', '#4a2418'], hot: ['#7a2410', '#c84a1a', '#ff9a3a'], fl: ['#8a2414', '#c8401c', '#f07a22', '#ffb648', '#ffe6a0'] };
+const BrazierArt = {
+  // the brazier, cold or lit (the coals): 22 x 28, its foot at (11, 26)
+  get(lit) {
+    const k = lit ? 'lit' : 'cold'; if (this[k]) return this[k];
+    const w = 22, h = 28, M = new Array(w * h).fill(null), P = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) M[y * w + x] = c; };
+    const B = BRZ;
+    for (let y = 19; y <= 26; y++) for (let x = 5; x <= 16; x++) {                       // the plinth: a block of stone, its top lit
+      let c = y <= 20 ? (y === 19 || x < 7 ? B.s4 : B.s3) : x === 5 ? B.s2 : x >= 15 ? B.s0 : B.s1;
+      if (y === 26) c = B.s0; if (y > 21 && y < 26 && x === 11) c = B.s0; if (y === 23 && x > 5 && x < 15 && x !== 11) c = x < 11 ? B.s2 : B.s1;
+      P(x, y, c);
+    }
+    for (let y = 12; y <= 18; y++) for (let x = 9; x <= 12; x++) P(x, y, x === 9 ? B.i3 : x === 12 ? B.i1 : B.i2);     // the stem
+    for (let x = 8; x <= 13; x++) { P(x, 15, x < 10 ? B.i4 : x > 11 ? B.i1 : B.i3); P(x, 18, x < 10 ? B.i3 : B.i1); }    // its collar and foot
+    const cx = 10.5;
+    for (let y = 7; y <= 12; y++) {                                                       // the bowl: a half round of iron under the rim
+      const u = (y - 6.5) / 6, hw = Math.round(10 * Math.sqrt(Math.max(0, 1 - u * u)));
+      for (let x = Math.round(cx - hw); x <= Math.round(cx + hw) - 1; x++) { const f = (x - cx + hw) / (2 * hw); P(x, y, f < 0.22 ? B.i3 : f > 0.75 ? B.i1 : B.i2); }
+    }
+    for (let x = 3; x <= 18; x += 3) P(x, 9, B.i4);                                       // rivets round it
+    for (let y = 4; y <= 7; y++) {                                                        // the rim seen from above, and the coals in it
+      const v = (y - 5.5) / 2, hw = Math.round(10.5 * Math.sqrt(Math.max(0, 1 - v * v)));
+      for (let x = Math.round(cx - hw); x <= Math.round(cx + hw) - 1; x++) {
+        const inner = Math.abs(x + 0.5 - cx) < hw - 1.5 && y > 4 && y < 7;
+        if (!inner) { P(x, y, y <= 5 ? (x < cx ? B.i4 : B.i3) : B.i2); continue; }
+        const n = (x * 7 + y * 13) % 5; P(x, y, lit ? (n === 0 ? B.hot[2] : n < 3 ? B.hot[1] : B.hot[0]) : (n === 0 ? B.coal[2] : n < 3 ? B.coal[1] : B.coal[0]));
+      }
+    }
+    const cv = makeCanvas(w, h), g = cv.getContext('2d');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {                             // a 1 px outline round it
+      let c = M[y * w + x];
+      if (!c) { const nb = (dx, dy) => { const X = x + dx, Y = y + dy; return X >= 0 && Y >= 0 && X < w && Y < h && M[Y * w + X]; }; if (nb(1, 0) || nb(-1, 0) || nb(0, 1) || nb(0, -1)) c = B.ink; }
+      if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); }
+    }
+    return (this[k] = cv);
+  },
+};
+class Brazier {
+  constructor(x, y, q, i) { this.x = x; this.y = y; this.q = q; this.i = i; this.lit = 0; this.ig = -1; this.t = 0; this.ph = rr(0, 9); this.blow = 0; this.ba = 0; }
+  // it catches: a whoomp of flame twice its height, embers thrown up, a flash
+  light(G, quiet) {
+    if (this.ig >= 0) return; this.ig = quiet ? 9 : 0; if (quiet) { this.lit = 1; return; }
+    const x = this.x, y = this.y - 22;
+    FX.ember(x, y, 14, 42); FX.spark(x, y, -Math.PI / 2, 8, 170, '#ffc060'); FX.ring(x, this.y - 4, 3, 24, 0.3, '#ffb070'); FX.puff(x, y + 2, 4, 26, -Math.PI / 2, '#4a3c3a');
+    Light.flash(x, y, 120, '255,150,60', 0.45); Cam.shake(0.05);
+  }
+  get flare() { return this.ig >= 0 && this.ig < 0.7 ? 1 + 1.3 * Math.pow(1 - this.ig / 0.7, 2) : 1; }
+  update(dt, G) {
+    this.t += dt; this.blow = Math.max(0, this.blow - dt * 1.4);
+    if (this.ig >= 0) { this.ig += dt; this.lit = Math.min(1, this.lit + dt / 0.1); }
+    if (this.lit > 0.5 && rnd() < dt * (3 + this.blow * 30)) {
+      const a = this.ba, b = this.blow;
+      FX.embers.push({ x: this.x + rr(-4, 4), y: this.y - 24 - rr(0, 6), vx: rr(-6, 6) + Math.cos(a) * b * 140, vy: -rr(12, 30) + Math.sin(a) * b * 90, ph: rr(0, TAU), life: rr(0.5, 1.3), max: 1.3, col: '#ffb050' });
+    }
+    return true;
+  }
+  // the light it gives (the chamber's light map): its radius
+  get R() { return this.lit > 0 ? 104 * this.lit * (0.92 + 0.08 * Math.sin(this.t * 11 + this.ph) + 0.25 * (this.flare - 1)) : 0; }
+  draw(c) {
+    const x = Math.round(this.x), y = Math.round(this.y);
+    c.fillStyle = 'rgba(8,4,10,0.3)'; c.fillRect(x - 9, y - 1, 19, 3); c.fillRect(x - 7, y + 2, 15, 1);
+    c.drawImage(BrazierArt.get(this.lit > 0.3), x - 11, y - 26);
+    if (this.lit <= 0) { if (Math.floor(this.t * 2 + this.ph) % 5 === 0) { c.fillStyle = BRZ.coal[2]; c.fillRect(x - 3, y - 20, 1, 1); } return; }
+    // the flame: tongues licking up off the coals, leaning with the draught (and blown flat by a roar)
+    const H = 13 * this.flare * this.lit, t = this.t, F = BRZ.fl, lean = this.blow * Math.cos(this.ba) * 9;
+    for (let k = 0; k < 5; k++) {
+      const ox = [-5, -2, 0, 2, 5][k], hk = H * [0.55, 0.85, 1, 0.8, 0.5][k] * (0.78 + 0.22 * Math.sin(t * (9 + k * 2.3) + this.ph + k * 1.7)), wb = [2, 3, 3, 3, 2][k];
+      const n = Math.max(1, Math.round(hk));
+      for (let j = 0; j < n; j++) {
+        const f = j / n, hw = Math.max(0, Math.round(wb * Math.pow(1 - f, 0.8))), sw = Math.round(Math.sin(t * 8 + j * 0.6 + this.ph + k) * f * 1.6 + lean * f * f);
+        const yy = y - 21 - j, x0 = x + ox + sw - hw, ww = hw * 2 + 1;
+        c.fillStyle = f > 0.78 ? F[0] : f > 0.5 ? F[1] : F[2]; c.fillRect(x0, yy, ww, 1);
+        if (ww >= 3 && f < 0.7) { c.fillStyle = f < 0.3 && k === 2 ? F[4] : F[3]; c.fillRect(x0 + 1, yy, ww - 2, 1); }
+      }
+    }
+  }
+}
+// the cracks a blow (a fist, the column tearing up) leaves in the floor: dark seams running out with branches, a lit edge;
+// hot for a moment (they glow, then cool)
+class FloorCrack {
+  constructor(x, y, o = {}) {
+    this.x = x; this.y = y; this.t = 0; this.hot = o.hot === undefined ? 0.7 : o.hot; this.segs = []; this.ground = true; this.R = o.R || 16;
+    const n = o.n || 6, a0 = o.a0 || 0, sp = o.spread || TAU, r0 = o.r0 || 0;
+    for (let k = 0; k < n; k++) {
+      let a = a0 + (sp >= TAU - 0.01 ? k / n * TAU : (k / Math.max(1, n - 1) - 0.5) * sp) + bv(-0.3, 0.3), px = Math.cos(a) * r0, py = Math.sin(a) * r0 * 0.6, L = this.R * bv(0.6, 1.1), d = 0;
+      while (d < L) {
+        const st = bv(3, 6), nx = px + Math.cos(a) * st, ny = py + Math.sin(a) * st * 0.6; this.segs.push([px, py, nx, ny, d / L]); px = nx; py = ny; d += st; a += bv(-0.55, 0.55);
+        if (BV() < 0.25) { const b = a + (BV() < 0.5 ? 0.9 : -0.9); this.segs.push([px, py, px + Math.cos(b) * 4, py + Math.sin(b) * 2.4, d / L + 0.2]); }
+      }
+    }
+  }
+  update(dt) { this.t += dt; return true; }
+  draw(c) {
+    const hot = clamp(1 - this.t / this.hot, 0, 1);
+    for (const [x0, y0, x1, y1, f] of this.segs) {
+      const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+      for (let j = 0; j <= n; j++) {
+        const x = Math.round(this.x + lerp(x0, x1, j / n)), y = Math.round(this.y + lerp(y0, y1, j / n));
+        c.fillStyle = '#6e6470'; c.fillRect(x, y + 1, 1, 1);
+        c.fillStyle = hot > 0 && f < 0.75 ? (hot > 0.55 && f < 0.4 ? '#ffb050' : hot > 0.2 ? '#d0501c' : '#6a2010') : '#0e0a10'; c.fillRect(x, y, 1, 1);
+        if (f < 0.3 && j % 2 === 0) { c.fillStyle = '#0e0a10'; c.fillRect(x + 1, y, 1, 1); }
+      }
+    }
+  }
+}
+// the chains it was bound with: iron rings let into the floor, the chains sagging up to it; drawn tight as it rises, they snap
+class RamChain {
+  constructor(b, ring, att, zz) { this.b = b; this.ring = ring; this.att = att; this.zz = zz; this.t = 0; this.state = 'slack'; this.tight = 0; this.cut = 0; }
+  get y() { return Math.max(this.b.y + this.att[1], this.ring[1]) + 0.2; }
+  ends() {
+    const b = this.b, k = b.state === 'rise' ? clamp(b.t / 0.5, 0, 1) : b.state === 'slumber' ? 0 : 1;
+    return { x0: b.x + this.ring[0], y0: b.y + this.ring[1], x1: b.x + this.att[0], y1: b.y + this.att[1], z1: lerp(this.zz[0], this.zz[1], k) + (b.state === 'slumber' ? Math.sin(b.animT * 1.6) * 0.6 : 0) };
+  }
+  update(dt, G) {
+    this.t += dt; const b = this.b;
+    if (b.dead || b.engaged) { if (this.state !== 'broken') this.state = 'broken'; return this.state !== 'gone'; }
+    if (this.state === 'slack' && b.state === 'rise') this.state = 'taut';
+    if (this.state === 'taut') { this.tight = Math.min(1, this.tight + dt / 0.3); if (b.t > this.snapAt) this.snap(G); }
+    return true;
+  }
+  snap(G) {
+    this.state = 'broken'; const e = this.ends(), x = lerp(e.x0, e.x1, 0.55), y = lerp(e.y0, e.y1, 0.55), z = e.z1 * 0.55, a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0);
+    FX.spark(x, y - z, a + Math.PI, 7, 190, '#ffe0a0'); FX.spark(x, y - z, a, 4, 120, '#c8c0c8'); Light.flash(x, y - z, 40, '255,220,170', 0.12);
+    for (let k = 0; k < 6; k++) { const aa = a + rr(-1.2, 1.2), sp = rr(60, 150); Blood.gibs.push(new Gib(RamChain.link(), x, y, z, Math.cos(aa) * sp, Math.sin(aa) * sp * 0.7, rr(60, 160), { spin: rr(-14, 14), bleed: 0, r: 1.5, mass: 0.4 })); }
+    Cam.shake(0.12); if (!this.quiet) Audio2.play('chainBreak', rr(0.85, 1.1));
+  }
+  static link() { if (RamChain.L) return RamChain.L; const cv = makeCanvas(3, 3), g = cv.getContext('2d'); g.fillStyle = BRZ.i3; g.fillRect(0, 0, 3, 3); g.fillStyle = BRZ.ink; g.fillRect(1, 1, 1, 1); g.fillStyle = BRZ.i4; g.fillRect(0, 0, 1, 1); return (RamChain.L = cv); }
+  draw(c) {
+    const e = this.ends(), sag = (1 - this.tight) * 9, q = Game.frame % 2 && this.state === 'taut' ? 1 : 0;
+    const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+    R(e.x0 - 2, e.y0 - 1, 5, 3, BRZ.ink); R(e.x0 - 1, e.y0 - 1, 3, 1, BRZ.i3); R(e.x0 - 1, e.y0, 3, 1, BRZ.i1);       // the ring in its plate
+    const L = Math.hypot(e.x1 - e.x0, e.y1 - e.y0, e.z1), n = Math.max(2, Math.round(L / 2));
+    const upto = this.state === 'broken' ? 0.42 : 1, pts = [];
+    for (let j = 0; j <= n; j++) {
+      const u = j / n; if (u > upto) break;
+      let x = lerp(e.x0, e.x1, u), y = lerp(e.y0, e.y1, u), z = e.z1 * u - sag * 4 * u * (1 - u);
+      if (this.state === 'broken') { x = e.x0 + (e.x1 - e.x0) * u * 0.9; y = e.y0 + (e.y1 - e.y0) * u * 0.9; z = 0; }      // what is left lies on the floor
+      z = Math.max(0, z) + (this.state === 'taut' ? q * Math.sin(u * Math.PI) * 0.6 : 0);
+      pts.push([Math.round(x), Math.round(y - z), j]);
+    }
+    for (const [x, y] of pts) R(x - 1, y - 1, 4, 3, BRZ.ink);                                // the links: an iron line with an outline,
+    for (const [x, y, j] of pts) { if (j % 2) R(x, y - 1, 2, 2, BRZ.i2); else { R(x, y, 2, 1, BRZ.i3); R(x, y, 1, 1, BRZ.i4); } }   // each link edge-on or face-on in turn
+  }
+}
+
 // ------------------------------------------------------------------ THE ENTRANCE
-// A run's boss waits with `engaged = false` (the HUD shows no bar for it). As the knight crosses into the chamber his hands are
-// taken from him: he walks a few steps in, the grate slams shut behind him, letterbox bars slide in, the camera eases from him
-// to the boss, which wakes (the ram rises from its kneel and roars the vault down; the monolith heaves up out of its black pool,
-// its heads surface, its eye opens), a title card with its name slides in and out, the camera eases back, the bars go, and
-// the bar fills. Attack, heavy or roll skips it after the first second. Game.cine is set while it plays.
+// A run's boss waits with `engaged = false` (no bar), in its dark chamber. As the knight crosses in his hands are taken: he walks a
+// few steps into the dark, the grate crashes down behind him (the camera jolts), and there is quiet and a low drone. Then the
+// braziers catch, a pair at a time, toward the far end (a whoomp each, embers thrown up, the dark pushed back), and what sits
+// at the end of the chamber shows as a shape; the camera follows the light to it and pushes in slowly (a true zoom, in the
+// post shader). It wakes, big: the ram rises out of its kneel with the chains that held it snapping off, the floor cracking under
+// its fists, and roars - the world slows, a shockwave blows dust and embers out and flattens the flames; the monolith's black
+// pool boils, the column tears up through the floor, heads gasp out of its skin, and its ember eye snaps open with a flash (the
+// same slow beat), then it howls. Its name stamps in letter by letter over an ember wipe, a rule runs out under it and the
+// epithet follows; the camera snaps back to the knight, the bars go and the boss bar fills with a sting. About 7 s; attack,
+// heavy or roll skips it after the first second. Game.cine is set while it plays.
 const BossCine = {
   TITLES: { Ram: ['THE BLACK RAM', 'BREAKER OF THE GATE'], BlobBoss: ['THE MONOLITH', 'THE MAW THAT DROWNS'] },
-  // the beats, in seconds: the grate, the camera out and back, the waking, the roar, the card, the end
+  // the beats, in seconds of real time (the world may be slowed under them)
   TIME: {
-    Ram: { gate: 0.7, walk: 1.05, camOut: [0.8, 1.75], wake: 1.75, roar: 2.75, card: [3.05, 4.95], camBack: [4.8, 5.65], lbOut: 5.25, end: 5.7 },
-    BlobBoss: { gate: 0.7, walk: 1.05, camOut: [0.8, 1.75], wake: 1.8, roar: 3.55, card: [3.75, 5.6], camBack: [5.45, 6.3], lbOut: 5.9, end: 6.35 },
+    Ram: { walk: 0.95, gate: 0.6, ign: [1.35, 1.8, 2.25, 2.7], cam: [1.25, 3.05], push: [2.5, 4.3], zA: 1.22, zB: 1.45, focus: 2, wake: 2.85, beat: 4.12, card: [4.7, 7.0], back: 6.7, end: 7.15 },
+    BlobBoss: { walk: 0.95, gate: 0.6, ign: [1.35, 1.8, 2.25, 2.7], cam: [1.25, 3.05], push: [2.5, 4.3], zA: 1.08, zB: 1.15, focus: -34, wake: 2.7, beat: 4.3, card: [4.75, 7.0], back: 6.7, end: 7.15 },
   },
-  held: false, grip: false, walk: null, aim: null, lb: 0, skipReq: false, camK: 0,       // (grip: a neck has him; his hands are taken too)
+  held: false, grip: false, walk: null, aim: null, lb: 0, skipReq: false, camK: 0, zoom: 1,       // (grip: a neck has him; his hands are taken too)
   active() { return !!(typeof Game !== 'undefined' && Game.cine && Game.cine.boss); },
+  snd(name, alt, p) { if (typeof Audio2 === 'undefined') return; Audio2.play(Audio2.EV && Audio2.EV[name] ? name : alt, p); },
   // the per-step check (after the game's step): a run's boss not yet met, and the knight coming into its chamber
   tick(G, dt) {
     if (G.paused) return;
     const C = G.cine;
     if (C && C.boss) return this.run(G, C, dt);
-    this.lb = Math.max(0, this.lb - dt / 0.45); this.held = false; this.camK = Math.max(0, this.camK - dt / 0.6);
+    this.lb = Math.max(0, this.lb - dt / 0.45); this.held = false; this.camK = Math.max(0, this.camK - dt / 0.3); this.zoom = Math.max(1, this.zoom - dt / 0.3);
     const F = Gen.floor, P = G.player; if (!F || !P || !P.alive || G.trans) return;
+    if (G.frame % 30 === 0) for (const q of F.rooms) for (const z of q.braziers || []) if (!G.hazards.includes(z)) G.hazards.push(z);     // (kept in the list whatever clears it)
     for (const q of F.rooms) {
       if (q.kind !== 'boss' || q.cineDone) continue;
-      const b = q.enemies.find(e => e.boss && !e.dead && e.engaged === false); if (!b) { q.cineDone = true; continue; }
+      const b = q.enemies.find(e => e.boss && !e.dead && e.engaged === false); if (!b) { q.cineDone = true; this.lightAll(G, q, true); continue; }
       if (P.x > q.x0 && P.x < q.x1 && P.y > q.y0 + 48 && P.y < q.y1 - 6) this.start(G, q, b);
     }
   },
   start(G, q, b) {
     q.cineDone = true; const P = G.player, kind = b instanceof Ram ? 'Ram' : 'BlobBoss';
-    G.cine = { kind: 'boss', who: kind, boss: b, room: q, t: 0, T: this.TIME[kind], woke: false, roared: false, skip: -1, P0: { x: P.x, y: P.y } };
-    this.held = true; this.skipReq = false; this.camK = 0;
+    G.cine = { kind: 'boss', who: kind, boss: b, room: q, t: 0, T: this.TIME[kind], woke: false, roared: false, skip: -1, ign: 0, P0: { x: P.x, y: P.y } };
+    this.held = true; this.skipReq = false; this.camK = 0; this.zoom = 1; this.card = null;
     if (P.state === 'roll' || P.state === 'attack' || P.state === 'heavy') { P.state = 'move'; P.invuln = false; }
-    Audio2.play('growl', 0.5);
   },
+  // the braziers in a pair order, nearest the way in first (and the torches by the stair out last)
+  lightAll(G, q, quiet) { for (const z of q.braziers || []) z.light(G, quiet); q.lit = 1; },
   run(G, C, dt) {
     const P = G.player, b = C.boss, T = C.T, q = C.room; C.t += dt; const t = C.t;
     if (b.dead || !G.enemies.includes(b) || !P.alive) { this.end(G, C); return; }
     this.held = true;
     if (this.skipReq && t > 1 && C.skip < 0) { C.skip = t; this.skipNow(G, C); }
     this.skipReq = false;
-    // he walks a few steps in, then stands looking up at it
     const walking = t < T.walk && C.skip < 0;
-    this.walk = walking ? { x: clamp((q.aisle - P.x) / 60, -0.3, 0.3), y: -0.55 } : { x: 0, y: 0 };
+    this.walk = walking ? { x: clamp((q.aisle - P.x) / 60, -0.3, 0.3), y: -0.5 * (1 - t / T.walk * 0.5) } : { x: 0, y: 0 };
     this.aim = { x: b.x, y: b.y - 30 };
-    // the grate slams down behind him
-    if (t >= T.gate && !q.fight) { q.fight = true; Cam.shake(0.35); Audio2.play('portSlam'); const p = Ports.list && Ports.list.find(p => p.room === q.id); if (p) for (let k = 0; k < 8; k++) FX.puff(p.x + rr(0, p.w), p.y, 1, 30, -Math.PI / 2, '#6e6670'); }
-    this.lb = C.skip >= 0 ? Math.max(0, 1 - (t - C.skip) / 0.4) : t < T.lbOut ? Math.min(1, t / 0.45) : Math.max(0, 1 - (t - T.lbOut) / 0.45);
-    if (C.skip >= 0) { this.camK = Math.max(0, 1 - (t - C.skip) / 0.5) * C.k0; if (t - C.skip >= 0.5) this.end(G, C); return; }
-    this.camK = t < T.camOut[0] ? 0 : t < T.camOut[1] ? easeInOutQuad((t - T.camOut[0]) / (T.camOut[1] - T.camOut[0])) : t < T.camBack[0] ? 1 : t < T.camBack[1] ? 1 - easeInOutQuad((t - T.camBack[0]) / (T.camBack[1] - T.camBack[0])) : 0;
-    // the boss wakes
+    // the grate crashes down behind him: the camera jolts, then a low drone in the dark
+    if (t >= T.gate && !q.fight) {
+      q.fight = true; Cam.shake(0.45); Cam.kick(Math.PI / 2, 2.6); Audio2.play('portSlam'); this.snd('gateHit', 'gateHit', 0.8);
+      const p = Ports.list && Ports.list.find(p => p.room === q.id); if (p) for (let k = 0; k < 10; k++) FX.puff(p.x + rr(0, p.w), p.y, 1, 34, -Math.PI / 2, '#6e6670');
+    }
+    if (t >= T.gate + 0.35 && !C.drone) { C.drone = true; this.snd('bossDrone', 'bossRise', 0.55); }
+    this.lb = C.skip >= 0 ? Math.max(0, 1 - (t - C.skip) / 0.4) : t < T.back ? Math.min(1, t / 0.5) : Math.max(0, 1 - (t - T.back) / 0.35);
+    if (C.skip >= 0) {
+      this.camK = Math.max(0, 1 - (t - C.skip) / 0.45) * C.k0; this.zoom = 1 + (C.z0 - 1) * Math.max(0, 1 - (t - C.skip) / 0.4);
+      if (t - C.skip >= 0.5) this.end(G, C); return;
+    }
+    // the braziers catch, a pair at a time; the camera goes with the light to it, and pushes in
+    const Z = q.braziers || [];
+    while (C.ign < T.ign.length && t >= T.ign[C.ign]) {
+      const pair = Z.filter(z => z.i === C.ign);
+      for (const z of pair) z.light(G);
+      if (pair.length) this.snd('brazierIgnite', ['flameRoar', 'thornTell', 'flameRoar', 'thornTell'][C.ign % 4], 0.8 + C.ign * 0.06);
+      if (C.ign === T.ign.length - 1) for (const L of q.wallLights || []) { Light.flash(L.x, L.y + 30, 70, '255,150,60', 0.3); FX.ember(L.x, L.y + 10, 6, 30); }
+      C.ign++; q.lit = Math.min(1, C.ign / T.ign.length * 0.85);
+    }
+    const ck = clamp((t - T.cam[0]) / (T.cam[1] - T.cam[0]), 0, 1);
+    this.camK = t < T.back ? easeInOutQuad(ck) : Math.max(0, 1 - (t - T.back) / 0.22);
+    const zp = easeInOutQuad(clamp((t - T.push[0]) / (T.push[1] - T.push[0]), 0, 1)), zb = easeOutCubic(clamp((t - T.beat) / 0.16, 0, 1));
+    this.zoom = t < T.back ? 1 + (T.zA - 1) * zp + (T.zB - T.zA) * zb : 1 + (T.zB - 1) * Math.max(0, 1 - (t - T.back) / 0.22);
+    // it wakes
     if (t >= T.wake && !C.woke) { C.woke = true; b.introRise(G); }
-    if (C.who === 'Ram' && t >= T.roar && !C.roared) { C.roared = true; b.introRoar(G); }
-    if (C.who !== 'Ram' && b.introTick2) b.introTick2(G, t - T.wake, dt);
-    if (t >= T.card[0] && !C.carded) { C.carded = true; Audio2.play(Audio2.EV && Audio2.EV.bossSting ? 'bossSting' : 'gateHit', 0.9); }
+    if (C.who === 'Ram' && t >= T.beat - 0.36 && !C.roared) { C.roared = true; b.introRoar(G); }
+    if (t >= T.beat && !C.beatDone) { C.beatDone = true; q.lit = 1; for (const z of Z) { z.blow = 1; z.ba = Math.atan2(z.y - b.y, z.x - b.x); } }
+    if (t >= T.card[0] && !this.card) this.card = { t0: T.card[0], t1: T.card[1], who: C.who, dust: [] };
+    if (t >= T.back && !C.backed) { C.backed = true; this.snd('swingHeavy', 'swingHeavy', 0.5); }
     if (t >= T.end) this.end(G, C);
   },
   skipNow(G, C) {
     const q = C.room; if (!q.fight) q.fight = true;
-    C.k0 = this.camK; C.carded = true; C.woke = C.roared = true;
-    C.boss.introFinish(G);
+    C.k0 = this.camK; C.z0 = this.zoom; C.carded = true; C.woke = C.roared = true; this.card = null;
+    this.lightAll(G, q, true); C.boss.introFinish(G);
   },
   end(G, C) {
     const b = C.boss;
     if (!b.dead) { b.introFinish(G); b.engage(G); }
-    if (C.room && !C.room.fight) C.room.fight = true;
-    G.cine = null; this.held = false; this.walk = null; this.aim = null;
+    if (C.room) { if (!C.room.fight) C.room.fight = true; this.lightAll(G, C.room, true); }
+    if (C.skip < 0 && !b.dead) this.snd('bossSting', 'gateHit', 0.9);
+    G.cine = null; this.held = false; this.walk = null; this.aim = null; this.card = null;
   },
   // the camera: between him and it, eased (Cam.update's target is replaced while it plays)
   camAt(tx, ty) {
+    if (typeof Game !== 'undefined' && Game.camPin && Game.manual) return Game.camPin;              // (a test may hold the camera on what it shows)
     if (this.camK <= 0.001 || typeof Game === 'undefined') return null;
     const C = Game.cine, b = C && C.boss ? C.boss : this.lastB; if (!b) return null; this.lastB = b;
-    const k = this.camK, bx = b.x, by = b.y - (b instanceof Ram ? 2 : 14);
+    const k = this.camK, T = this.TIME[b instanceof Ram ? 'Ram' : 'BlobBoss'], bx = b.x, by = b.y + T.focus;
     return { x: lerp(tx, bx, k), y: lerp(ty, by, k) };
+  },
+  // ---- the title card (screen space, over the finished picture): a dark band wiped in behind an ember edge, the name stamped
+  // in letter by letter (each lands big and white-hot and settles, a puff of grit off it), a rule run out under it, the epithet
+  drawCard(c, G) {
+    const K = this.card; if (!K || typeof UI === 'undefined' || !UI.text) return;
+    const t = G.cine ? G.cine.t - K.t0 : 99, D = K.t1 - K.t0; if (t < 0 || t > D) return;
+    const L = UI.PAL || {}, [name, epi] = this.TITLES[K.who] || ['BOSS', ''], cy = 204, out = clamp((t - (D - 0.3)) / 0.3, 0, 1);
+    // the band: a ragged dark smear across, wiped in from the left behind a hot edge
+    const wipe = easeOutCubic(clamp(t / 0.42, 0, 1)), wx = Math.round(-20 + (W + 40) * wipe);
+    for (let y = cy - 31; y < cy + 27; y++) {
+      const e = Math.abs(y - (cy - 2)) / 29, jag = ((y * 37) % 11) - 5, x1 = Math.min(wx + jag, W);
+      c.globalAlpha = (e > 0.86 ? 0.3 : e > 0.7 ? 0.5 : 0.68) * (1 - out); c.fillStyle = '#050307';
+      const ix = e > 0.8 ? 26 + ((y * 53) % 7) : 0;                                            // (its top and bottom rows a little in from the sides)
+      if (x1 > ix) c.fillRect(Math.max(0, ix), y, x1 - Math.max(0, ix), 1);
+    }
+    c.globalAlpha = 1 - out;
+    if (wipe < 1) for (let y = cy - 30; y < cy + 26; y += 1) { const jag = ((y * 37) % 11) - 5; c.fillStyle = (y + Game.frame) % 3 ? '#ff8a30' : '#ffd890'; c.fillRect(wx + jag, y, 1, 1); c.fillStyle = '#8a2a14'; c.fillRect(wx + jag - 2, y, 2, 1); }
+    // the name: letters stamped in, one by one
+    const o = { font: 'display', size: 38, track: 3, outline: L.k || '#0a080c', shadow: L.k || '#0a080c', bands: [[0.42, L.w || '#fff0d8'], [0.78, L.v || '#e0b070'], [1, L.u || '#a05a30']] };
+    const oHot = Object.assign({}, o, { bands: [[1, '#fff4dc']] });
+    const tw = UI.width(name, o), x0 = Math.round(W / 2 - tw / 2), ys = Math.round(cy - out * 6);
+    let shown = 0;
+    for (let i = 0; i < name.length; i++) {
+      const ch = name[i]; if (ch === ' ') continue;
+      const ti = t - 0.28 - shown * 0.06; shown++; if (ti < 0) continue;
+      const px = x0 + (i ? UI.width(name.slice(0, i), o) + o.track : 0), cw = UI.width(ch, o), k = clamp(ti / 0.09, 0, 1), s = 1 + 0.9 * (1 - k * k);
+      if (ti < 0.09) c.globalAlpha = (1 - out) * (0.35 + 0.65 * k);
+      c.save(); c.translate(px + cw / 2, ys); c.scale(s, s); UI.text(c, ch, -cw / 2, 0, ti < 0.13 ? oHot : o); c.restore();
+      c.globalAlpha = 1 - out;
+      if (!K['l' + i] && ti >= 0.09) { K['l' + i] = 1; for (let j = 0; j < 5; j++) K.dust.push({ x: px + rr(0, cw), y: ys + 1, vx: rr(-30, 30), vy: rr(-24, -6), life: rr(0.25, 0.5) }); if (shown % 2) this.snd('titleStamp', 'rock', rr(1.4, 1.8)); Cam.shake(0.03); }
+    }
+    for (const d of K.dust) { d.life -= 1 / 60; d.x += d.vx / 60; d.y += d.vy / 60; d.vy += 90 / 60; if (d.life > 0) { c.fillStyle = d.life > 0.3 ? '#e0b070' : '#8a6a4a'; c.fillRect(Math.round(d.x), Math.round(d.y), 1, 1); } }
+    K.dust = K.dust.filter(d => d.life > 0);
+    // the rule, run out from the middle with a glint along it; the epithet typed in after
+    const tr = t - 0.28 - shown * 0.06;
+    if (tr > 0 && UI.rule) {
+      const half = Math.round((tw / 2 + 14) * easeOutCubic(clamp(tr / 0.4, 0, 1))); UI.rule(c, W / 2, ys + 9, half);
+      if (tr < 0.5) { c.fillStyle = '#fff0c8'; c.fillRect(W / 2 - half, ys + 9, 2, 1); c.fillRect(W / 2 + half - 2, ys + 9, 2, 1); }
+      const n = Math.floor(clamp((tr - 0.2) / 0.02, 0, epi.length));
+      if (n > 0) { const ow = UI.width(epi, { font: 'label', size: 8, track: 2 }); UI.text(c, epi.slice(0, n), W / 2 - ow / 2, ys + 23, { font: 'label', size: 8, track: 2, col: L.c || '#d8b070', outline: L.k || '#0a080c' }); }
+    }
+    c.globalAlpha = 1;
   },
   // over the finished picture (screen space): the bars, and the title card
   draw(c, G) {
-    const h = Math.round(this.lb * 26);
+    const h = Math.round(this.lb * 28);
     if (h > 0) { c.fillStyle = '#050307'; c.fillRect(0, 0, W, h); c.fillRect(0, H - h, W, h); c.fillStyle = '#1a1420'; c.fillRect(0, h - 1, W, 1); c.fillRect(0, H - h, W, 1); }
-    const C = G.cine; if (!C || !C.boss || C.skip >= 0 || typeof UI === 'undefined' || !UI.text) return;
-    const [t0, t1] = C.T.card, t = C.t; if (t < t0 || t > t1) return;
-    const u = t - t0, D = t1 - t0, inK = easeOutCubic(clamp(u / 0.55, 0, 1)), outK = clamp((u - (D - 0.5)) / 0.5, 0, 1), a = Math.min(clamp(u / 0.35, 0, 1), 1 - outK);
-    const [name, epi] = this.TITLES[C.who] || [C.boss.name || 'BOSS', ''], L = UI.PAL || {}, y = 206;
-    c.globalAlpha = a;
-    const slide = Math.round((1 - inK) * -46 + easeInOutQuad(outK) * 46);
-    const tw = UI.text(c, name, W / 2 + slide, y, { font: 'display', size: 32, align: 'center', track: 3, outline: L.k || '#0a080c', shadow: L.k || '#0a080c', bands: [[0.42, L.w || '#fff0d8'], [0.78, L.v || '#e0b070'], [1, L.u || '#a05a30']] });
-    if (UI.rule) UI.rule(c, W / 2, y + 7, Math.round((tw / 2 + 10) * easeOutCubic(clamp((u - 0.25) / 0.8, 0, 1)) * (1 - outK)));
-    c.globalAlpha = a * clamp((u - 0.45) / 0.45, 0, 1);
-    UI.text(c, epi, W / 2 - slide, y + 20, { font: 'label', size: 8, align: 'center', track: 2, col: L.c || '#d8b070', outline: L.k || '#0a080c' });
-    c.globalAlpha = 1;
+    if (G.cine && G.cine.boss && G.cine.skip < 0) this.drawCard(c, G);
+  },
+  // ---- the chamber's light: dark until it is lit (the light map is darkened round it while the knight is near it, its
+  // daylight and wall torches held back), the braziers' light added
+  near(q) {
+    const cx = Cam.fx + W / 2, cy = Cam.fy + H / 2, dx = Math.max(q.x0 - cx, 0, cx - q.x1), dy = Math.max(q.y0 + 200 - cy, 0, cy - q.y1);
+    return clamp(1 - Math.hypot(dx, dy) / 160, 0, 1);
+  },
+  lightPass(A, fn) {
+    const F = typeof Gen !== 'undefined' && Gen.floor; if (!F || !A || !A.dun) return fn(null);
+    const q = F.rooms.find(q => q.kind === 'boss' && q.braziers); if (!q) return fn(null);
+    const lit = q.lit || 0, k = (1 - lit) * this.near(q);
+    const saved = [];
+    if (lit < 1) {
+      for (const s of A.sky) if (s.x > q.x0 && s.x < q.x1 && s.y > q.y0 && s.y < q.y1) { saved.push([s, 'k', s.k]); s.k *= lit * lit; }
+      for (const L of q.wallLights || []) { saved.push([L, 'r', L.r]); L.r = Math.max(1, L.r * lit); }
+      if (k > 0 && A.ambient) { const m = /rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(A.ambient); if (m) { saved.push([A, 'ambient', A.ambient]); const f = lerp(1, 0.3, k); A.ambient = `rgb(${Math.round(m[1] * f)},${Math.round(m[2] * f)},${Math.round(m[3] * f)})`; } }
+      if (k > 0) { saved.push([Light, 'ambient', Light.ambient]); const f = lerp(1, 0.3, k); Light.ambient = Light.ambient.map(v => Math.round(v * f)); }
+    }
+    const n0 = A.lights.length;
+    for (const z of q.braziers) { const r = z.R; if (r >= 2) A.lights.push({ x: z.x, y: z.y - 44, r, ph: z.ph }); }
+    try { return fn(q); } finally { A.lights.length = n0; for (const [o, key, v] of saved) o[key] = v; }
+  },
+  // the chamber furnished: braziers in pairs up it (where the floor is clear for them), the torches by the stair noted
+  furnish(A, F) {
+    for (const q of F.rooms) {
+      if (q.kind !== 'boss') continue;
+      q.lit = 0; q.braziers = []; q.wallLights = A.lights.filter(l => l.x > q.x0 - 20 && l.x < q.x1 + 20 && l.y > q.y0 - 60 && l.y < q.y0 + 300);
+      const rows = [[q.y1 - 128, 150], [q.y1 - 252, 205], [q.y0 + 332, 132]];
+      rows.forEach(([y, off], i) => {
+        for (const sd of [-1, 1]) {
+          let x = q.aisle + sd * off; for (let k = 0; k < 12 && A.blocked(x, y, 18); k++) x -= sd * 8;
+          if (A.blocked(x, y, 18)) continue;
+          const z = new Brazier(x, y, q, i); q.braziers.push(z); A.block(x, y, 8); Game.hazards.push(z);
+        }
+      });
+    }
   },
   // wired in once Game exists (blob.js calls this at its end)
   install() {
@@ -569,12 +828,53 @@ const BossCine = {
     const H0 = Input.held; Input.held = function (a) { return BossCine.held || BossCine.grip ? false : H0.call(this, a); };
     const C0 = Cam.update; Cam.update = function (dt, tx, ty, b) { const q = BossCine.camAt(tx, ty); return C0.call(this, dt, q ? q.x : tx, q ? q.y : ty, b); };
     const U0 = Game.update; Game.update = function (dt) { U0.call(this, dt); BossCine.hud(this); BossCine.tick(this, dt); };
-    const S0 = Game.setup; Game.setup = function (o) { this.cine = null; BossCine.held = BossCine.grip = false; BossCine.lb = 0; BossCine.camK = 0; BossCine.lastB = null; return S0.call(this, o); };
+    const S0 = Game.setup; Game.setup = function (o) { this.cine = null; this.camPin = null; BossCine.held = BossCine.grip = false; BossCine.lb = 0; BossCine.camK = 0; BossCine.zoom = 1; BossCine.card = null; BossCine.lastB = null; return S0.call(this, o); };
+    Gen.hooks.build.push((A, F) => BossCine.furnish(A, F));
+    // (the braziers' light goes in as lights of the chamber while the map is drawn, both with the shader and without)
+    const LM = Light.map; Light.map = function (L, A, cx, cy, t, w, h, P) { return BossCine.lightPass(A, () => LM.call(this, L, A, cx, cy, t, w, h, P)); };
+    const LR = Light.render; Light.render = function (c, A, cx, cy, t) { return BossCine.lightPass(A, () => LR.call(this, c, A, cx, cy, t)); };
+    CineZoom.install();
   },
   // the HUD is replaced by ui.js after this file loads: the overlay is hung on whatever Game.hud is now
   hud(G) {
     if (!G.hud || G.hud._cine) return;
     const h0 = G.hud; G.hud = function (c) { h0.call(this, c); BossCine.draw(c, this); }; Object.assign(G.hud, h0); G.hud._cine = true;   // (keeps the other wrappers' marks: each re-wraps when its own is missing)
+  },
+};
+// The zoom: the post shader's last pass, with the picture (not the HUD, not the vignette) scaled about the middle of the screen.
+// Built from the pass the game already has (its source read back and one line changed), so it stays in step with post.js; if
+// that line is ever not there, there is no zoom (the cine still plays).
+const CineZoom = {
+  prog: null, tried: false,
+  make() {
+    this.tried = true;
+    try {
+      const gl = Post.gl, sh = gl.getAttachedShaders(Post.pFinal); let fs = null, vs = null;
+      for (const s of sh) { if (gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER) fs = gl.getShaderSource(s); else vs = gl.getShaderSource(s); }
+      const A = 'vec2 sp = vec2(gl_FragCoord.x, osz.y - gl_FragCoord.y) / osz * hsz;', V = 'vec2 q = sp / hsz - 0.5;', HU = 'texture2D(hud, vec2(floor(sp.x) + 0.5, floor(sp.y) + 0.5) / hsz)';
+      if (!fs || !vs || fs.indexOf(A) < 0 || fs.indexOf(V) < 0 || fs.indexOf(HU) < 0) return;
+      fs = fs.replace('uniform sampler2D bloom, hud;', 'uniform sampler2D bloom, hud; uniform float zoomK; uniform vec2 zoomC;').replace(A, A + ' vec2 sp0 = sp; sp = zoomC + (sp - zoomC) / zoomK;')
+        .replace(V, 'vec2 q = sp0 / hsz - 0.5;').replace(HU, 'texture2D(hud, vec2(floor(sp0.x) + 0.5, floor(sp0.y) + 0.5) / hsz)');
+      if (fs.indexOf('zoomK;') < 0) return;
+      this.prog = Post.prog(vs, fs);
+    } catch (e) { this.prog = null; }
+  },
+  install() {
+    if (typeof Post === 'undefined' || Post.draw._zoom) return;
+    const D0 = Post.draw;
+    Post.draw = function (fx, fy, t) {
+      const z = BossCine.zoom;
+      if (z > 1.002 && this.ok) {
+        if (!CineZoom.tried) CineZoom.make();
+        const p = CineZoom.prog;
+        if (p && p.u.zoomK) {
+          const gl = this.gl, p0 = this.pFinal; gl.useProgram(p); gl.uniform1f(p.u.zoomK, z); gl.uniform2f(p.u.zoomC, W / 2, H / 2);
+          this.pFinal = p; try { return D0.call(this, fx, fy, t); } finally { this.pFinal = p0; }
+        }
+      }
+      return D0.call(this, fx, fy, t);
+    };
+    Post.draw._zoom = true;
   },
 };
 

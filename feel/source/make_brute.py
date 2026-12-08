@@ -10,17 +10,27 @@ Run:  python3 make_brute.py [preview.png]     (needs make_boss.py and make_demon
         brute_broken.png   the same frames with the pauldron and the half breastplate torn off (what is under them shows)
         brute_cracks.png   the cracks in the plate, over brute_sheet.png: three levels, the level in the alpha (255 - level)
         brute_sword.png    the greatsword lying on the floor, 16 angles (what he drops when he dies)
-        brute_debris.png   the plate's pieces lying on the floor: the pauldron and the breastplate, 4 turns each
+        brute_debris.png   the plate's pieces lying on the floor (48 px frames): the pauldron and the breastplate, 4 turns each,
+                           every other one turned over (the dark hollow inside a lit rolled rim), so a tumbling piece flips
         brute_shadow.png, brute_sheet.json
 
 A man about one and a half times the knight's height, hunched and lopsided. His right side has grown: the shoulder a great
-swollen mass of ashen grey flesh, the arm thick as a man's waist, the skin going to black rot from the elbow down, dark veins
-running up into the pale, embers glowing in the cracks of the rot; the hand is a black clawed thing that drags a huge notched
-greatsword. His left side is still a knight's: a layered pauldron, the left half of a breastplate, a plate vambrace and
-gauntlet, a knee cop, all dented and dull. His head hangs low and forward between them in the wreck of a great helm: the left
-half still steel, a dark eye slit with a dim coal in it; the right half split open by the swollen face pushing out of it, one
-ember eye, an underslung jaw of yellowed teeth. A torn hauberk hangs over his belly and hips, a filthy tabard rag in front of
-it on a leather belt; bare, clawed, ashen feet.
+swollen mass of ashen flesh (a slab of pectoral, a deltoid, a trapezius heaped up to the neck) rising higher than his head, the
+back behind it gone to black rot, lumped, with charred bone spurs breaking out of it; the arm thick as a man's waist, the skin
+bruising into the rot (a band of bruised tones where they meet) and black from the elbow down, embers in a few of the rot's
+cracks (the only hot accent besides the eyes); the hand is a black clawed thing that drags a huge broad notched greatsword (a
+dark fuller, a bright ground edge, bites out of the edge, a down-turned iron cross). His left side is still a knight's, smaller:
+a domed pauldron cop and two lames (each with its own rolled edge catching the light), the left half of a breastplate, a plate
+vambrace and gauntlet, a knee cop, all dented, dark cold steel. His head hangs low and forward between them in the wreck of a
+great helm, drawn a fifth bigger than the rig so it reads: the left half steel with a brow ridge over the slit and a coal in
+it; the right half the swollen face bursting out (an ember eye, an underslung jaw of yellowed teeth). Dark iron mail over his
+belly and hips, a filthy tabard rag on a leather belt; bare, clawed feet. Values: the knight stays the brightest thing; the
+flesh is a warm mid grey, the steel darker and cold, the rot near black.
+
+Inner lines stand the head off the shoulders, the arms off the trunk and the plate off the flesh. The swings carry smears
+(stepped crescents swept by the blade from the last key, behind whatever of him is nearer). The slam raises the blade nearly
+upright over his right shoulder (seen in every facing) and buries it a little to his right; dying, he reels, drops to his
+knees and the weight of the grown side takes him over, forward and onto his plate side, the great arm on top.
 
 Built exactly like the demon and the Gullet (see make_boss.py): a 3D rig posed every frame and turned to eight facings (never
 mirrored), sculpted from round shapes melted into one surface, ray-marched to pixels, three flat tones per material lit from the
@@ -37,23 +47,28 @@ from make_boss import (Sculpt, Mat, View, render, finish, visible, onsurf, put, 
                        roty, rotx, INK, ground)
 from make_demon import EYE, EYEW, EMBER, FIRE2, CRACK, CRACK2, seal, rotz
 
+SPUR = Mat(0x2a2026, 0x4e403e, 0x7c6a60, hi=0xa8947e, line=0x100b0e, cuts=(0.0, 0.45, 0.9), ao=0.15)   # bone spurs breaking out of the hump: charred, a pale tip
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, '..', 'sprites', 'enemies', 'brute'))
 W = H = 144
 FX, FY = 72, 104
 SCALE = 1.6                                                       # pixels per unit of the rig
+HS = 1.22                                                         # the head, scaled up: it has to read at 1x
 
 # ---------------------------------------------------------------- materials
 # the plate: old dull steel, darker and dirtier than the knight's (he stays the brightest thing), cool in the shade
-STEEL = Mat(0x343c52, 0x66748e, 0xa4b2c8, hi=0xdce4ee, line=0x161a26, rim=0xc0cce0, cuts=(0.02, 0.42, 0.86), ao=0.2, rimcut=0.3)
+STEEL = Mat(0x232838, 0x434e64, 0x74829a, hi=0xc4cedc, line=0x10121c, rim=0xa6b4c8, cuts=(0.08, 0.5, 0.9), ao=0.2, rimcut=0.3)
 # the greatsword: the same steel gone darker, its edge ground bright
-BLADE = Mat(0x343a4c, 0x626e84, 0x9ca8bc, hi=0xe2e8f0, line=0x14161f, cuts=(0.0, 0.40, 0.8), ao=0.1)
+BLADE = Mat(0x2c3142, 0x4e586c, 0x7e8a9e, hi=0xd2dae4, line=0x101219, cuts=(0.0, 0.42, 0.86), ao=0.1)
 IRON = Mat(0x1f1d26, 0x3a3842, 0x5e5a64, line=0x110f16, cuts=(0.05, 0.5, 9), ao=0.2)
 GRIP = Mat(0x22140f, 0x3c2418, 0x5a3a24, line=0x140a08, cuts=(0.05, 0.5, 9), ao=0.2)
 # the mail: dark rings, a row texture (rows of rings, not noise)
-MAIL = Mat(0x1f2029, 0x393b49, 0x5c6072, hi=0x7c8090, line=0x12121a, cuts=(0.02, 0.45, 0.9), ao=0.3)
+MAIL = Mat(0x1c1a20, 0x332f38, 0x4f4a54, hi=0x6c6670, line=0x100e14, cuts=(0.02, 0.45, 0.9), ao=0.3)
 # ashen skin: grey-pale with violet shadow; the rot: the demons' near-black hide with its cold rim
-SKIN = Mat(0x463c4a, 0x7c7279, 0xaea4a4, hi=0xcac0bc, line=0x261c28, rim=0xd0c8d0, cuts=(0.02, 0.45, 0.93), ao=0.25, rimcut=0.3)
+SKIN = Mat(0x4a383c, 0x77625e, 0xa28e82, hi=0xbeaa96, line=0x20161f, rim=0xc4b2aa, cuts=(0.04, 0.42, 0.96), ao=0.3, rimcut=0.3)
+FACE = Mat(0x5a4446, 0x86706a, 0xae9a8c, hi=0xc8b4a0, line=0x20161f, rim=0xc4b2aa, cuts=(-0.08, 0.34, 0.86), ao=0.08, rimcut=0.3)   # (the face: little occlusion, it has to read)
+BRUISE = Mat(0x2a1e2e, 0x45354a, 0x66546a, hi=0x7e6c80, line=0x140e16, cuts=(0.06, 0.48, 0.94), ao=0.3)   # the skin going over to the rot
 ROT = Mat(0x17111b, 0x2e2436, 0x5a4c5e, hi=0x857688, line=0x0b080d, rim=0xa498c4, cuts=(0.12, 0.6, 0.97), ao=0.2, rimcut=0.3)
 CLAW = Mat(0x3a302e, 0x7a6a58, 0xcab896, line=0x241c20, cuts=(0.0, 0.5, 9), ao=0.15)
 CLOTH = Mat(0x3a1418, 0x5e2224, 0x86342e, line=0x1c080a, cuts=(-0.1, 0.35, 9), ao=0.3)        # the tabard: what was his red, filthy
@@ -62,7 +77,7 @@ TOOTH = (214, 200, 164)
 MAWC = (40, 10, 14)
 VEIN = (52, 34, 60)                                                # the veins in the pale: a dark bruised violet
 ARMOUR = (STEEL,)
-DSTEEL = Mat(0x2a2e3e, 0x4e5868, 0x7c8698, hi=0xb8c0cc, line=0x14161f, cuts=(0.05, 0.5, 0.92), ao=0.2)   # (the pieces on the floor: dulled, so they don't read as pale stones)
+DSTEEL = Mat(0x262a3a, 0x48536a, 0x7a879e, hi=0xbcc6d4, line=0x10121c, rim=0x9eacc0, cuts=(0.05, 0.5, 0.92), ao=0.2, rimcut=0.3)   # (the pieces on the floor: dulled, so they don't read as pale stones)
 hk = lambda c: (c[0] << 16) | (c[1] << 8) | c[2]
 
 
@@ -99,6 +114,12 @@ def rest_dir(Hd, a, up_extra=0.0):
     return nrm([-math.sin(a) * c, -s + up_extra, math.cos(a) * c])
 
 
+def rod(p, k, a):
+    """p turned a radians about the unit axis k"""
+    c, s_ = math.cos(a), math.sin(a); kx = cross(k, p); kd = dot(k, p)
+    return [p[j] * c + kx[j] * s_ + k[j] * kd * (1 - c) for j in range(3)]
+
+
 def clamp_(x, a, b): return a if x < a else b if x > b else x
 
 
@@ -119,19 +140,19 @@ ANIMS['run'] = {'from': ANIMS['charge']['from'] + 3, 'frames': 6, 'ms': 80, 'loo
 
 # keys for the attacks. hR: the right (great) hand; sd: the sword's direction (None: resting on the floor, turned 'rest' from
 # ahead toward his right); two: the left hand on the grip too; hL: the left hand's place when it isn't
-BASE = dict(crouch=0.35, lean=0.34, yaw=0.0, roll=0.07, lunge=0.0, sway=0.0, hR=(-12.6, 7.0, 4.4), sd=None, rest=0.62, bw=0.1,
-            two=False, hL=(8.4, 7.4, 1.2), mouth=0.15, glow=0.5, hpitch=0.0, tremble=0.0, fall=0.0, kneel=0.0, sword=True, br=0.0,
+BASE = dict(crouch=0.35, lean=0.34, yaw=0.0, roll=0.07, lunge=0.0, sway=0.0, hR=(-14.4, 6.6, 4.0), sd=None, rest=0.62, bw=0.1,
+            two=False, hL=(8.4, 7.4, 1.2), mouth=0.15, glow=0.5, hpitch=0.0, tremble=0.0, fall=0.0, side=0.0, kneel=0.0, sword=True, br=0.0,
             stride=0.0, legs=None, spread=0.0)
-SLAM = [dict(hR=(-5.4, 9.5, 6.4), rest=0.35, two=True, lean=0.36),
-        dict(hR=(-3.2, 18.5, 3.5), sd=(-0.4, 0.8, -0.3), two=True, lean=0.25, crouch=0.3, mouth=0.4, bw=0.1),
-        dict(hR=(-1.6, 26.5, -0.6), sd=(-0.35, 0.65, -0.68), two=True, lean=0.06, crouch=0.22, lunge=-1.2, mouth=0.75, glow=0.9, bw=0.05, hpitch=0.25),
-        dict(hR=(-1.6, 27.2, -0.9), sd=(-0.33, 0.68, -0.66), two=True, lean=0.04, crouch=0.2, lunge=-1.4, mouth=0.9, glow=1.0, bw=0.05, hpitch=0.3, tremble=1),
-        dict(hR=(-1.0, 22.0, 7.2), sd=(0.0, 0.8, 0.6), two=True, lean=0.4, crouch=0.5, lunge=1.0, mouth=1.0, glow=1.0, bw=0.05),
-        dict(hR=(-1.6, 9.0, 9.6), sd=(0.0, -0.72, 0.7), two=True, lean=0.72, crouch=0.95, lunge=2.6, mouth=1.0, glow=1.0, bw=0.05, hpitch=-0.15, spread=1.0),
-        dict(hR=(-1.6, 9.2, 9.0), sd=(0.0, -0.74, 0.68), two=True, lean=0.55, crouch=0.85, lunge=1.8, mouth=0.7, glow=0.8, bw=0.05, tremble=1, spread=1.0),
-        dict(hR=(-1.6, 9.8, 8.6), sd=(0.0, -0.74, 0.68), two=True, lean=0.45, crouch=0.75, lunge=1.2, mouth=0.9, glow=0.8, bw=0.05, tremble=-1, spread=1.0, hpitch=0.2),
-        dict(hR=(-2.2, 12.5, 7.0), sd=(0.0, -0.2, 1.0), two=True, lean=0.36, crouch=0.55, lunge=0.6, mouth=0.4, glow=0.6, bw=0.2, spread=0.5),
-        dict(hR=(-6.0, 9.2, 5.2), rest=0.45, two=False, lean=0.36, crouch=0.4)]
+SLAM = [dict(hR=(-8.0, 8.4, 7.2), rest=0.3, two=True, lean=0.58, crouch=0.72, yaw=0.15, mouth=0.3, hpitch=-0.1, spread=0.4),   # gather: down, both hands on the grip
+        dict(hR=(-9.0, 18.0, 2.6), sd=(-0.7, 0.62, -0.3), two=True, lean=0.3, crouch=0.45, yaw=-0.25, mouth=0.5, glow=0.7, bw=0.55, spread=0.5),   # heave it up his right side
+        dict(hR=(-4.6, 28.0, 0.0), sd=(-0.4, 0.88, -0.2), two=True, lean=0.05, crouch=0.25, yaw=-0.35, lunge=-1.0, mouth=0.8, glow=0.9, bw=0.55, hpitch=0.25, spread=0.6),   # raised high over the right shoulder (the tell)
+        dict(hR=(-4.4, 28.4, -0.8), sd=(-0.42, 0.8, -0.42), two=True, lean=-0.06, crouch=0.2, yaw=-0.42, lunge=-1.5, mouth=1.0, glow=1.0, bw=0.55, hpitch=0.38, tremble=1, spread=0.7),   # arched back to the limit
+        dict(hR=(-4.0, 21.0, 7.6), sd=(-0.3, 0.6, 0.74), two=True, lean=0.4, crouch=0.45, yaw=0.0, lunge=1.0, mouth=1.0, glow=1.0, bw=0.05, spread=0.9),   # the downswing
+        dict(hR=(-4.2, 9.0, 9.8), sd=(-0.3, -0.7, 0.65), two=True, lean=0.76, crouch=0.98, yaw=0.15, lunge=2.6, mouth=1.0, glow=1.0, bw=0.05, hpitch=-0.15, spread=1.0),   # buried
+        dict(hR=(-4.2, 9.2, 9.2), sd=(-0.3, -0.72, 0.63), two=True, lean=0.6, crouch=0.9, yaw=0.12, lunge=1.8, mouth=0.7, glow=0.8, bw=0.05, tremble=1, spread=1.0),
+        dict(hR=(-4.2, 9.8, 8.8), sd=(-0.3, -0.72, 0.63), two=True, lean=0.48, crouch=0.8, yaw=0.08, lunge=1.2, mouth=0.9, glow=0.8, bw=0.05, tremble=-1, spread=1.0, hpitch=0.2),
+        dict(hR=(-4.6, 12.5, 7.2), sd=(-0.28, -0.2, 0.94), two=True, lean=0.36, crouch=0.55, lunge=0.6, mouth=0.4, glow=0.6, bw=0.2, spread=0.5),   # wrenched free
+        dict(hR=(-11.0, 8.6, 5.0), rest=0.45, two=False, lean=0.36, crouch=0.4)]
 SWEEP = [dict(hR=(-10.0, 12.0, -1.5), sd=(-0.8, 0.12, -0.6), yaw=-0.5, crouch=0.5, hL=(8.6, 12.5, 3.5), mouth=0.4, bw=0.0),
          dict(hR=(-8.6, 13.0, -5.0), sd=(-0.5, 0.18, -0.85), yaw=-0.85, crouch=0.62, hL=(9.4, 13.5, 5.0), mouth=0.8, glow=1.0, bw=0.0, spread=0.6),
          dict(hR=(-8.4, 13.4, -5.4), sd=(-0.46, 0.2, -0.86), yaw=-0.9, crouch=0.64, hL=(9.6, 13.8, 5.2), mouth=0.9, glow=1.0, bw=0.0, spread=0.6, tremble=1),
@@ -150,14 +171,16 @@ STAGGER = [dict(lean=0.08, lunge=-1.8, roll=-0.22, yaw=-0.4, hpitch=0.4, mouth=0
            dict(lean=0.5, lunge=-1.6, roll=0.04, yaw=-0.1, hpitch=-0.2, mouth=0.3, crouch=0.8, glow=0.6),
            dict(lean=0.04, lunge=-1.2, roll=0.0, yaw=0.0, hpitch=0.65, mouth=1.0, crouch=0.45, glow=1.0, hL=(10.6, 12.6, 2.4), hR=(-11.2, 9.2, 3.2), rest=0.9, spread=0.8),
            dict(lean=0.06, lunge=-1.2, roll=0.0, yaw=0.0, hpitch=0.7, mouth=1.0, crouch=0.45, glow=1.0, hL=(10.8, 13.0, 2.6), hR=(-11.4, 9.6, 3.4), rest=0.9, spread=0.8, tremble=1)]
-DEATH = [dict(lean=0.06, lunge=-1.4, hpitch=0.5, mouth=0.9, crouch=0.4, hL=(10.4, 13.0, -1.0), hR=(-11.0, 12.0, 0.0), sword=False, glow=0.9),
-         dict(lean=0.42, lunge=-0.8, hpitch=0.0, mouth=0.6, crouch=0.75, hL=(9.0, 8.0, 1.0), hR=(-9.6, 7.0, 2.0), sword=False, glow=0.6),
-         dict(lean=0.5, lunge=0.0, hpitch=-0.2, mouth=0.4, crouch=1.0, kneel=0.5, hL=(8.0, 5.0, 3.0), hR=(-9.0, 4.0, 4.0), sword=False, glow=0.4),
-         dict(lean=0.55, lunge=0.5, hpitch=-0.3, mouth=0.3, crouch=1.0, kneel=1.0, hL=(7.0, 3.0, 5.0), hR=(-9.0, 2.4, 5.4), sword=False, glow=0.3),
-         dict(lean=0.6, lunge=0.5, hpitch=-0.3, mouth=0.3, crouch=1.0, kneel=1.0, fall=0.45, hL=(7.0, 4.0, 6.0), hR=(-9.0, 3.0, 7.0), sword=False, glow=0.25),
-         dict(lean=0.6, lunge=0.5, hpitch=-0.2, mouth=0.2, crouch=1.0, kneel=1.0, fall=0.95, hL=(8.0, 6.0, 8.0), hR=(-10.0, 5.0, 8.0), sword=False, glow=0.2),
-         dict(lean=0.55, lunge=0.5, hpitch=-0.1, mouth=0.2, crouch=1.0, kneel=1.0, fall=1.38, hL=(10.0, 8.0, 7.0), hR=(-12.0, 7.0, 7.0), sword=False, glow=0.1),
-         dict(lean=0.55, lunge=0.5, hpitch=0.0, mouth=0.1, crouch=1.0, kneel=1.0, fall=1.45, hL=(10.5, 8.0, 6.0), hR=(-12.5, 7.0, 6.0), sword=False, glow=0.0)]
+# dying: the blow throws his head back, he reels, drops to his knees, sways, then the weight of the grown side takes him over
+# onto it (forward and to his right): the great arm flung out, the plate side up, the head lolling
+DEATH = [dict(lean=-0.05, lunge=-1.8, hpitch=0.6, mouth=1.0, crouch=0.35, roll=-0.1, hL=(10.8, 14.0, -1.0), hR=(-15.0, 13.0, 1.0), sword=False, glow=1.0, spread=0.6),
+         dict(lean=0.2, lunge=-2.4, hpitch=0.3, mouth=0.7, crouch=0.8, roll=-0.06, yaw=0.15, hL=(9.6, 9.0, 0.5), hR=(-14.0, 7.0, 2.0), sword=False, glow=0.7, spread=1.0),
+         dict(lean=0.42, lunge=-1.0, hpitch=-0.1, mouth=0.5, crouch=1.0, kneel=0.6, roll=0.04, hL=(8.6, 5.0, 3.0), hR=(-12.0, 3.4, 3.0), sword=False, glow=0.5),
+         dict(lean=0.56, lunge=0.0, hpitch=-0.35, mouth=0.4, crouch=1.0, kneel=1.0, roll=-0.08, hL=(7.4, 3.0, 5.0), hR=(-12.0, 2.0, 4.0), sword=False, glow=0.4),
+         dict(lean=0.6, lunge=0.3, hpitch=-0.3, mouth=0.3, crouch=1.0, kneel=1.0, fall=0.4, side=-0.7, hL=(8.0, 4.0, 6.0), hR=(-12.0, 9.0, 8.0), sword=False, glow=0.3),
+         dict(lean=0.6, lunge=0.4, hpitch=-0.2, mouth=0.4, crouch=1.0, kneel=1.0, fall=0.95, side=-0.7, hL=(7.0, 3.0, 8.0), hR=(-10.0, 12.0, 11.0), sword=False, glow=0.25),
+         dict(lean=0.5, lunge=0.4, hpitch=0.1, mouth=0.6, crouch=1.0, kneel=1.0, fall=1.42, side=-0.7, hL=(6.0, 3.0, 9.0), hR=(-6.0, 14.0, 14.0), sword=False, glow=0.15),
+         dict(lean=0.5, lunge=0.4, hpitch=0.2, mouth=0.7, crouch=1.0, kneel=1.0, fall=1.56, side=-0.7, hL=(6.0, 2.6, 9.4), hR=(-5.0, 14.6, 14.6), sword=False, glow=0.0)]
 TABLES = {'slam': SLAM, 'sweep': SWEEP, 'charge': CHARGE, 'hurt': HURT, 'stagger': STAGGER, 'death': DEATH}
 
 
@@ -165,14 +188,14 @@ def drivers(kind, i):
     D = dict(BASE)
     if kind == 'idle':
         ph = i / 8 * 2 * math.pi; br = (1 - math.cos(ph)) / 2
-        D.update(br=br, crouch=0.33 + 0.12 * br, lean=0.36 - 0.05 * br, hR=(-12.6, 7.0 + 0.6 * br, 4.4), hL=(8.4, 7.4 + 0.5 * br, 1.2 - 0.3 * br),
+        D.update(br=br, crouch=0.33 + 0.12 * br, lean=0.36 - 0.05 * br, hR=(-14.4, 6.6 + 0.6 * br, 4.0), hL=(8.4, 7.4 + 0.5 * br, 1.2 - 0.3 * br),
                  glow=0.35 + 0.5 * br, mouth=0.15 + 0.3 * br, hpitch=0.06 * br)
     elif kind == 'walk' or (kind == 'charge' and i >= 3):
         run = kind == 'charge'
         ph = (i if not run else i - 3) / (12 if not run else 6) * 2 * math.pi; s, c = math.sin(ph), math.cos(ph)
-        D.update(stride=1.0 if not run else 1.5, legs=((s, max(0.0, c)), (-s, max(0.0, -c))), sway=0.9 * s if not run else 0.4 * s,
+        D.update(stride=1.0 if not run else 1.5, legs=((s, max(0.0, c)), (-s, max(0.0, -c))), sway=1.1 * s if not run else 0.4 * s,
                  crouch=(0.32 + 0.32 * math.sin(ph - 1.7) ** 2) if not run else (0.55 + 0.3 * math.sin(ph - 1.4) ** 2),
-                 roll=0.07 + 0.07 * s if not run else 0.05 + 0.04 * s, yaw=0.13 * s if not run else 0.6 + 0.08 * s,
+                 roll=0.07 + 0.1 * s if not run else 0.05 + 0.05 * s, yaw=0.13 * s if not run else 0.6 + 0.08 * s,
                  lean=0.38 + 0.03 * math.cos(2 * ph) if not run else 0.78, glow=0.5 if not run else 0.9,
                  hR=(-9.4 + 0.3 * s, 7.2 + 0.4 * math.cos(2 * ph), -1.2 + 1.2 * s) if not run else (-9.4, 6.6, -4.0 + 0.6 * s),
                  rest=2.55 if not run else 2.65, bw=0.15,
@@ -190,7 +213,7 @@ def drivers(kind, i):
 # ---------------------------------------------------------------- the pose
 HIP = 14.0
 THIGH, SHIN = 7.4, 7.2
-UPR, FOR = 7.0, 6.8            # the great arm
+UPR, FOR = 7.4, 7.0            # the great arm
 UPL, FOL = 5.4, 5.2            # the man's arm
 
 
@@ -206,15 +229,15 @@ def pose(kind, i, broken=False):
     b = D['br']
     J['waist'] = T(add(pel, [0, 3.6, 0.3]))
     J['chest'] = T(add(pel, [0, 8.6 + 0.4 * b, 0.6]))
-    J['hump'] = T(add(pel, [-0.8, 10.6 + 0.5 * b, -1.4]))
+    J['hump'] = T(add(pel, [-1.6, 11.4 + 0.5 * b, -2.0]))
     J['neck'] = T(add(pel, [0.8, 11.6 + 0.4 * b, 2.4]))
-    J['shR'] = T(add(pel, [-7.6, 10.6 + 0.7 * b, 0.6]))
-    J['massR'] = T(add(pel, [-5.4, 11.0 + 0.8 * b, -0.6]))
-    J['shL'] = T(add(pel, [7.2, 9.6 + 0.4 * b, 0.2]))
+    J['shR'] = T(add(pel, [-8.6, 11.0 + 0.7 * b, 0.4]))
+    J['massR'] = T(add(pel, [-5.6, 12.2 + 0.8 * b, -0.8]))
+    J['shL'] = T(add(pel, [7.0, 8.8 + 0.4 * b, 0.2]))
     J['belt'] = T(add(pel, [0, 1.6, 0.2]))
     # the head: low and forward between the shoulders, shifted to the man's side by the growth
     hp = D['hpitch'] + 0.05 - 0.25 * (lean - 0.34)
-    J['head'] = T(add(pel, [0.2, 15.6 + 0.3 * b - 0.6 * max(0, -D['hpitch']), 3.6 + 0.4 * lean]))
+    J['head'] = T(add(pel, [0.4, 13.0 + 0.3 * b - 0.6 * max(0, -D['hpitch']), 7.2 + 0.4 * lean]))
     ax = lambda d: roty(rotz(rotx(d, lean), roll), yaw)
     J['axes'] = (nrm(ax([1, 0, 0])), nrm(ax([0, 1, 0])), nrm(ax([0, 0, 1])))
     hs = J['axes'][0]; hu0 = nrm(ax([0, math.cos(-lean + hp + 0.25), -math.sin(-lean + hp + 0.25)]))
@@ -264,13 +287,19 @@ def pose(kind, i, broken=False):
     J['tip'] = add(H_, scl(sd, L_GUARD + 0.4 + L_BLADE))
     # dying: he comes down forward, pivoting at the knees
     if D['fall'] > 0:
-        f = D['fall']; piv = v(0, 1.6, (J['kneeL'][2] + J['kneeR'][2]) / 2)
-        lift = 2.8 * math.sin(f)
+        # he goes over toward 'side' (0: on his face, 1: onto his right side), pivoting at the knees; the folded legs follow late
+        f = D['fall']; sd_ = D['side']; piv = v(-1.0 * sd_, 1.6, (J['kneeL'][2] + J['kneeR'][2]) / 2)
+        dr = nrm([-0.8 * sd_, 0.0, 1.0 - 0.45 * sd_]); axr = nrm(cross([0, 1, 0], dr))
+        lift = 2.8 * math.sin(f) * (1 - 0.3 * sd_)
+        R_ = lambda p, a, about=(0, 0, 0): add(about, rod(sub(p, about), axr, a))
+        fl = 0.0                                                            # (the folded legs stay where they knelt)
         for k in list(J):
             if k in ('D', 'axes', 'haxes', 'sd', 'bwid') or not isinstance(J[k], list) or len(J[k]) != 3: continue
-            if k.startswith('knee') or k.startswith('foot'): continue       # the folded legs stay on the floor
-            J[k] = add(rotx(J[k], f, piv), [0, lift * (0.4 if k.startswith('hip') else 1.0), 0])
-        J['axes'] = tuple(nrm(rotx(a, f)) for a in J['axes']); J['haxes'] = tuple(nrm(rotx(a, f)) for a in J['haxes'])
+            if k.startswith('knee') or k.startswith('foot'):
+                if fl > 0: J[k] = R_(J[k], fl, piv)
+                continue
+            J[k] = add(R_(J[k], f, piv), [0, lift * (0.4 if k.startswith('hip') else 1.0), 0])
+        J['axes'] = tuple(nrm(rod(a, axr, f)) for a in J['axes']); J['haxes'] = tuple(nrm(rod(a, axr, f)) for a in J['haxes'])
     J['broken'] = broken
     return J
 
@@ -278,7 +307,7 @@ def pose(kind, i, broken=False):
 # ---------------------------------------------------------------- the sculpt
 def sculpt(theta, kind, i, broken=False, crack_out=None):
     V = View(theta, SCALE); J = pose(kind, i, broken); S = Sculpt(V)
-    S.neps = 1.1; S.aos = 0.7
+    S.neps = 1.4; S.aos = 0.7; S.smooth = 2
     D = J['D']; sx, up, fw = J['axes']; ax = (sx, up, fw)
     ids = {}
     pel, wst, chs, hmp = J['pel'], J['waist'], J['chest'], J['hump']
@@ -289,26 +318,43 @@ def sculpt(theta, kind, i, broken=False, crack_out=None):
     ids['gut'] = S.ell(add(add(wst, scl(fw, 1.0)), scl(up, 0.6)), (3.8, 3.2, 3.4), MAIL, axes=ax)
     S.melt([ids['pel'], ids['waist'], ids['chest'], ids['gut']], 1.8)
     # the swollen flesh: the right breast and side, the back, the great shoulder (pale, rot creeping over its top)
-    ids['fleshR'] = S.ell(add(add(chs, scl(sx, -2.6)), add(scl(fw, 0.9), scl(up, 0.4))), (3.9, 4.0, 3.5), SKIN, axes=ax)
-    ids['hump'] = S.ell(hmp, (5.0, 3.4, 3.6), SKIN, axes=ax)
-    ids['massR'] = S.ell(J['massR'], (4.8, 4.2, 4.6), SKIN, axes=ax)
+    # the swollen flesh: the right breast (a slab of muscle), the hunched back, the great shoulder: a mass higher than his
+    # head, lumped with grown muscle, the rot breaking out over its top and the bone spurs through it
+    MR = lambda p: add(J['massR'], add(add(scl(sx, p[0]), scl(up, p[1])), scl(fw, p[2])))
+    ids['fleshR'] = S.ell(add(add(chs, scl(sx, -2.8)), add(scl(fw, 1.4), scl(up, 0.6))), (4.0, 3.6, 3.0), SKIN, axes=ax)   # the pectoral
+    ids['hump'] = S.ell(hmp, (5.6, 4.2, 4.2), ROT, axes=ax)                                       # the back: gone to rot
+    ids['massR'] = S.ell(J['massR'], (5.8, 5.0, 5.2), SKIN, axes=ax)
+    ids['delt'] = S.ell(MR((-2.8, -0.6, 1.4)), (3.6, 3.8, 3.4), SKIN, axes=ax)                                   # the deltoid over the arm
+    ids['trap'] = S.ell(MR((2.6, 2.4, 0.6)), (3.2, 2.2, 3.0), BRUISE, axes=ax)                                    # the trapezius up to the neck
     S.melt([ids['fleshR'], ids['hump'], ids['massR'], ids['chest']], 1.9); S.join(ids['massR'], ids['waist'], 1.2)
-    rots = []
-    for p, r in (((-6.8, 15.4, -1.4), (2.4, 1.8, 2.4)), ((-3.6, 14.2, -2.8), (1.9, 1.5, 2.0)), ((-9.4, 12.6, -0.6), (1.8, 2.2, 2.0)),
-                 ((-7.6, 13.6, 2.6), (1.6, 1.4, 1.6)), ((-4.2, 11.0, 3.4), (1.5, 1.7, 1.3)), ((-1.8, 12.4, -3.4), (2.0, 1.6, 1.6))):
-        q = add(J['massR'], add(add(scl(sx, p[0] + 6.0), scl(up, p[1] - 12.0)), scl(fw, p[2])))
-        k = S.ell(q, r, ROT, axes=ax); S.join(k, ids['massR'], 1.2); rots.append(k)
-    S.join(rots[1], ids['hump'], 1.0)
+    S.join(ids['delt'], ids['massR'], 1.0); S.join(ids['trap'], ids['massR'], 1.2); S.join(ids['trap'], ids['hump'], 1.2)
+    S.join(ids['delt'], ids['fleshR'], 0.9)
+    rots = []; hot = []
+    # rot lumps: (where on the mass, radii, hot): the big ones split on embers, the rest just black
+    for p, r, h in (((-1.0, 4.4, -1.4), (2.8, 2.0, 2.6), True), ((2.4, 3.0, -2.8), (2.3, 1.7, 2.2), False), ((-4.2, 1.8, -0.8), (2.0, 2.4, 2.2), False),
+                    ((-2.2, 3.4, 2.4), (1.8, 1.5, 1.8), False), ((0.8, 0.0, -4.6), (2.4, 2.2, 1.8), True), ((4.2, 1.2, -3.6), (1.9, 1.6, 1.7), False),
+                    ((-5.4, -1.6, 1.6), (1.6, 1.9, 1.6), False)):
+        k = S.ell(MR(p), r, ROT, axes=ax); S.join(k, ids['massR'], 1.2); rots.append(k)
+        if h: hot.append(k)
+    S.join(rots[1], ids['hump'], 1.0); S.join(rots[5], ids['hump'], 1.0)
+    # bone spurs through the hump and the shoulder: they break the line of his back
+    for p, d, L_, r0 in (((-0.8, 4.2, -1.6), (-0.3, 1.0, -0.4), 6.4, 1.35), ((1.8, 3.4, -3.0), (0.15, 0.9, -0.7), 5.6, 1.25),
+                         ((3.8, 1.8, -3.8), (0.4, 0.7, -0.9), 4.6, 1.1), ((-3.6, 3.0, 0.0), (-0.85, 0.9, -0.1), 4.8, 1.15),
+                         ((-0.2, 1.0, -5.0), (0.0, 0.5, -1.0), 4.0, 1.0)):
+        a0 = MR(p); dd = nrm(add(add(scl(sx, d[0]), scl(up, d[1])), scl(fw, d[2])))
+        k = S.cap(a0, add(a0, scl(dd, L_)), r0, 0.12, SPUR); S.join(k, ids['massR'], 0.5)
     # the man's side: the half breastplate over the left of the chest, the layered pauldron (torn off when broken)
     plate = []
     if not broken:
-        ids['bplate'] = S.ell(add(add(chs, scl(sx, 2.3)), add(scl(fw, 1.5), scl(up, 0.2))), (3.6, 4.1, 3.4), STEEL, axes=ax)
+        ids['bplate'] = S.ell(add(add(chs, scl(sx, 2.2)), add(scl(fw, 1.6), scl(up, 0.2))), (3.4, 4.0, 3.2), STEEL, axes=ax)
         S.join(ids['bplate'], ids['chest'], 0.5); plate.append(ids['bplate'])
-        pa = (nrm(add(sx, scl(up, -0.55))), nrm(add(up, scl(sx, 0.55))), fw)
-        ids['paul'] = S.ell(add(J['shL'], add(scl(up, 1.3), scl(sx, 0.4))), (3.7, 2.1, 3.7), STEEL, axes=pa)
-        ids['paul2'] = S.ell(add(J['shL'], add(scl(up, -0.9), scl(sx, 1.9))), (2.8, 1.5, 3.2), STEEL, axes=pa)
-        S.join(ids['paul'], ids['chest'], 0.6); S.join(ids['paul2'], ids['paul'], 0.4)
-        plate += [ids['paul'], ids['paul2']]
+        # the pauldron: a domed cop and two lames under it, flared, each with its own edge (not melted into each other)
+        pa = (nrm(add(sx, scl(up, -0.6))), nrm(add(up, scl(sx, 0.6))), fw)
+        ids['paul'] = S.ell(add(J['shL'], add(scl(up, 1.4), scl(sx, 0.2))), (3.2, 1.5, 3.3), STEEL, axes=pa)
+        ids['paul2'] = S.ell(add(J['shL'], add(scl(up, 0.0), scl(sx, 1.5))), (2.7, 1.0, 3.0), STEEL, axes=pa)
+        ids['paul3'] = S.ell(add(J['shL'], add(scl(up, -1.3), scl(sx, 2.4))), (2.2, 0.9, 2.6), STEEL, axes=pa)
+        S.join(ids['paul'], ids['chest'], 0.6)
+        plate += [ids['paul'], ids['paul2'], ids['paul3']]
     else:
         ids['shLm'] = S.ell(add(J['shL'], scl(up, 0.6)), (2.6, 2.2, 2.6), SKIN, axes=ax)            # what was under it: skin
         S.join(ids['shLm'], ids['chest'], 1.4)
@@ -338,25 +384,29 @@ def sculpt(theta, kind, i, broken=False, crack_out=None):
     S.poly(rag[:2] + rag[2:], CLOTH, shade=lambda x, y, z, back: -0.15)
     # ---- the head in the wreck of the great helm: steel on the left half, the swollen face pushing out of the right
     hs, hu, hf = J['haxes']; hd = J['head']
-    HP = lambda f, u_, s_: add(hd, add(add(scl(hf, f), scl(hu, u_)), scl(hs, s_)))
+    HP = lambda f, u_, s_: add(hd, scl(add(add(scl(hf, f), scl(hu, u_)), scl(hs, s_)), HS))
     hax = (hs, hu, hf)
     ids['neck'] = S.cap(J['neck'], HP(-1.0, -0.6, 0.0), 2.6, 2.3, SKIN)
     S.join(ids['neck'], ids['chest'], 1.4); S.join(ids['neck'], ids['hump'], 1.4)
-    ids['helm'] = S.ell(HP(0.0, 0.6, 1.0), (3.1, 3.6, 3.3), STEEL, axes=hax)
-    ids['helmtop'] = S.ell(HP(-0.2, 3.0, 0.9), (2.8, 1.0, 3.0), STEEL, axes=hax)
+    # the great helm's left half: a flat-topped can, a brow ridge over the slit (its edge catches the light)
+    R_ = lambda r: tuple(x * HS for x in r)
+    ids['helm'] = S.ell(HP(0.2, 0.6, 1.2), R_((2.7, 3.4, 3.1)), STEEL, axes=hax)
+    ids['helmtop'] = S.ell(HP(0.0, 2.8, 1.0), R_((2.5, 0.9, 2.8)), STEEL, axes=hax)
     S.join(ids['helm'], ids['helmtop'], 0.8)
-    ids['face'] = S.ell(HP(0.9, 0.0, -1.5), (2.7, 2.9, 2.6), SKIN, axes=hax)
-    ids['cheek'] = S.ell(HP(1.3, -0.5, -2.8), (1.6, 1.9, 1.7), SKIN, axes=hax)
-    ids['jaw'] = S.ell(HP(1.6, -2.4 - 0.7 * D['mouth'], -0.6), (2.4, 1.3, 1.9), SKIN, axes=hax)
+    ids['brow'] = S.cap(HP(2.7, 1.7, 2.7), HP(2.9, 1.7, -0.3), 0.6 * HS, 0.5 * HS, STEEL); S.join(ids['brow'], ids['helm'], 0.4)
+    # the right half: the swollen face bursting out of it, a bulging cheek, an underslung jaw that hangs open
+    ids['face'] = S.ell(HP(0.8, 0.5, -1.6), R_((2.6, 3.0, 2.6)), FACE, axes=hax)
+    ids['cheek'] = S.ell(HP(1.5, -0.2, -2.9), R_((1.7, 2.0, 1.8)), FACE, axes=hax)
+    ids['jaw'] = S.ell(HP(1.9, -2.2 - 0.9 * D['mouth'], -0.7), R_((2.6, 1.4, 2.1)), FACE, axes=hax)
     S.melt([ids['face'], ids['cheek'], ids['jaw']], 1.1); S.join(ids['face'], ids['neck'], 1.2); S.join(ids['jaw'], ids['neck'], 1.0)
     S.join(ids['face'], ids['helm'], 0.5)
-    k = S.ell(HP(-0.6, 1.8, -2.2), (1.4, 1.3, 1.4), ROT, axes=hax); S.join(k, ids['face'], 0.8); rots.append(k)
+    k = S.ell(HP(-0.6, 2.0, -2.4), (1.6, 1.5, 1.6), ROT, axes=hax); S.join(k, ids['face'], 0.8); rots.append(k)
     # ---- the great right arm: pale and swollen at the shoulder, black rot from the elbow down, a clawed black hand
     s3, e3, h3 = J['shR'], J['elR'], J['handR']
-    ids['upR'] = S.cap(s3, e3, 3.7, 2.9, SKIN)
-    ids['foR'] = S.cap(e3, lerp(e3, h3, 0.55), 3.1, 3.0, ROT)
-    ids['wrR'] = S.cap(lerp(e3, h3, 0.55), h3, 3.0, 2.2, ROT)
-    ids['handR'] = S.ell(add(h3, scl(J['sd'], 0.2)), (2.7, 2.4, 2.6), ROT)
+    ids['upR'] = S.cap(s3, e3, 4.2, 3.2, SKIN)
+    ids['foR'] = S.cap(e3, lerp(e3, h3, 0.55), 3.3, 3.4, ROT)
+    ids['wrR'] = S.cap(lerp(e3, h3, 0.55), h3, 3.3, 2.4, ROT)
+    ids['handR'] = S.ell(add(h3, scl(J['sd'], 0.2)), (3.0, 2.6, 2.8), ROT)
     S.join(ids['upR'], ids['massR'], 1.1); S.join(ids['upR'], ids['foR'], 1.2); S.join(ids['foR'], ids['wrR'], 1.0); S.join(ids['wrR'], ids['handR'], 1.0)
     k = S.ell(lerp(s3, e3, 0.8), (2.0, 1.8, 2.0), ROT); S.join(k, ids['upR'], 1.0); rots.append(k)     # the rot climbing past the elbow
     for o_ in (-1, 0, 1):                                                        # claws curled round the grip
@@ -398,18 +448,27 @@ def sculpt(theta, kind, i, broken=False, crack_out=None):
         limb_marks(F, key, ids['upR'], VEIN, (0.25, 0.95), 0.35, phase=0.6, n=3)
         limb_marks(F, key, ids['foR'], CRACK, (0.1, 0.95), 0.36, phase=1.4, n=2, hot=glow)
         limb_marks(F, key, ids['wrR'], CRACK, (0.05, 0.8), 0.36, phase=0.2, n=1, hot=glow)
-        for k_ in rots: ell_marks(F, key, k_, glow)
-        flesh_veins(F, key, [ids['massR'], ids['fleshR'], ids['hump']], rots)
+        for k_ in hot: ell_marks(F, key, k_, glow)
+        bruise(F, key, rots + [ids['hump'], ids['foR']])
     S.decals.append(marks_dcl)
 
     def plate_dcl(F, key):
         plate_marks(F, key, S, crack_out)
+        rolled(F, key, plate + [ids['brow']])
     if not broken: S.decals.append(plate_dcl)
     if broken:
         S.decals.append(lambda F, key: torn_edges(F, key, ids))
 
     def face_dcl(F, key):
         face(F, key, S, J, V, ids, D)
+    # inner lines where a part stands in front of the body: the head off the shoulders, the arms off the trunk, the plate off the flesh
+    hd_ids = [ids[k_] for k_ in ('helm', 'helmtop', 'brow', 'face', 'cheek', 'jaw')] + [rots[-1]]
+    arm_ids = [ids[k_] for k_ in ('upR', 'foR', 'wrR', 'handR')]
+    armL = [ids[k_] for k_ in ('upL', 'foL', 'elbL', 'handL')]
+    S.decals.insert(0, lambda F, key: separate(F, key, plate, 2.0))
+    S.decals.insert(0, lambda F, key: separate(F, key, armL, 2.0))
+    S.decals.insert(0, lambda F, key: separate(F, key, arm_ids, 2.2))
+    S.decals.insert(0, lambda F, key: separate(F, key, hd_ids, 1.6))
     S.decals.append(face_dcl)
     return S, J, V
 
@@ -418,23 +477,27 @@ def sword(S, J):
     """the greatsword in the right hand: a leather grip, an iron guard and pommel, a long flat notched blade with a fuller and a
     ground edge (a panel, its tip sunk into the floor when it's planted), a thin spine so it never vanishes edge-on"""
     sd, wv, Hd = J['sd'], J['bwid'], J['handR']
-    S.cap(add(Hd, scl(sd, -2.6)), add(Hd, scl(sd, 1.2)), 0.6, 0.6, GRIP)
-    S.ell(add(Hd, scl(sd, -3.1)), (0.95, 0.95, 0.95), IRON)
-    S.cap(add(J['guard'], scl(wv, 2.9)), add(J['guard'], scl(wv, -2.9)), 0.62, 0.62, IRON)
+    S.cap(add(Hd, scl(sd, -2.8)), add(Hd, scl(sd, 1.2)), 0.7, 0.7, GRIP)
+    S.ell(add(Hd, scl(sd, -3.4)), (1.15, 1.15, 1.15), IRON)
+    # a broad iron cross, its arms turned down toward the blade
+    g0 = J['guard']
+    S.cap(add(g0, add(scl(wv, 3.6), scl(sd, 0.6))), add(g0, scl(wv, 1.0)), 0.55, 0.75, IRON)
+    S.cap(add(g0, add(scl(wv, -3.6), scl(sd, 0.6))), add(g0, scl(wv, -1.0)), 0.55, 0.75, IRON)
+    S.cap(add(g0, scl(wv, 1.1)), add(g0, scl(wv, -1.1)), 0.8, 0.8, IRON)
     b0 = add(J['guard'], scl(sd, 0.4))
-    hw0, hw1 = 2.0, 1.6
+    hw0, hw1 = 2.7, 2.1
     L = L_BLADE
-    edge = []                                                       # the cutting edge (+w side) from hilt to point, with notches
-    notches = (0.24, 0.47, 0.66, 0.8)
-    n_ = 22
-    for k in range(n_ + 1):
-        u = k / n_ * 0.9
-        hw = hw0 + (hw1 - hw0) * u / 0.9
+    edge = []                                                       # the cutting edge (+w side) from hilt to point, with notches bitten out of it
+    notches = ((0.22, 1.1), (0.43, 1.4), (0.52, 0.7), (0.71, 1.2))
+    n_ = 60
+    us = [k / n_ * 0.88 for k in range(n_ + 1)]
+    for u in us:
+        hw = hw0 + (hw1 - hw0) * u / 0.88
         nd = 0.0
-        for nc in notches:
-            if abs(u - nc) < 0.018: nd = 0.7
+        for nc, dp in notches:
+            if abs(u - nc) < 0.028: nd = max(nd, dp * (1 - abs(u - nc) / 0.028 * 0.5))
         edge.append((u, hw - nd))
-    back = [(u, hw0 + (hw1 - hw0) * u / 0.9 - (0.55 if abs(u - 0.4) < 0.015 else 0.0)) for u in [k / n_ * 0.9 for k in range(n_ + 1)]]
+    back = [(u, hw0 + (hw1 - hw0) * u / 0.88 - (0.9 if abs(u - 0.33) < 0.022 else 0.0)) for u in us]
     pts = [add(add(b0, scl(sd, u * L)), scl(wv, w_)) for u, w_ in edge]
     pts.append(add(b0, scl(sd, L)))                                   # the point
     pts += [add(add(b0, scl(sd, u * L)), scl(wv, -w_)) for u, w_ in reversed(back)]
@@ -456,10 +519,11 @@ def sword(S, J):
         p = V.winv([xx, 0.5 * z - yy, z]); r = sub(p, b0)
         a = dot(r, wv); u = dot(r, sd) / L
         s_ = 0.0
-        if abs(a) < 0.36 and u < 0.8: s_ -= 0.42                     # the fuller
-        if a > 0.8: s_ += 0.5                                         # the ground edge catches the light
-        if a < -0.85: s_ -= 0.25
-        if u > 0.93: s_ += 0.3
+        if abs(a + 0.2) < 0.5 and 0.03 < u < 0.7: s_ -= 0.5            # the fuller: a dark groove
+        if a > 1.35: s_ += 0.9                                        # the ground edge: a bright line
+        elif a > 0.5: s_ += 0.12
+        if a < -1.5: s_ -= 0.3
+        if u > 0.9: s_ += 0.4
         return s_
     if len(pts) >= 3: S.poly(pts, BLADE, shade=shade)
     tip = J['tip']
@@ -470,6 +534,40 @@ def sword(S, J):
 
 
 # ---------------------------------------------------------------- decals
+SEP = (26, 16, 24)
+
+
+def rolled(F, key, pids):
+    """the plate's rolled edges: where a lame ends over what is under it, its lip catches the light (a line of the light tone,
+    the highlight where it faces up)"""
+    st = [hk(c) for c in STEEL.t]
+    for pid in pids:
+        A = (F.pid == pid) & np.isin(key, st + [hk(STEEL.rim)])
+        if not A.any(): continue
+        below = np.zeros(key.shape, bool); below[:-1] = (F.pid[1:] != pid) & (key[1:] >= 0)
+        edge = A & below
+        nb = np.zeros(key.shape, bool); nb[:, 1:] |= edge[:, :-1]; nb[:, :-1] |= edge[:, 1:]
+        edge &= nb                                                                    # (a run, not a speck)
+        key[edge & (key == st[0])] = st[1]
+        key[edge & np.isin(key, [st[1], st[2]])] = st[3]
+
+
+def separate(F, key, front, gap):
+    """a dark line on whatever lies well behind the given parts, along their edge (so they stand off what is behind them)"""
+    A = np.isin(F.pid, front) & (key >= 0)
+    if not A.any(): return
+    g = gap * SCALE
+    D_ = F.depth; Hh, Ww = key.shape
+    hit = np.zeros(key.shape, bool)
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        a = np.zeros(key.shape, bool); dn = np.full(key.shape, -1e9)
+        ys0, ys1 = max(0, -dy), Hh - max(0, dy); xs0, xs1 = max(0, -dx), Ww - max(0, dx)
+        a[ys0 + dy:ys1 + dy, xs0 + dx:xs1 + dx] = A[ys0:ys1, xs0:xs1]           # a pixel whose neighbour (-dy,-dx) is in front
+        dn[ys0 + dy:ys1 + dy, xs0 + dx:xs1 + dx] = D_[ys0:ys1, xs0:xs1]
+        hit |= a & ~A & (key >= 0) & (F.pid >= 0) & (D_ < dn - g)
+    key[hit] = hk(SEP)
+
+
 def _view_pts(F, ys, xs):
     fx, fy = getattr(F, 'FXY', (FX, FY))
     Y = ys - fy; Z = (F.depth[ys, xs] + 0.05 * Y) / 1.025
@@ -557,6 +655,22 @@ def ell_marks(F, key, eid, glow):
     key[mk & cm & (glow > 0.55)] = hk(CRACK2)
 
 
+def bruise(F, key, rot_ids):
+    """the skin going over to the rot: a band of bruised tones along where they meet, reaching further in fingers"""
+    rot = np.isin(F.pid, rot_ids) & (key >= 0)
+    sk = {hk(c): hk(BRUISE.t[i]) for i, c in enumerate(SKIN.t)}
+    skin = np.isin(key, list(sk))
+    d = np.full(key.shape, 99.0); d[rot] = 0
+    cur = rot.copy()
+    for n in range(1, 5):
+        p = np.pad(cur, 1); cur = cur | p[1:-1, :-2] | p[1:-1, 2:] | p[:-2, 1:-1] | p[2:, 1:-1]
+        d[cur & (d > n)] = n
+    yy, xx = np.mgrid[0:key.shape[0], 0:key.shape[1]]
+    reach = 1.0 + 1.0 * (np.sin(xx * 0.9 + yy * 0.35) > 0.5) + 1.0 * (np.sin(yy * 1.3 - xx * 0.5) > 0.75)
+    m = skin & (d <= reach) & (d > 0)
+    for a, b in sk.items(): key[m & (key == a)] = b
+
+
 def flesh_veins(F, key, eids, rots):
     """dark veins in the pale running out from where the rot has it: pixels of pale skin within a short reach of a rot pixel,
     on lines following the flesh (a few, branching)"""
@@ -603,6 +717,7 @@ def plate_marks(F, key, S, out):
     """the plate's dents (baked: a darker pit with a lit rim), and its cracks by level into 'out' (not into the sheet)"""
     steel = np.isin(key, [hk(c) for c in STEEL.t] + [hk(STEEL.rim)])
     names = {S.ids['bplate']: 'bplate', S.ids['paul']: 'paul', S.ids['paul2']: 'paul2'}
+    if 'paul3' in S.ids: names[S.ids['paul3']] = 'paul2'
     lvl = np.zeros(key.shape, int); hot = np.zeros(key.shape, bool)
     for eid, nm in names.items():
         ys, xs = np.nonzero((F.pid == eid) & steel)
@@ -658,7 +773,7 @@ def torn_edges(F, key, ids):
 
 def face(F, key, S, J, V, ids, D):
     hs, hu, hf = J['haxes']; hd = J['head']
-    HP = lambda f, u_, s_: add(hd, add(add(scl(hf, f), scl(hu, u_)), scl(hs, s_)))
+    HP = lambda f, u_, s_: add(hd, scl(add(add(scl(hf, f), scl(hu, u_)), scl(hs, s_)), HS))
     # the helm is split where the face has pushed out of it: a crack running back over its crown, a dent in its brow
     steel = np.isin(key, [hk(c) for c in STEEL.t] + [hk(STEEL.rim)])
     for eid in (ids['helm'], ids['helmtop']):
@@ -693,7 +808,7 @@ def face(F, key, S, J, V, ids, D):
             if 0 <= y + dy < H and F.pid[y + dy, x - d_ * 0] == ids['helm']: put(key, x, y + dy, STEEL.t[0])
     # the swollen face's eye: an ember, bulging, under a ridge of flesh
     sp = onsurf(F, HP(2.4, 0.7, -1.9), add(scl(hf, 0.85), scl(hs, -0.45)), reach=6)
-    q = visible(F, sp, FX, FY, tol=1.4, mats=(SKIN, ROT)) if sp else None
+    q = visible(F, sp, FX, FY, tol=1.4, mats=(SKIN, FACE, ROT)) if sp else None
     if q:
         x, y = q
         put(key, x, y - 1, SKIN.line)
@@ -704,7 +819,7 @@ def face(F, key, S, J, V, ids, D):
     # the mouth: an underslung jaw of yellowed teeth, opening on the dark (a furnace when he roars)
     for f_, u_ in ((2.9, -1.7), (2.6, -1.9), (2.2, -2.0)):
         sp = onsurf(F, HP(f_, u_ - 0.4 * D['mouth'], -0.6), add(scl(hf, 1.0), scl(hu, -0.2)), reach=6)
-        q = visible(F, sp, FX, FY, tol=1.4, mats=(SKIN, ROT)) if sp else None
+        q = visible(F, sp, FX, FY, tol=1.4, mats=(SKIN, FACE, ROT)) if sp else None
         if q and F.pid[q[1], q[0]] in (ids['jaw'], ids['face'], ids['cheek']): break
         q = None
     if q:
@@ -724,11 +839,68 @@ def face(F, key, S, J, V, ids, D):
 
 
 # ---------------------------------------------------------------- render
+# the swings' smears: (anim, frame) -> how much of the way from the previous key the smear reaches back (1: all of it)
+SMEARS = {('slam', 4): 0.75, ('sweep', 3): 0.55, ('sweep', 4): 0.8, ('sweep', 5): 0.8, ('sweep', 6): 0.35}
+SM = [(58, 64, 84), (118, 130, 154), (178, 190, 208), (226, 232, 238)]          # dark tail, body, leading edge, the hot line at the edge
+
+
+def smear(F, im, V, kind, i, J1):
+    """a solid crescent swept by the blade from the previous key to this one: stepped tones (dark at the tail, pale toward the
+    blade, a bright line along the path of the point), drawn behind what is nearer than it and never over the sword itself"""
+    back = SMEARS.get((kind, i))
+    if not back: return im
+    J0 = pose(kind, i - 1)
+    n = 14
+    def blade(t):
+        h = lerp(J0['handR'], J1['handR'], t); d = nrm(lerp(J0['sd'], J1['sd'], t))
+        return h, d
+    samples = []
+    for k in range(n + 1):
+        t = 1 - back + back * k / n
+        h, d = blade(t)
+        L0 = L_GUARD + 0.4 + L_BLADE
+        q = []
+        tt = k / n; w = 0.1 + 0.34 * tt                                              # the band widens from the tail to the blade
+        for u in (1.0 - w, 1.0 - w * 0.45, 0.97, 1.03):
+            p3 = add(h, scl(d, L0 * u))
+            if p3[1] < 0.3: p3 = [p3[0], 0.3, p3[2]]
+            q.append(p3)
+        samples.append((k / n, q))
+    a = np.array(im); Hh, Ww = a.shape[:2]
+    dep = F.depth
+    sword_m = set(id(m) for m in (BLADE, IRON, GRIP))
+    swordpix = np.isin(F.mat, [mi for mi, m in enumerate(F.mats) if id(m) in sword_m])
+    from make_boss import fillpoly
+    class B:
+        def __init__(s_): s_.d = {}
+        def set(s_, x, y, c):
+            x, y = int(round(x)) + FX, int(round(y)) + FY
+            if 0 <= x < Ww and 0 <= y < Hh: s_.d[(x, y)] = c
+    buf = B()
+    P = V.p
+    for k in range(n):
+        (t0, q0), (t1, q1) = samples[k], samples[k + 1]
+        dz = (V.depth(q0[1]) + V.depth(q1[1])) / 2
+        for band, (j0, j1) in enumerate(((0, 1), (1, 2), (2, 3))):
+            tone = (0 if t1 < 0.4 else 1) if band < 2 else (1 if t1 < 0.3 else 2 if t1 < 0.75 else 3)
+            if band == 0 and t1 < 0.25: continue
+            poly = [P(q0[j0]), P(q0[j1]), P(q1[j1]), P(q1[j0])]
+            fillpoly(buf, poly, lambda x, y, c=(SM[tone], dz): c)
+    for (x, y), (c, dz) in buf.d.items():
+        if swordpix[y, x]: continue
+        if a[y, x, 3] > 0 and dep[y, x] > dz - 0.5: continue                      # something of him is in front of the smear
+        if a[y, x, 3] > 0 and tuple(a[y, x, :3]) == INK and dep[y, x] < -1e8:     # (his outline next to it: keep it)
+            continue
+        a[y, x] = list(c) + [255]
+    return Image.fromarray(a, 'RGBA')
+
+
 def paint(theta, kind, i, broken=False):
     cr = []
     S, J, V = sculpt(theta, kind, i, broken, None if broken else cr)
     F = render(S, W, H, FX, FY)
     im = seal(finish(F, edge=2.4, minbit=6, slits=2))
+    im = smear(F, im, V, kind, i, J)
     ck = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     a = np.array(im)
     if cr:
@@ -781,21 +953,20 @@ def sword_lying(ang):
     return seal(finish(F, edge=2.0, minbit=3, slits=1))
 
 
-DB_W = DB_H = 32
+DB_W = DB_H = 48
 
 
-def debris(piece, ang):
+def debris(piece, ang, inside=False):
     """a piece of the plate lying on the floor, a little askew: the pauldron (two lames, rivets) or the half breastplate (its
     keel down the middle), dented and cracked right through, the dark of its hollow showing under the raised edge"""
     V = View(ang, SCALE); S = Sculpt(V); S.neps = 1.0; S.aos = 0.5
     cr = []
     tilt = (nrm([1, 0.35, 0]), nrm([-0.35, 1, 0]), nrm([0, 0, 1]))
     if piece == 'paul':
-        S.ids = {'paul': S.ell([0, 0.0, 0], (4.4, 1.5, 4.4), DSTEEL, axes=tilt), 'paul2': S.ell([2.2, -0.3, -2.8], (3.4, 1.1, 3.0), DSTEEL, axes=tilt), 'bplate': -1}
-        S.join(S.ids['paul'], S.ids['paul2'], 0.3)
+        S.ids = {'paul': S.ell([0, 0.0, 0], (6.2, 2.0, 6.0), DSTEEL, axes=tilt), 'paul2': S.ell([3.2, -0.5, -4.0], (4.8, 1.5, 4.2), DSTEEL, axes=tilt), 'bplate': -1}
     else:
-        S.ids = {'bplate': S.ell([0, 0.0, 0], (4.0, 1.4, 5.2), DSTEEL, axes=tilt), 'paul': -1, 'paul2': -2}
-        k = S.cap([0.5, 1.4, -4.2], [0.5, 1.4, 4.2], 0.5, 0.5, DSTEEL); S.join(k, S.ids['bplate'], 0.6)
+        S.ids = {'bplate': S.ell([0, 0.0, 0], (5.6, 1.9, 7.2), DSTEEL, axes=tilt), 'paul': -1, 'paul2': -2}
+        k = S.cap([0.7, 1.9, -5.8], [0.7, 1.9, 5.8], 0.7, 0.7, DSTEEL); S.join(k, S.ids['bplate'], 0.8)
     S.decals.append(lambda F, key: plate_marks(F, key, S, cr))
 
     def worn(F, key):
@@ -818,6 +989,23 @@ def debris(piece, ang):
         for x, y, c, lv in cr:
             if key[y, x] >= 0: put(key, x, y, c if c != CRK_HOT else CRK_DARK)
     S.decals.append(bake)
+
+    def hollow(F, key):
+        # turned over: the inside of the shell, dark, inside a lit rolled rim with its rivets
+        fig = key >= 0
+        inner = fig.copy()
+        for _ in range(2):
+            p = np.pad(inner, 1); inner = inner & p[1:-1, :-2] & p[1:-1, 2:] & p[:-2, 1:-1] & p[2:, 1:-1]
+        rim = fig & ~inner
+        lit = np.isin(key, [hk(DSTEEL.t[2]), hk(DSTEEL.t[3]), hk(DSTEEL.rim)])
+        key[inner] = np.where(lit[inner], hk(DSTEEL.t[0]), hk(DSTEEL.line))
+        p = np.pad(inner, 1); deep = inner & p[:-2, 1:-1] & p[1:-1, :-2]
+        key[inner & ~deep] = hk(DSTEEL.t[0])
+        ys, xs = np.nonzero(rim)
+        for n, (y, x) in enumerate(zip(ys, xs)):
+            if (x + 2 * y) % 5 == 0: key[y, x] = hk(DSTEEL.t[3])
+            elif y < np.mean(ys): key[y, x] = hk(DSTEEL.t[2])
+    if inside: S.decals.append(hollow)
     F = render(S, DB_W, DB_H, DB_W // 2, DB_H // 2 + 4); F.FXY = (DB_W // 2, DB_H // 2 + 4)
     return seal(finish(F, edge=2.0, minbit=3, slits=1))
 
@@ -860,7 +1048,7 @@ if __name__ == '__main__':
         for k in range(16): sw.paste(sword_lying(k * math.pi / 8), (k * SW_W, 0))
         sw.save(os.path.join(OUT, 'brute_sword.png'))
         db = Image.new('RGBA', (DB_W * 8, DB_H), (0, 0, 0, 0))
-        for j, (pc, a) in enumerate([(p_, a_) for p_ in ('paul', 'bplate') for a_ in (0.3, 1.9, 3.4, 4.9)]): db.paste(debris(pc, a), (j * DB_W, 0))
+        for j, (pc, a) in enumerate([(p_, a_) for p_ in ('paul', 'bplate') for a_ in (0.3, 1.9, 3.4, 4.9)]): db.paste(debris(pc, a, inside=j % 2 == 1), (j * DB_W, 0))
         db.save(os.path.join(OUT, 'brute_debris.png'))
         P = {d: {f: [] for f in ('hand', 'tip', 'guard', 'head', 'shL', 'chest')} for d in ROWS}
         for d in ROWS:
@@ -869,7 +1057,7 @@ if __name__ == '__main__':
                 for f in q: P[d][f].append(q[f])
         json.dump({'image': 'brute_sheet.png', 'broken': 'brute_broken.png', 'cracks': 'brute_cracks.png', 'shadow': 'brute_shadow.png',
                    'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS, 'columns': ['%s %d' % (k, i + 1) for k, i in COLS],
-                   'animations': ANIMS, 'head_r': [5, 5],
+                   'animations': ANIMS, 'head_r': [6, 6],
                    'strike': {'slam': {'raise': 2, 'impact': 5, 'free': 8}, 'sweep': {'glint': 1, 'from': 3, 'to': 6}, 'charge': {'run': 3}},
                    'points': {'fields': ['x', 'g', 'h', 'front'], 'rows': P,
                               'notes': 'per row, per column of the sheet: hand (the great hand), tip and guard of the sword, shL (the armoured shoulder), chest: [x across, g down the screen on the ground, h up, front: nearer the viewer than the chest]; head: its centre in frame pixels'},

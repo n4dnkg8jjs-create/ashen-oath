@@ -7,9 +7,13 @@
 //              the eye, the maw, the arms' roots and the boss's heads are on every frame.
 //   eye:       a slit down a swollen almond of flesh in a dark socket, parting on an ember glow (the demons' hot accent):
 //              it turns toward the knight, shuts to a seam to blink, is squeezed thin when hurt, opens wide when it attacks.
-//   tentacles: chains (verlet with a pose they are pulled toward) that sway, rear, whip down on a marked spot and lie there.
+//   tentacles: long ropes (Limb: momentum, gravity, floor friction, links kept to length, muscles bending it joint by joint
+//              stiff at the root and loose at the tip, a reach that drags the front after the tip; walls and pillars slide it
+//              round). They lie in coils, uncoil and feel along the floor at the knight, gather into an S with the front raised
+//              (the tell, over a mark), lash out (the S runs down them, the tip slaps the mark), lie spent and snap back.
 //              Any part of one that the knight's weapon reaches can be hit; two hits cut it there. The stump sprays and pulls
-//              back in, the cut length falls and writhes, and after a few seconds another pushes out.
+//              back in, the cut length falls and writhes, and after a few seconds another pushes out. Drawn as tubes rastered
+//              into one atlas a frame (TubeAtlas), each stretch put down at its own depth.
 //   vomit:     no cannon shot: it convulses, then the sludge comes up in gulps, each a few big glossy gobbets that fly in an
 //              arc, run together as they land, splash smaller globs on and pool into a solid puddle with a thick lip that hurts
 //              and slows while it is fresh, then dries and fades.
@@ -264,7 +268,26 @@ function tubeSamples(N, n, dia, f0, f1, len, S) {
 // samples a..b of a tube: outline, then three flat tones (shade below and right, light along the upper left), then its dots
 // (suckers along the underside of an arm, the knuckles of a spine along the top of a neck). The tones run a little past
 // both ends, so a tube drawn in several pieces (each at its own depth) shows no seam.
+// (Drawn into memory a pixel at a time and put on the screen in one piece: a long tube is thousands of overlapping discs, too
+// many to stamp one by one with the canvas. Too big for the scratch, it falls back to stamping.)
+const TUBE = { W: 512, H: 384 }, DISC = {}, C32 = {};
+function disc(d) {                                                   // a disc's rows as [dy, x0, x1) runs, the same pixels as stamp()
+  if (DISC[d]) return DISC[d];
+  const r2 = d * d / 4 - 0.3, out = [];
+  for (let y = 0; y < d; y++) { let x0 = -1, x1 = -1; for (let x = 0; x < d; x++) if (d <= 2 || (x + 0.5 - d / 2) ** 2 + (y + 0.5 - d / 2) ** 2 <= r2) { if (x0 < 0) x0 = x; x1 = x + 1; } if (x0 >= 0) out.push(y, x0, x1); }
+  return (DISC[d] = out);
+}
+const col32 = h => C32[h] || (C32[h] = P32([parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]));
 function drawTube(c, S, a, b, pal, side, deco) {
+  const r = tubeRect(S, a, b); if (!r) return;
+  const w = r.x1 - r.x0, h = r.y1 - r.y0;
+  if (w > TUBE.W || h > TUBE.H) return drawTubeStamps(c, S, a, b, pal, side, deco);
+  if (!TUBE.buf) { TUBE.buf = new Uint32Array(TUBE.W * TUBE.H); TUBE.img = new ImageData(new Uint8ClampedArray(TUBE.buf.buffer), TUBE.W, TUBE.H); TUBE.cv = makeCanvas(TUBE.W, TUBE.H); TUBE.ctx = TUBE.cv.getContext('2d'); }
+  rasterTube(TUBE.buf, TUBE.W, 0, 0, r, S, a, b, pal, side, deco);
+  TUBE.ctx.putImageData(TUBE.img, 0, 0, 0, 0, w, h);
+  c.drawImage(TUBE.cv, 0, 0, w, h, r.x0, r.y0, w, h);
+}
+function drawTubeStamps(c, S, a, b, pal, side, deco) {
   const m = S.m; if (b <= a || !m) return;
   const T = pal.st || (pal.st = { ink: [], shade: [], mid: [], lit: [] }), st = (k, d) => T[k][d] || (T[k][d] = stamp(d, pal[k])), X = S.x, Y = S.y, D = S.d;
   for (let j = a; j < b; j++) { const d = D[j]; c.drawImage(st('ink', d + 2), Math.round(X[j] - d / 2) - 1, Math.round(Y[j] - d / 2) - 1); }
@@ -277,6 +300,64 @@ function drawTube(c, S, a, b, pal, side, deco) {
     const d = D[j]; if (d < 4 || Math.floor(S.q[j] / deco.gap) === Math.floor(S.q[j - 1] / deco.gap)) continue;
     const tx = X[j + 1] - X[j - 1], ty = Y[j + 1] - Y[j - 1], L = Math.hypot(tx, ty) || 1, k = d * deco.off * side;
     c.fillRect(Math.round(X[j] - ty / L * k - 0.5), Math.round(Y[j] + tx / L * k - 0.5), 1, 1);
+  }
+}
+// Every long tube on screen is rastered into one atlas once a frame and put on its canvas in one go; each piece is then
+// drawn from it at its own depth (one upload a frame, not one a piece: the upload is what costs).
+const TubeAtlas = {
+  W: 1024, H: 768, id: '',
+  stale() { return typeof Game === 'undefined' || this.id !== Game.frame + ':' + Game.time; },
+  build(G) {
+    this.id = G.frame + ':' + G.time; this.n = (this.n || 0) + 1;
+    if (!this.buf) { this.buf = new Uint32Array(this.W * this.H); this.img = new ImageData(new Uint8ClampedArray(this.buf.buffer), this.W, this.H); this.cv = makeCanvas(this.W, this.H); this.ctx = this.cv.getContext('2d'); }
+    const vx0 = Cam.fx - 48, vy0 = Cam.fy - 48, vx1 = Cam.fx + W + 48, vy1 = Cam.fy + H + 48;
+    let px = 0, py = 0, rh = 0, used = 0;
+    const piece = (o, k, S, a, b, pal, side, deco) => {
+      const r = tubeRect(S, a, b); if (!r) return;
+      if (r.x1 < vx0 || r.x0 > vx1 || r.y1 < vy0 || r.y0 > vy1) return;                // (off screen: nothing to draw)
+      const w = r.x1 - r.x0, h = r.y1 - r.y0; if (w > this.W || h > this.H) return;
+      if (px + w > this.W) { px = 0; py += rh + 1; rh = 0; }
+      if (py + h > this.H) return;
+      rasterTube(this.buf, this.W, px, py, r, S, a, b, pal, side, deco);
+      (o._atl || (o._atl = []))[k] = { n: this.n, sx: px, sy: py, w, h, x: r.x0, y: r.y0 };
+      px += w + 1; rh = Math.max(rh, h); used = Math.max(used, py + rh);
+    };
+    // (cleared as it is filled: each piece clears its own box first)
+    for (const h of G.hazards) {
+      if (h instanceof TentSection && h.T instanceof Limb) { const q = h.T.partSpec(h.i0, h.i1); if (q) piece(h.T, h.i0, h.T.S, q[0], q[1], q[2], h.T.side, q[3]); }
+      else if (h instanceof SeveredTentacle && !h.pal) piece(h, 0, h.S, 0, h.S.m, h.head ? TPAL.neck : TPAL.arm, h.side, h.head ? DECO.neck : DECO.arm);
+    }
+    if (used > 0) this.ctx.putImageData(this.img, 0, 0, 0, 0, this.W, used + 1);
+  },
+  // draw o's piece k from the atlas if it is there (else false: draw it directly)
+  draw(c, o, k) {
+    if (this.stale()) this.build(Game);
+    const e = o._atl && o._atl[k]; if (!e || e.n !== this.n) return false;
+    c.drawImage(this.cv, e.sx, e.sy, e.w, e.h, e.x, e.y, e.w, e.h); return true;
+  },
+};
+// the box a tube's samples a..b cover (with the tones run on past both ends, and the outline)
+function tubeRect(S, a, b) {
+  const m = S.m; if (b <= a || !m) return null;
+  const X = S.x, Y = S.y, D = S.d, a2 = Math.max(0, a - 7), b2 = Math.min(m, b + 7);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let j = Math.min(a, a2); j < Math.max(b, b2); j++) { const d = D[j], px = Math.round(X[j] - d / 2) - 1, py = Math.round(Y[j] - d / 2) - 1; if (px < x0) x0 = px; if (py < y0) y0 = py; if (px + d + 2 > x1) x1 = px + d + 2; if (py + d + 2 > y1) y1 = py + d + 2; }
+  return { x0, y0, x1, y1 };
+}
+// samples a..b of a tube rastered into buffer B (stride W_) with the box r's corner at (ox, oy)
+function rasterTube(B, W_, ox, oy, r, S, a, b, pal, side, deco) {
+  const X = S.x, Y = S.y, D = S.d, m = S.m, a2 = Math.max(0, a - 7), b2 = Math.min(m, b + 7), w = r.x1 - r.x0, h = r.y1 - r.y0, dx = ox - r.x0, dy = oy - r.y0;
+  for (let y = 0; y < h; y++) B.fill(0, (oy + y) * W_ + ox, (oy + y) * W_ + ox + w);
+  const put = (d, px, py, col) => { const R = disc(d); for (let k = 0; k < R.length; k += 3) { const o = (py + dy + R[k]) * W_ + dx + px; B.fill(col, o + R[k + 1], o + R[k + 2]); } };
+  const ink = col32(pal.ink), shade = col32(pal.shade), mid = col32(pal.mid), lit = col32(pal.lit), dot = col32(pal.dot);
+  for (let j = a; j < b; j += D[j] >= 7 ? 2 : 1) { const d = D[j]; put(d + 2, Math.round(X[j] - d / 2) - 1, Math.round(Y[j] - d / 2) - 1, ink); }
+  for (let j = a2; j < b2; j += D[j] >= 7 ? 2 : 1) { const d = D[j]; put(d, Math.round(X[j] - d / 2), Math.round(Y[j] - d / 2), d <= 2 ? mid : shade); }
+  for (let j = a2; j < b2; j += D[j] >= 7 ? 2 : 1) { const d = D[j]; if (d >= 3) put(d - 1, Math.round(X[j] - d / 2), Math.round(Y[j] - d / 2), mid); }
+  for (let j = a2; j < b2; j++) { const d = D[j]; if (d >= 4) put(Math.max(1, (d * 0.42) | 0), Math.round(X[j] - d / 2) + 1, Math.round(Y[j] - d / 2) + 1, lit); }
+  for (let j = Math.max(1, a); j < Math.min(m - 1, b); j++) {
+    const d = D[j]; if (d < 4 || Math.floor(S.q[j] / deco.gap) === Math.floor(S.q[j - 1] / deco.gap)) continue;
+    const tx = X[j + 1] - X[j - 1], ty = Y[j + 1] - Y[j - 1], L = Math.hypot(tx, ty) || 1, k = d * deco.off * side, px = Math.round(X[j] - ty / L * k - 0.5) - r.x0, py = Math.round(Y[j] + tx / L * k - 0.5) - r.y0;
+    if (px >= 0 && py >= 0 && px < w && py < h) B[(oy + py) * W_ + ox + px] = dot;
   }
 }
 // the raw end of a cut tube: dark rim, wet meat, a pale core
@@ -428,7 +509,7 @@ class Tentacle {
     const P = G.player, N = this.nodes, n = this.n;
     if (this.end.dead && this.state !== 'stump' && this.state !== 'retract' && !this.gone) { this.end = new TentacleEnd(this); G.enemies.push(this.end); }      // (taken from the list by something else: put back)
     const E = this.end; let best = -1, bd = 1e9;
-    if (this.hittable()) for (let i = Math.max(2, Math.ceil(n * 0.3)); i < n; i++) {
+    if (this.hittable()) for (let i = Math.max(2, Math.ceil(n * (this.hitFrom || 0.3))); i < n; i++) {
       const p = N[i]; if (p.z > 24) continue;
       const d = Math.hypot(p.x - P.x, p.y - P.y); if (d < bd) { bd = d; best = i; }
     }
@@ -490,7 +571,7 @@ class Tentacle {
     return false;
   }
   sever(G, k, cut, away) {
-    k = clamp(k, Math.max(2, Math.ceil(this.n * 0.25)), Math.max(2, Math.floor(this.n * 0.58))); const p = this.nodes[k];
+    k = clamp(k, Math.max(2, Math.ceil(this.n * (this.cutFrom || 0.25))), Math.max(2, Math.floor(this.n * (this.cutTo || 0.58)))); const p = this.nodes[k];
     addHazard(new SeveredTentacle(this, k, away));
     this.n = k + 1; this.nodes.length = k + 1; this.state = 'stump'; this.t = 0; this.end.dead = true;
     Blood.spray(p.x, p.y, p.z + 2, away, 0.6, 30, 210); Blood.spray(p.x, p.y, p.z + 2, cut, 0.3, 10, 240, { vzMin: 40, vzMax: 110 }); Blood.mistPuff(p.x, p.y, p.z + 2, away, 6);
@@ -547,6 +628,206 @@ class Tentacle {
   }
 }
 const G_blink = () => Game.frame % 6 < 3;
+
+// ------------------------------------------------------------------ a long limb (the monoliths' arms, the boss's necks)
+// A rope simulated as one: each step every node keeps its momentum (damped hard where it drags on the floor, lightly in the
+// air), falls, and is kept a link's length from the one before it, the root pinned in the body. Its muscles work joint by
+// joint, root to tip: each link is pulled toward the heading of the link before it, turned by the bend its state asks for
+// at that point (stiff at the root, loose toward the tip, so a movement runs down it as a wave and the tip lags and whips).
+// A reach pulls the tip at a point and drags the front after it (a pass from the tip back, then the lengths kept from the
+// root). Walls and pillars push it back: it slides round them. At rest it lies in coils; with the knight near it uncoils and
+// feels along the floor toward him, the tip lifting and sweeping; to lash it gathers into an S with its front raised and
+// drawn back (the tell, with the mark), then the S runs out down its length, straightening from the root, and the tip slaps
+// down on the mark (only that does harm). Spent, it lies slack (cut it then, anywhere along it) and snaps back into its coils.
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+class Limb extends Tentacle {
+  constructor(o, slot, cfg) {
+    super(o, slot, cfg);
+    this.coil = 1; this.gath = 0; this.front = 0; this.curlS = (slot.i === 2 || (slot.face !== undefined && (slot.face & 1))) ? -this.side : this.side;
+    this.wph = bv(0, TAU); this.feel = bv(0, TAU); this.arc = bv(0.4, 2.2); this.tight = bv(18, 30); this.hitFrom = 0.1; this.cutFrom = 0.12; this.cutTo = 0.86; this.mode = 'rest'; this.K = 8; this.tipK = 0.3;
+    this.dia = f => Math.max(1, Math.round(lerp(cfg.d0, cfg.d1, Math.pow(clamp(f, 0, 1), 1.2))));
+    this.mz = []; for (let i = 0; i < this.n0; i++) this.mz.push(this.dia(i / (this.n0 - 1)) * 0.45);
+    this.goal = { x: 0, y: 0, z: 0 }; this.gw = 0; this.back = 0; this.cracked = false;
+  }
+  register(G) { G.enemies.push(this.end); for (let i = 0; i < this.n - 1; i += 4) addHazard(new TentSection(this, i, Math.min(i + 4, this.n - 1))); }
+  lash(tx, ty, o) { super.lash(tx, ty, o); this.gath = Math.max(this.gath, 0.05); this.cracked = false; }
+  sweep(a0, a1, R, o) { super.sweep(a0, a1, R, o); this.sg = Math.sign(a1 - a0) || 1; }
+  // lying: a long easy arc out from the body, the last third wound into a loose coil; uncoiled (feeling for him) a serpentine
+  // wave runs down it from the root
+  restBend(s) {
+    const T = this.clock, ph = this.wph, c = this.coil;
+    const curl = this.curlS * (this.arc + this.tight * c * Math.pow(sstep(0.5, 1, s), 1.2));
+    const wave = (0.9 + 2.6 * (1 - c)) * Math.sin(TAU * 0.32 * T - TAU * 1.1 * s + ph) * (0.3 + 0.7 * s);
+    return curl + wave + 1.2 * c * Math.sin(T * 0.7 + ph) * sstep(0.4, 1, s);
+  }
+  // the bend wanted at s (0 root .. 1 tip), in radians over the whole length
+  bendAt(s) {
+    const T = this.clock, ph = this.wph;
+    const gather = g => g * (13 * Math.sin(TAU * 1.05 * s + 0.5) * (1 - 0.25 * s) - this.curlS * 9 * sstep(0.7, 1, s) + 1.6 * Math.sin(T * 44 + s * 9) * s);    // the S it gathers into, trembling
+    switch (this.mode) {
+      case 'rest': return this.restBend(s);
+      case 'gather': return this.restBend(s) * (1 - this.gath) + gather(this.gath);
+      case 'lash': {
+        const f = this.front, w = sstep(f - 0.22, f, s), bump = 7 * Math.sin(Math.PI * clamp((s - f + 0.3) / 0.3, 0, 1)) * (1 - f * 0.5);
+        return w * gather(1) + (1 - w) * bump * this.curlS;
+      }
+      case 'wind': return this.sg * -7 * Math.sin(Math.PI * s) * this.gath + 1.2 * Math.sin(T * 40 + s * 8) * s * this.gath;
+      case 'sweep': return this.sg * -3.2 * s;
+      case 'thrash': return 11 * Math.sin(T * 14 + ph - s * 7) + 4 * Math.sin(T * 23 - s * 13);
+      default: return 0;
+    }
+  }
+  // the height wanted at s: down out of the body onto the floor, then along it; what each state lifts
+  zAt(s, A, i) {
+    const sr = clamp(A.z * 1.5 / this.len, 0.06, 0.32), base = this.mz[i], root = s < sr ? A.z * (1 - s / sr) ** 2 : 0, T = this.clock;
+    switch (this.mode) {
+      case 'rest': {
+        let z = base + root;
+        if (this.head) z += (17 + 4 * Math.sin(T * 1.1 + this.ph)) * sstep(0.8, 1, s);                         // a head held up off the floor, looking
+        else z += (1 - this.coil) * (3 + 3 * Math.sin(T * 2.3 + this.feel)) * sstep(0.86, 1, s);           // the tip lifted a little, feeling
+        return z;
+      }
+      case 'gather': case 'lash': {
+        const H = (this.head ? 40 : 24) * (this.mode === 'lash' ? 1 : this.gath), up = H * sstep(0.48, 0.92, s) - H * 0.25 * sstep(0.92, 1, s);
+        if (this.mode === 'lash' && s < this.front) return base + root * (1 - this.front) + 5 * Math.sin(Math.PI * s) * (1 - this.front);
+        return base + root + up;
+      }
+      case 'wind': return base + root + 12 * this.gath * sstep(0.5, 1, s);
+      case 'sweep': return base + root * 0.6 + 2;
+      case 'hold': return base + root * 0.5 + lerp(0, this.hz, sstep(0.4, 1, s)) + 10 * Math.sin(Math.PI * s);
+      case 'thrash': return base + root + 7 * Math.abs(Math.sin(T * 9 + this.ph)) * s;
+      default: return base;
+    }
+  }
+  update(dt, G) {
+    if (this.gone) return;
+    this.t += dt; this.clock += dt; this.flashT -= dt;
+    const P = G.player, A = this.anchor(), aim = Math.atan2((P.y - A.y) / YK, P.x - A.x), D = Math.hypot(P.x - A.x, (P.y - A.y) / YK), reach = this.groundReach(A);
+    let grav = 320, fg = 0.72; this.mode = 'rest'; this.K = 8; this.tipK = 0.3; this.gw = 0; this.back = 0; this.hold_ = 0.7;
+    if (!this.settled && this.ext >= 1 && this.state === 'idle') { this.settled = true; for (let k = 0; k < 150; k++) { this.clock += DT; this.solve(DT, A, G, 320, 0.72); } }
+    const toward = (a, rate) => { this.dir += angDiff(this.dir, a) * Math.min(1, dt * rate); };
+    switch (this.state) {
+      case 'wake': this.coil = 1; if (this.t >= this.wake) { this.state = 'emerge'; this.t = 0; this.burst(G, A); } break;
+      case 'emerge': this.ext = Math.min(1, this.ext + dt / 0.85); this.K = 12; this.coil = damp(this.coil, 0.5, 2, dt); toward(this.slot.out, 3); if (this.ext >= 1) { this.state = 'idle'; this.t = 0; } break;
+      case 'idle': case 'flinch': {
+        const near = P.alive && D < reach + 70 && !this.o.dummy;
+        this.coil = damp(this.coil, near ? 0.08 : 0.72 + 0.28 * Math.sin(this.clock * 0.37 + this.ph), near ? 2.6 : 0.9, dt); this.gath = damp(this.gath, 0, 6, dt);
+        toward(near ? this.slot.out + clamp(angDiff(this.slot.out, aim), -1.3, 1.3) : this.slot.out + 0.4 * Math.sin(this.clock * 0.27 + this.ph), 1.6);
+        this.K = this.state === 'flinch' ? 3 : 9;
+        if (near) {                                                         // it feels its way along the floor at him, stopping short
+          const R = clamp(D - (this.head ? 30 : 22), reach * 0.3, reach * 0.94), la = this.dir + 0.24 * Math.sin(this.clock * 1.3 + this.feel);
+          this.goal.x = A.x + Math.cos(la) * R; this.goal.y = A.y + Math.sin(la) * R * YK; this.goal.z = this.head ? 18 : this.mz[this.n0 - 1] + 3;
+          this.gw = 0.1 * (1 - this.coil); this.back = 0.35;
+        }
+        if (this.state === 'flinch' && this.t > 0.3) this.state = 'idle';
+        break;
+      }
+      case 'rear':
+        if (this.grabbing && this.t < this.rearT - 0.22) {                 // the grab follows him until the last moment
+          const dx = P.x - A.x, dy = (P.y - A.y) / YK, d = Math.hypot(dx, dy) || 1, kk = Math.min(1, reach / d);
+          this.tx = damp(this.tx, A.x + dx * kk, 5, dt); this.ty = damp(this.ty, A.y + dy * kk * YK, 5, dt);
+        }
+        this.mode = 'gather'; this.K = 15; this.tipK = 0.45; this.gath = Math.min(1, this.gath + dt / (this.rearT * 0.55)); this.coil = damp(this.coil, 0, 6, dt);
+        toward(Math.atan2((this.ty - A.y) / YK, this.tx - A.x), 12);
+        if (this.t >= this.rearT) { this.state = 'strike'; this.t = 0; this.front = 0; Audio2.play('swingHeavy', this.head ? 0.8 : 1.2); }
+        break;
+      case 'strike': {
+        const Ts = this.head ? 0.27 : 0.23, u = this.t / Ts, tip = this.nodes[this.n - 1];
+        this.mode = 'lash'; this.K = 30; this.tipK = 0.6; this.front = Math.min(1.25, u * 1.2); fg = 0.8; this.hold_ = 0.45;
+        toward(Math.atan2((this.ty - A.y) / YK, this.tx - A.x), 20);
+        this.goal.x = this.tx; this.goal.y = this.ty; this.goal.z = this.mz[this.n0 - 1]; this.gw = u > 0.72 ? 0.9 : 0.25 * u * u; this.back = clamp(u * 1.3, 0, 1);
+        if (!this.cracked && u > 0.78) { this.cracked = true; Audio2.play('whipCrack', this.head ? 0.7 : 0.95); }
+        if (u >= 1 || (u > 0.6 && Math.hypot(tip.x - this.tx, tip.y - this.ty, tip.z) < 6)) this.impact(G);
+        break;
+      }
+      case 'lie':
+        this.K = 0; grav = 700; fg = 0.55; this.gath = 0; this.coil = 0;
+        if (this.t >= this.lieT) { this.state = 'recoil'; this.t = 0; if (this.under) { this.under = false; FX.puff(this.tx, this.ty, 5, 30, null, '#5a5058'); } }
+        break;
+      case 'recoil':                                                         // it snaps back into its coils
+        this.K = 24; this.tipK = 0.5; this.coil = Math.min(1, this.coil + dt / 0.16);
+        if (this.t > 0.36) { this.state = 'idle'; this.t = 0; }
+        break;
+      case 'wind': this.mode = 'wind'; this.K = 12; this.gath = Math.min(1, this.gath + dt / (this.windT * 0.6)); toward(this.sa0 - this.sg * 0.3, 8); if (this.t >= this.windT) { this.state = 'sweep'; this.t = 0; Audio2.play('swingHeavy', 0.6); } break;
+      case 'sweep': {
+        this.mode = 'sweep'; this.K = 26; this.tipK = 0.6; fg = 0.85;
+        this.sa = this.sa0 + (this.sa1 - this.sa0) * easeInOutQuad(clamp(this.t / this.sweepT, 0, 1)); this.dir = this.sa - this.sg * 0.15;
+        this.goal.x = A.x + Math.cos(this.sa) * this.sR; this.goal.y = A.y + Math.sin(this.sa) * this.sR * YK; this.goal.z = this.mz[this.n0 - 1] + 2; this.gw = 0.5; this.back = 0.8;
+        this.sweepHit(G);
+        if (this.t >= this.sweepT) { this.state = 'lie'; this.t = 0; this.lieT = 0.6; this.gath = 0; }
+        break;
+      }
+      case 'hold': this.mode = 'hold'; this.K = 22; this.goal.x = this.tx; this.goal.y = this.ty; this.goal.z = this.hz; this.gw = 1; this.back = 1; this.jaw = 1; break;
+      case 'gnaw':
+        this.mode = 'thrash'; this.K = 12; if (G.frame % 3 === 0) this.jaw = this.jaw === 3 ? 0 : 3;
+        if (G.frame % 5 === 0) { const p = this.nodes[this.n - 2]; Blood.drop(p.x, p.y, p.z, rr(-40, 40), rr(-30, 30), rr(30, 90), 0.3); }
+        if (this.t > 0.65) { this.detachNow(G); return; }
+        break;
+      case 'stump': this.mode = 'thrash'; this.K = 9; this.spurt(dt, 1 - this.t / 1.5); if (this.t > 0.95) { this.state = 'retract'; this.t = 0; } break;
+      case 'retract': this.ext -= dt / 0.5; this.K = 9; this.spurt(dt, 0.4); if (this.ext <= 0.06) { this.gone = true; this.state = 'gone'; this.end.dead = true; this.o.onGone(G, this); return; } break;
+    }
+    this.solve(dt, A, G, grav, fg);
+    this.headTick(dt, G);
+    this.place(G);
+  }
+  solve(dt, A, G, grav, fg) {
+    const N = this.nodes, n = this.n, seg = this.seg * this.ext, ds = 1 / (this.n0 - 1), vs = dt / this.ldt, gd = Math.pow(fg, dt * 60), ad = Math.pow(0.95, dt * 60), g2 = grav * dt * dt; this.ldt = dt;
+    const r0 = N[0]; r0.x = r0.px = A.x; r0.y = r0.py = A.y; r0.z = r0.pz = A.z;
+    for (let i = 1; i < n; i++) {                                             // momentum: dragging on the floor, or swinging free
+      const p = N[i], d = p.z <= this.mz[i] + 0.8 ? gd : ad, vx = (p.x - p.px) * d * vs, vy = (p.y - p.py) * d * vs, vz = (p.z - p.pz) * ad * vs - g2;
+      p.px = p.x; p.py = p.y; p.pz = p.z; p.x += vx; p.y += vy; p.z += vz;
+    }
+    if (this.K > 0) {                                                         // the muscles, joint by joint from the root
+      const zk = 1 - Math.exp(-this.K * 1.3 * dt); let cum = this.dir;
+      for (let i = 1; i < n; i++) {
+        const p = N[i], q = N[i - 1], s = i * ds, b = this.bendAt(s) * ds;
+        cum += b; let th = cum;
+        if (i >= 2) { const r = N[i - 2], ex = q.x - r.x, ey = (q.y - r.y) / YK; if (ex * ex + ey * ey > 0.01) th = Math.atan2(ey, ex) + b + angDiff(Math.atan2(ey, ex) + b, cum) * this.hold_; }
+        const a = 1 - Math.exp(-this.K * lerp(1, this.tipK, s) * dt);
+        p.x += (q.x + Math.cos(th) * seg - p.x) * a; p.y += (q.y + Math.sin(th) * seg * YK - p.y) * a; p.z += (this.zAt(s, A, i) - p.z) * zk;
+      }
+    }
+    if (this.gw > 0) {                                                        // the reach: the tip pulled at a point, the front dragged after it
+      const tp = N[n - 1], g = this.goal, w = this.gw;
+      tp.x += (g.x - tp.x) * w; tp.y += (g.y - tp.y) * w; tp.z += (g.z - tp.z) * w;
+      if (this.back > 0) for (let i = n - 2; i >= 1; i--) {
+        const a = N[i], b = N[i + 1], dx = a.x - b.x, dy = (a.y - b.y) / YK, dz = a.z - b.z, d = Math.hypot(dx, dy, dz) || 1, f = seg / d, w2 = this.back * Math.pow(i / (n - 1), 0.8);
+        a.x += (b.x + dx * f - a.x) * w2; a.y += (b.y + dy * f * YK - a.y) * w2; a.z += (b.z + dz * f - a.z) * w2;
+      }
+    }
+    for (let i = 1; i < n; i++) {                                             // every link its length, from the root out
+      const a = N[i - 1], p = N[i], dx = p.x - a.x, dy = (p.y - a.y) / YK, dz = p.z - a.z, d = Math.hypot(dx, dy, dz);
+      if (d > 0.001) { const f = seg / d; p.x = a.x + dx * f; p.y = a.y + (p.y - a.y) * f; p.z = a.z + dz * f; }
+    }
+    const Ar = G.arena;
+    for (let i = 1; i < n; i++) {                                             // the floor, and what stands on it: it slides round
+      const p = N[i], mz = this.mz[i];
+      if (p.z < mz) { p.z = mz; if (p.pz < mz) p.pz = mz; }
+      if (Ar.solid(p.x, p.y)) { if (!Ar.solid(p.x, p.py)) p.y = p.py; else if (!Ar.solid(p.px, p.y)) p.x = p.px; else { p.x = p.px; p.y = p.py; } }
+    }
+  }
+  hittable() { return this.state !== 'wake' && this.state !== 'stump' && this.state !== 'retract' && this.ext > 0.6; }
+  exposed() { return this.state === 'lie' || this.state === 'recoil'; }
+  // what stretch of its samples nodes i0..i1 are, and in what tones
+  partSpec(i0, i1) {
+    const S = this.S; if (!S.m || this.state === 'wake' || i0 >= this.n - 1) return null;
+    const last = i1 >= this.n - 1; return [S.seg[i0], last ? S.m : S.seg[i1], this.flashT > 0 ? TPAL.flash : this.head ? TPAL.neck : TPAL.arm, this.head ? DECO.neck : DECO.arm];
+  }
+  drawPart(c, i0, i1) {
+    const q = this.partSpec(i0, i1); if (!q) return;
+    if (!TubeAtlas.draw(c, this, i0)) drawTube(c, this.S, q[0], q[1], q[2], this.side, q[3]);
+    if (i1 < this.n - 1) return;
+    const S = this.S, x = S.x[S.m - 1], y = S.y[S.m - 1];
+    if (this.state === 'stump' || this.state === 'retract') drawCut(c, x, y, S.d[S.m - 1]);
+    else if (this.under) return;
+    else if (this.head) { const h = headCanvas(5.5, this.face, this.jaw, true, this.flashT > 0); c.drawImage(h, Math.round(x) - h.cx, Math.round(y) - h.cy); }
+  }
+  hit(G, A, cut, away) {
+    const r = super.hit(G, A, cut, away);
+    if (!r && this.state === 'recoil') { this.state = 'lie'; this.t = 0; this.lieT = 0.35; }           // (struck as it snaps back: it drops again for a moment)
+    return r;
+  }
+}
 
 // The piece of a tentacle that weapons find in Game.enemies. It rides the stretch of the chain nearest the knight; hurting
 // it hurts the tentacle. It has no body of its own: nothing to draw, nothing to push against.
@@ -626,7 +907,7 @@ class SeveredTentacle {
   }
   draw(c) {
     const S = this.S, f = clamp(1 - (this.t - TUNE.bodyLife) / 1.5, 0, 1); if (f < 1) c.globalAlpha = f;
-    drawTube(c, S, 0, S.m, this.pal || (this.head ? TPAL.neck : TPAL.arm), this.side, this.deco || (this.head ? DECO.neck : DECO.arm));
+    if (this.pal || !TubeAtlas.draw(c, this, 0)) drawTube(c, S, 0, S.m, this.pal || (this.head ? TPAL.neck : TPAL.arm), this.side, this.deco || (this.head ? DECO.neck : DECO.arm));
     drawCut(c, S.x[0], S.y[0], S.d[0]);
     if (this.tip) this.tip(c, this, S.x[S.m - 1], S.y[S.m - 1]);
     if (this.head) { const h = headCanvas(5.5, this.face, this.jaw, this.t < 1.6, false); c.drawImage(h, Math.round(S.x[S.m - 1]) - h.cx, Math.round(S.y[S.m - 1]) - h.cy); }
@@ -1012,7 +1293,7 @@ class Blob extends Enemy {
   eyeR() { const E = this.eye; return [E.rx + E.grow * (E.gx || 0), E.ry + E.grow * (E.gy || 0), E.iris + E.grow * (E.gi || 0)]; }
   // the first step in the world: its tentacles and the vomit join the game's lists
   init(G) { this.live = true; Bile.attach(G); for (const T of this.tent) T.register(G); }
-  grow(G, slot, cfg) { const T = new Tentacle(this, Object.assign({}, slot), Object.assign({}, this.C.tent, cfg)); this.tent.push(T); if (this.live) T.register(G); return T; }
+  grow(G, slot, cfg) { const T = new Limb(this, Object.assign({}, slot), Object.assign({}, this.C.tent, cfg)); this.tent.push(T); if (this.live) T.register(G); return T; }
   // where an arm is rooted this frame (the sheet's JSON: x across, g down the screen on the ground, h up), and which side of
   // the body that is (gy: in front or behind, for the drawing order)
   slotAt(s) { const q = s.face !== undefined ? this.pt.faces[s.face] : this.pt.slots[s.i]; s.gy = q[1]; return { x: this.x + q[0], y: this.y + q[1], z: Math.max(1, q[2]) }; }
@@ -1213,7 +1494,7 @@ class BlobCorpse {
 const BLOB_SMALL = {
   sheet: 'monolith2', top: 80, foot: [20, 7], r: 13, hitZ: 24, gore: 1.5,
   eye: { rx: 5.6, ry: 3.9, iris: 2.4 }, maw: { w: 8, h: 3.2, curve: -1.4 },
-  tent: { n: 12, len: 84, d0: 8, d1: 3, hp: 2 },
+  tent: { n: 26, len: 205, d0: 8, d1: 2, hp: 2 },
   slots: [{ i: 0, out: Math.PI * 0.86 }, { i: 1, out: Math.PI * 0.14 }, { i: 2, out: -Math.PI * 0.5 }],            // (the sheet's slots L, R, B)
 };
 class BlobMonolith extends Blob {
@@ -1228,7 +1509,7 @@ class BlobMonolith extends Blob {
     const d = Math.hypot(P.x - this.x, (P.y - this.y) / YK); this.vcd -= dt;
     if (this.cd <= 0) {                                                   // the lash, at whatever comes in reach
       const T = this.pick(P.x, P.y);
-      if (T) { T.lash(P.x + P.vx * 0.22, P.y + P.vy * 0.22, { rear: 0.56, lie: 0.95, dmg: 14, hitR: 11 }); this.cd = rr(1.1, 1.8); Audio2.play('growl', 0.6); return; }
+      if (T) { T.lash(P.x + P.vx * 0.22, P.y + P.vy * 0.22, { rear: 0.6, lie: 1.0, dmg: 14, hitR: 11 }); this.cd = rr(1.3, 2.0); Audio2.play('growl', 0.6); return; }
     }
     if (this.vcd <= 0 && d > 44 && d < 215 && !this.tent.some(T => T.busy)) { this.startVomit(G, { wind: 0.6, dur: 0.95, rate: 460 }); this.vcd = rr(4.5, 6.5); }
   }
@@ -1285,7 +1566,7 @@ class HeadCrawler extends Enemy {
 const BLOB_BOSS = {
   sheet: 'monolith2_boss', top: 112, foot: [42, 15], r: 30, hitZ: 30, gore: 2.6,
   eye: { rx: 8.6, ry: 5.8, iris: 3.6, gx: 2.6, gy: 2.2, gi: 1.3 }, maw: { w: 13, h: 5, curve: -2.2, gw: 4, gh: 2.5 },
-  tent: { n: 17, len: 136, d0: 9, d1: 5, hp: 2, head: true },
+  tent: { n: 32, len: 290, d0: 10, d1: 5, hp: 2, head: true },
   // (the heads sunk in it, where they are and the stage each surfaces in, are the sheet's: make_monolith2.py)
 };
 class BlobBoss extends Blob {
@@ -1334,7 +1615,7 @@ class BlobBoss extends Blob {
     }
     return this.stagedHurt(G, A, cut, away);
   }
-  lashO() { const s = this.stage - 1; return { rear: [0.55, 0.46, 0.38][s], lie: [0.95, 0.78, 0.62][s], dmg: 18, hitR: 13 }; }
+  lashO() { const s = this.stage - 1; return { rear: [0.6, 0.5, 0.42][s], lie: [0.95, 0.78, 0.62][s], dmg: 18, hitR: 13 }; }
 
   // ---- the entrance (BossCine drives it): sunk in a black pool to the crown, its eye shut, its necks inside it. Woken, it heaves
   // itself up out of the pool with the black stuff sheeting off it, the heads surface in its skin, the eye opens on its ember,
@@ -1353,25 +1634,47 @@ class BlobBoss extends Blob {
   engage() { this.engaged = true; this.dummy = false; this.asleep = false; this.state = 'idle'; this.t = 0; this.cd = 1.0; this.vcd = 2.2; this.spCd = rr(2.5, 3.5); }
   introThink(dt, G) {
     const F = this.C.foot, E = this.eye; this.fric(dt, 0.001); this.poolT += dt; this.conv = 0;
+    // the pool boils as the braziers catch round it: bubbles swell and burst, the black stuff spits up
+    const C = G.cine && G.cine.boss === this ? G.cine : null;
+    this.boil = this.rising >= 0 ? Math.max(0.3, 1 - Math.max(0, this.rising - 1.6) / 2) : C ? clamp((C.t - 1.2) / 1.4, 0, 1) : 0;
+    if (this.boil > 0.2 && rnd() < dt * 9 * this.boil) { const a = rr(0, TAU), r = rr(0.2, 0.9); Bile.drop(this.x + Math.cos(a) * 56 * r, this.y + 2 + Math.sin(a) * 15 * r, 1, rr(-10, 10), rr(-6, 6), rr(30, 80), rr(0.2, 0.45)); if (rnd() < 0.15) Audio2.play('squelch', rr(0.6, 0.9)); }
     if (this.rising < 0) return;
-    const u = (this.rising += dt), k = clamp((u - 0.3) / 1.25, 0, 1);
-    if (u < 0.35) Cam.shake(0.04);
-    if (u > 0.3 && !this.r1) { this.r1 = true; Audio2.play('grind', 0.6); Audio2.play('vomit', 0.5); this.sqv -= 1; }
-    this.sink = 0.86 * (1 - easeInOutQuad(k)); this.jitter = k > 0 && k < 1 ? 1 : 0; if (k > 0 && k < 1) { this.conv = 0.7; Cam.shake(0.05); }
-    if (k > 0 && k < 1 && rnd() < dt * 40) Bile.drop(this.x + rr(-F[0], F[0]) * 0.8, this.y + rr(-2, 3), rr(10, this.C.top * (1 - this.sink)), rr(-15, 15), rr(-4, 10), rr(-30, 10), rr(0.3, 0.8));   // the black stuff sheeting off it
-    if (u > 0.9) for (const f of this.faces) if (f.stage <= 1 && !f.T && f.em < 1) f.em = Math.min(1, f.em + dt / 0.7);
-    if (u > 1.5) {
-      this.eyeShut = Math.max(0, this.eyeShut - dt / 0.22);
-      if (!this.eyeLit) { this.eyeLit = true; E.hot = 1; const ea = this.eyeAt(); Light.flash(ea.x, ea.sy, 70, '255,130,40', 0.5); FX.glint(ea.x, ea.sy, 6, 0.4, 'eye'); Audio2.play('glint', 0.5); }
+    const u = (this.rising += dt), k = clamp((u - 0.2) / 1.3, 0, 1);
+    if (u < 0.25) Cam.shake(0.05);
+    if (u > 0.2 && !this.r1) {                                           // it tears up through the floor: the flags round the pool crack and are thrown
+      this.r1 = true; Audio2.play('grind', 0.6); Audio2.play('vomit', 0.5); BossCine.snd('floorCrack', 'thornRupture', 0.8); this.sqv -= 1; Cam.shake(0.45); G.hitstop = Math.max(G.hitstop, 3);
+      for (let n = 0; n < 9; n++) { const a = n / 9 * TAU + bv(-0.2, 0.2); G.hazards.push(new FloorCrack(this.x + Math.cos(a) * 60, this.y + 2 + Math.sin(a) * 19, { n: 2, R: 16, a0: a, spread: 0.9, hot: 0.4 })); }
+      for (let n = 0; n < 14; n++) { const a = rr(0, TAU), sp = rr(50, 140); Blood.gibs.push(new Gib(BlobBoss.flag(), this.x + Math.cos(a) * 54, this.y + Math.sin(a) * 16, 2, Math.cos(a) * sp, Math.sin(a) * sp * 0.6, rr(90, 200), { spin: rr(-10, 10), bleed: 0, r: 2, mass: 0.8 })); }
+      FX.puff(this.x, this.y, 16, 70, null, '#5a5058'); FX.ring(this.x, this.y, 20, 120, 0.5, '#8a7e8a');
     }
-    E.hot = damp(E.hot, 0, 2.5, dt);
-    if (u > 1.75 && !this.roared0) {                                     // the howl: the vault shakes, the necks tear out of it
+    this.sink = 0.86 * (1 - easeInOutQuad(k)); this.jitter = k > 0 && k < 1 ? 1 : 0; if (k > 0 && k < 1) { this.conv = 0.7; Cam.shake(0.06); }
+    if (k > 0 && k < 1 && rnd() < dt * 46) Bile.drop(this.x + rr(-F[0], F[0]) * 0.8, this.y + rr(-2, 3), rr(10, this.C.top * (1 - this.sink)), rr(-15, 15), rr(-4, 10), rr(-30, 10), rr(0.3, 0.8));   // the black stuff sheeting off it
+    if (u > 0.9) for (const f of this.faces) if (f.stage <= 1 && !f.T && f.em < 1) {                  // the heads gasp up out of its skin
+      if (f.em <= 0) { const q = this.pt.faces[f.k]; Bile.drop(this.x + q[0], this.y + q[1], q[2], rr(-30, 30), rr(4, 30), rr(20, 70), 0.5); Blood.spray(this.x + q[0], this.y + q[1], q[2], Math.PI / 2, 1.2, 5, 70); Audio2.play('squelch', rr(0.7, 1)); }
+      f.em = Math.min(1, f.em + dt / 0.5);
+    }
+    if (u > 1.6) {                                                       // the eye snaps open on its ember: the beat (the world slows)
+      this.eyeShut = Math.max(0, this.eyeShut - dt / 0.07);
+      if (!this.eyeLit) {
+        this.eyeLit = true; E.hot = 1; const ea = this.eyeAt(); Light.flash(ea.x, ea.sy, 150, '255,130,40', 0.6); FX.glint(ea.x, ea.sy, 10, 0.5, 'eye'); FX.ring(ea.x, ea.sy, 3, 44, 0.35, '#ffd890');
+        Audio2.play('glint', 0.5); Audio2.play('bossRise', 0.9); G.hitstop = Math.max(G.hitstop, 6); G.slow = Math.max(G.slow, 0.6); FX.punch = 0.8; Cam.shake(0.5);
+      }
+    }
+    E.hot = damp(E.hot, 0, 2.2, dt);
+    if (u > 1.85 && !this.roared0) {                                     // the howl: the vault shakes, a wave of foul air, the necks tear out of it
       this.roared0 = true; this.scream = 1.2; Cam.shake(0.9); Audio2.play('bossRoar', 0.75); Audio2.play('retch', 0.8); FX.punch = 1;
-      FX.ring(this.x, this.y, 10, 170, 0.7, '#c8b89a'); FX.ring(this.x, this.y - 60, 6, 120, 0.6, '#ff9050'); Light.flash(this.x, this.y - 50, 160, '255,140,70', 0.4);
+      FX.ring(this.x, this.y, 10, 200, 0.8, '#c8b89a'); FX.ring(this.x, this.y - 60, 6, 120, 0.6, '#ff9050'); Light.flash(this.x, this.y - 50, 160, '255,140,70', 0.4);
       if (typeof Grit !== 'undefined') G.hazards.push(new Grit(G, 1.6, 10));
+      for (let n = 0; n < 40; n++) { const a = n / 40 * TAU, sp = rr(140, 240), life = rr(0.5, 0.9), col = n % 3 ? '#4e4848' : '#6a6262'; FX.dust.push({ x: this.x + Math.cos(a) * 40, y: this.y + Math.sin(a) * 13, z: rr(0, 4), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: rr(4, 20), r: rr(1.5, 3), life, max: life, col, hi: FX.tone(col, 0.3), lo: FX.tone(col, -0.38) }); }
       this.tent.forEach((T, k) => { if (T.state === 'wake') T.wake = T.t + 0.05 + k * 0.22; });
       Blood.spray(this.x, this.y, 40, -Math.PI / 2, 1.2, 30, 160, { vzMin: 100, vzMax: 220 });
     }
+  }
+  // a broken flag thrown up as it tears through the floor
+  static flag() {
+    if (BlobBoss.FL) return BlobBoss.FL[(BV() * 3) | 0];
+    BlobBoss.FL = [[4, 3], [5, 3], [3, 3]].map(([w, h]) => { const cv = makeCanvas(w, h), g = cv.getContext('2d'); g.fillStyle = FLAG.ink; g.fillRect(0, 0, w, h); g.fillStyle = FLAG.m; g.fillRect(0, 0, w - 1, h - 1); g.fillStyle = FLAG.l; g.fillRect(0, 0, w - 1, 1); return cv; });
+    return BlobBoss.FL[0];
   }
   think(dt, G) {
     if (this.engaged === false) return this.introThink(dt, G);
@@ -1587,8 +1890,11 @@ class BlobBoss extends Blob {
         const u = ((t * 0.35 * fast + k / 3) % 1), R = 22 + u * (rx - 26), n = Math.ceil(R * 4); c.fillStyle = '#2c2a28';
         for (let j = 0; j < n; j++) { if ((j >> 1) % 3 === 0) continue; const a = j / n * TAU; c.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * (ry / rx)), 1, 1); }
       }
-      const bp = (t * 0.7) % 1, bx = x + Math.round(Math.sin(Math.floor(t * 0.7) * 2.3) * 40), by = y + Math.round(Math.cos(Math.floor(t * 0.7) * 1.7) * 9);
-      if (bp < 0.3) { c.fillStyle = BILEC.ink; c.fillRect(bx - 2, by - 2, 5, 4); c.fillStyle = '#26242a'; c.fillRect(bx - 1, by - 1, 3, 2); c.fillStyle = BILEC.hi; c.fillRect(bx - 1, by - 1, 1, 1); }
+      const nb = 1 + Math.round((this.boil || 0) * 7);
+      for (let q = 0; q < nb; q++) {
+        const sp = 0.7 + q * 0.37, bp = (t * sp + q * 0.31) % 1, cyc = Math.floor(t * sp + q * 0.31), bx = x + Math.round(Math.sin(cyc * 2.3 + q * 1.9) * 44), by = y + Math.round(Math.cos(cyc * 1.7 + q * 2.6) * 11);
+        if (bp < 0.24) { const r = bp < 0.16 ? 1 + Math.round(bp / 0.16 * (q % 2 ? 2 : 3)) : 0; if (r) { c.fillStyle = BILEC.ink; c.fillRect(bx - r - 1, by - r, r * 2 + 3, r * 2 + 1); c.fillStyle = '#26242a'; c.fillRect(bx - r, by - r + 1, r * 2 + 1, r * 2 - 1); c.fillStyle = BILEC.hi; c.fillRect(bx - r, by - r + 1, 1, 1); } else { c.fillStyle = BILEC.lit; c.fillRect(bx - 3, by, 1, 1); c.fillRect(bx + 3, by, 1, 1); c.fillRect(bx, by - 2, 1, 1); } }
+      }
       c.globalAlpha = 1;
     }
     if (this.sink < 0.5) super.drawShadow(c); else for (const T of this.tent) T.drawShadow(c);
@@ -1741,6 +2047,21 @@ TESTS.blob = function ({ S, press, aimAt, goTo, at }) {
     else if (ph === 3) { if (t - t0 > 0.5) goTo(560, 440); if (t - t0 > 5.2) { go(4); } }                                                                 // stand off: the stump, the cut length, the new one
     else if (!m.dead) { if (Math.hypot(P.x - m.x, P.y - m.y) > 40) goTo(m.x + 10, m.y + 26); else if (t > next) { press('attack'); next = t + 0.22; } }
     this.cutSeen = this.cutSeen || !!cutT;
+  };
+};
+// the arms for a look: coiled at rest with the knight far off; uncoiling and feeling along the floor at him as he comes near;
+// gathering and lashing (he can't be hurt); spent, snapping back; again from the other side, against the wall
+TESTS.limbs = function ({ S, press, aimAt, goTo, at }) {
+  this.enterDungeon({ px: 200, py: 500 }); this.label = 'TEST  the monolith\'s arms'; this.sub = 'coiled; feeling for him; the S gathered, the lash run out, the slap; spent and snapped back';
+  this.player.invuln = true; const m = new Monolith(480, 400, { hp: 999 }); this.enemies.push(m); m.cd = 99; m.vcd = 99; this.camPin = { x: 430, y: 440 };
+  this.scriptTick = t => {
+    const P = this.player; S.move = { x: 0, y: 0 }; aimAt(m.x, m.y - 20); m.vcd = 99; if (t < 6.4) m.cd = 99;
+    if (t > 3 && t < 6) goTo(340, 480);
+    at(6.4, 'lash', () => { m.cd = 0; });
+    if (t > 7.2 && t < 9) m.cd = 99;
+    if (t > 9 && t < 11) goTo(620, 470);
+    at(11.2, 'lash2', () => { m.cd = 0; });
+    if (t > 11.6) m.cd = 99;
   };
 };
 // the boss in its chamber, through its three stages (the knight can't be hurt, so the fight runs its course): the usual bot,

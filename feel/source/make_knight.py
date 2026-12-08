@@ -80,6 +80,7 @@ for _T in (ramp(0x8a98b2), ramp(0xb4c2d4), ramp(0x5c6680), ramp(0xc22a3e), ramp(
     for _c in _T: SEL.setdefault(_c, _T[0])         # passes in front of another part (inside the figure only tone separates shapes)
 def selc(c):
     if c is None or c == INK: return INK
+    if KEEPK and c in KSEL: return KSEL[c]
     return SEL.get(c) or (int(c[0] * 0.35 + INK[0] * 0.65), int(c[1] * 0.35 + INK[1] * 0.65), int(c[2] * 0.35 + INK[2] * 0.65))
 # ---- the second look: KNIGHT_ARMOUR=mail. A conical nasal helm over a mail coif and a face, a mail hauberk to the knees under the
 # same red surcoat, leather gloves and knee boots. Same skeleton, poses and weapon holds (only the painting differs).
@@ -91,10 +92,13 @@ MAILK = ARMOUR == 'mail'
 # belt, a hood and a short shoulder cape up over his head (the face lost in it), linen-wrapped forearms, soft boots. No surcoat.
 BRIGK = ARMOUR == 'brig'
 LEATHK = ARMOUR == 'leather'
+# ---- not a look of his: KNIGHT_ARMOUR=keeper renders the shopkeeper on this skeleton, in this painter (see keeper_pose, keeper_head
+# and the KEEPK branches in paint): a worn leather jerkin with straps, pouches and a satchel under a heavy hooded travel cloak, no weapon
+KEEPK = ARMOUR == 'keeper'
 def set_armour(a):
     """switch the look (anim_nudge decides holds on the plate for every look, so they stay the same)"""
-    global ARMOUR, MAILK, BRIGK, LEATHK
-    ARMOUR = a; MAILK = a == 'mail'; BRIGK = a == 'brig'; LEATHK = a == 'leather'
+    global ARMOUR, MAILK, BRIGK, LEATHK, KEEPK
+    ARMOUR = a; MAILK = a == 'mail'; BRIGK = a == 'brig'; LEATHK = a == 'leather'; KEEPK = a == 'keeper'
 MAIL6 = ramp(0x737a8a)                              # the rings: a dull iron, warmer and darker than the plate's blue steel
 HIRON6 = ramp(0x7c8496)                             # the helm's iron: forged, a little brighter than the rings
 SKIN6 = ramp(0xc88e6c)                              # his face
@@ -143,6 +147,16 @@ for _T in (BRIG6, BRIVET, LEATH6, STRAP6, HOOD6, WRAP6, ramp(0x3e3a3c), SBOOT6):
 # the colours the game must read as each look's armour (for the strength draught's cracks and tears): the kettle hat's iron is HIRON6
 BRIGSET = set(BRIG6)
 NOCLEAN = set(BRIVET) | {BRIG6[0]}
+# the keeper's cloth: a heavy wool cloak of weathered umber-grey (its lining a step darker), a jerkin of worn tan leather, darker
+# straps, a paler satchel, a linen shirt's sleeves, dark breeches, scuffed boots, leather gloves, brass at the buckles
+KCLOAK6 = ramp(0x40404e); KCLOAK = q3c(KCLOAK6, KCLOAK6[5]); KLINE = q3(ramp(0x2e2630))
+KJERK6 = ramp(0x84583a); KJERK = q3c(KJERK6, KJERK6[5]); KSTRAP6 = ramp(0x4e3224); KSTRAP = q3(KSTRAP6)
+KSATCH6 = ramp(0x9a7a50); KSATCH = q3c(KSATCH6, KSATCH6[5]); KSLEEVE = q3(ramp(0x6a6456))
+KTROUS = q3(ramp(0x3c3436)); KBOOT6 = ramp(0x4c3426); KBOOT = q3(KBOOT6); KGLOVE = q3(ramp(0x6a4630))
+KSTUB = (58, 40, 40)                                # the stubble on his jaw
+KSEL = {}                                           # (their part edges, as SEL: kept apart so the knight's own looks never see them)
+for _T in (KCLOAK6, ramp(0x2e2630), KJERK6, KSTRAP6, KSATCH6, ramp(0x6a6456), ramp(0x3c3436), KBOOT6, ramp(0x6a4630)):
+    for _c in _T: KSEL.setdefault(_c, _T[0])
 
 
 HL = {'x': -0.45, 'y': -0.7, 'z': 0.5}
@@ -1059,10 +1073,10 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     # seen from the side, the chest is turned a little toward us (the legs stay in profile), so both shoulders show, as sprite
     # artists draw a side view; otherwise helm, pauldron and arm stack up into a post
     cheat = -math.radians(22) * math.copysign(1, math.sin(theta)) if abs(math.cos(theta)) < 0.3 else 0.0
-    J = pose(phase, kind, cheat, weapon, theta, _nudge)
+    J = keeper_pose(phase, kind[2:], cheat) if KEEPK else pose(phase, kind, cheat, weapon, theta, _nudge)
     V0 = V
     if J.get('roll'): V = RView(theta, J['roll'], J['rollc'])          # tumbling: everything drawn turned with him
-    B = Buf(True)
+    B = Buf(True); B_[0] = B
     P = V.p
     U = J['U']; up = J['up']
     parts = []
@@ -1081,6 +1095,13 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                 cap(B, a[0], a[1] - 0.7, 2.0 * LIMB, t[0], t[1] - 0.5, 1.5 * LIMB, BOOTD, shade=sh + 0.05)
                 fw = V.n([0, 0, 1])
                 blob(B, k[0] + fw[0] * 0.9, k[1] + 0.5 * fw[2] * 0.9 - 0.4, 1.9, 1.6, STEEL, shade=sh + 0.15, post=mailpost(*h))
+                return
+            if KEEPK:                                     # dark breeches, scuffed boots to mid-calf, turned down at the top
+                cap(B, h[0], h[1], 2.6 * LIMB, k[0], k[1], 2.0 * LIMB, KTROUS, shade=sh, sep=not far)
+                cap(B, k[0], k[1], 2.0 * LIMB, a[0], a[1], 1.75 * LIMB, KTROUS, shade=sh - 0.05)
+                cap(B, k[0] + (a[0] - k[0]) * 0.45, k[1] + (a[1] - k[1]) * 0.45, 2.1 * LIMB, a[0], a[1], 1.85 * LIMB, KBOOT, shade=sh - 0.05,
+                    tex=lambda t_, s_, x, y: (0.7 if t_ < 0.2 else (0.4 if s_ < -0.3 else 0)))
+                cap(B, a[0], a[1] - 0.7, 1.95 * LIMB, t[0], t[1] - 0.5, 1.45 * LIMB, KBOOT, shade=sh - 0.1)
                 return
             if LEATHK:                                    # breeches, and soft boots to the knee, slouched in a fold at the top
                 cap(B, h[0], h[1], 2.6 * LIMB, k[0], k[1], 2.0 * LIMB, TROUS, shade=sh, sep=not far)
@@ -1119,10 +1140,12 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
         sh = -0.35 if far else 0.0
         mid = lambda a, b: scl(add(a, b), 0.5)
         def upper():
+            if KEEPK: return cap(B, s[0], s[1] + 0.6, 2.0 * LIMB, e[0], e[1], 1.8 * LIMB, KSLEEVE, shade=sh)
             if MAILK or BRIGK: return cap(B, s[0], s[1] + 0.6, 2.1 * LIMB, e[0], e[1], 1.9 * LIMB, STEEL, shade=sh, post=mailpost(*s))
             if LEATHK: return cap(B, s[0], s[1] + 0.6, 2.05 * LIMB, e[0], e[1], 1.85 * LIMB, LEATH, shade=sh)
             cap(B, s[0], s[1] + 0.6, 2.1 * LIMB, e[0], e[1], 1.9 * LIMB, STEEL, shade=sh)
         def pauldron():                                                       # two lames, the lower edged in brass
+            if KEEPK: return None                                             # (his shoulders are under the hood's mantle)
             if BRIGK:                                                         # (the brigandine: the coat's riveted shoulder)
                 return blob(B, s[0], s[1] - 0.1, 2.5 * LIMB, 2.0 * LIMB, STEEL, shade=sh + 0.1, post=brigpost(*s))
             if LEATHK:                                                        # (the leather: a boiled-leather shoulder cap, under the cape)
@@ -1131,12 +1154,19 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                 return blob(B, s[0], s[1] - 0.1, 2.6 * LIMB, 2.0 * LIMB, STEEL, shade=sh + 0.1, post=mailpost(*s))
             blob(B, s[0], s[1] - 0.2, 3.0 * LIMB, 2.2 * LIMB, STEEL, shade=sh + 0.15, tex=lambda u, v_, x, y: (brass(u) if v_ > 0.55 else 0))
         def fore():
+            if KEEPK:                                                         # a laced leather bracer over the sleeve
+                ex, ey = e; return cap(B, e[0], e[1], 1.85 * LIMB, h[0], h[1], 1.7 * LIMB, KJERK, shade=sh - 0.1,
+                                       tex=lambda t, s_, x, y: (-1.0 if t < 0.18 else 0.5 if (t > 0.3 and t < 0.75 and (int(round(x - ex)) + int(round(y - ey))) % 3 == 0 and s_ < 0) else 0))
             if MAILK or BRIGK: return cap(B, e[0], e[1], 1.85 * LIMB, h[0], h[1], 1.75 * LIMB, STEEL, shade=sh, post=mailpost(*e))
             if LEATHK:                                                        # wrapped in linen strips, round and round down the arm
                 ex, ey = e; return cap(B, e[0], e[1], 1.8 * LIMB, h[0], h[1], 1.65 * LIMB, WRAP, shade=sh - 0.05,
                                        tex=lambda t, s_, x, y: (-1.1 if (int(round(x - ex)) + int(round(y - ey)) * 2) % 3 == 0 else 0) if t > 0.12 else -0.6)
             cap(B, e[0], e[1], 1.85 * LIMB, h[0], h[1], 1.75 * LIMB, STEEL, shade=sh)
         def fist():
+            if KEEPK:                                                         # a worn leather glove
+                dx, dy = h[0] - e[0], h[1] - e[1]; L = math.hypot(dx, dy) or 1; dx, dy = dx / L, dy / L
+                return cap(B, h[0] - dx * 0.4, h[1] - dy * 0.4, 1.8 * LIMB, h[0] + dx * 0.6, h[1] + dy * 0.6, 1.75 * LIMB, KGLOVE, shade=sh - 0.05,
+                           tex=lambda t, s_, x, y: (0.9 if t > 0.55 and s_ < -0.2 else 0))
             if BRIGK: return gauntlet(h, e, sh, far)                          # steel gauntlets, as the plate's
             if LEATHK:                                                        # a dark leather glove, close-fitting
                 dx, dy = h[0] - e[0], h[1] - e[1]; L = math.hypot(dx, dy) or 1; dx, dy = dx / L, dy / L
@@ -1152,6 +1182,10 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
         if roty(H3, -J['yaw'], J['pelvis'])[2] > 4.4:                         # the fist out in front of his chest: over the tabard
             dfore = max(dfore, V.depth(v(0, 14.5 + up, 4.0)) + 0.08)
         dup = V.depth(mid(S3, E3)) + 2.5
+        if KEEPK:                                                             # under his cloak, but a hand held out before him is over it,
+            near = V.depth(H3) > V.depth(J['chest']) + 0.3                             # and one raised before his face is over the hood
+            if near and H3[1] > J['neck'][1] - 3.0: dfore = 60.0 + V.depth(H3) * 0.01
+            elif near: dfore = 40.0 + V.depth(H3) * 0.01
         # (sort key, painter, group, true depth: what is tested against the sword's grip)
         parts.append((dup, upper, 'arm' + side, V.depth(mid(S3, E3))))
         parts.append((max(V.depth(S3) + 3.0, dup + 0.05), pauldron, 'paul' + side, V.depth(S3) + 1.0))      # always over its own arm
@@ -1172,7 +1206,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
         pc, pp = P(c), P(pv)
         rw = lambda a, cz: math.sqrt((a * V.c) ** 2 + (cz * V.s) ** 2)
         mp = mailpost(*pc) if MAILK else brigpost(*pc) if BRIGK else None
-        TT = LEATH if LEATHK else STEEL
+        TT = KJERK if KEEPK else LEATH if LEATHK else STEEL
         blob(B, pp[0], pp[1] + 0.2, rw(4.5, 4.1), 2.3, TT, post=mp)
         blob(B, pp[0], pp[1] - 1.7, rw(3.9, 3.8), 2.0, TT, post=mp)
         blob(B, pc[0], pc[1] - 0.3, rw(5.2, 4.8), 3.9, TT, post=mp)        # a barrel breastplate: deep from the side as well
@@ -1183,6 +1217,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     _pc = P(c); _ax, _ay = int(round(_pc[0])), int(round(_pc[1]))
     def coat(lam, x, y):
         if BRIGK: return brig_px(lam, int(round(x)) - _ax, int(round(y)) - _ay)
+        if KEEPK: return tone(KJERK, lam)
         if LEATHK: return tone(LEATH, lam)
         return tone(RED, lam)
     # the tabard, front and back, wrapping round the sides; the flaps follow the thighs; a cream hem; the cross; the belt and its buckle
@@ -1211,7 +1246,18 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                 return coat(lam + extra + g, x, y)
             d = panel(quad, col, [0, 0, nz])
             if d: parts.append((V.depth(v(0, ty(20) + up, zf)) + 0.02, d, 'tabard'))
-        if LEATHK:                                                                 # the jerkin's straps: a baldric over the right shoulder
+        if KEEPK:                                                                  # the satchel's strap, from his right shoulder to his left hip,
+            sq = [T0(-4.3, TOP - 0.6), T0(-2.7, TOP - 0.2), Tb(3.9, 18.2), Tb(2.3, 18.2)]  # a brass buckle on it; the jerkin's laced seam
+            d = panel(sq, lambda x, y, lam: tone(KSTRAP, lam + 0.3), [0, 0, nz])
+            if d: parts.append((V.depth(v(0, ty(21) + up, zf)) + 0.03, d, 'tabard'))
+            if nz > 0:
+                lq = [T0(0.55, TOP - 1.4), T0(1.15, TOP - 1.4), Tb(1.15, 18.9), Tb(0.55, 18.9)]
+                d = panel(lq, lambda x, y, lam: tone(KJERK, lam - 0.9), [0, 0, 1])
+                if d: parts.append((V.depth(v(0, ty(21) + up, zf)) + 0.025, d, 'tabard'))
+                bq = [T0(-2.0, 24.2), T0(-0.8, 24.2), T0(-0.8, 23.0), T0(-2.0, 23.0)]
+                d = panel(bq, lambda x, y, lam: tone(GOLD, lam + 0.1), [0, 0, 1])
+                if d: parts.append((V.depth(v(0, ty(21) + up, zf)) + 0.035, d, 'tabard'))
+        elif LEATHK:                                                               # the jerkin's straps: a baldric over the right shoulder
             sq = [T0(-4.2, TOP - 0.6), T0(-2.6, TOP - 0.2), Tb(3.7, 18.9), Tb(2.2, 18.9)]
             d = panel(sq, lambda x, y, lam: tone(STRAP, lam + 0.25), [0, 0, nz])
             if d: parts.append((V.depth(v(0, ty(21) + up, zf)) + 0.03, d, 'tabard'))
@@ -1234,7 +1280,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
             ends = [P(T0(0, 25.9)), P(T0(0, 19.4)), P(T0(-2.6, 23.4)), P(T0(2.6, 23.4))]
             parts.append((V.depth(v(0, ty(21) + up, zf)) + 0.03, lambda e=ends, c_=cc: (line(B, e[0], e[1], c_), line(B, e[2], e[3], c_)), 'tabard'))
         belt = [Tb(-3.6, 18.9), Tb(3.6, 18.9), Tb(3.6, 17.7), Tb(-3.6, 17.7)]
-        d = panel(belt, lambda x, y, lam: tone(STRAP if LEATHK else LEATHER, lam + 0.2), [0, 0, nz])
+        d = panel(belt, lambda x, y, lam: tone(KSTRAP if KEEPK else STRAP if LEATHK else LEATHER, lam + 0.2), [0, 0, nz])
         if d: parts.append((V.depth(v(0, ty(18) + up, zf)) + 0.04, d, 'tabard'))
         if nz > 0:
             bk = [Tb(-0.8, 19.1), Tb(0.8, 19.1), Tb(0.8, 17.5), Tb(-0.8, 17.5)]
@@ -1283,14 +1329,16 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
             if d:
                 mid = scl(add(add(tops[i], tops[j]), add(hems[i], hems[j])), 0.25)
                 parts.append((V.depth(mid) + 0.35, d, 'tabard'))
-                hemc = (lambda x, y, lam: tone(LEATHER, lam - 0.1)) if BRIGK else (lambda x, y, lam: tone(LEATH, lam - 0.75)) if LEATHK else (lambda x, y, lam: tone(CREAM, lam - 0.25))
-                if LEATHK: hemq = [lerp3(tops[i], hems[i], 0.9), lerp3(tops[j], hems[j], 0.9), hems[j], hems[i]]
+                hemc = (lambda x, y, lam: tone(KJERK, lam - 0.75)) if KEEPK else (lambda x, y, lam: tone(LEATHER, lam - 0.1)) if BRIGK else (lambda x, y, lam: tone(LEATH, lam - 0.75)) if LEATHK else (lambda x, y, lam: tone(CREAM, lam - 0.25))
+                if LEATHK or KEEPK: hemq = [lerp3(tops[i], hems[i], 0.9), lerp3(tops[j], hems[j], 0.9), hems[j], hems[i]]
                 dh = panel(hemq, hemc, nn)
                 if dh: parts.append((V.depth(mid) + 0.36, dh, 'tabard'))
     if MAILK:                                                                      # the mail to the knee, the surcoat's skirt over it
         skirt(MAIL_HEM + up + J['flut'] * 0.6, 'mail'); skirt(ty(12.4) + up + J['flut'], 'red')
     elif BRIGK:                                                                    # the mail to the knee, the brigandine's skirt over it
         skirt(MAIL_HEM + up + J['flut'] * 0.6, 'mail'); skirt(ty(13.4) + up + J['flut'], 'red')
+    elif KEEPK:                                                                    # the jerkin's skirt, to mid-thigh
+        skirt(ty(12.0) + up, 'red')
     elif LEATHK:                                                                   # the jerkin's skirt, split, to mid-thigh
         skirt(ty(12.2) + up + J['flut'], 'red')
     else:
@@ -1312,7 +1360,8 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
         cap(B, pts[1][0], pts[1][1], 0.95, pts[2][0], pts[2][1], 0.8, SCABL, shade=0.05, tex=lambda t_, s_, x, y: (0.7 if s_ < -0.35 else 0))
         cap(B, pts[2][0], pts[2][1], 0.85, pts[3][0], pts[3][1], 0.55, STEEL, shade=-0.05)                    # the chape
         cap(B, pts[0][0], pts[0][1], 1.15, pts[1][0], pts[1][1], 1.05, STEEL, shade=0.1)                     # the locket
-    parts.append((V.depth(smid) + 0.3, scabbard, 'scab', V.depth(smid)))
+    if not KEEPK: parts.append((V.depth(smid) + 0.3, scabbard, 'scab', V.depth(smid)))
+    if KEEPK: keeper_cloak(J, V, P, parts, up)
 
     # the great helm, as worn in the thirteenth century: a riveted cylinder narrowing a little toward a flat crown plate (seen from above),
     # a medial ridge down the front, the eye slits split by a gilt cross-shaped reinforcement with a riveted brow band, breaths pierced
@@ -1339,6 +1388,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                 B.set(x, y, c)
 
     def helm():
+        if KEEPK: KEYES[:] = keeper_head(B, P(hd), face + J['K']['look'], J['K']); return
         if BRIGK or LEATHK:
             if J.get('roll') and 0.35 < J['roll'] < 2 * math.pi - 0.35: return ball_head(B, P(hd), V, J, ARMOUR)
             return (kettle_head if BRIGK else hood_head)(B, P(hd), face)
@@ -1383,7 +1433,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                     if ex * ex + ey * ey <= 1:                                                  # the crown plate, seen from above
                         rim = ex * ex + ey * ey > 0.5
                         B.set(x, y, STEEL[2] if rim and ey > -0.2 else STEEL[3] if rim else (STEEL[5] if ex < -0.15 and ey < 0.1 else STEEL[4]))
-    parts.append((V.depth(hd) + 3.0, helm, 'helm', V.depth(hd) + 0.5))                    # the head sits between the shoulders: over the pauldrons from any side
+    parts.append((50.0 if KEEPK else V.depth(hd) + 3.0, helm, 'helm', V.depth(hd) + 0.5))                    # the head sits between the shoulders: over the pauldrons from any side
 
     # the flail's chain and ball are painted with the body, link by link, each sorted by how near it is
     if weapon == 'flail':
@@ -1429,7 +1479,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     WS = WSPEC[weapon]
     effect = None
     g3, sd = J['grip'], J['wdir']
-    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else ({'gone': True} if BOOK else {})
+    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else ({'gone': True} if BOOK or KEEPK else {})
     if akey.get('released'): g3 = add(g3, scl(sd, akey['released']))               # thrown: it has left the hand
     gs = P(g3)
 
@@ -1511,6 +1561,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     clean(B)
     outline(B)
     pinholes(B)
+    if KEEPK: keeper_decals(B, J, P, V)
     def tdepth(X, Y):
         g = B.g[Y][X]
         if g is not None: return g[2]
@@ -1565,7 +1616,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                    None if tumble else FX + round(chp[0]), None if tumble else FY + round(chp[1])]
     # a hand holding the weapon should show: if it is hidden behind him or his helm, it moves sideways on screen until it does. The move is
     # decided for the whole animation in this direction, never frame by frame, so the hand never jumps between one frame and the next
-    if _nudge is None and weapon != 'flail':
+    if _nudge is None and weapon != 'flail' and not KEEPK:
         amt, sgn = anim_nudge(theta, kind, weapon)
         if amt: return paint(theta, fi, kind, weapon, scl([V.c, 0.0, V.s], amt * sgn))
     res['held_ok'] = all(vis.get(f, 0) >= 5 for f in (['fistR'] + (['fistL'] if J['gl'] is not None else [])))
@@ -1767,6 +1818,198 @@ def ball_head(B, a, V, J, look):
                 if lz > 0.4 and -0.5 < ly < 0.45 and abs(lx) < 0.55: c = SHADE if abs(lx) < 0.42 and ly < 0.32 else tone(HOOD, lam + 0.35)
                 else: c = tone(HOOD, lam)
             B.set(x, y, c)
+
+
+# ---------------------------------------------------------------- the shopkeeper (KNIGHT_ARMOUR=keeper)
+# The same skeleton, proportions and painter as the knight, posed by keeper_pose instead of pose: no weapon, his own idles. Kinds are
+# passed to paint as 'k:<name>' (so the frame index is the key index). Per key: the breath (body, then head, a pixel), his weight
+# shifting from foot to foot, a turn of the shoulders, a lean, the head's offsets and turn (look) and tilt (pitch, a nod), both hands
+# (local: x his left, y up, z forward), the coin in his right hand, the eyes catching the light (0 none, 1 dim, 2 lit).
+KEEP_KINDS = ['idle', 'talk', 'beckon', 'nod', 'flinch', 'glance']
+KEEP_N = {'idle': 12, 'talk': 8, 'beckon': 8, 'nod': 6, 'flinch': 5, 'glance': 8}
+KEEP_MS = {'idle': 150, 'talk': 120, 'beckon': [140, 110, 110, 130, 110, 110, 130, 180], 'nod': [110, 120, 220, 160, 130, 170],
+           'flinch': [50, 70, 130, 180, 240], 'glance': [120, 110, 160, 300, 260, 150, 120, 160]}
+K_RH = (-2.2, 14.4, 4.9)            # the right hand at rest: before his belly, a coin in its fingers
+K_LH = (4.9, 13.0, 2.6)             # the left at rest: the thumb hooked in his belt by the satchel
+
+
+def keeper_drv(kind, i):
+    d = dict(bob=0.0, hbob=0.0, shift=0.0, yawd=0.0, lean=0.5, hx=0.0, hy=0.0, hz=0.0, look=0.0, pitch=0.0, eyes=0,
+             hR=K_RH, hL=K_LH, coin=(0.0, 0.0, 0.0), legs=None)
+    if kind == 'idle':                                   # breathing (he sinks a pixel, the head a beat later), his weight going from foot
+        ph = 2 * math.pi * i / 12                        # to foot, and the coin: turned in his fingers, flipped once and caught
+        d.update(bob=[0, 0, 0, -1, -1, -1, -1, 0, 0, 0, 0, 0][i], hbob=[0, 0, 0, 0, -1, -1, -1, -1, 0, 0, 0, 0][i], shift=0.55 * math.sin(ph),
+                 yawd=math.radians(4) * math.sin(ph + 0.7))
+        cy = [0, 0, 0, 0, 0, 0, 1.6, 3.6, 4.4, 3.0, 0.8, 0][i]
+        d['coin'] = (0.0, cy, 0.0)
+        if 5 <= i <= 10: d['hR'] = (K_RH[0], K_RH[1] + [0, 0, 0, 0, 0, 0.5, 0.9, 0.3, 0, 0.2, 0.6][i], K_RH[2])
+    elif kind == 'talk':                                 # the head bobbing with the words, the left hand out palm up, opening and turning
+        w = 2 * math.pi * i / 8
+        d.update(hbob=[0, -0.6, 0, 0.3, 0, -0.6, 0, 0.3][i], pitch=[0, 0.25, 0, -0.15, 0, 0.25, 0, -0.15][i], yawd=math.radians(-6 + 4 * math.sin(w)),
+                 hL=(4.4 + 1.2 * math.sin(w), 16.0 + 1.2 * math.sin(w + 1.1), 7.2 + 0.8 * math.cos(w)), hR=(-2.4, 14.6 + 0.6 * math.sin(w + 2.4), 5.0),
+                 eyes=1 if i == 3 else 0, lean=0.8)
+    elif kind == 'beckon':                               # the right hand up at his shoulder, curling twice toward himself
+        cur = [0, 1, 0, 1, 0, 1, 0, 0][i]; up_ = [0.3, 1, 1, 1, 1, 1, 1, 0.4][i]
+        d.update(hR=(-2.2 - 3.8 * up_ - 0.6 * cur, 14.4 + 4.6 * up_ - 1.2 * cur, 4.9 + (2.0 - 2.8 * cur) * up_), lean=0.6, yawd=math.radians(-14 * up_),
+                 look=math.radians(6 * up_), hbob=-0.3 * cur, coin=None)
+    elif kind == 'nod':                                  # a slow nod, a hand to his chest
+        p = [0, 0.5, 1.0, 0.7, 0.3, 0][i]
+        d.update(pitch=p, hbob=-1.0 * p, hz=0.5 * p, lean=0.5 + 0.6 * p, hR=(-1.9, 14.4 + 3.6 * min(1, i / 2.0) * (1 if i < 5 else 0.4), 4.9 - 0.6 * min(1, i / 2.0)))
+    elif kind == 'flinch':                               # struck: he jerks back and ducks, the arms up before his face, then lowers them
+        a = [0.6, 1, 1, 0.75, 0.35][i]
+        d.update(lean=0.5 - 2.0 * a, hbob=-1.6 * a, bob=-0.6 * a, pitch=0.4 * a, look=math.radians(-25 * a), eyes=2 if i in (1, 2) else 0,
+                 hR=(-2.4, 14.4 + 8.0 * a, 4.9 + 1.6 * a), hL=(2.6, 13.0 + 9.0 * a, 2.6 + 3.8 * a), yawd=math.radians(10 * a), coin=None)
+    elif kind == 'glance':                               # a nervous look away over his right shoulder, the eyes catching the light, and back
+        a = [0, 0.4, 0.85, 1, 1, 0.7, 0.3, 0][i]
+        d.update(look=math.radians(-62 * a), yawd=math.radians(-10 * a), hx=-0.3 * a, eyes=[0, 0, 1, 2, 2, 1, 0, 0][i])
+    return d
+
+
+def keeper_pose(phase, kind, cheat=0.0):
+    """the keeper's joints for one key (as pose returns them for the knight)"""
+    i = int(round(phase)); D = keeper_drv(kind, i)
+    J = {}
+    sh = D['shift']
+    aL, aR, bL, bR = -5 - 3 * sh, 6 + 3 * sh, 9 + 4 * max(0, sh), 9 + 4 * max(0, -sh)   # feet a little apart, the knees soft, the loaded leg straighter
+    yaw = math.radians(5) + D['yawd'] + cheat
+    for side, a, b in (('L', aL, bL), ('R', aR, bR)):
+        sx = 2.7 if side == 'L' else -2.7
+        hip = v(sx + 0.5 * sh, HIP_Y, 0)
+        ar, br = math.radians(a), math.radians(a - b)
+        out = 0.85 * (1 if side == 'L' else -1)
+        knee = add(hip, [out - 0.25 * sh, -LEG_T * math.cos(ar), LEG_T * math.sin(ar)])
+        ank = add(knee, [out - 0.25 * sh, -LEG_S * math.cos(br), LEG_S * math.sin(br)])
+        toe = add(ank, [1.1 * (1 if side == 'L' else -1), -1.0 + 0.8 * math.sin(math.radians(max(0, -a + b * 0.3))), 2.8])
+        J['hip' + side], J['knee' + side], J['ank' + side], J['toe' + side] = hip, knee, ank, toe
+    low = min(J['ankL'][1], J['ankR'][1]) - 2.0
+    for k in list(J): J[k] = add(J[k], [0, -low, 0])
+    up = -low; bob, hbob, lean = D['bob'], D['hbob'], D['lean']
+    pel = v(0.6 * sh, HIP_Y + up, 0)
+    J['pelvis'] = pel
+    U = lambda p, wgt=1.0: roty(p, yaw * wgt, pel)
+    J['chest'] = U(v(0.7 * sh, CHEST_Y + up + bob - 0.2 * lean, 0.4 + 0.6 * lean), 0.8)
+    J['neck'] = U(v(0.7 * sh, NECK_Y + up + hbob - 0.3 * lean, 0.6 + 1.0 * lean))
+    J['head'] = U(v(0.7 * sh + D['hx'], HEAD_Y + up + hbob + D['hy'] - 0.4 * lean, 0.8 + 1.2 * lean + D['hz']))
+    shR, shL = U(v(-SH_X + 0.7 * sh, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean)), U(v(SH_X + 0.7 * sh, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean))
+    J['shR'], J['shL'] = shR, shL
+    VOL = [(J['chest'], (5.1, 4.6, 4.8)), (v(0, HIP_Y + 0.2 + up, 0.0), (4.6, 3.0, 4.4)), (J['head'], (3.8 * HELM_W, 3.2 * HELM_H, 4.1 * HELM_W))]
+    def body(p, m):
+        best = 9.0
+        for c, r in VOL:
+            q = roty(sub(p, c), -yaw)
+            best = min(best, math.sqrt((q[0] / (r[0] + m)) ** 2 + (q[1] / (r[1] + m)) ** 2 + (q[2] / (r[2] + m)) ** 2))
+        return best
+    def back(E):
+        z = roty(sub(E, pel), -yaw)[2]
+        return 4.0 * max(0.0, -1.2 - z) ** 2
+    poleR, poleL = roty([-1, -0.45, -0.35], yaw), roty([1, -0.45, -0.35], yaw)
+    lz = 0.6 * lean
+    hr = U(v(D['hR'][0], D['hR'][1] + up + bob, D['hR'][2] + lz)); hl = U(v(D['hL'][0], D['hL'][1] + up + bob, D['hL'][2] + lz))
+    J['elR'], J['handR'] = ik_clear(shR, hr, UPPER, FORE, poleR, body, back)
+    J['elL'], J['handL'] = ik_clear(shL, hl, UPPER, FORE, poleL, body, back)
+    J['coin'] = None if D['coin'] is None else add(J['handR'], list(D['coin']))
+    J['grip'], J['wdir'] = J['handR'], [0.0, -1.0, 0.0]
+    J['sword'] = J['wdir']; J['wedge'] = [1.0, 0.0, 0.0]; J['ballkey'] = None; J['gl'] = None
+    J['body'] = body; J['yaw'] = yaw; J['cheat'] = cheat; J['bob'] = bob; J['swing'] = 0.0; J['up'] = up; J['lag'] = 0; J['U'] = U
+    J['weapon'] = 'none'; J['lean'] = lean; J['drag'] = 0.0; J['flut'] = 0.0; J['roll'] = 0.0; J['fine'] = False; J['fineang'] = False
+    J['K'] = D
+    return J
+
+
+# his head: a deep hood over a short mantle, its point falling back; inside the opening only shadow, the jaw below it lit a little
+# (stubble), and when he looks up or about, two small eyes catching the light. Returns where the eyes are (drawn after the clean-up).
+KH_ = {'cape0': -6.0, 'cape1': -3.3, 'chin': -3.1, 'brow': 1.9}
+def keeper_head(B, a, face, K):
+    pitch = K['pitch']; brow = KH_['brow'] - 1.1 * pitch; chin = KH_['chin'] - 0.5 * pitch
+    prof = [(6.5, KH_['cape0'], 'cape'), (6.2, -5.2, 'cape'), (5.6, -4.2, 'cape'), (5.0, KH_['cape1'], 'cape'),
+            (5.3, -1.8, 'hood'), (5.6, 0.2, 'hood'), (5.5, 1.8, 'hood'), (4.8, 2.8, 'hood'), (3.6, 3.6, 'hood'), (2.1, 4.1, 'hood'), (0.6, 4.4, 'hood')]
+    back = lambda h: 0.0 if h < 0.8 else 1.5 * (h - 0.8)
+    Z = _revolve(a, face, prof, back)
+    FA = 44 + 14 * abs(math.sin(face)) ** 2
+    eyes = []
+    for (X, Y), (z, seg, h, ad, lam, d, sps) in Z.items():
+        FAh = FA * (1 - 0.4 * clamp((h - (brow - 1.8)) / 1.8, 0, 1)) * (1 - 0.25 * clamp((chin + 0.6 - h) / 1.0, 0, 1))   # an arch, rounded below
+        open_ = seg == 'hood' and ad < FAh and chin - 0.4 <= h < brow
+        if open_:
+            if ad > FAh - 7 or h > brow - 0.7: c = tone(KCLOAK, lam + 0.5)       # the hood's thick folded lip round the opening
+            elif h < chin + 0.6 and ad < FAh - 14: c = SKIN6[1] if ad < 9 else SKIN6[0]   # the point of his jaw, just lit
+            elif h < chin + 1.3 and ad < FAh - 13: c = KSTUB if (X + Y) % 2 else SKIN6[0]  # stubble up the jaw, into the dark
+            else:
+                c = SHADE
+                if 0.0 <= h < 1.2 and 6 <= ad < 17 and h < brow - 0.8: eyes.append((X, Y, d, h, ad))
+        elif seg == 'cape':
+            c = tone(KCLOAK, lam + 0.05 - (0.3 if h > -3.7 else 0.0))
+        else:
+            c = tone(KCLOAK, 1.35 * lam - 0.08)
+        B.set(X, Y, c)
+    return eyes
+
+
+# his cloak: heavy wool hung from his shoulders (under the hood's mantle) to mid-calf, open down the front, wider toward the hem, in
+# long folds (the cloth's radius rippled round him, more toward the hem, so the facets fall into ridges of light and shade). Drawn as
+# panels like the surcoat's skirt: the outside lit, the inside (seen through the opening, between his legs) the dark lining. The
+# outside sorts over his upper arms; a hand held out before him sorts over it (see armpart). His satchel and belt pouches go with it.
+def keeper_cloak(J, V, P, parts, up):
+    K = J['K']; U = J['U']; lean = J['lean']
+    yt = SH_Y + up + J['bob'] - 0.25 * lean - 1.0; zt = -0.3 + 0.7 * lean; yh = 4.4
+    def opening(t): return 0.5 + 0.5 * t
+    def ring(t, ph):
+        rx = 6.3 + 2.3 * t ** 0.85; rz = 4.8 + 2.2 * t ** 0.85
+        fold = 1 + (0.09 * math.cos(7 * ph + 0.8) + 0.04 * math.cos(12 * ph + 2.0)) * t ** 0.7
+        y = yt + (yh - yt) * t
+        z0 = zt * (1 - t) - 0.7 * t
+        return U(v(0.7 * K['shift'] * (1 - t) + rx * math.sin(ph) * fold, y, z0 + rz * math.cos(ph) * fold), 0.8 * (1 - t) + 0.3 * t)
+    NC, TS = 28, (0.0, 0.3, 0.62, 1.0)
+    ytop_s, yhem_s = P(ring(0, math.pi))[1], P(ring(1, math.pi))[1]
+    for r in range(len(TS) - 1):
+        t0, t1 = TS[r], TS[r + 1]
+        for j in range(NC):
+            u0, u1 = j / NC, (j + 1) / NC
+            ph = lambda u, t: opening(t) + u * (2 * math.pi - 2 * opening(t))
+            q = [ring(t0, ph(u0, t0)), ring(t0, ph(u1, t0)), ring(t1, ph(u1, t1)), ring(t1, ph(u0, t1))]
+            n3 = nrm(cross(sub(q[3], q[0]), sub(q[1], q[0])))
+            n = V.n(n3); pts = [P(p_) for p_ in q]
+            mid = scl(add(add(q[0], q[1]), add(q[2], q[3])), 0.25)
+            edge = j == 0 or j == NC - 1
+            if n[2] >= -0.05:                                                  # the outside, lit
+                lam0 = n[0] * HL['x'] + n[2] * HL['z'] + 0.12
+                def col(x, y, lam0=lam0, edge=edge, t1=t1, j=j):
+                    g = 0.12 - 0.42 * (y - ytop_s) / max(1, yhem_s - ytop_s)
+                    return tone(KCLOAK, lam0 + g + (0.3 if edge else 0.0) - (0.45 if j % 4 == 2 and t1 > 0.3 else 0.0))
+                parts.append((V.depth(mid) + 3.0, (lambda pts=pts, col=col: fillpoly(B_[0], pts, lambda x, y: col(x, y))), 'cloak', V.depth(mid)))
+            else:                                                              # the inside: the dark lining
+                parts.append((V.depth(mid) - 0.6, (lambda pts=pts: fillpoly(B_[0], pts, lambda x, y: tone(KLINE, 0.2 - 0.5 * (y - ytop_s) / max(1, yhem_s - ytop_s)))), 'lining', V.depth(mid)))
+    # the satchel on his left hip (a flap, a brass clasp), two pouches on his belt to the right
+    sc = U(v(4.4, ty(15.6) + up, 2.4), 0.4); scp = P(sc)
+    def satchel(scp=scp):
+        blob(B_[0], scp[0], scp[1], 2.2, 1.9, KSATCH, shade=0.05, tex=lambda u, v_, x, y: (-1.0 if abs(v_ + 0.05) < 0.16 else 0.5 if v_ < -0.1 else 0))
+        B_[0].set(scp[0], scp[1] + 0.4, tone(GOLD, 0.7))
+    parts.append((V.depth(sc) + 0.45, satchel, 'satchel', V.depth(sc)))
+    for (px, pz) in ((-2.4, 4.1), (-4.0, 2.2)):
+        pc = U(v(px, ty(16.9) + up, pz), 0.4); pp = P(pc)
+        parts.append((V.depth(pc) + 0.4, (lambda pp=pp: blob(B_[0], pp[0], pp[1], 1.25, 1.35, KJERK, shade=-0.05, tex=lambda u, v_, x, y: (-0.9 if v_ < -0.35 else 0))), 'pouch', V.depth(pc)))
+
+
+B_ = [None]                                                     # (the buffer paint is drawing into, for the keeper's parts)
+KEYES = []                                                      # (where his eyes are this frame: see keeper_head)
+def keeper_decals(B, J, P, V):
+    """after the clean-up (which would take single pixels for specks): the coin in his fingers or in the air, the glint of his eyes"""
+    K = J['K']
+    if J.get('coin') is not None and V.depth(J['handR']) > V.depth(J['chest']) - 0.5:
+        x, y = (int(round(q)) for q in P(J['coin']))
+        hand = P(J['handR']); air = J['coin'][1] - J['handR'][1] > 1.0
+        if air:                                                                    # spinning: a bright edge or a face, outlined
+            for i, j in ((-1, 0), (2, 0), (0, -1), (1, -1), (0, 1), (1, 1)):
+                if B.get(x + i, y + j) is None: B.set(x + i, y + j, INK)
+            B.set(x, y, (255, 226, 140)); B.set(x + 1, y, (196, 140, 52))
+        else:
+            B.set(x, y, (246, 210, 110)); B.set(x + 1, y, (184, 132, 48))
+    if K['eyes'] and KEYES:
+        for sgn in (1, -1):
+            cand = [e for e in KEYES if (e[2] > 0) == (sgn > 0)]
+            if not cand: continue
+            X, Y, d, h, ad = min(cand, key=lambda e: abs(e[4] - 11) + 2.0 * abs(e[3] - 0.6))
+            if B.get(X, Y) == SHADE: B.set(X, Y, (236, 196, 120) if K['eyes'] > 1 else (150, 112, 74))
 
 
 _NUDGE = {}
@@ -2319,10 +2562,43 @@ def save_png(im, path):
     P_.save(path, optimize=True, transparency=bytes(c[3] for c in pal))
 
 
+def keeper_main(OUT):
+    """KNIGHT_ARMOUR=keeper: the shopkeeper's sheet (8 facings, his six animations), its shadow and JSON, into OUT; with KNIGHT_INSTALL=1
+    into the pack at sprites/npc/keeper/. KNIGHT_PREVIEW=1 adds a 4x preview of every animation facing S and E."""
+    import json
+    cols = [(k, i) for k in KEEP_KINDS for i in range(KEEP_N[k])]
+    sheet = Image.new('RGBA', (W * len(cols), H * len(ROWS)), (0, 0, 0, 0)); top = 0
+    for r, d in enumerate(ROWS):
+        for c, (k, i) in enumerate(cols):
+            fr = paint(math.radians(DIRS[d]), i, 'k:' + k, 'sword')
+            sheet.alpha_composite(fr['body'], (c * W, r * H))
+            bb = fr['body'].getbbox()
+            if bb: top = max(top, FY - bb[1])
+    A, at = {}, 0
+    for k in KEEP_KINDS:
+        A[k] = {'from': at, 'frames': KEEP_N[k], 'ms': KEEP_MS[k], 'loop': k in ('idle', 'talk')}; at += KEEP_N[k]
+    dst = os.path.normpath(os.path.join(HERE, '..', 'sprites', 'npc', 'keeper')) if os.environ.get('KNIGHT_INSTALL') else OUT
+    os.makedirs(dst, exist_ok=True)
+    save_png(sheet, os.path.join(dst, 'keeper_sheet.png')); save_png(shadow_img(), os.path.join(dst, 'keeper_shadow.png'))
+    json.dump({'note': 'the shopkeeper, rendered by source/make_knight.py (KNIGHT_ARMOUR=keeper) on the knight\'s skeleton, at his scale and in his painter: a worn leather jerkin with a strap, pouches and a satchel under a hooded travel cloak, the face lost in the hood. No weapon. top: how far above his feet the top of his hood reaches (pixels).',
+               'image': 'keeper_sheet.png', 'shadow': 'keeper_shadow.png', 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'top': top,
+               'rows': ROWS, 'columns': ['%s %d' % (k, i + 1) for k, i in cols], 'animations': A}, open(os.path.join(dst, 'keeper_sheet.json'), 'w'), indent=1)
+    print('keeper ->', dst, 'top', top)
+    if os.environ.get('KNIGHT_PREVIEW'):
+        Z = 4; rows = [ROWS.index(d) for d in ('S', 'SE', 'E', 'NE', 'N')]
+        pv = Image.new('RGBA', (len(cols) * 40 * Z, len(rows) * 48 * Z), (44, 40, 48, 255))
+        for rr_, r in enumerate(rows):
+            for c in range(len(cols)):
+                fr = sheet.crop((c * W + FX - 20, r * H + FY - 42, c * W + FX + 20, r * H + FY + 6))
+                pv.alpha_composite(fr.resize((40 * Z, 48 * Z), Image.NEAREST), (c * 40 * Z, rr_ * 48 * Z))
+        pv.save(os.path.join(OUT, 'keeper_preview_4x.png'))
+
+
 if __name__ == '__main__':
     import json, sys
     only = sys.argv[1:] or WEAPONS
     OUT = os.environ.get('KNIGHT_OUT', HERE)            # (where the working sheets and previews go)
+    if KEEPK: keeper_main(OUT); sys.exit(0)
     if os.environ.get('KNIGHT_BACK'):                   # KNIGHT_BACK=1: the slung weapons for this look -> sprites/knight/back/
         dst = os.path.join(HERE, '..', 'sprites', 'knight', 'back'); os.makedirs(dst, exist_ok=True)
         im, anc = back_sheet(); name = 'knight_back_%s.png' % ARMOUR

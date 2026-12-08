@@ -1,13 +1,16 @@
 {
+ "note": "the shopkeeper, rendered by source/make_knight.py (KNIGHT_ARMOUR=keeper) on the knight's skeleton, at his scale and in his painter: a worn leather jerkin with a strap, pouches and a satchel under a hooded travel cloak, the face lost in the hood. No weapon. top: how far above his feet the top of his hood reaches (pixels).",
  "image": "keeper_sheet.png",
+ "shadow": "keeper_shadow.png",
  "frame": {
-  "w": 64,
-  "h": 64
+  "w": 96,
+  "h": 96
  },
  "feet": {
-  "x": 32,
-  "y": 56
+  "x": 48,
+  "y": 72
  },
+ "top": 33,
  "rows": [
   "S",
   "SE",
@@ -47,14 +50,6 @@
   "beckon 6",
   "beckon 7",
   "beckon 8",
-  "glance 1",
-  "glance 2",
-  "glance 3",
-  "glance 4",
-  "glance 5",
-  "glance 6",
-  "glance 7",
-  "glance 8",
   "nod 1",
   "nod 2",
   "nod 3",
@@ -65,82 +60,83 @@
   "flinch 2",
   "flinch 3",
   "flinch 4",
-  "flinch 5"
+  "flinch 5",
+  "glance 1",
+  "glance 2",
+  "glance 3",
+  "glance 4",
+  "glance 5",
+  "glance 6",
+  "glance 7",
+  "glance 8"
  ],
  "animations": {
   "idle": {
    "from": 0,
    "frames": 12,
-   "ms": 160,
+   "ms": 150,
    "loop": true
   },
   "talk": {
    "from": 12,
    "frames": 8,
-   "ms": 115,
+   "ms": 120,
    "loop": true
   },
   "beckon": {
    "from": 20,
    "frames": 8,
    "ms": [
-    120,
-    110,
-    110,
-    120,
-    110,
-    120,
-    110,
-    150
-   ],
-   "loop": false
-  },
-  "glance": {
-   "from": 28,
-   "frames": 8,
-   "ms": [
-    120,
-    110,
-    150,
-    260,
-    220,
     140,
-    120,
-    140
+    110,
+    110,
+    130,
+    110,
+    110,
+    130,
+    180
    ],
    "loop": false
   },
   "nod": {
-   "from": 36,
+   "from": 28,
    "frames": 6,
    "ms": [
-    100,
+    110,
     120,
-    200,
-    140,
-    120,
-    140
+    220,
+    160,
+    130,
+    170
    ],
    "loop": false
   },
   "flinch": {
-   "from": 42,
+   "from": 34,
    "frames": 5,
    "ms": [
     50,
     70,
+    130,
+    180,
+    240
+   ],
+   "loop": false
+  },
+  "glance": {
+   "from": 39,
+   "frames": 8,
+   "ms": [
+    120,
     110,
+    160,
+    300,
+    260,
     150,
-    200
+    120,
+    160
    ],
    "loop": false
   }
- },
- "shadow": "keeper_shadow.png",
- "top": 37,
- "notes": [
-  "every direction is the figure turned, not mirrored",
-  "keeper_shadow.png goes under every frame",
-  "top: the height of his hood above his feet in pixels (where his speech hangs)"
- ]
+ }
 }
