@@ -35,7 +35,7 @@ class Arena {
     this.matAt = (x, y) => { const vx = clamp(Math.round(x / T), 0, cols), vy = clamp(Math.round(y / T), 0, rows); return fix[vy * VW + vx]; };
     this.paint(o);
     this.buildMasks();
-    if (this.dun && this.dun.floor) this.cliffC = this.faceC = null;            // (a generated floor: only the floor and the tops are kept)
+    if (this.dun && this.dun.floor) this.cliffC = null;                          // (a generated floor: the floor, the tops and the faces (faceRuns) are kept)
     this.placeProps(o);
     // blood flows over a hidden micro-height field: gentle bumps + a drain toward the bottom-right
     // (nz is a sine in x times a cosine in y: the two are tabled once per column and per row, the same numbers, a lot faster)
@@ -56,20 +56,26 @@ class Arena {
     this.topC = makeCanvas(this.w, this.h); const tc = this.topC.getContext('2d');
     this.faceC = makeCanvas(this.w, this.h); const fc = this.faceC.getContext('2d');
     const tile = (ctx, img, col, row, c, r) => ctx.drawImage(img, col * T, row * T, T, T, c * T, r * T, T, T);
-    // ground
+    // ground (which tile went where is kept: groutAt reads the joints between the flags from it)
+    this.tileSrc = new Uint16Array(this.cols * this.rows); this.tileImg = [P.base, P.grassDirt, P.dirtDecay];
     for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
       const k = [mt[r * VW + c], mt[r * VW + c + 1], mt[(r + 1) * VW + c], mt[(r + 1) * VW + c + 1]];
       const lo = Math.min(...k), hi = Math.max(...k);
-      if (lo === hi) { tile(g, P.base, Math.floor(rnd() * 4), lo, c, r); continue; }
+      if (lo === hi) { const v = Math.floor(rnd() * 4); tile(g, P.base, v, lo, c, r); this.tileSrc[r * this.cols + c] = lo * 32 + v; continue; }
       const i = (k[0] === hi ? 1 : 0) + (k[1] === hi ? 2 : 0) + (k[2] === hi ? 4 : 0) + (k[3] === hi ? 8 : 0);
-      const v = rnd() < 0.5 ? 0 : 1;
-      tile(g, hi === 1 ? P.grassDirt : P.dirtDecay, v * 4 + i % 4, Math.floor(i / 4), c, r);
+      const v = rnd() < 0.5 ? 0 : 1, im = hi === 1 ? 1 : 2;
+      tile(g, im === 1 ? P.grassDirt : P.dirtDecay, v * 4 + i % 4, Math.floor(i / 4), c, r); this.tileSrc[r * this.cols + c] = im * 1024 + Math.floor(i / 4) * 32 + v * 4 + i % 4;
     }
     if (this.dun) {
       this.paintDungeon(g, cc, tc, fc); g.drawImage(this.cliffC, 0, 0);
       // what the generator's hooks hung on the faces, then the tops again (with anything laid on them) over it
-      if (this.decoF) { g.drawImage(this.decoF, 0, 0); g.drawImage(this.topC, 0, 0); this.decoF.width = this.decoF.height = 0; this.decoF = null; }
+      if (this.decoF) {
+        g.drawImage(this.decoF, 0, 0); g.drawImage(this.topC, 0, 0);
+        const fx = this.faceC.getContext('2d'); fx.globalCompositeOperation = 'source-atop'; fx.drawImage(this.decoF, 0, 0); fx.globalCompositeOperation = 'source-over';   // (what hangs on a face goes with it)
+        this.decoF.width = this.decoF.height = 0; this.decoF = null;
+      }
       this.cutPillars(g, tc);
+      if (this.faceRuns) { const st = this.standing; this.faceRuns = this.faceRuns.filter(r => !st.some(s => r.y0 === s.y1 && r.x0 >= s.x && r.x1 <= s.x1)); this.faceGrid(); }
       return;
     }
     // flat decor and dead tufts straight onto the ground
@@ -118,6 +124,23 @@ class Arena {
         if (!H) H = dun.wallH ? dun.wallH(x, last) : 48;
         if (y - last <= H) { fd[i] = y - last - 1; fH[i] = H; edge[i] = last; }
       }
+    }
+    // the faces as runs of columns of one height and one foot: { x0, x1, y0 (under the wall's edge), y1 (its foot: the floor line
+    // it stands on, the key it sorts by) }. The faces are baked into the floor, but a body standing north of a face's foot and
+    // overlapping it (in a doorway beside the jambs, by the step of a round room's wall, at a side passage's mouth) has that
+    // patch of the face drawn over it again (renderNow), so the wall stands in front of it
+    if (dun.floor) {
+      const runs = [], open = new Map();
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) {
+          const i = y * w + x; if (fd[i] !== 0) continue;
+          let e = y; while (e + 1 < h && fd[(e + 1) * w + x] === e + 1 - y) e++;
+          const k = y + '_' + (e + 1), r = open.get(k);
+          if (r && r.x1 === x) r.x1 = x + 1; else { const n = { x0: x, x1: x + 1, y0: y, y1: e + 1 }; runs.push(n); open.set(k, n); }
+          y = e;
+        }
+      }
+      this.faceRuns = runs;
     }
     // stairs, on the floor: a dark line where the flight meets the floor below, a lit one at the head
     for (const s of dun.stairs || []) {
@@ -205,9 +228,22 @@ class Arena {
     // laid over it after), L.face a layer over the wall faces (kept out of the collision mask, so a thing hanging off a face
     // doesn't wall off the floor under it), L.top the wall tops (drawn in depth order with the bodies)
     if (dun.floor && typeof Gen !== 'undefined') {
+      this.paintInfo = { solid, fd };                                       // (for the hooks: what is rock, what is a wall's face)
       this.decoF = makeCanvas(w, h); const L = { ground: g, face: this.decoF.getContext('2d'), top: tc };
       for (const f of Gen.hooks.paint) { try { for (const c of [g, L.face, tc]) c.save(); f(this, dun.floor, L); } catch (e) { console.error('Gen.hooks.paint', e); } finally { for (const c of [g, L.face, tc]) c.restore(); } }
+      this.paintInfo = null;
     }
+  }
+  // the face runs in 128 px cells (a run in each cell it touches), for finding those near a body
+  faceGrid() {
+    const G = this.faceCells = new Map();
+    for (const r of this.faceRuns) for (let cy = r.y0 >> 7; cy <= (r.y1 - 1) >> 7; cy++) for (let cx = r.x0 >> 7; cx <= (r.x1 - 1) >> 7; cx++) { const k = cy * 4096 + cx; let L = G.get(k); if (!L) G.set(k, L = []); L.push(r); }
+   }
+  // the face runs a box overlaps (each once)
+  facesIn(x0, y0, x1, y1) {
+    const G = this.faceCells, out = []; if (!G) return out;
+    for (let cy = Math.max(0, y0 >> 7); cy <= y1 >> 7; cy++) for (let cx = Math.max(0, x0 >> 7); cx <= x1 >> 7; cx++) for (const r of G.get(cy * 4096 + cx) || []) if (r.x1 > x0 && r.x0 < x1 && r.y1 > y0 && r.y0 < y1 && !out.includes(r)) out.push(r);
+    return out;
   }
   // ---- free-standing pillars (dun.pillars: the blocks [x0, y0, x1, y1] left standing in a room). A pillar is a top 32 px deep
   // and a face 48 px tall under it; what it stands on is its top brought down by its height, the lower part of the face. It
@@ -253,13 +289,27 @@ class Arena {
     const tone = (i, a, k) => { const o = i * 4; fp[o] += (a[0] - fp[o]) * k; fp[o + 1] += (a[1] - fp[o + 1]) * k; fp[o + 2] += (a[2] - fp[o + 2]) * k; };
     const DECK = [[150, 144, 148], [108, 103, 109], [84, 79, 88], [84, 79, 88], [60, 55, 65], [46, 40, 54], INK];
     for (const p of this.pits) {
+      // a ruin: its piers stand nearer than the far wall of the drop, so each is a shaft of its own masonry going down under its
+      // top (fading slower), with a lit west edge, a dark east one, an ink line where it stands against the far wall and its
+      // shadow thrown east across it; the far wall itself is darker and soon lost
+      const pw = p.x1 - p.x0, ph = p.y1 - p.y0, isl = p.ruin ? new Uint8Array(pw * ph) : null, cls = p.ruin ? new Uint8Array(pw * ph) : null;
+      if (isl) for (const r of p.land || []) if (r[1] > p.y0 + 8) for (let y = Math.max(r[1], p.y0); y < Math.min(r[3], p.y1); y++) for (let x = Math.max(r[0], p.x0); x < Math.min(r[2], p.x1); x++) isl[(y - p.y0) * pw + x - p.x0] = 1;
       for (let x = p.x0; x < p.x1; x++) {
-        let edge = p.y0 - 1, br = -99;
+        let edge = p.y0 - 1, br = -99, shaft = false;
         for (let y = p.y0; y < p.y1; y++) {
           const i = y * w + x;
-          if (!M[i]) { if (B[i]) br = y; else { edge = y; br = -99; } continue; }
+          if (!M[i]) { if (B[i]) br = y; else { edge = y; br = -99; shaft = !!(isl && isl[(y - p.y0) * pw + x - p.x0]); } continue; }
           const d = y - edge, j = y - br;
           if (j >= 1 && j <= DECK.length) { set(i, DECK[j - 1], 1 - 0.08 * j); continue; }                 // the side of a deck
+          if (isl) {
+            const L = shaft ? 190 : 92; if (d > L) { set(i, VD); continue; }
+            cls[(y - p.y0) * pw + x - p.x0] = shaft ? 2 : 1;
+            const row = co + ((d - 1) % cs), t = (row * F.w + (x % F.w)) * 4;
+            let k = shaft ? 0.94 * Math.pow(1 - d / L, 1.25) : 0.62 * Math.pow(1 - d / L, 1.8);
+            if (!shaft) { let wl = 0; while (wl < 40 && x - wl - 1 >= p.x0 && M[(edge + 1) * w + x - wl - 1]) wl++; if (wl < 40 && wl < 2 + d * 0.55) k *= 0.5; }
+            set(i, [F.d[t], F.d[t + 1], F.d[t + 2] * 1.05], k);
+            continue;
+          }
           if (d > FADE) { set(i, VD); continue; }
           // the wall of the drop: courses of the wall face, darker with every course down
           const row = co + ((d - 1) % cs), t = (row * F.w + (x % F.w)) * 4;
@@ -269,6 +319,13 @@ class Arena {
           if (j > 0 && j < 26) k *= 0.5 + 0.5 * (j / 26);                                                 // under a bridge
           set(i, [F.d[t], F.d[t + 1], F.d[t + 2] * 1.05], k);
         }
+      }
+      if (cls) for (let y = p.y0; y < p.y1; y++) for (let x = p.x0; x < p.x1; x++) {                     // the piers' edges against the far wall
+        const c = cls[(y - p.y0) * pw + x - p.x0], L = x > p.x0 ? cls[(y - p.y0) * pw + x - p.x0 - 1] : 0, R = x < p.x1 - 1 ? cls[(y - p.y0) * pw + x - p.x0 + 1] : 0, i = y * w + x;
+        if (c === 2) { if (L !== 2) mul(i, 1.32); else if (R !== 2) mul(i, 0.6); continue; }
+        if (!M[i]) continue;
+        if (L === 2 || R === 2) { mul(i, 0.25); continue; }                                                // the ink line round a pier
+        for (let q = 2; q <= 7; q++) if (x - q >= p.x0 && cls[(y - p.y0) * pw + x - q - p.x0] === 2) { mul(i, 0.45 + q * 0.05); break; }   // its shadow, east
       }
       // kerbs: a course of edge stones three pixels wide round everything left standing, pale where it faces the light (over
       // a face, and where the drop is to its west), in shade where the drop is to its east, a joint every dozen pixels
@@ -287,6 +344,20 @@ class Arena {
       // the last row of dark over the near rim: an ink line so the edge is crisp
       for (let y = p.y0; y < p.y1; y++) for (let x = p.x0; x < p.x1; x++) { const i = y * w + x; if (M[i] && (y + 1 >= p.y1 || !M[i + w])) set(i, INK, 1); }
     }
+  }
+  // is this floor pixel a joint between flags (or bricks), by the tile laid there? (the darkest tones of the floor tiles)
+  groutAt(x, y) {
+    if (!this.tileSrc) return false;
+    const c = (x / this.T) | 0, r = (y / this.T) | 0; if (c < 0 || r < 0 || c >= this.cols || r >= this.rows) return false;
+    const v = this.tileSrc[r * this.cols + c], im = this.tileImg[v >> 10]; if (!im) return false;
+    const L = Arena.lum(im), sx = (v & 31) * this.T + (x - c * this.T), sy = ((v >> 5) & 31) * this.T + (y - r * this.T);
+    return L.d[sy * L.w + sx] < 43;
+  }
+  static lum(im) {
+    const C = Arena._lum || (Arena._lum = new Map()); let L = C.get(im); if (L) return L;
+    const cv = makeCanvas(im.width, im.height), x = cv.getContext('2d'); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, im.width, im.height).data, d = new Uint8Array(im.width * im.height);
+    for (let i = 0; i < d.length; i++) d[i] = D[i * 4 + 3] < 128 ? 255 : Math.round(D[i * 4] * 0.3 + D[i * 4 + 1] * 0.55 + D[i * 4 + 2] * 0.15);
+    C.set(im, L = { d, w: im.width }); return L;
   }
   pitAt(x, y) { x |= 0; y |= 0; return !!this.pitM && x >= 0 && y >= 0 && x < this.w && y < this.h && this.pitM[y * this.w + x] === 1; }
   pitNear(x, y, m) { return !!this.pitM && (this.pitAt(x, y) || this.pitAt(x - m, y) || this.pitAt(x + m, y) || this.pitAt(x, y - m) || this.pitAt(x, y + m)); }
@@ -359,6 +430,7 @@ class Arena {
   // straight into a round rock or a corner), it glides round the obstacle by trying the step
   // turned a little either way, so nothing snags on round shapes.
   move(e, dx, dy, r) {
+    if (this.wadeK && (e.r || r) >= 3) { const k = this.wadeK(e); dx *= k; dy *= k; }      // (wading: the deeper, the slower)
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2));
     let hitX = false, hitY = false;
     // a pit is no wall, but a demon on its feet won't walk off an edge: only one thrown, staggered or mid-lunge goes over

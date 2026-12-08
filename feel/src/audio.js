@@ -281,6 +281,18 @@ const Audio2 = {
     crushGo: { L: [{ g: 'grind', v: 0.5, r: 0.05, m: 1.15 }, { g: 'swingH', v: 0.35, r: 0.05, m: 0.55 }], max: 2, gap: 0.2, verb: 0.3 },
     crushSlam: { L: [{ g: 'stone', v: 0.75, r: 0.05 }, { g: 'rock', v: 0.3, r: 0.1, d: 0.05 }, { boom: [60, 26, 0.6], v: 0.7 }], max: 2, gap: 0.2, verb: 0.45, duck: [5, 0.5] },
     caveIn: { L: [{ g: 'cavein', v: 0.85, r: 0.03 }, { g: 'rumble', v: 0.5, r: 0.05 }, { boom: [45, 25, 2.2], v: 0.4 }], max: 1, gap: 1, verb: 0.4, duck: [8, 2] },
+    // a wall of rubble struck (a dull knock into it, a crack running: longer and higher the second time), and coming down (a snap,
+    // the crunch, its stones dropping and bouncing on the flags, a rumble under it, a hiss of dust after); stone cracking alone
+    crumbleHit: { L: [{ g: 'chit', v: 0.62, r: 0.05 }, { g: p => p >= 1 ? 'crkB' : 'crkA', v: 0.5, r: 0.04 }, { g: 'rock', v: 0.16, r: 0.1, d: 0.08, p: 0.6 }, { boom: [95, 42, 0.22], v: 0.3 }],
+      max: 2, gap: 0.1, verb: 0.35, duck: [3, 0.3] },
+    crumbleBreak: { L: [{ g: 'crumble', v: 0.95, r: 0.04 }, { g: 'chit', v: 0.35, r: 0.05, m: 0.8 }, { boom: [62, 26, 0.9], v: 0.55 }], max: 1, gap: 0.5, verb: 0.45, duck: [8, 1.4] },
+    // the boss entrance: a brazier taking light, the drone after the grate, flags split under a fist with a hot hiss, a letter of
+    // the title card stamped down
+    brazierIgnite: { L: [{ g: 'ignite', v: 0.7, r: 0.05 }, { g: 'flame', v: 0.18, r: 0.08, d: 0.12, p: 0.6 }], max: 3, gap: 0.08, verb: 0.4 },
+    bossDrone: { L: [{ g: 'drone', v: 0.75, r: 0.02, pp: 0 }], max: 1, gap: 2, verb: 0.6, duck: [3, 2] },
+    floorCrack: { L: [{ g: 'fcrack', v: 0.8, r: 0.05 }, { boom: [70, 28, 0.6], v: 0.5 }], max: 2, gap: 0.15, verb: 0.45, duck: [5, 0.6] },
+    titleStamp: { L: [{ g: 'stamp', v: 0.62, r: 0.04 }], bus: 'ui', max: 3, gap: 0.04, verb: 0.2 },
+    stoneCrack: { L: [{ g: p => p >= 1 ? 'crkB' : 'crkA', v: 0.55, r: 0.05 }, { boom: [70, 34, 0.3], v: 0.18 }], max: 2, gap: 0.15, verb: 0.4 },
     rockfall: { L: [{ g: 'stone', v: 0.8, r: 0.04 }, { g: 'rock', v: 0.4, r: 0.1 }, { g: 'rock', v: 0.3, r: 0.1, d: 0.09 }, { boom: [55, 24, 0.8], v: 0.8 }], max: 1, gap: 0.3, verb: 0.5, duck: [8, 1] },
     stoneLand: { L: [{ g: 'stone', v: 0.55, r: 0.08, m: 1.1 }, { g: 'rock', v: 0.3, r: 0.1, d: 0.04 }, { boom: [80, 35, 0.3], v: 0.35 }], max: 2, gap: 0.08, verb: 0.4 },
     rock: { L: [{ g: 'rock', v: 0.45, r: 0.1 }, { boom: [100, 50, 0.1], v: 0.2 }], max: 3, gap: 0.05, verb: 0.3 },
@@ -442,7 +454,7 @@ const Audio2 = {
         o.connect(f); f.connect(g); this.out(g, 0.5); o.start(t); o.stop(t + 0.7);
         break;
       }
-      case 'slam': case 'caveIn': case 'crate':
+      case 'slam': case 'caveIn': case 'crate': case 'crumbleHit': case 'crumbleBreak':
         this.tone({ dur: 0.6, f0: 80, f1: 25, type: 'sine', vol: 1.0, verb: 0.5 });
         this.noiseBurst({ dur: 0.5, f0: 600, f1: 80, q: 0.6, type: 'lowpass', vol: 0.8, verb: 0.5 });
         break;

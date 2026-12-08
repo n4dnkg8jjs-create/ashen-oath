@@ -377,9 +377,21 @@ const Game = {
     for (const e of this.enemies) list.push([e.y, () => e.draw(c)]);
     for (const j of this.javelins) list.push([j.y, () => j.draw(c)]);
     for (const h of this.hazards) if (!h.ground) list.push([h.y, () => h.draw(c)]);
-    // the dungeon's wall tops, in 16 px rows, sorted with the bodies: a wall nearer the camera hides what stands behind it
-    // (in 2 px rows: a row drawn over a body is one wholly south of its feet, so a side wall's top never clips his legs)
-    if (A.dun) for (let y = Math.max(0, cy - (cy % 2)); y < Math.min(A.h, cy + SH); y += 2) list.push([y + 1.5, () => c.drawImage(A.topC, cx, y, SW, 2, cx, y, SW, 2)]);
+    // the dungeon's wall tops, in 2 px rows, sorted with the bodies: a wall nearer the camera hides what is behind it. A top is
+    // the head of a wall its height tall: a row of it stands over the floor a wall's height further south (48 px; the boss
+    // chamber's 280), and sorts there, so a side wall's top hides the part of a body beside it that it stands in front of
+    if (A.dun) { const WH = A.dun.wallH; for (let y = Math.max(0, cy - (cy % 2)); y < Math.min(A.h, cy + SH); y += 2) list.push([y + 1.5 + (WH ? WH(0, y) : 48), () => c.drawImage(A.topC, cx, y, SW, 2, cx, y, SW, 2)]); }
+    // a body standing north of a wall face's foot and overlapping it (beside a doorway's jambs, by a step of a round room's wall,
+    // at a side passage's mouth): that patch of the face is drawn again over it, sorted by the face's foot
+    if (A.faceRuns) for (const b of falling ? this.enemies : [this.player].concat(this.enemies)) {
+      if (b.hidden || b.x < cx - 40 || b.x > cx + SW + 40 || b.y < cy - 20 || b.y > cy + SH + 80) continue;
+      const bx0 = Math.round(b.x) - 24, bx1 = Math.round(b.x) + 24, by0 = Math.round(b.y - (b.z || 0)) - 64, by1 = Math.round(b.y) + 4;
+      for (const r of A.facesIn(bx0, by0, bx1, by1)) {
+        if (r.y1 <= b.y + 0.5) continue;
+        const x0 = Math.max(r.x0, bx0), x1 = Math.min(r.x1, bx1), y0 = Math.max(r.y0, by0), y1 = Math.min(r.y1, by1);
+        list.push([r.y1 - 0.5, () => c.drawImage(A.faceC, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0)]);
+      }
+    }
     // the free-standing pillars, by the foot of their faces
     if (A.standing) for (const s of A.standing) if (s.x1 > cx - 4 && s.x < cx + SW + 4 && s.base > cy && s.y < cy + SH) list.push([s.base - 0.5, () => c.drawImage(s.cv, s.x, s.y)]);
     if (this.dl) this.dl.items(this, c, list);
@@ -431,16 +443,19 @@ const Game = {
   // the knight's outline, shown through whatever wall stands in front of him, so he's never lost behind one
   behindOutline(c) {
     const P = this.player, S = P.S.sheet, A = this.arena, fw = S.fw, fh = S.fh;
-    const yS = Math.max(0, Math.ceil((P.y - 1.5) / 2) * 2), x0 = Math.round(P.x) - S.ax, y0 = Math.round(P.y - P.z) - S.ay;
+    const WH = A.dun && A.dun.wallH, hW = y => WH ? WH(0, y) : 48, x0 = Math.round(P.x) - S.ax, y0 = Math.round(P.y - P.z) - S.ay;
+    let yS = Math.max(0, Math.ceil((P.y - 1.5 - 280) / 2) * 2); while (yS + 1.5 + hW(yS) <= P.y) yS += 2;      // (the first row of tops that sorts in front of him)
     const cols = (A.standing || []).filter(s => s.base - 0.5 > P.y && s.x < x0 + fw + 1 && s.x1 > x0 - 1 && s.y < y0 + fh + 1 && s.base > y0 - 1);
-    if (yS >= y0 + fh && !cols.length) return;
+    const faces = A.faceRuns ? A.facesIn(x0 - 1, y0 - 1, x0 + fw + 1, y0 + fh + 1).filter(r => r.y1 - 0.5 > P.y) : [];
+    if (yS >= y0 + fh && !cols.length && !faces.length) return;
     if (!this.oc) { this.oc = makeCanvas(fw + 2, fh + 2); this.ox = this.oc.getContext('2d'); this.mc = makeCanvas(fw + 2, fh + 2); this.mx = this.mc.getContext('2d'); }
     if (this.oc.width !== fw + 2 || this.oc.height !== fh + 2) { this.oc.width = this.mc.width = fw + 2; this.oc.height = this.mc.height = fh + 2; }
     const o = this.ox, m = this.mx, T = S.tinted('#cfe6ff'), sx = P.col * fw, sy = S.oy + P.row * fh;
-    // what stands in front of him: the wall tops south of his feet, and any pillar whose foot is south of his
+    // what stands in front of him: the wall tops and faces that sort south of his feet, and any pillar whose foot is south of his
     m.clearRect(0, 0, fw + 2, fh + 2);
     const top = Math.max(yS, y0 - 1), hh = y0 - 1 + fh + 2 - top; if (hh > 0) m.drawImage(A.topC, x0 - 1, top, fw + 2, hh, 0, top - (y0 - 1), fw + 2, hh);
     for (const s of cols) m.drawImage(s.cv, s.x - (x0 - 1), s.y - (y0 - 1));
+    for (const r of faces) { const a0 = Math.max(r.x0, x0 - 1), a1 = Math.min(r.x1, x0 + fw + 1), b0 = Math.max(r.y0, y0 - 1), b1 = Math.min(r.y1, y0 + fh + 1); if (a1 > a0 && b1 > b0) m.drawImage(A.faceC, a0, b0, a1 - a0, b1 - b0, a0 - (x0 - 1), b0 - (y0 - 1), a1 - a0, b1 - b0); }
     o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, fw + 2, fh + 2);
     for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) o.drawImage(T, sx, sy, fw, fh, dx, dy, fw, fh);
     o.globalCompositeOperation = 'destination-out'; o.drawImage(T, sx, sy, fw, fh, 1, 1, fw, fh);
@@ -530,7 +545,7 @@ const DunLogic = {
     this.fields = (d.spikes || []).map(o => new SpikeField(G, o)); this.jets = (d.jets || []).map(o => new FlameRow(G, o)); this.crushers = (d.crushers || []).map(o => new Crusher(G, o));
     for (const h of this.fields.concat(this.jets, this.crushers)) G.hazards.push(h);
     this.keyInit(G);
-    Pits.init(G); Ruins.init(G); if (!(G.arena.dun && G.arena.dun.floor)) { Furnish.list = []; Furnish.water = []; } if (!this.s.col.none) Rockfall.init(G, this.s.col); Ports.init(G, d.ports); Crumble.init(G, d.crumbles); Shrines.init(G, d.shrines);
+    Pits.init(G); Ruins.init(G); if (!(G.arena.dun && G.arena.dun.floor)) { Furnish.list = []; G.arena.water = null; } Water.init(G); if (!this.s.col.none) Rockfall.init(G, this.s.col); Ports.init(G, d.ports); Crumble.init(G, d.crumbles); Shrines.init(G, d.shrines);
     // blood doesn't lie on nothing: what lands over the chasm is gone
     if (A.pitM) { const M = A.mask, PM = A.pitM; Blood.floor.canHold = i => !M[i] && !PM[i]; }
   },
@@ -560,17 +575,17 @@ const DunLogic = {
       Rockfall.update(G, dt);
       if (C.t >= 0 && !C.done) { C.t += dt; if (Rockfall.settled) C.done = true; }
     }
-    Ruins.update(G, dt); Furnish.update(G, dt); Pits.update(G, dt); Ports.update(G, dt); Crumble.update(G, dt); Shrines.update(G, dt);
+    Ruins.update(G, dt); Water.update(G, dt); Pits.update(G, dt); Ports.update(G, dt); Crumble.update(G, dt); Shrines.update(G, dt);
     // the traps keep time even when a boss or a spell has cleared the hazards list
     for (const h of this.fields.concat(this.jets, this.crushers)) if (!G.hazards.includes(h)) G.hazards.push(h);
   },
-  ground(G, c) { if (!this.s.col.none) Rockfall.ground(G, c); Crumble.ground(G, c); Ruins.ground(G, c); this.keyGround(G, c); },
+  ground(G, c) { Water.ground(G, c); if (!this.s.col.none) Rockfall.ground(G, c); Crumble.ground(G, c); Ruins.ground(G, c); this.keyGround(G, c); },
   items(G, c, list) {
     const S = this.s, K = S.key, D = S.door, P = Pack.dungeon;
     if (!D.none) Gate.items(G, c, list, D);
     Ports.items(G, c, list);
     this.keyItems(G, c, list);
-    if (!S.col.none) Rockfall.items(G, c, list); Furnish.items(G, c, list); Pits.items(G, c, list); Crumble.items(G, c, list); Shrines.items(G, c, list);
+    if (!S.col.none) Rockfall.items(G, c, list); Furnish.items(G, c, list); Water.items(G, c, list); Pits.items(G, c, list); Crumble.items(G, c, list); Shrines.items(G, c, list);
   },
   // ---------------------------------------------------------------- the key, and where it is hidden
   // how (from Gen): 'glow' lying out, bobbing, glinting; 'isle' the same, out on a ruin's side island; 'dark' lying flat in a

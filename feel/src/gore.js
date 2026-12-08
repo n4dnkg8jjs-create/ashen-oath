@@ -17,6 +17,7 @@ const CHUNKS = (() => {
   return { meat, bone };
 })();
 
+const goreSide = a => (a >= 0 ? 1 : -1);
 const Gore = {
   hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; },
   // opaque bounds of a canvas
@@ -94,6 +95,107 @@ const Gore = {
     }
     return out;
   },
+  // ---------------------------------------------------------------- what comes loose
+  // A cut leaves each piece of the frame in one or more parts: an arm hanging past the cut, a hand by the hip, a horn tip,
+  // the far side of a claw are no longer joined to the body they were drawn with. Those parts fall away as gibs of their own.
+  // comps: the 8-connected parts of a canvas's opaque pixels, biggest first ({n, x0, y0, x1, y1, px: pixel indices, bot})
+  comps(cv, keep) {
+    const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, lab = new Int32Array(w * h).fill(-1), out = [];
+    const st = new Int32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      if (lab[i] >= 0 || d[i * 4 + 3] <= 40 || (keep && !keep[i])) continue;
+      const id = out.length, px = []; let sp = 0, x0 = w, y0 = h, x1 = -1, y1 = -1; st[sp++] = i; lab[i] = id;
+      while (sp) {
+        const j = st[--sp], x = j % w, y = (j / w) | 0; px.push(j);
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const k = yy * w + xx; if (lab[k] < 0 && d[k * 4 + 3] > 40 && (!keep || keep[k])) { lab[k] = id; st[sp++] = k; }
+        }
+      }
+      out.push({ n: px.length, x0, y0, x1, y1, px, id });
+    }
+    return { list: out, lab, w, h, d };
+  },
+  // A piece, split into the part that stays (the one standing on the feet for a standing piece, else the biggest) and the
+  // parts that come loose. With `neck` (a standing piece: the legs), a part joined to the rest only by a thin neck of a pixel
+  // or two (a forearm lying against the hip, the cut-off end of an arm welded to the thigh by its outline) and not reaching
+  // the floor comes loose too: the piece is opened by a pixel, its parts found, and each pixel given back to the nearest.
+  // Bits of fewer than `min` pixels are dropped (a spatter of blood is left where they were).
+  islands(p, o = {}) {
+    if (!p || !p.spr || this.islandsOff) return { main: p, loose: [], specks: [] };
+    const cv = p.spr, C = this.comps(cv), w = C.w, h = C.h, min = o.min || 6;
+    if (!C.list.length) return { main: p, loose: [], specks: [] };
+    const floorY = Math.max(...C.list.map(c => c.y1));
+    let parts = C.list.map(c => ({ px: c.px, n: c.n })), lab = C.lab;
+    if (o.neck && o.foot) {
+      // open the biggest part by a pixel (4-neighbour erosion), find what that leaves, and give every pixel back to the part it
+      // is nearest to (a flood out from the eroded parts through the piece)
+      const big = C.list.reduce((a, b) => (b.n > a.n ? b : a)), inBig = new Uint8Array(w * h); for (const j of big.px) inBig[j] = 1;
+      const er = new Uint8Array(w * h);
+      for (const j of big.px) { const x = j % w, y = (j / w) | 0; if (x > 0 && x < w - 1 && y > 0 && y < h - 1 && inBig[j - 1] && inBig[j + 1] && inBig[j - w] && inBig[j + w]) er[j] = 1; }
+      const E = this.comps(cv, er).list.filter(c => c.n >= 4);
+      if (E.length > 1) {
+        const own = new Int32Array(w * h).fill(-1), q = []; let qh = 0;
+        E.forEach((c, k) => { for (const j of c.px) { own[j] = k; q.push(j); } });
+        while (qh < q.length) { const j = q[qh++], x = j % w, y = (j / w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const k = yy * w + xx; if (inBig[k] && own[k] < 0) { own[k] = own[j]; q.push(k); } } }
+        const sub = E.map(() => []); for (const j of big.px) if (own[j] >= 0) sub[own[j]].push(j); else sub[0].push(j);
+        // a part comes loose only if it doesn't reach the floor, isn't most of the piece, and is joined by a thin neck
+        // (few of its pixels touch the rest)
+        const keepIdx = sub.map((px, k) => ({ px, k, floor: px.some(j => ((j / w) | 0) >= floorY - 3) }));
+        const stay = [], go = [];
+        for (const s of keepIdx) {
+          if (s.floor || s.px.length > big.n * 0.45 || s.px.length < Math.max(min, 8)) { stay.push(...s.px); continue; }
+          const mine = new Set(s.px); let touch = 0;
+          for (const j of s.px) { const x = j % w; for (const k of [j - 1, j + 1, j - w, j + w]) if (k >= 0 && k < w * h && inBig[k] && !mine.has(k) && Math.abs((k % w) - x) <= 1) { touch++; break; } }
+          if (touch <= Math.max(3, s.px.length * 0.14)) go.push(s.px); else stay.push(...s.px);
+        }
+        if (go.length) parts = parts.filter(c => c.px !== big.px).concat([{ px: stay, n: stay.length }], go.map(px => ({ px, n: px.length })));
+      }
+    }
+    // (a standing piece keeps the biggest part that reaches the floor, unless all that reaches it is a scrap of foot)
+    const maxN = Math.max(...parts.map(c => c.n)), onFloor = c => c.px.some(j => ((j / w) | 0) >= floorY - 2);
+    const firm = o.foot ? parts.filter(c => onFloor(c) && c.n >= maxN * 0.35) : [];
+    const main = (firm.length ? firm : parts).reduce((a, b) => (b.n > a.n ? b : a));
+    if (parts.length === 1) return { main: p, loose: [], specks: [] };
+    const mk = c => {
+      let x0 = w, y0 = h, x1 = -1, y1 = -1; for (const j of c.px) { const x = j % w, y = (j / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const cw = x1 - x0 + 1, ch = y1 - y0 + 1, cc = makeCanvas(cw, ch), cx = cc.getContext('2d'), img = cx.createImageData(cw, ch);
+      for (const j of c.px) { const x = j % w, y = (j / w) | 0, o4 = ((y - y0) * cw + (x - x0)) * 4; for (let k = 0; k < 4; k++) img.data[o4 + k] = C.d[j * 4 + k]; }
+      // its edges where it came away from the rest: dark, as a torn edge (the rim of a cut)
+      for (const j of c.px) { const x = j % w, y = (j / w) | 0, o4 = ((y - y0) * cw + (x - x0)) * 4; if ([j - 1, j + 1, j - w, j + w].some(k => k >= 0 && k < w * h && C.d[k * 4 + 3] > 40 && !c.set.has(k))) { img.data[o4] = 60; img.data[o4 + 1] = 7; img.data[o4 + 2] = 11; } }
+      cx.putImageData(img, 0, 0);
+      const ccx = p.cx - w / 2 + x0 + cw / 2, ccy = p.cy - h / 2 + y0 + ch / 2;
+      // where it bleeds from: the end nearest the cut (the way the piece's own stump faces), or where it tore from the rest
+      const sa = p.stump ? p.stump.a : -Math.PI / 2, ux = Math.cos(sa), uy = Math.sin(sa); let best = -1e9, bx = 0, by = 0;
+      for (const j of c.px) { const x = j % w + 0.5 - (x0 + cw / 2), y = ((j / w) | 0) + 0.5 - (y0 + ch / 2), v = x * ux + y * uy; if (v > best) { best = v; bx = x; by = y; } }
+      return { spr: cc, cx: ccx, cy: ccy, stump: { x: bx, y: by, a: sa }, n: c.n, chord: 0 };
+    };
+    for (const c of parts) c.set = new Set(c.px);
+    const loose = [], specks = [];
+    for (const c of parts) {
+      if (c === main) continue;
+      if (c.n < min) { let sx = 0, sy = 0; for (const j of c.px) { sx += j % w; sy += (j / w) | 0; } specks.push({ cx: p.cx - w / 2 + sx / c.n, cy: p.cy - h / 2 + sy / c.n, n: c.n }); continue; }
+      loose.push(mk(c));
+    }
+    const m = mk(main); m.stump = p.stump ? { x: p.stump.x + (p.cx - m.cx), y: p.stump.y + (p.cy - m.cy), a: p.stump.a } : m.stump; m.chord = p.chord;
+    return { main: m, loose, specks };
+  },
+  // put a piece in the world, and everything that has come loose from it as gibs of their own that fall from where they
+  // were, bounce and lie bleeding from their cut ends. v: the piece's own throw (vx, vy, vz); o: its gib options
+  piece(e, p, ax, ay, vx, vy, vz, o = {}, io = {}) {
+    if (!p) return null;
+    const I = this.islands(p, Object.assign({ foot: !!o.foot, neck: false }, io));
+    const g = this.gib(e, I.main, ax, ay, vx, vy, vz, o);
+    for (const q of I.loose) {
+      const big = q.n > 40, s = goreSide(q.cx - I.main.cx || rr(-1, 1));
+      const lg = this.gib(e, q, ax, ay, (o.foot ? 0 : vx) + s * rr(20, 50), (o.foot ? 0 : vy) + rr(-15, 15), (o.foot ? rr(20, 60) : vz * 0.7), { spin: rr(5, 12) * s, bleed: big ? 1.1 : 0.7, mass: big ? 0.8 : 0.4, r: Math.max(2, Math.min(6, q.spr.width / 3)) });
+      if (big) Blood.arterial(0, 0, 0, 0, rr(0.8, 1.4), { host: lg, power: 0.35, lift: 0.4 });
+      this.loose = (this.loose || 0) + 1;
+    }
+    for (const sp of I.specks) Blood.drop(e.x + (sp.cx - ax), e.y, Math.max(1, ay - sp.cy), rr(-30, 30), rr(-20, 20), rr(10, 50), 0.3);
+    return g;
+  },
   // the two pieces of a roughly horizontal cut, as [upper, lower]
   ud(ps) { const [a, b] = ps; if (!a || !b) return a ? (a.cy < 0 ? [a, null] : [a, null]) : [b, null]; return a.cy < b.cy ? [a, b] : [b, a]; },
   // a whole frame, trimmed (for bodies that fall in one piece)
@@ -148,12 +250,12 @@ const Gore = {
       const yy = b.y0 + b.h * (style === 'decap' ? 0.3 : 0.56);
       [upper, lower] = this.ud(this.slice(frame, b.cx, yy, cutTilt, { band }));
       if (upper) {
-        const g = this.gib(e, upper, ax, ay, Math.cos(sp) * kv * (style === 'decap' ? 1 : 0.8), Math.sin(sp) * kv * 0.8, rr(140, 210) * (style === 'decap' ? 1.1 : 0.85),
+        const g = this.piece(e, upper, ax, ay, Math.cos(sp) * kv * (style === 'decap' ? 1 : 0.8), Math.sin(sp) * kv * 0.8, rr(140, 210) * (style === 'decap' ? 1.1 : 0.85),
           { spin: rr(10, 20) * sideOf(sp) * (style === 'decap' ? 1.2 : 0.6), bleed: 1.4, mass: style === 'decap' ? 0.8 : 1.4 });
         if (style === 'bisect') Blood.arterial(0, 0, 0, 0, 1.4, { host: g, power: 0.6, lift: 0.6 });
       }
       if (lower) {
-        const g = this.gib(e, lower, ax, ay, Math.cos(away) * 35, Math.sin(away) * 25, 20, { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: 1.8, mass: 2.2, r: 6 });
+        const g = this.piece(e, lower, ax, ay, Math.cos(away) * 35, Math.sin(away) * 25, 20, { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: 1.8, mass: 2.2, r: 6 }, { neck: true });
         g.toppleDelay = style === 'decap' ? 0.4 : 0.2;          // stands there a beat, pumping, then drops
         Blood.arterial(0, 0, 0, 0, style === 'decap' ? 3.2 : 2.6, { host: g, power: 1.15 * size, lift: 1.25 });
       }
@@ -166,8 +268,8 @@ const Gore = {
       const [l, r] = this.slice(frame, b.cx + rr(-1.5, 1.5), b.cy, ang, { band });
       // which piece is on the left on screen?
       const L = l && r ? (l.cx < r.cx ? l : r) : l || r, R = L === l ? r : l;
-      if (L) { const g = this.gib(e, L, ax, ay, -40 + Math.cos(away) * 30, Math.sin(away) * 20, 30, { foot: true, topple: -Math.PI / 2, bleed: 1.8, mass: 1.8, r: 5 }); g.toppleDelay = 0.12; Blood.arterial(0, 0, 0, 0, 2.2, { host: g, power: 0.9 * size, lift: 1 }); }
-      if (R) { const g = this.gib(e, R, ax, ay, 40 + Math.cos(away) * 30, Math.sin(away) * 20, 30, { foot: true, topple: Math.PI / 2, bleed: 1.8, mass: 1.8, r: 5 }); g.toppleDelay = 0.16; Blood.arterial(0, 0, 0, 0, 2.2, { host: g, power: 0.9 * size, lift: 1 }); }
+      if (L) { const g = this.piece(e, L, ax, ay, -40 + Math.cos(away) * 30, Math.sin(away) * 20, 30, { foot: true, topple: -Math.PI / 2, bleed: 1.8, mass: 1.8, r: 5 }); g.toppleDelay = 0.12; Blood.arterial(0, 0, 0, 0, 2.2, { host: g, power: 0.9 * size, lift: 1 }); }
+      if (R) { const g = this.piece(e, R, ax, ay, 40 + Math.cos(away) * 30, Math.sin(away) * 20, 30, { foot: true, topple: Math.PI / 2, bleed: 1.8, mass: 1.8, r: 5 }); g.toppleDelay = 0.16; Blood.arterial(0, 0, 0, 0, 2.2, { host: g, power: 0.9 * size, lift: 1 }); }
       Blood.spray(e.x, e.y, zMid, -Math.PI / 2, 0.35, 30 * size, 160, { vzMin: 150, vzMax: 260 });
       Blood.spray(e.x, e.y, zMid, away, 0.5, 20 * size, 140);
       for (let k = 0; k < 4 * size; k++) this.chunk(e.x, e.y, zMid, away + rr(-1.4, 1.4), rr(40, 140));
@@ -179,10 +281,10 @@ const Gore = {
         for (const q of [t1, t2]) if (q) {
           q.cx += top.cx - top.spr.width / 2; q.cy += top.cy - top.spr.height / 2;
           const a = away + rr(-1.2, 1.2);
-          this.gib(e, q, ax, ay, Math.cos(a) * kv * rr(0.5, 1), Math.sin(a) * kv * 0.7, rr(60, 160), { spin: rr(-18, 18), bleed: 1.2, mass: 0.7 });
+          this.piece(e, q, ax, ay, Math.cos(a) * kv * rr(0.5, 1), Math.sin(a) * kv * 0.7, rr(60, 160), { spin: rr(-18, 18), bleed: 1.2, mass: 0.7 });
         }
       }
-      if (bot) { const g = this.gib(e, bot, ax, ay, Math.cos(away) * 20, Math.sin(away) * 15, 0, { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: 2, mass: 2.4, r: 6 }); g.toppleDelay = 0.08; Blood.arterial(0, 0, 0, 0, 1.6, { host: g, power: 0.8 * size, lift: 0.7 }); }
+      if (bot) { const g = this.piece(e, bot, ax, ay, Math.cos(away) * 20, Math.sin(away) * 15, 0, { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: 2, mass: 2.4, r: 6 }, { neck: true }); g.toppleDelay = 0.08; Blood.arterial(0, 0, 0, 0, 1.6, { host: g, power: 0.8 * size, lift: 0.7 }); }
       Blood.spray(e.x, e.y, zMid, rr(0, TAU), Math.PI, 50 * size, 170);
       for (let k = 0; k < 9 * size; k++) this.chunk(e.x, e.y, zMid, rr(0, TAU), rr(50, 190));
       for (let k = 0; k < 2; k++) this.chunk(e.x, e.y, zMid, rr(0, TAU), rr(60, 150), { bone: true, bleed: 0.2 });
@@ -192,13 +294,13 @@ const Gore = {
       const sx = sideOf(cut + Math.PI) * b.w * 0.28;
       const [pa, pb] = this.slice(frame, b.cx + sx, b.y0 + b.h * 0.45, Math.PI / 2 + sideOf(cut) * 0.5 + rr(-0.15, 0.15), { band });
       const big = pa && pb ? (pa.n > pb.n ? pa : pb) : pa || pb, small = big === pa ? pb : pa;
-      if (small) this.gib(e, small, ax, ay, Math.cos(sp) * kv, Math.sin(sp) * kv * 0.8, rr(100, 160), { spin: rr(12, 20) * sideOf(sp), bleed: 1.1, mass: 0.6 });
+      if (small) this.piece(e, small, ax, ay, Math.cos(sp) * kv, Math.sin(sp) * kv * 0.8, rr(100, 160), { spin: rr(12, 20) * sideOf(sp), bleed: 1.1, mass: 0.6 });
       if (big) {
         // the rest loses its head as it reels
         const [hd, body] = this.ud(this.slice(big.spr, big.spr.width / 2, big.spr.height * 0.3, rr(-0.3, 0.3), { band }));
         for (const q of [hd, body]) if (q) { q.cx += big.cx - big.spr.width / 2; q.cy += big.cy - big.spr.height / 2; }
-        if (hd) this.gib(e, hd, ax, ay, Math.cos(sp + 0.6) * kv * 0.6, Math.sin(sp + 0.6) * kv * 0.5, 150, { spin: rr(-15, 15), bleed: 0.9, mass: 0.7 });
-        if (body) { const g = this.gib(e, body, ax, ay, Math.cos(away) * kv * 0.35, Math.sin(away) * kv * 0.3, 30, { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: 1.5, mass: 2, r: 6 }); g.toppleDelay = 0.3; Blood.arterial(0, 0, 0, 0, 2, { host: g, power: 0.9 * size, lift: 0.9 }); }
+        if (hd) this.piece(e, hd, ax, ay, Math.cos(sp + 0.6) * kv * 0.6, Math.sin(sp + 0.6) * kv * 0.5, 150, { spin: rr(-15, 15), bleed: 0.9, mass: 0.7 });
+        if (body) { const g = this.piece(e, body, ax, ay, Math.cos(away) * kv * 0.35, Math.sin(away) * kv * 0.3, 30, { foot: true, topple: sideOf(away) * Math.PI / 2, bleed: 1.5, mass: 2, r: 6 }, { neck: true }); g.toppleDelay = 0.3; Blood.arterial(0, 0, 0, 0, 2, { host: g, power: 0.9 * size, lift: 0.9 }); }
       }
     } else {
       // impaled: thrown back whole, a jet from the wound

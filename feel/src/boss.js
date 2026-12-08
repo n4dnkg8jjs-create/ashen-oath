@@ -17,7 +17,7 @@ const Staged = {
     for (let k = 0; k < n; k++) for (let q = 0; q < 20; q++) {
       const a = rr(0, TAU), d = rr(d0, d1), x = this.x + Math.cos(a) * d, y = this.y + Math.sin(a) * d * 0.8, e = make(x, y, k);
       if (!e) break;
-      if (!G.arena.blocked(x, y, e.r + 2)) { G.enemies.push(e); FX.ring(x, y, 2, 18, 0.45, '#a03a50'); FX.puff(x, y, 8, 24, null, '#3a2a44'); break; }
+      if (!G.arena.blocked(x, y, e.r + 2)) { G.enemies.push(e); RamFX.dust(x, y, 10, 4, 60); FX.puff(x, y, 6, 24, null, '#3a2a44'); break; }
     }
   },
 };
@@ -60,6 +60,163 @@ const BossFlash = {
 };
 function silhouetteOf(cv, col) { const c = makeCanvas(cv.width, cv.height), x = c.getContext('2d'); x.drawImage(cv, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }
 
+// ------------------------------------------------------------------ the ram's blows on the floor
+// Flat-toned pixel art in the floor's own stone, dust browns and the demons' ember for heat; no outline rings. A blow leaves a
+// crater: a broken hole, slabs heaved up round it, cracks running out that glow and cool, rubble, a stain that stays a while.
+// Stones are thrown up out of it on arcs, each with its shadow, and lie where they land; a dense ring of dust rolls out and
+// settles; a pale flash for a frame or two. The roar is a pressure wave: it shoves the dust, the embers and the gibs about it
+// outward and drives a band of grit out across the floor. The stomp's rings are the floor heaving: flags lifting in a ring
+// that runs outward, dust kicked off its front, cracks left behind.
+const STN = ['#120e16', '#2a2430', '#3f3846', '#5a5262', '#7c7484', '#9a92a0'];       // ink, shade, dark, mid, lit, edge
+const DUSTC = ['#5e5048', '#7a6a5c', '#97856f'];
+const RamFX = {
+  rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; },
+  puff(x, y, z, vx, vy, vz, r, life, col) { FX.dust.push({ x, y, z, vx, vy, vz, r, life, max: life, col, hi: FX.tone(col, 0.3), lo: FX.tone(col, -0.38) }); },
+  // a dense ring of dust thrown out low along the floor: it rolls outward, slows and settles
+  dust(x, y, n, R, sp, big = 1) {
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU + rr(-0.12, 0.12), r0 = R * rr(0.25, 0.75), s = sp * rr(0.55, 1.1), col = DUSTC[k % 3];
+      this.puff(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.6, rr(0, 3), Math.cos(a) * s, Math.sin(a) * s * 0.6, rr(4, 18), rr(2, 3.4) * big, rr(0.6, 1.15), col);
+    }
+    for (let k = 0; k < n / 3; k++) { const a = rr(0, TAU), r0 = rr(0, R * 0.5); this.puff(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.6, rr(2, 6), Math.cos(a) * sp * 0.15, Math.sin(a) * sp * 0.1, rr(16, 34), rr(2.6, 4) * big, rr(0.9, 1.5), DUSTC[1]); }   // and a cloud hanging over the hole
+  },
+  // a plume of it rising (a wall struck, a stone come down)
+  plume(x, y, n, dir, sp) {
+    for (let k = 0; k < n; k++) { const a = dir + rr(-0.9, 0.9), s = rr(sp * 0.3, sp); this.puff(x + rr(-4, 4), y + rr(-2, 2), rr(2, 18), Math.cos(a) * s, Math.sin(a) * s * 0.6, rr(30, 80), rr(2.6, 4.6), rr(0.9, 1.8), DUSTC[k % 3]); }
+  },
+  // stones thrown up out of the floor on arcs; they bounce once and lie
+  stones(G, x, y, n, sp, R = 6, dir = null, spread = Math.PI) {
+    for (let k = 0; k < n; k++) {
+      const a = dir === null ? rr(0, TAU) : dir + rr(-spread, spread), s = rr(sp * 0.35, sp), r0 = rr(0, R);
+      G.hazards.push(new RamStone(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.6, Math.cos(a) * s, Math.sin(a) * s * 0.6, rr(70, 170), rnd() < 0.3 ? 3 : rnd() < 0.6 ? 2 : 1));
+    }
+  },
+  // a pale flat flash for a moment, a little ember thrown off it (the bloom is kept to the sparks' cores)
+  flash(G, x, y, R) { G.hazards.push(new FlatFlash(x, y, R)); Light.flash(x, y - 6, R * 5, '255,190,130', 0.12); FX.spark(x, y - 2, -Math.PI / 2, Math.round(R / 2), 170, '#ffb060'); },
+  // the whole of a heavy blow on the floor: the crater, the stone, the dust, the flash. k: how big (1 a smash, ~1.6 the leap)
+  blow(G, x, y, k = 1, o = {}) {
+    G.decals.push(new Crater(x, y, Math.round(11 * k), o));
+    this.flash(G, x, y, 8 * k); this.stones(G, x, y, Math.round(9 * k), 95 * k, 5 * k); this.dust(x, y, Math.round(26 * k), 10 * k, 115 * k, k > 1.2 ? 1.2 : 1);
+  },
+  // the roar: a pressure wave out from (x, y). What is loose on the floor about it is driven outward; a band of grit runs out
+  roar(G, x, y, R = 150, k = 1) {
+    const shove = (p, f) => { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy); if (d < R && d > 0.5) { const s = f * (1 - d / R); p.vx += dx / d * s; p.vy += dy / d * s * 0.7; return true; } return false; };
+    for (const p of FX.dust) shove(p, 240 * k); for (const p of FX.embers) shove(p, 200 * k); for (const p of FX.sparks) shove(p, 160 * k);
+    if (typeof Blood !== 'undefined') { for (const p of Blood.drops || []) shove(p, 120 * k); for (const g of Blood.gibs) { if (!g.big && shove(g, 140 * k / (g.mass || 1))) { g.vz = (g.vz || 0) + 40 * k; g.rest = false; } } }
+    for (let n = 0; n < 30 * k; n++) { const a = n / (30 * k) * TAU + rr(-0.08, 0.08), s = rr(170, 260) * k, c = DUSTC[n % 3]; this.puff(x + Math.cos(a) * 14, y + Math.sin(a) * 9, rr(0, 6), Math.cos(a) * s, Math.sin(a) * s * 0.6, rr(2, 12), rr(1.6, 2.8), rr(0.45, 0.8), c); }
+    G.hazards.push(new PressureWave(x, y, R * 1.1, k)); FX.punch = Math.max(FX.punch, 0.5 * k);
+  },
+};
+// a thrown stone: a chip of flag in three tones, tumbling; its shadow on the floor under it. It bounces once and lies.
+class RamStone {
+  constructor(x, y, vx, vy, vz, s) { this.x = x; this.y = y; this.z = 2; this.vx = vx; this.vy = vy; this.vz = vz; this.s = s; this.b = 0; this.t = 0; this.rest = false; this.ph = (rnd() * 4) | 0; this.life = rr(10, 14); }
+  update(dt) {
+    this.t += dt;
+    if (!this.rest) {
+      this.vz -= 520 * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt;
+      if (Game.arena.solid(this.x, this.y)) { this.vx *= -0.4; this.vy *= -0.4; this.x += this.vx * dt * 2; this.y += this.vy * dt * 2; }
+      if (this.z <= 0) { this.z = 0; if (this.b++ < 1 && this.vz < -60) { this.vz *= -0.32; this.vx *= 0.45; this.vy *= 0.45; } else { this.rest = true; } }
+    }
+    return this.t < this.life;
+  }
+  get ground() { return this.rest; }
+  draw(c) {
+    const f = clamp((this.life - this.t) / 1.5, 0, 1); if (f < 1) c.globalAlpha = f;
+    const x = Math.round(this.x), y = Math.round(this.y), s = this.s, z = Math.round(this.z);
+    if (!this.rest) { c.fillStyle = 'rgba(10,6,12,0.4)'; c.fillRect(x - 1, y, s + 2, 1); }                       // its shadow under it
+    const sy = y - z - s, ph = this.rest ? this.ph : (this.ph + Math.floor(this.t * 14)) % 4;
+    if (this.rest && s === 1) { c.fillStyle = STN[0]; c.fillRect(x, y, 2, 1); c.fillStyle = STN[4]; c.fillRect(x, y - 1, 2, 1); c.globalAlpha = 1; return; }      // a chip lying flat
+    if (this.rest) { c.fillStyle = STN[0]; c.fillRect(x, sy + s, s + 1, 1); c.fillRect(x + s, sy, 1, s); }       // lying: its shadow side only
+    else { c.fillStyle = STN[0]; c.fillRect(x - 1, sy - 1, s + 2, s + 2); }
+    c.fillStyle = STN[3]; c.fillRect(x, sy, s, s);
+    c.fillStyle = STN[4]; if (ph % 2 === 0) c.fillRect(x, sy, s, 1); else c.fillRect(x, sy, 1, s);
+    if (s > 1) { c.fillStyle = STN[2]; if (ph < 2) c.fillRect(x + s - 1, sy + 1, 1, s - 1); else c.fillRect(x + 1, sy + s - 1, s - 1, 1); }
+    c.globalAlpha = 1;
+  }
+}
+// the flash where a blow lands: a squashed lozenge of pale dust-light for two frames, then a broken one, then gone
+class FlatFlash {
+  constructor(x, y, R) { this.x = x; this.y = y; this.R = R; this.t = 0; this.ground = true; }
+  update(dt) { this.t += dt; return this.t < 0.1; }
+  draw(c) {
+    const k = this.t / 0.1, R = this.R * (1 + k * 0.6), x = Math.round(this.x), y = Math.round(this.y), ry = Math.max(1, Math.round(R * 0.4));
+    for (let j = -ry; j <= ry; j++) {
+      const hw = Math.round(R * (1 - Math.abs(j) / (ry + 0.5))); if (hw <= 0) continue;
+      if (k < 0.45) { c.fillStyle = Math.abs(j) < ry * 0.5 && k < 0.25 ? '#f6ead0' : '#d8b88c'; c.fillRect(x - hw, y + j, hw * 2 + 1, 1); }
+      else { c.fillStyle = '#b8966e'; for (let i = -hw; i <= hw; i += 3) if ((i + j * 2 + 99) % 5 < 2) c.fillRect(x + i, y + j, 2, 1); }
+    }
+  }
+}
+// the crater: drawn once into its own canvas (the broken hole, the heaved slabs, the cracks, the rubble, the stain), the cracks'
+// glow painted over it while it is hot. It stays a while, then fades.
+class Crater {
+  constructor(x, y, R, o = {}) {
+    this.x = x; this.y = y; this.R = R; this.t = 0; this.life = o.life || 10; this.hot = o.hot === undefined ? 1.1 : o.hot; this.hole = o.hole !== false;
+    const r = RamFX.rng(((x * 73856093) ^ (y * 19349663)) & 0xffffff), W_ = R * 5 + 8, H_ = R * 3 + 8, cx = W_ / 2 | 0, cy = H_ / 2 | 0;
+    this.cx = cx; this.cy = cy; const cv = this.cv = makeCanvas(W_, H_), g = cv.getContext('2d'), P = (px, py, col) => { g.fillStyle = col; g.fillRect(px, py, 1, 1); };
+    // the stain of the blow, two flat tones
+    for (const [k, a] of [[1.25, 0.16], [0.85, 0.16]]) { const rx = R * k, ry = rx * 0.5; g.fillStyle = `rgba(14,8,12,${a})`; for (let j = -Math.floor(ry); j <= ry; j++) { const hw = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))); g.fillRect(cx - hw, cy + j, hw * 2 + 1, 1); } }
+    // the cracks: from the rim outward, jagged, with branches; their chipped lower lip catches the light
+    this.seg = []; const hr = this.hole ? Math.max(3, Math.round(R * 0.62)) + 2 : R * 0.15, n = 7 + ((r() * 3) | 0);
+    for (let q = 0; q < n; q++) {
+      let a = q / n * TAU + (r() - 0.5) * 0.6, px = Math.cos(a) * hr, py = Math.sin(a) * hr * 0.5, d = 0, L = R * (0.9 + r() * 0.9);
+      while (d < L) {
+        const st = 2 + r() * 3, nx = px + Math.cos(a) * st, ny = py + Math.sin(a) * st * 0.55, m = Math.max(1, Math.round(Math.max(Math.abs(nx - px), Math.abs(ny - py))));
+        for (let i = 0; i <= m; i++) { const X = Math.round(cx + lerp(px, nx, i / m)), Y = Math.round(cy + lerp(py, ny, i / m)); if ((X + Y) % 2) P(X, Y + 1, STN[4]); this.seg.push([X - cx, Y - cy, d / L]); }
+        px = nx; py = ny; d += st; a += (r() - 0.5) * 1.1;
+        if (r() < 0.22) { let bx = px, by = py; const b = a + (r() < 0.5 ? 1 : -1); for (let i = 0; i < 3; i++) { bx += Math.cos(b) * 1.5; by += Math.sin(b) * 0.8; P(Math.round(cx + bx), Math.round(cy + by), STN[0]); } }
+      }
+    }
+    for (const [X, Y] of this.seg) P(cx + X, cy + Y, STN[0]);
+    if (this.hole) {
+      // slabs heaved up round the rim (behind the hole first): an outline, a lit top, a dark broken face toward the hole
+      const rx = Math.max(3, Math.round(R * 0.62)), ry = Math.max(2, Math.round(rx * 0.5)), sl = [];
+      for (const a of [Math.PI + (r() - 0.5) * 0.5, (r() - 0.5) * 0.5, Math.PI * (0.35 + r() * 0.3)]) sl.push([a, Math.round(cx + Math.cos(a) * (rx + 3) - 2), Math.round(cy + Math.sin(a) * (ry + 2)), 4 + ((r() * 2) | 0)]);
+      const slab = ([a, sx, sy, w]) => { g.fillStyle = STN[0]; g.fillRect(sx - 1, sy - 2, w + 2, 4); g.fillRect(sx, sy - 3, w - 1, 1); g.fillStyle = STN[4]; g.fillRect(sx, sy - 2, w - 1, 1); g.fillStyle = STN[3]; g.fillRect(sx, sy - 1, w, 1); g.fillStyle = STN[5]; g.fillRect(sx, sy - 2, 1, 1); };
+      for (const q of sl) if (Math.sin(q[0]) < 0) slab(q);
+      // the hole: an outline, the far wall showing lit inside it, the bottom of it dark, the near lip catching the light
+      for (let j = -ry; j <= ry; j++) {
+        const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))), jl = (r() * 2) | 0, jr = (r() * 2) | 0; g.fillStyle = STN[0]; g.fillRect(cx - hw - 1 - jl, cy + j, hw * 2 + 3 + jl + jr, 1);
+        if (hw > 0 && Math.abs(j) < ry) { g.fillStyle = j < -ry * 0.3 ? STN[2] : '#0a080c'; g.fillRect(cx - hw - jl + 1, cy + j, hw * 2 - 1 + jl + jr, 1); }
+      }
+      g.fillStyle = STN[3]; g.fillRect(cx - rx + 2, cy - ry + 1, Math.max(1, rx), 1);
+      g.fillStyle = STN[5]; g.fillRect(cx - rx + 1, cy + ry + 1, rx * 2 - 1, 1);
+      for (const q of sl) if (Math.sin(q[0]) >= 0) slab(q);
+    }
+    for (let q = 0; q < R * 1.6; q++) { const a = r() * TAU, d = R * (0.5 + r() * 0.9), X = Math.round(cx + Math.cos(a) * d), Y = Math.round(cy + Math.sin(a) * d * 0.5); P(X, Y, STN[1]); if (r() < 0.4) P(X + 1, Y, STN[3]); }   // grit and chips
+  }
+  update(dt) { this.t += dt; return this.t < this.life; }
+  draw(c) {
+    const f = clamp((this.life - this.t) / 2, 0, 1); c.globalAlpha = f;
+    c.drawImage(this.cv, Math.round(this.x) - this.cx, Math.round(this.y) - this.cy);
+    const h = 1 - this.t / this.hot;
+    if (h > 0) for (const [X, Y, d] of this.seg) {                     // hot from the blow: the cracks glow from the hole out, then cool
+      if (d > 0.35 + 0.65 * h) continue;
+      c.fillStyle = h > 0.7 && d < 0.4 ? '#ffc070' : h > 0.4 ? '#e0642a' : '#8a2a14'; c.fillRect(Math.round(this.x) + X, Math.round(this.y) + Y, 1, 1);
+    }
+    c.globalAlpha = 1;
+  }
+}
+// the roar's pressure: a band of grit driven out across the floor, thin dust streaks pointing the way it goes
+class PressureWave {
+  constructor(x, y, R, k) { this.x = x; this.y = y; this.R = R; this.k = k; this.t = 0; this.T = 0.55; this.ground = true; this.a = []; for (let i = 0; i < 120 * k; i++) this.a.push([rr(0, TAU), rr(0.8, 1.05), (rnd() * 3) | 0]); }
+  update(dt, G) {
+    this.t += dt; const u = this.t / this.T, R = this.R * easeOutCubic(u);
+    // dust whipped up off the floor where the front passes, and the stones lying about it rolled away
+    for (let n = 0; n < 7 * this.k; n++) { const a = rr(0, TAU), r = R * rr(0.9, 1.02); RamFX.puff(this.x + Math.cos(a) * r, this.y + Math.sin(a) * r * 0.6, rr(0, 3), Math.cos(a) * 90, Math.sin(a) * 54, rr(8, 30), rr(1.6, 2.8) * (1 - u * 0.5), rr(0.35, 0.6), DUSTC[n % 3]); }
+    for (const h of G.hazards) if (h instanceof RamStone && h.rest) { const dx = h.x - this.x, dy = h.y - this.y, d = Math.hypot(dx, dy / 0.6); if (Math.abs(d - R) < 8 && d > 1) { h.rest = false; h.b = 1; h.vx = dx / d * 70; h.vy = dy / d * 40; h.vz = rr(20, 50); } }
+    return this.t < this.T;
+  }
+  draw(c) {
+    const u = this.t / this.T, R = this.R * easeOutCubic(u), L = Math.max(2, Math.round(9 * (1 - u))), f = 1 - u * u;
+    for (const [a, m, k] of this.a) {
+      const r = R * m, ca = Math.cos(a), sa = Math.sin(a); c.globalAlpha = 0.9 * f;
+      for (let j = 0; j < L; j++) { c.fillStyle = j < 2 ? DUSTC[2] : DUSTC[k === 2 ? 1 : k]; c.fillRect(Math.round(this.x + ca * (r - j * 1.6)), Math.round(this.y + sa * (r - j * 1.6) * 0.6), 1, 1); }
+    }
+    c.globalAlpha = 1;
+  }
+}
+
 // ------------------------------------------------------------------ what a boss shakes loose
 // A stone from the vault: its shadow on the floor and a ring of marks show where it will come down (the ring blinks hot
 // just before), it tumbles down, smashes and lies as rubble for a while. dmg 0: only for show (a roar's).
@@ -79,28 +236,30 @@ class RamRock {
       this.state = 'rest'; const P = G.player, near = Math.hypot(P.x - this.x, P.y - this.y) < 260;
       FX.puff(this.x, this.y, this.big ? 7 : 4, 50, null, '#6e6670'); FX.spark(this.x, this.y - 2, -Math.PI / 2, 4, 140, '#d8ccc0');
       for (let k = 0; k < 4; k++) this.chips.push({ x: this.x + rr(-7, 7), y: this.y + rr(-3, 4), s: rnd() < 0.5 ? 1 : 2 });
+      if (near) { G.decals.push(new Crater(this.x, this.y + 1, this.big ? 7 : 5, { hole: false, hot: 0, life: 14 })); RamFX.stones(G, this.x, this.y, this.big ? 5 : 3, 70, 3); RamFX.dust(this.x, this.y, this.big ? 12 : 8, 4, 70); RamFX.plume(this.x, this.y, 3, -Math.PI / 2, 20); }
       if (near) { Cam.shake(this.big ? 0.16 : 0.1); Audio2.play(this.big ? 'stoneLand' : 'rock', rr(0.9, 1.2)); }
       if (this.dmg > 0 && P.alive && Math.hypot(P.x - this.x, (P.y - this.y) / 0.7) < this.R + P.r) P.hurt(G, this.dmg, Math.atan2(P.y - this.y, P.x - this.x));
       for (const e of G.enemies) if (!e.boss && !e.dead && e.mass < 50 && !e.tentacleEnd && this.dmg > 0 && Math.hypot(e.x - this.x, e.y - this.y) < this.R + e.r) e.hurt(G, { dmg: this.dmg, kb: 90 }, 0, Math.atan2(e.y - this.y, e.x - this.x));
     }
-    if (this.state === 'rest') { this.rest += dt; if (this.rest > 5) { this.state = 'gone'; return false; } }
+    if (this.state === 'rest') { this.rest += dt; if (this.rest > 14) { this.state = 'gone'; return false; } }
     return true;
   }
   drawUnder(c) {
     if (this.state !== 'fall' || this.t < 0) return;
     const u = clamp(this.t / this.T, 0, 1), x = Math.round(this.x), y = Math.round(this.y);
-    // the shadow gathers as it comes down
-    const rx = Math.round(2 + (this.big ? 6 : 4) * u), ry = Math.max(1, Math.round(rx * 0.5));
-    c.fillStyle = `rgba(8,4,10,${(0.15 + 0.35 * u).toFixed(2)})`;
-    for (let j = -ry; j <= ry; j++) { const hw = Math.round(rx * Math.sqrt(1 - (j / (ry + 0.5)) ** 2)); c.fillRect(x - hw, y + j, hw * 2 + 1, 1); }
-    if (!this.marked || this.dmg <= 0) return;
-    const R = this.R + 2, n = Math.ceil(R * 4); c.fillStyle = u > 0.72 ? (Game.frame % 6 < 3 ? '#ffe2b0' : '#e8703a') : '#c0482a';
-    for (let j = 0; j < n; j++) { if (u < 0.5 && j % 2) continue; const a = j / n * TAU; c.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * 0.6), 1, 1); }
+    // the shadow: where it will come down (as wide as the blow reaches) a faint pool, and the stone's own shadow gathering in it,
+    // darker and harder as it nears; grit sifts down onto the place ahead of it
+    const ell = (rx, ry, col) => { c.fillStyle = col; for (let j = -ry; j <= ry; j++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))); c.fillRect(x - hw, y + j, hw * 2 + 1, 1); } };
+    if (this.marked && this.dmg > 0) ell(this.R + 2, Math.round((this.R + 2) * 0.55), `rgba(10,6,12,${(0.1 + 0.14 * u).toFixed(2)})`);
+    const rx = Math.round(2 + (this.big ? 6 : 4) * u); ell(rx, Math.max(1, Math.round(rx * 0.5)), `rgba(8,4,10,${(0.2 + 0.45 * u).toFixed(2)})`);
   }
   draw(c) {
     if (this.t < 0) return;
     const x = Math.round(this.x), z = this.state === 'fall' ? this.z : 0, y = Math.round(this.y - z), C = ROCKC, R = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(x + a, y + b, w, h); };
-    if (this.state === 'rest') { const f = clamp((5 - this.rest) / 1, 0, 1); if (f < 1) c.globalAlpha = f; for (const p of this.chips) { c.fillStyle = C.d; c.fillRect(Math.round(p.x), Math.round(p.y), p.s, 1); } }
+    if (this.state === 'rest') { const f = clamp((14 - this.rest) / 1.5, 0, 1); if (f < 1) c.globalAlpha = f; for (const p of this.chips) { c.fillStyle = C.d; c.fillRect(Math.round(p.x), Math.round(p.y), p.s, 1); } }
+    else if (this.t / this.T < 0.85) for (let k = 0; k < 4; k++) {           // the grit sifting down ahead of it
+      const h = (this.t * 230 + k * 41) % 90; c.fillStyle = k % 2 ? '#8a7e74' : '#5e5450'; c.fillRect(x + ((k * 5) % 7) - 3, Math.round(this.y) - Math.round(h) - 2, 1, 2);
+    }
     // a chunk of masonry, three tones lit from the upper left; it tumbles (its shape flips) as it falls
     const sh = this.state === 'fall' ? (this.shape + Math.floor(this.t * 9)) % 3 : this.shape, b = this.big;
     const w = b ? 9 : 6, h = b ? 7 : 5, ox = -Math.floor(w / 2), oy = -h + 1;
@@ -140,12 +299,14 @@ class Grit {
   }
 }
 
-// A shock ring along the floor: the ground heaves up in a ring running out from where the ram struck, its leading edge
-// ember-hot. Where it passes him he is hit unless he rolls through it (the frames of the roll are safe) or is clear of it.
+// A shock ring along the floor: the ground heaving in a ring that runs out from where the ram struck. The flags at its front
+// are lifted (lit tops, dark faces, ember in the seams), those behind it settle back, cracks are left in its wake and dust is
+// kicked off its front. Where it passes him he is hit unless he rolls through it (the frames of the roll are safe) or is clear.
 class ShockRing {
   constructor(x, y, o = {}) {
     this.x = x; this.y = y; this.t = 0; this.v = o.v || 175; this.r0 = o.r0 || 14; this.Rmax = o.R || 150; this.dmg = o.dmg || 14; this.hit = false; this.ground = true;
-    this.jag = []; for (let k = 0; k < 64; k++) this.jag.push(rnd() < 0.3 ? 1 : 0);
+    this.jag = []; for (let k = 0; k < 64; k++) this.jag.push((rnd() * 3) | 0);
+    this.trail = []; this.lastR = this.r0; this.ph = rr(0, 1);
   }
   get R() { return this.r0 + this.v * this.t; }
   update(dt, G) {
@@ -154,20 +315,38 @@ class ShockRing {
       const e = Math.hypot(P.x - this.x, (P.y - this.y) / 0.6);
       if (Math.abs(e - R) < 6 + P.r * 0.5 && P.hurt(G, this.dmg, Math.atan2(P.y - this.y, P.x - this.x))) this.hit = true;
     }
-    return R < this.Rmax + 6;
+    if (R < this.Rmax) {
+      for (let k = 0; k < 2; k++) if (rnd() < dt * 30) { const a = rr(0, TAU); RamFX.puff(this.x + Math.cos(a) * R, this.y + Math.sin(a) * R * 0.6, 1, Math.cos(a) * 40, Math.sin(a) * 24, rr(8, 20), rr(1.6, 2.6), rr(0.35, 0.6), DUSTC[k + 1]); }
+      while (this.lastR + 9 < R) { this.lastR += 9; const n = Math.round(this.lastR / 9); for (let q = 0; q < n; q++) this.trail.push([rr(0, TAU), this.lastR + rr(-2, 2), this.t, (rnd() * 3) | 0]); }
+    }
+    for (const q of this.trail) if (this.t - q[2] > 1.6) q.dead = true;
+    if (this.trail.length && this.trail[0].dead) this.trail = this.trail.filter(q => !q.dead);
+    return R < this.Rmax + 10 || this.trail.length > 0;
   }
   draw(c) {
-    const R = this.R, f = 1 - clamp((R - this.Rmax * 0.75) / (this.Rmax * 0.25), 0, 1), n = Math.ceil(R * 5);
-    c.globalAlpha = 0.35 + 0.65 * f;
-    for (let i = 0; i < n; i++) {
-      const a = i / n * TAU, j = this.jag[(i * 64 / n) | 0], cx = Math.cos(a), sy = Math.sin(a);
-      const X = r => Math.round(this.x + cx * r), Y = r => Math.round(this.y + sy * r * 0.6);
-      c.fillStyle = '#4a3c40'; c.fillRect(X(R - 3), Y(R - 3), 1, 1);                       // the heaved earth behind the front
-      c.fillStyle = '#8a7268'; c.fillRect(X(R - 2 + j), Y(R - 2 + j), 1, 1);
-      c.fillStyle = f > 0.6 ? '#ffb070' : '#e8703a'; c.fillRect(X(R + j), Y(R + j), 1, 1);  // the hot front
-      if (j && f > 0.5) { c.fillStyle = '#c8502a'; c.fillRect(X(R + 1), Y(R + 1), 1, 1); }
+    const R = this.R, X = this.x, Y = this.y;
+    for (const [a, r, t0, k] of this.trail) {                                  // the cracks it leaves: short dark seams, a chipped lit lip
+      const f = 1 - (this.t - t0) / 1.6; if (f <= 0) continue; c.globalAlpha = Math.min(1, f * 1.5);
+      const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
+      for (let j = -1 - k; j <= 1 + k; j++) { const x = Math.round(X + ca * r + px * j), y = Math.round(Y + (sa * r + py * j * 0.4) * 0.6); c.fillStyle = STN[0]; c.fillRect(x, y, 1, 1); if (j % 2 === 0) { c.fillStyle = STN[4]; c.fillRect(x, y + 1, 1, 1); } }
     }
     c.globalAlpha = 1;
+    if (R > this.Rmax + 8) return;
+    const f = 1 - clamp((R - this.Rmax * 0.8) / (this.Rmax * 0.2), 0, 1);
+    for (let row = 2; row >= 0; row--) {                                       // three rows of flags: the front lifted highest
+      const r = R - 1 - row * 6; if (r < this.r0) continue;
+      const lift = [3, 1, 0][row] * f + (row === 0 ? 1 : 0), n = Math.max(8, Math.round(TAU * r / 9));
+      for (let i = 0; i < n; i++) {
+        const a = (i + (row % 2) * 0.5 + this.ph) / n * TAU, jg = this.jag[(i * 7 + row * 13) % 64], x = Math.round(X + Math.cos(a) * r), y = Math.round(Y + Math.sin(a) * r * 0.6), w = 5 + jg, L = Math.round(lift + (row === 0 ? jg * 0.4 : 0));
+        if (row === 2) { c.fillStyle = STN[0]; c.fillRect(x - 2, y, w - 1, 1); c.fillStyle = STN[4]; c.fillRect(x - 2, y + 1, 2, 1); continue; }   // settled back: a crack, a chipped lip
+        c.fillStyle = 'rgba(10,6,12,0.5)'; c.fillRect(x - 2, y + 1, w, 1);                  // the gap it has lifted out of
+        c.fillStyle = STN[0]; c.fillRect(x - 3, y - L - 2, w + 2, 1); c.fillRect(x - 3, y - L + 1, w + 2, 1);
+        c.fillStyle = row === 0 ? STN[4] : STN[3]; c.fillRect(x - 2, y - L - 1, w, 1); if (row === 0) { c.fillStyle = STN[0]; c.fillRect(x - 3, y - L - 3, w + 2, 1); c.fillStyle = STN[4]; c.fillRect(x - 2, y - L - 2, w, 1); }     // its top, lit
+        c.fillStyle = row === 0 ? STN[3] : STN[2]; c.fillRect(x - 2, y - L, w, 1);         // its broken face
+        if (row === 0) { c.fillStyle = STN[5]; c.fillRect(x - 2, y - L - 1, 1, 1); }
+        if (row === 0 && f > 0.4 && i % 2 === 0) { c.fillStyle = (i + Game.frame) % 4 < 2 ? '#e8703a' : '#a83a1c'; c.fillRect(x + w - 2, y, 1, 1); }    // ember in the seam
+      }
+    }
   }
 }
 
@@ -229,10 +408,9 @@ class Ram extends Enemy {
       if (i >= 3 && !this.roared) {
         // the beat: the world slows, a shockwave runs out across the floor blowing the dust and the braziers' embers before it
         this.roared = true; Cam.shake(0.9); Audio2.play('bossRoar'); Audio2.play('caveIn', 0.7); FX.punch = 1; G.hitstop = Math.max(G.hitstop, 5); G.slow = Math.max(G.slow, 0.55);
-        FX.ring(this.x, this.y - 30, 6, 120, 0.6, '#8a7a9a'); FX.ring(this.x, this.y, 10, 210, 0.9, '#ffb070'); FX.ring(this.x, this.y, 6, 150, 0.7, '#e8d8c8'); Light.flash(this.x, this.y - 40, 170, '255,140,80', 0.5);
+        RamFX.roar(G, this.x, this.y, 220, 1.4); Light.flash(this.x, this.y - 40, 170, '255,140,80', 0.5);
         G.hazards.push(new Grit(G, 1.8, 11));
         for (let k = 0; k < 6; k++) { const a = rr(0, TAU), d = rr(50, 150); dropRock(G, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d * 0.7, rr(0.3, 1.2), { dmg: 0, mark: false }); }
-        for (let k = 0; k < 44; k++) { const a = k / 44 * TAU + rr(-0.05, 0.05), sp = rr(150, 260), life = rr(0.5, 0.9), col = k % 3 ? '#6a5a54' : '#8a7a70'; FX.dust.push({ x: this.x + Math.cos(a) * 16, y: this.y + Math.sin(a) * 10, z: rr(0, 4), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: rr(4, 20), r: rr(1.5, 3), life, max: life, col, hi: FX.tone(col, 0.3), lo: FX.tone(col, -0.38) }); }
         for (let k = 0; k < 22; k++) { const a = rr(0, TAU), sp = rr(90, 190); FX.embers.push({ x: this.x + Math.cos(a) * 24, y: this.y - 20 + Math.sin(a) * 12, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6 - 20, ph: rr(0, TAU), life: rr(0.6, 1.2), max: 1.2, col: '#ffb050' }); }
       }
     }
@@ -280,10 +458,10 @@ class Ram extends Enemy {
           this.hitDone = true;
           const ex = this.x + Math.cos(this.lock) * 36, ey = this.y + Math.sin(this.lock) * 30;
           Cam.shake(0.6); Cam.kick(this.lock, 3); G.hitstop = Math.max(G.hitstop, 4); Audio2.play('slam'); Audio2.play('hitHeavy');
-          FX.ring(ex, ey, 4, 46, 0.35, '#c8b89a'); FX.puff(ex, ey, 16, 80); Light.flash(ex, ey, 80, '255,200,150', 0.15);
+          RamFX.blow(G, ex, ey, 1);
           if (Math.hypot(P.x - ex, P.y - ey) < 34 + P.r) P.hurt(G, this.stage >= 3 ? 28 : 24, Math.atan2(P.y - ey, P.x - ex));
           this.scatter(ex, ey, 60, 120);
-          this.land = 0.16; G.decals.push(new ClawGouge(ex, ey, this.lock + Math.PI / 2)); FX.spark(ex, ey - 2, this.lock, 10, 240, '#ffd8a0');
+          this.land = 0.16; FX.spark(ex, ey - 2, this.lock, 10, 240, '#ffd8a0');
           if (this.stage >= 3 && (this.combo >= this.S.combo || d > 120)) G.hazards.push(new ShockRing(ex, ey, { v: 185, R: 140, dmg: 12 }));   // (the last of a chain)
         }
         if (this.t >= an.total) {
@@ -298,7 +476,7 @@ class Ram extends Enemy {
       case 'roar': {
         const an = A.roar, RK = this.P.json.animations.roar.keys, i = RK ? RK[an.index(this.t)] : an.index(this.t); this.col = an.col(this.t); this.fric(dt, 0.001); this.face = ang;
         if (i >= 3 && !this.roared) {
-          this.roared = true; Cam.shake(0.5); Audio2.play('bossRoar'); FX.ring(this.x, this.y - 30, 6, 90, 0.5, '#8a7a9a');
+          this.roared = true; Cam.shake(0.5); Audio2.play('bossRoar'); RamFX.roar(G, this.x, this.y, 130, 0.8);
           if (d < 90) { P.vx += Math.cos(ang) * 280; P.vy += Math.sin(ang) * 280; }
           if (this.stage >= 2) {                // the vault answers it: grit, and stones near him
             G.hazards.push(new Grit(G, 1, 6)); Audio2.play('rockfall', 0.6);
@@ -314,7 +492,7 @@ class Ram extends Enemy {
         if (G.frame % 5 === 0) FX.puff(this.x + rr(-14, 14), this.y + rr(-3, 3), 1, 26, -Math.PI / 2, '#5a3a40');
         if (i >= 3 && !this.roared) {
           this.roared = true; Cam.shake(0.9); Audio2.play('bossRoar'); Audio2.play('caveIn', 0.5); G.hitstop = Math.max(G.hitstop, 8);
-          FX.ring(this.x, this.y - 20, 8, 150, 0.6, '#ff9a60'); FX.ring(this.x, this.y - 20, 6, 120, 0.5, '#8a7a9a'); Light.flash(this.x, this.y - 30, 140, '255,140,80', 0.4);
+          RamFX.roar(G, this.x, this.y, 170, 1.2); Light.flash(this.x, this.y - 30, 140, '255,140,80', 0.3);
           if (d < 150) { P.vx += Math.cos(ang) * 420; P.vy += Math.sin(ang) * 420; }
           G.hazards.push(new Grit(G, 1.4, 9));
           // what it calls: demons, and a bloater (II) or a gullet (III) among them
@@ -327,22 +505,31 @@ class Ram extends Enemy {
       case 'wind': {                        // the charge's tell: head down, pawing the ground, turning to keep the knight in line
         this.col = A.idle.col(this.animT * 2); this.fric(dt, 0.0005);
         this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 6); this.face = this.lock;
-        if (G.frame % 6 === 0) { FX.puff(this.x - Math.cos(this.lock) * 12, this.y - Math.sin(this.lock) * 8, 3, 60, this.lock + Math.PI, '#6a5644'); Audio2.play('step', 2.2); }
+        if (G.frame % 6 === 0) { const fx = this.x - Math.cos(this.lock) * 12, fy = this.y - Math.sin(this.lock) * 8; for (let k = 0; k < 3; k++) { const a = this.lock + Math.PI + rr(-0.6, 0.6), sp = rr(30, 70); RamFX.puff(fx + rr(-3, 3), fy, 1, Math.cos(a) * sp, Math.sin(a) * sp * 0.6, rr(8, 20), rr(1.6, 2.6), rr(0.4, 0.7), DUSTC[k]); } Audio2.play('step', 2.2); if (rnd() < 0.5) FX.spark(fx, fy - 1, this.lock + Math.PI, 2, 90, '#e8a060'); }
         if (this.t > S.wind) { this.state = 'charge'; this.t = 0; this.hitP = false; Audio2.play('bossRoar', 1.5); Cam.shake(0.25); }
         break;
       }
       case 'skid': {                        // off the wall (the last stage): it skids round to face him, pawing, and goes again
         this.col = A.idle.col(this.animT * 3); this.fric(dt, 0.0002);
         this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 9); this.face = this.lock;
-        if (G.frame % 4 === 0) FX.puff(this.x, this.y, 2, 40, this.lock + Math.PI, '#6a5644');
+        if (G.frame % 3 === 0) { RamFX.dust(this.x, this.y + 2, 4, 6, 60); FX.spark(this.x, this.y, this.lock + Math.PI / 2 * (rnd() < 0.5 ? 1 : -1), 2, 120, '#ffb060'); }
         if (this.t > 0.34) { this.state = 'charge'; this.t = 0; this.hitP = false; Audio2.play('growl', 1.4); }
         break;
       }
       case 'charge': {                      // a straight run that doesn't turn: step aside. It ends on the knight, a wall, or its legs
         const v = S.v; this.face = this.lock;
         this.steer(dt, this.lock, v, 1400); this.walkDist += v * dt; this.col = A.walk.from + Math.floor((this.walkDist / 60 % 1) * A.walk.n);
-        if (G.frame % 2 === 0) { const col = this.col, row = this.row, x = this.x, y = this.y, Sh = this.P.sheet; FX.ghost(c => Sh.draw(c, col, row, x, y, { tint: '#3a0810', alpha: c.globalAlpha }), 0.18); }
-        if (G.frame % 3 === 0) FX.puff(this.x, this.y, 2, 40, this.lock + Math.PI, '#6a5644');
+        // the speed smear: its own dark left hanging behind it a moment, streaked back along its line
+        if (G.frame % 2 === 0) { const col = this.col, row = this.row, x = this.x, y = this.y, Sh = this.P.sheet; FX.ghost(c => Sh.draw(c, col, row, x, y, { tint: '#3a2e34', alpha: Math.min(1, c.globalAlpha * 1.4) }), 0.2); }
+        { const x = this.x, y = this.y, ca = Math.cos(this.lock), sa = Math.sin(this.lock), hs = [-50, -40, -30, -20, -10, -3].map(h => [h + rr(-3, 3), rr(18, 40), (rnd() * 2) | 0]);
+          FX.ghost(c => { for (const [h, L, k] of hs) { c.fillStyle = k ? DUSTC[0] : '#3a2e34'; for (let j = 10; j < L; j++) c.fillRect(Math.round(x - ca * j), Math.round(y + h - sa * j * 0.8), 1, 1); } }, 0.1); }
+        // its feet: dust thrown back off each footfall, sparks struck off the flags
+        const step = Math.floor(this.walkDist / 26); if (step !== this.lastStep) {
+          this.lastStep = step; const sd = step % 2 ? 1 : -1, fx = this.x - Math.sin(this.lock) * sd * 8, fy = this.y + Math.cos(this.lock) * sd * 5;
+          for (let k = 0; k < 4; k++) { const a = this.lock + Math.PI + rr(-0.5, 0.5), sp = rr(40, 90); RamFX.puff(fx + rr(-2, 2), fy, 1, Math.cos(a) * sp, Math.sin(a) * sp * 0.6, rr(10, 26), rr(1.8, 3), rr(0.5, 0.9), DUSTC[k % 3]); }
+          if (rnd() < 0.6) FX.spark(fx, fy - 1, this.lock + Math.PI + rr(-0.4, 0.4), 3, 160, '#ffb060');
+          Audio2.play('step', 0.7);
+        }
         if (!this.hitP && Math.hypot(P.x - this.x, (P.y - this.y) * 1.2) < this.r + P.r + 6 && P.hurt(G, 28, this.lock)) { this.hitP = true; Cam.shake(0.7); }
         const ahead = G.arena.blocked(this.x + Math.cos(this.lock) * (this.r + 6), this.y + Math.sin(this.lock) * (this.r + 6) * 0.8, 4);
         if (ahead && this.t > 0.12) this.wallHit(G);
@@ -357,10 +544,11 @@ class Ram extends Enemy {
       case 'leapWind': {                    // the leap's tell: it sinks low, arms back, and fixes on him
         this.col = this.keyCol(0); this.fric(dt, 0.0005); this.face = ang;
         this.aimLeap(G, dt, 1);
-        if (G.frame % 5 === 0) FX.puff(this.x + rr(-12, 12), this.y + rr(-2, 3), 1, 30, null, '#6a5644');
+        if (G.frame % 3 === 0) for (const sd of [-1, 1]) { const sp = rr(30, 60) * Math.min(1, this.t / 0.3 + 0.3); RamFX.puff(this.x + sd * rr(8, 16), this.y + rr(-1, 3), 0, sd * sp, rr(-6, 6), rr(2, 8), rr(1.6, 2.6), rr(0.4, 0.7), DUSTC[(G.frame / 3 | 0) % 3]); }
+        if (G.frame % 9 === 0) RamFX.stones(G, this.x, this.y + 2, 1, 30, 14);
         if (this.t > (this.stage >= 3 ? 0.38 : 0.48)) {
           this.state = 'leap'; this.t = 0; this.vz = 255; this.z = 0.1; this.airT = 2 * 255 / 500;
-          Audio2.play('swingHeavy', 0.55); Audio2.play('growl', 0.7); FX.puff(this.x, this.y, 10, 60, null, '#6a5644'); Cam.shake(0.25);
+          Audio2.play('swingHeavy', 0.55); Audio2.play('growl', 0.7); RamFX.dust(this.x, this.y, 16, 8, 90); RamFX.stones(G, this.x, this.y, 4, 60, 8); G.decals.push(new Crater(this.x, this.y + 1, 7, { hole: false, hot: 0, life: 8 })); Cam.shake(0.25);
         }
         break;
       }
@@ -369,6 +557,7 @@ class Ram extends Enemy {
         const left = Math.max(0.05, this.airT - this.t), sp = Math.min(330, Math.hypot(this.tx - this.x, this.ty - this.y) / left), a = Math.atan2(this.ty - this.y, this.tx - this.x);
         this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp; this.face = a;
         this.col = this.vz > -60 ? this.keyCol(2) : this.keyCol(3);
+        if (u >= 0.55 && G.frame % 4 === 0) { const a = rr(0, TAU), d = rr(0, 30); G.hazards.push(new RamStone(this.tx + Math.cos(a) * d, this.ty + Math.sin(a) * d * 0.55, 0, 0, rr(20, 50), 1)); }
         if (this.t > 0.15 && this.z <= 0) this.leapLand(G);
         break;
       }
@@ -388,7 +577,7 @@ class Ram extends Enemy {
           if (k < 3 && k >= this.slams) {
             this.slams = k + 1; this.land = 0.14;
             G.hazards.push(new ShockRing(this.x, this.y + 4, { v: 175, R: 160, dmg: 14 }));
-            Cam.shake(0.45); Audio2.play('slam'); FX.puff(this.x, this.y + 4, 10, 70); Light.flash(this.x, this.y, 70, '255,160,90', 0.15);
+            Cam.shake(0.45); Audio2.play('slam'); RamFX.blow(G, this.x, this.y + 4, 0.8, { life: 8 });
             if (Math.hypot(P.x - this.x, P.y - this.y) < 30 + P.r) P.hurt(G, 18, ang);
           }
           if (k >= 3 && u > 0.3) { this.state = 'land'; this.t = 0.2; this.stompCd = rr(S.stomp[0], S.stomp[1]); }
@@ -412,10 +601,9 @@ class Ram extends Enemy {
   leapLand(G) {
     const P = G.player; this.z = 0; this.vz = 0; this.vx *= 0.1; this.vy *= 0.1; this.state = 'land'; this.t = 0; this.land = 0.2;
     Cam.shake(0.9); Cam.kick(Math.PI / 2, 4); G.hitstop = Math.max(G.hitstop, 5); Audio2.play('slam'); Audio2.play('hitHeavy'); Audio2.play('stoneLand', 0.8);
-    FX.ring(this.x, this.y, 6, 60, 0.4, '#c8b89a'); FX.puff(this.x, this.y, 22, 100); Light.flash(this.x, this.y - 10, 100, '255,190,140', 0.2); FX.punch = 0.6;
+    RamFX.blow(G, this.x, this.y + 2, 1.7, { life: 12 }); FX.punch = 0.6;
     if (Math.hypot(P.x - this.x, (P.y - this.y) * 1.25) < 36 + P.r) P.hurt(G, 26, Math.atan2(P.y - this.y, P.x - this.x));
     this.scatter(this.x, this.y, 70, 150);
-    G.decals.push(new ClawGouge(this.x, this.y + 4, 0)); G.decals.push(new ClawGouge(this.x + 6, this.y + 2, 1.4));
     if (this.stage >= 2) for (let k = 0; k < this.stage; k++) dropRock(G, P.x + rr(-40, 40), P.y + rr(-30, 30), 0.25 + k * 0.25, { dmg: 12 });
     if (this.stage >= 3) G.hazards.push(new ShockRing(this.x, this.y, { v: 185, R: 150, dmg: 12 }));
   }
@@ -424,7 +612,9 @@ class Ram extends Enemy {
     const S = this.S, P = G.player;
     this.vx *= -0.3; this.vy *= -0.3; Cam.shake(0.9); Cam.kick(this.lock, 5); Audio2.play('slam'); Audio2.play('hitHeavy'); G.hitstop = Math.max(G.hitstop, 6);
     const ix = this.x + Math.cos(this.lock) * this.r, iy = this.y + Math.sin(this.lock) * this.r * 0.8;
-    FX.puff(ix, iy, 18, 90, this.lock + Math.PI, '#8a8090'); FX.spark(ix, iy - 20, this.lock + Math.PI, 14, 260); Light.flash(ix, iy - 20, 90, '255,220,180', 0.2);
+    // the wall: stone burst off it and thrown back, a plume of dust climbing it, the flags at its foot cracked, sparks
+    RamFX.stones(G, ix - Math.cos(this.lock) * 4, iy - Math.sin(this.lock) * 4, 12, 140, 4, this.lock + Math.PI, 0.9); RamFX.plume(ix, iy, 26, this.lock + Math.PI, 80); RamFX.plume(ix, iy - 4, 10, -Math.PI / 2, 30); RamFX.dust(ix, iy, 16, 6, 90);
+    G.decals.push(new Crater(ix - Math.cos(this.lock) * 3, iy - Math.sin(this.lock) * 3, 9, { hole: false, life: 10 })); FX.spark(ix, iy - 20, this.lock + Math.PI, 10, 220, '#ffc070'); RamFX.flash(G, ix, iy, 7);
     if (S.rocks) {
       Audio2.play('rockfall', 0.8); G.hazards.push(new Grit(G, 0.9, 5));
       const back = this.lock + Math.PI;
@@ -440,12 +630,13 @@ class Ram extends Enemy {
   drawShadow(c) {
     super.drawShadow(c);
     if (this.state !== 'leapWind' && this.state !== 'leap') return;
-    const u = this.state === 'leap' ? this.t / this.airT : 0, set = this.state === 'leap' && u >= 0.55, x = Math.round(this.tx), y = Math.round(this.ty), R = 36;
-    c.fillStyle = `rgba(10,4,10,${(0.12 + 0.3 * u).toFixed(2)})`;
-    const rx = Math.round(8 + 18 * u), ry = Math.round(rx * 0.55);
-    for (let j = -ry; j <= ry; j++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))); c.fillRect(x - hw, y + j, hw * 2 + 1, 1); }
-    const n = Math.ceil(R * 5); c.fillStyle = set ? (Game.frame % 6 < 3 ? '#ffe2b0' : '#e8703a') : '#c0482a';
-    for (let j = 0; j < n; j++) { if (!set && j % 2) continue; const a = j / n * TAU; c.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * 0.8), 1, 1); }
+    // where it will come down: a pool of shade as wide as the blow reaches, and its own shadow in it, growing and darkening as it
+    // falls; once the place is set the floor there trembles (stones hop: see the leap) and the pool's edge darkens
+    const u = this.state === 'leap' ? this.t / this.airT : 0, set = this.state === 'leap' && u >= 0.55, x = Math.round(this.tx), y = Math.round(this.ty);
+    const ell = (rx, ry, col) => { c.fillStyle = col; for (let j = -ry; j <= ry; j++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))); c.fillRect(x - hw, y + j, hw * 2 + 1, 1); } };
+    ell(37, 29, `rgba(10,6,12,${set ? 0.22 : 0.1 + 0.12 * u})`);
+    if (set) { c.fillStyle = 'rgba(10,6,12,0.3)'; for (let j = -29; j <= 29; j++) { const hw = Math.round(37 * Math.sqrt(Math.max(0, 1 - (j / 29.5) ** 2))); c.fillRect(x - hw, y + j, 2, 1); c.fillRect(x + hw - 1, y + j, 2, 1); } }
+    const rx = Math.round(8 + 20 * u); ell(rx, Math.round(rx * 0.55), `rgba(8,4,10,${(0.2 + 0.4 * u).toFixed(2)})`);
   }
   // it moves like something heavy: it sinks before a smash and stretches into it, flattens as it lands, leans into a charge,
   // shudders while it gathers itself, sways when dazed; in the last stage its cracks burn through
@@ -523,7 +714,7 @@ class Brazier {
   light(G, quiet) {
     if (this.ig >= 0) return; this.ig = quiet ? 9 : 0; if (quiet) { this.lit = 1; return; }
     const x = this.x, y = this.y - 22;
-    FX.ember(x, y, 14, 42); FX.spark(x, y, -Math.PI / 2, 8, 170, '#ffc060'); FX.ring(x, this.y - 4, 3, 24, 0.3, '#ffb070'); FX.puff(x, y + 2, 4, 26, -Math.PI / 2, '#4a3c3a');
+    FX.ember(x, y, 14, 42); FX.spark(x, y, -Math.PI / 2, 8, 170, '#ffc060'); FX.puff(x, y + 2, 4, 26, -Math.PI / 2, '#4a3c3a');
     Light.flash(x, y, 120, '255,150,60', 0.45); Cam.shake(0.05);
   }
   get flare() { return this.ig >= 0 && this.ig < 0.7 ? 1 + 1.3 * Math.pow(1 - this.ig / 0.7, 2) : 1; }

@@ -47,7 +47,7 @@ Object.assign(Gen, {
   MAXW: 1008,                                   // the widest a floor may spread (rooms and passages), less its margins
   // how much a room of the given floor area is stocked with at a depth (the bestiary's costs are spent against it)
   budget(depth, area, kind) {
-    const k = { entry: 0, exit: 0.4, key: 0.5, vault: 0.5, shrine: 0, hall: 0.6, landing: 0.5, gate: 0.5, fork: 0.7, chasm: 0.6, traps: 0.5, crusher: 0.4, ambush: 1.7, boss: 0, shop: 0, ruin: 0, bridge: 0.9, crypt: 0.85, ossuary: 0.8, chapel: 0.6 }[kind];
+    const k = { entry: 0, exit: 0.4, key: 0.5, vault: 0.5, shrine: 0, hall: 0.6, landing: 0.5, gate: 0.5, fork: 0.7, chasm: 0.6, traps: 0.5, crusher: 0.4, ambush: 1.7, boss: 0, shop: 0, ruin: 0, bridge: 0.9, ossuary: 0.8 }[kind];
     return (1.6 + depth * 0.75) * clamp(area / 60000, 0.45, 1.5) * (k === undefined ? 1 : k);
   },
   AREA: 3.25e6,                                  // a floor bigger than this (px) is laid again, plainer: painting it takes too long
@@ -127,16 +127,14 @@ Object.assign(Gen, {
       else if (kind === 'shrine') { p.w = r.pick([144, 160]); p.h = r.pick([160, 176]); }
       else if (kind === 'ruin') { p.w = r.pick([352, 384]); p.h = r.pick([400, 432, 464]); }
       else if (kind === 'bridge') { p.w = r.pick([320, 352]); p.h = r.pick([368, 400, 432]); }
-      else if (kind === 'crypt') { p.w = r.pick([320, 352, 384]); p.h = r.pick([288, 320]); }
       else if (kind === 'ossuary') { p.w = r.pick([320, 352, 384]); p.h = r.pick([368, 400]); }
-      else if (kind === 'chapel') { p.w = r.pick([320, 352]); p.h = r.pick([352, 384]); }
       else if (kind === 'shop') { p.w = r.pick([256, 288]); p.h = r.pick([208, 224]); p.side = r.chance(0.5) ? 'W' : 'E'; }
       return Object.assign(p, o);
     };
     // how far a room may sit off its aisle (the column its north and south doorways share): as far as its own features let
     // the doorways fall clear of them
-    const SHIFT = { entry: 48, pillars: 24, hall: 999, traps: 64, dark: 48, garden: 64, crusher: 999, ambush: 24, gate: 64, chasm: 96, exit: 48, fork: 48, landing: 48, vault: 8, key: 8, ruin: 64, bridge: 0, crypt: 48, ossuary: 0, chapel: 0, shop: 0 };
-    const NOSIDE = new Set(['round', 'ambush', 'boss', 'ruin', 'bridge', 'chapel', 'shop']);
+    const SHIFT = { entry: 48, pillars: 24, hall: 999, traps: 64, dark: 48, garden: 64, crusher: 999, ambush: 24, gate: 64, chasm: 96, exit: 48, fork: 48, landing: 48, vault: 8, key: 8, ruin: 64, bridge: 0, ossuary: 0, shop: 0 };
+    const NOSIDE = new Set(['round', 'ambush', 'boss', 'ruin', 'bridge', 'shop']);
     const x0For = (p, aisle, off) => p.kind === 'round' || p.kind === 'boss' ? aisle - p.w / 2 : 16 * Math.round((aisle + off - p.w / 2) / 16);
     const offs = p => { const m = Math.min(SHIFT[p.kind] || 0, p.w / 2 - 48), k = Math.max(0, Math.floor(m / 16)); return 16 * r.int(-k, k); };
 
@@ -153,10 +151,6 @@ Object.assign(Gen, {
         V.exit = { x: aisle, y: t0 - 40 }; arches.push({ x: aisle, y: t0 - 48 }); L.ports.push({ x: aisle - 32, y: t0 + 284, w: 64, boss: true, shut: true });
         S.doors.push({ x: aisle, y: t0 + 296, w: 64, dir: 'n' }); S.avoid.push([aisle - 60, t0 + 280, aisle + 60, t0 + 340]);
         sky.push({ x: aisle, y: t0 - 20, r: 70, k: 0.9 });
-      } else if (kind === 'chapel') {
-        // a cross: the nave from door to door, the transept across it two-thirds of the way up
-        const ty0 = y0 + 96; open(cx - 64, y0, cx + 64, yb); open(x0, ty0, x1, ty0 + 144);
-        S = room(kind, x0, y0, x1, yb); S.cy = ty0 + 48 + 48; S.cross = { nx0: cx - 64, nx1: cx + 64, ty0, ty1: ty0 + 144 };
       } else if (kind === 'shop') {
         // a plain room, and in one side wall a recess for the keeper's stall
         const west = p.side === 'W', nx0 = west ? x0 : x1 - 48, ny0 = y0 + 48;
@@ -224,11 +218,6 @@ Object.assign(Gen, {
         if (r.chance(0.4)) { const py = yN + 40 + r.int(0, 2) * 8; land.push([bx - 44, py - 14, bx - 16, py + 14]); }
         mats.push([x0, y0, x1, yb, 2]);
         pits.push({ x0, y0: yN, x1, y1: yS, land, bridges: br, span: true }); S.avoid.push([x0, yN - 12, x1, yS + 12]); S.ledges = { yN, yS };
-      } else if (kind === 'crypt') {
-        // stone coffins in ranks either side of the aisle, the floor under a hand of still black water
-        const fy = y0 + 48; S.water = [x0, fy, x1, yb]; S.sarcs = [];
-        const xs = []; for (let x = x0 + 34; x + 22 <= x1 - 30; x += r.pick([52, 56, 60])) if (Math.abs(x + 11 - aisle) > 44) xs.push(x);
-        for (let y = fy + 44; y + 46 <= yb - 50; y += r.pick([72, 80])) for (const x of xs) if (r.chance(0.82)) { S.sarcs.push({ x, y, w: 22, d: 34, f: 10, lid: r.int(0, 3) }); S.avoid.push([x - 6, y - 4, x + 28, y + 50]); }
       } else if (kind === 'ossuary') {
         // the dead stacked in walls of niches across the room: rows of them, broken by a gap now at one end, now at the other
         const fy = y0 + 48; let y = fy + 64, k = r.int(0, 1); S.shelves = [];
@@ -242,10 +231,6 @@ Object.assign(Gen, {
           if (x1 - a >= 32) { pill.push([a, y, x1, y + 16]); S.shelves.push([a, y, x1, y + 16]); }
           y += 112; k++;
         }
-      } else if (kind === 'chapel') {
-        const ay = S.cross.ty0 + 48 + 40; S.altar = { x: Math.round(cx), y: ay }; S.avoid.push([cx - 56, ay - 34, cx + 56, ay + 18]);
-        S.pews = []; for (let y = S.cross.ty1 + 28; y < yb - 44; y += 30) for (const x of [cx - 58, cx + 18]) S.pews.push({ x: Math.round(x), y, w: 40 });
-        for (const pw of S.pews) S.avoid.push([pw.x - 4, pw.y - 14, pw.x + pw.w + 4, pw.y + 6]);
       } else if (kind === 'shop') {
         const N = S.nook, west = N.side === 'W', kx = N.x0 + 24, ky = N.y0 + 48 + 34, fx = west ? N.x1 : N.x0;
         S.safe = true; S.shop = { x: kx, y: ky, side: N.side, counter: { x0: west ? N.x1 - 6 : N.x0 - 2, x1: west ? N.x1 + 2 : N.x0 + 6, y0: N.y0 + 48, y1: N.y1 } };
@@ -422,8 +407,8 @@ Object.assign(Gen, {
 
     // ---------- the plan: which rooms, bottom to top ----------
     const pool = [['pillars', 1, 3], ['hall', 1, 2], ['traps', 1, 2.2], ['round', 1, 2], ['chasm', 2, 1.6], ['dark', 2, 1.4 + depth * 0.12], ['garden', 2, 1.3], ['crusher', 2, 1.5], ['ambush', 3, 1.3 + depth * 0.1],
-      ['chapel', 1, 1.6], ['crypt', 2, 1.9], ['ruin', 2, depth < 3 ? 2.0 : 3.2], ['ossuary', 3, 1.9], ['bridge', 3, 1.7 + depth * 0.05]];   // (the new rooms weighted up: each about a floor in three)
-    const once = new Set(['garden', 'crusher', 'ambush', 'chasm', 'round', 'chapel', 'crypt', 'ruin', 'ossuary', 'bridge']);
+      ['ruin', 2, depth < 3 ? 2.0 : 3.2], ['ossuary', 3, 1.9], ['bridge', 3, 1.7 + depth * 0.05]];   // (the new rooms weighted up: each about a floor in three)
+    const once = new Set(['garden', 'crusher', 'ambush', 'chasm', 'round', 'ruin', 'ossuary', 'bridge']);
     const forkOn = depth >= 2 && r.chance(boss ? 0.4 : 0.55) && small < 3, nSplit = depth === 1 ? (r.chance(0.65) ? 1 : 0) : (forkOn ? 0 : 1) + (r.chance(Math.min(0.5, 0.15 + depth * 0.04)) ? 1 : 0);
     const nMid = clamp(2 + Math.floor((depth + 1) / 3) + r.int(0, 1) - nSplit - small, 2, boss ? 3 : 4);
     const mid = depth === 1 ? ['pillars'] : [];                                    // the first floor opens gently
@@ -604,14 +589,44 @@ Object.assign(Gen, {
     for (let i = 0; i < spine.length; i++) {
       const q = spine[i];
       if (gdn >= 0) q.theme.growth = clamp(3 - Math.abs(i - gdn), 0, 3); else if (depth >= 3 && r.chance(0.2)) q.theme.growth = 1;
-      q.theme.dark = q.kind === 'dark' || (depth >= 2 && ['pillars', 'hall', 'round', 'landing', 'crusher', 'crypt', 'ossuary'].includes(q.kind) && r.chance(Math.min(0.3, 0.05 * depth)));
+      q.theme.dark = q.kind === 'dark' || (depth >= 2 && ['pillars', 'hall', 'round', 'landing', 'crusher', 'ossuary'].includes(q.kind) && r.chance(Math.min(0.3, 0.05 * depth)));
     }
     const rotBase = depth < 8 ? 0 : Math.min(3, (depth - 7) * 0.5);    // (only really deep: patchy from the eighth floor, a room here and there, all swallowed by the thirteenth)
     for (const q of rooms) {
       if (!spine.includes(q)) { const host = q.next[0]; q.theme.growth = q.kind === 'chasm' ? Math.max(0, host.theme.growth - 1) : host.theme.growth; q.theme.dark = q.kind === 'dark' || (q.kind !== 'chasm' && q.kind !== 'shrine' && depth >= 2 && r.chance(0.25)); }
       if (q.keyDark) q.theme.dark = true;
       q.theme.rot = clamp(Math.round(rotBase + (rotBase > 0 ? r.range(-0.6, 0.6) : 0)), 0, 3);
-      if (!q.theme.dark && q.kind !== 'exit') sky.push({ x: q.cx, y: q.cy, r: clamp(Math.min(q.x1 - q.x0, q.y1 - q.y0 - 48) * 0.62, 56, 250), k: q.kind === 'boss' ? 1 : q.kind === 'garden' ? 0.85 : q.kind === 'traps' ? 0.34 : q.kind === 'entry' ? 0.6 : q.kind === 'shrine' ? 0.7 : q.kind === 'shop' ? 0.85 : q.kind === 'chapel' ? 0.8 : r.range(0.42, 0.62) });
+      if (!q.theme.dark && q.kind !== 'exit') sky.push({ x: q.cx, y: q.cy, r: clamp(Math.min(q.x1 - q.x0, q.y1 - q.y0 - 48) * 0.62, 56, 250), k: q.kind === 'boss' ? 1 : q.kind === 'garden' ? 0.85 : q.kind === 'traps' ? 0.34 : q.kind === 'entry' ? 0.6 : q.kind === 'shrine' ? 0.7 : q.kind === 'shop' ? 0.85 : r.range(0.42, 0.62) });
+    }
+
+    // ---------- water: a low stretch of the floor under dark still water ----------
+    // Now and then (more often deeper) one stretch of a floor lies low: in the lowest part of a room the flags are under black
+    // water, shallower out from there to ankle-deep, then thin puddles in the mortar and damp stone; it may run on through a
+    // doorway into the next room, and the rooms round it have damp patches. Only where: floor.flood = { basins: [{ x, y, R, L }],
+    // ph (a slow wander), rooms, conns }; the depth at a point is the deepest basin's L - distance / R plus the wander (above 0
+    // is water). Painted and waded in traps.js (Water).
+    const WETK = new Set(['entry', 'pillars', 'hall', 'round', 'dark', 'ambush', 'fork', 'landing', 'key', 'vault', 'gate', 'exit', 'ossuary']);
+    let flood = null;
+    const fl = this.rng(seed + '/' + depth + '/flood');                       // (its own stream: the rest of the floor is as it was)
+    if (fl() < (depth < 2 ? 0.25 : Math.min(0.6, 0.4 + depth * 0.02))) {
+      const cand = spine.filter(q => WETK.has(q.kind) && q.kind !== 'entry' && (q.x1 - q.x0) * (q.y1 - q.y0 - 48) >= 26000);
+      if (cand.length) {
+        const q = fl.pick(cand), basins = [], fy = q.y0 + 48;
+        // its lowest part: off toward a side or a corner of the room
+        const ax = fl.chance(0.5) ? fl.range(0.12, 0.35) : fl.range(0.65, 0.88), ay = fl.range(0.35, 0.85);
+        basins.push({ x: q.x0 + (q.x1 - q.x0) * ax, y: fy + (q.y1 - fy) * ay, R: fl.range(120, 160), L: fl.range(0.58, 0.76) });
+        if (fl.chance(0.6)) basins.push({ x: q.x0 + (q.x1 - q.x0) * (1 - ax) * fl.range(0.8, 1.1), y: fy + (q.y1 - fy) * fl.range(0.3, 0.8), R: fl.range(70, 100), L: fl.range(0.25, 0.45) });
+        const wetN = q.next.filter(n => WETK.has(n.kind));
+        // a run: on through a doorway into a neighbour, a second pool there
+        if (wetN.length && fl.chance(0.55)) { const n = fl.pick(wetN); basins.push({ x: fl.range(n.x0 + 40, n.x1 - 40), y: fl.range(n.y0 + 90, n.y1 - 30), R: fl.range(90, 130), L: fl.range(0.38, 0.6) }); }
+        // damp patches (a puddle or two in the mortar) in the rooms round it, and fainter in the rooms round those
+        const near = new Set([q]); for (const n of q.next) near.add(n);
+        for (const n of q.next) for (const m of n.next) if (!near.has(m) && WETK.has(m.kind) && fl.chance(0.5)) { near.add(m); basins.push({ x: fl.range(m.x0 + 30, m.x1 - 30), y: fl.range(m.y0 + 70, m.y1 - 20), R: fl.range(50, 70), L: fl.range(-0.05, 0.12) }); }
+        for (const n of wetN) for (let k = 0, k1 = fl.int(1, 3); k < k1; k++) basins.push({ x: fl.range(n.x0 + 30, n.x1 - 30), y: fl.range(n.y0 + 70, n.y1 - 20), R: fl.range(55, 85), L: fl.range(0.06, 0.24) });
+        const ok = new Set(rooms.filter(m => WETK.has(m.kind)).map(m => m.id));
+        flood = { basins, ph: [fl.range(0, 6.3), fl.range(0, 6.3), fl.range(0, 6.3), fl.range(0, 6.3)], rooms: [...ok], room: q.id, conns: a.conns.filter(k => ok.has(k.a.id) && ok.has(k.b.id)).map(k => [k.x0, k.y0, k.x1, k.y1]) };
+        q.flooded = true;
+      }
     }
 
     // ---------- who is waiting in each room ----------
@@ -643,7 +658,7 @@ Object.assign(Gen, {
     for (const [x0, y0, x1, y1, m] of mats) for (let vy = Math.ceil(y0 / 32); vy <= Math.floor(y1 / 32); vy++) for (let vx = Math.ceil(x0 / 32); vx <= Math.floor(x1 / 32); vx++) mg[vy * VW + vx] = m;
     for (const q of rooms) if (q.theme.growth >= 2 && q.kind !== 'traps') for (let vy = Math.ceil(q.y0 / 32); vy <= Math.floor(q.y1 / 32); vy++) for (let vx = Math.ceil(q.x0 / 32); vx <= Math.floor(q.x1 / 32); vx++) if (!mg[vy * VW + vx]) mg[vy * VW + vx] = 2;
 
-    const floor = { depth, seed, rooms, spine, start, exit, boss: !!bossRoom, plan: a.plan, w: W, h: Hpx, arches: a.arches, logic: L, routes: a.routes, wings: a.wings, conns: a.conns, grid: { bw, bh, blk, floorAt, voidAt, clearAt } };
+    const floor = { depth, seed, rooms, spine, start, exit, boss: !!bossRoom, plan: a.plan, w: W, h: Hpx, arches: a.arches, logic: L, routes: a.routes, wings: a.wings, conns: a.conns, flood, grid: { bw, bh, blk, floorAt, voidAt, clearAt } };
     const amb = Math.round(88 - Math.min(18, depth * 1.6));
     return {
       cols: W / 32, rows, px: start.x, py: start.y, logic: L, floor,
@@ -934,14 +949,15 @@ Object.assign(Gen, {
       if (q.cleared) continue;
       let alive = 0, noise = false;
       for (const e of q.enemies) {
-        if (e.dead) { if (!e.counted) { e.counted = true; noise = true; } continue; }
+        if (e.dead) { if (!e.counted) { e.counted = true; noise = e; } continue; }
         alive++;
         if (e.hidden || !e.asleep) continue;
         if (this.sleeper(G, q, e, dt)) break;                                                             // (src/ai.js: its senses)
       }
       // a fight is heard next door: the neighbours stir a little later
-      if (noise) for (const n of q.next) if (!n.cleared && !n.heardT && n.enemies.some(e => e.asleep && !e.dead && !e.boss)) n.heardT = rr(1.0, 2.6);
-      if (q.heardT > 0) { q.heardT -= dt; if (q.heardT <= 0) { q.heardT = -1; if (rnd() < 0.7) this.wake(G, q); } }
+      // (a death is loud: they come; src/ai.js also sets heardT, heardLoud for a heavy blow or a kill next door)
+      if (noise) { if (typeof AI !== 'undefined' && AI.carry) AI.carry(G, q, noise.x, noise.y); else for (const n of q.next) if (!n.cleared && !(n.heardT > 0) && n.enemies.some(e => e.asleep && !e.dead && !e.boss)) n.heardT = rr(1.0, 2.6); }
+      if (q.heardT > 0) { q.heardT -= dt; if (q.heardT <= 0) { q.heardT = -1; if (q.heardLoud || rnd() < 0.8) this.wake(G, q, 'cry', null, q.heardFrom); q.heardLoud = false; } }
       // the ambush, and the boss chamber: the grates spring shut once he is well inside, and sink when it is over
       if ((q.kind === 'ambush' || q.kind === 'boss') && !q.won && alive) {
         const inside = (o, m) => o.x > q.x0 + m && o.x < q.x1 - m && o.y > q.y0 + 48 + m && o.y < q.y1 - m;
@@ -978,7 +994,7 @@ Object.assign(Gen, {
     }
   },
 });
-Gen.hooks.paint.push((arena, floor, L) => Gen.paint(arena, floor, L), (arena, floor, L) => Furnish.paint(arena, floor, L));
+Gen.hooks.paint.push((arena, floor, L) => Gen.paint(arena, floor, L), (arena, floor, L) => Furnish.paint(arena, floor, L), (arena, floor, L) => Water.paint(arena, floor, L));
 Gen.hooks.build.push((arena, floor) => Furnish.build(arena, floor));          // (before the props: they keep off what stands here)
 // a safe room (the shop) holds no chest: the loot is placed as if it were not there (Loot.build wrapped once, from here)
 Gen.hooks.build.push(() => {
@@ -1128,21 +1144,21 @@ TESTS.gendeep = function (args) {
   this.scriptTick = Gen.walker(this, args);
 };
 // the new rooms, one after another: a floor holding each (the first seed that has one), the knight set down at its south
-// door and walked through it to its far door: the crypt (wading), the ossuary's maze, the chapel, the bridge over the gulf,
+// door and walked through it to its far door: the ossuary's maze, the bridge over the gulf,
 // the ruin (leaps), the shop. Gen.tourSeed(kind, depth) finds the floor
 Gen.tourSeed = function (kind, depth) {
   for (let k = 0; k < 120; k++) { const s = 'tour-' + kind + '-' + k, d = this.build(depth, s); if (this.check(d)) continue; const q = d.floor.rooms.find(q => q.kind === kind && q.doors.some(o => o.dir === 's') && q.doors.some(o => o.dir === 'n')); if (q) return { seed: s, id: q.id }; }
   return null;
 };
 TESTS.rooms2 = function (args) {
-  const tour = [['crypt', 3], ['ossuary', 4], ['chapel', 3], ['bridge', 5], ['ruin', 3], ['shop', 3]], SEG = 9;
+  const tour = [['ossuary', 4], ['bridge', 5], ['ruin', 3], ['shop', 3]], SEG = 9;
   let i = -1, walk = null, R = null; this.tour = [];
   const next = () => {
     i++; const [kind, depth] = tour[i], f = Gen.tourSeed(kind, depth); this.level = null; this.enterFloor(depth, f.seed); this.player.invuln = true;
     R = Gen.floor.rooms[f.id]; const sd = R.doors.find(d => d.dir === 's'), nd = R.doors.find(d => d.dir === 'n'), P = this.player;
     this.enemies = this.enemies.filter(e => e.room !== R); R.enemies.length = 0;          // (the room to itself: it is the room being shown)
     P.x = P._px = sd.x; P.y = P._py = sd.y - 14; Cam.snap(P.x, P.y - 14);
-    this.label = 'TEST  rooms2  ' + kind; this.sub = 'the new rooms: crypt, ossuary, chapel, bridge, ruin, shop';
+    this.label = 'TEST  rooms2  ' + kind; this.sub = 'the new rooms: ossuary, bridge, ruin, shop';
     walk = Gen.walker(this, args, { via: () => [{ x: nd.x, y: nd.y + 14, what: kind + ' crossed', done: () => P.y < nd.y + 20 }] });
     this.tour.push({ kind, seed: f.seed, crossed: false });
   };

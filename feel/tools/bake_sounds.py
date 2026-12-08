@@ -7,6 +7,8 @@
   python3 tools/bake_sounds.py report          prints length, peak, loudness of every file in sounds/
   python3 tools/bake_sounds.py design [names]  renders the designed takes (DESIGN below: the beam, the thrum, the well, coins,
                                                links, breaths, the heartbeat) from numpy alone, then packs
+  python3 tools/bake_sounds.py mix DL [names]  renders the mixed takes (MIX below: the crumbling wall's knocks, cracks and fall),
+                                               designed in numpy round CC0 recordings from DL, then packs
 
 Each recipe line cuts one take from a source file, filters it, trims its silences, fades its ends, sets its loudness (the
 loudest 50 ms at a fixed level, the peak kept under -1 dBFS, so the variants of one event match), and writes it mono, 32 kHz
@@ -437,6 +439,159 @@ DESIGN = {
 }
 
 
+# ---------------------------------------------------------------- mixed takes: designed in numpy round CC0 recordings (need DL)
+# The crumbling wall: each blow a dull knock into rubble and a crack that runs (crk A, the first; crk B, longer and higher, the
+# second), and its fall (crumble): a hard snap as it breaks, a heavy crunch, its stones dropping and bouncing on the flags, each
+# a few hits closer together and quieter (a bounce), the bigger ones lower, a rumble under it all and a hiss of dust after.
+# The stones are single impacts cut out of rubberduck's rock falls (break75) at their onsets; the crunch is his rock breaking;
+# the weight is themightyglider's boulder drop; the crack, his Breaking Rock and SoundCollectah's cracking; the rumble and the
+# hiss are shaped noise.
+def _rs(x, rate):                                   # played at a rate (pitch and length), by linear interpolation
+    np = _np(); n = int(len(x) / rate); return np.interp(np.arange(n) * rate, np.arange(len(x)), x)
+
+
+def _onsets(x, lo=0.004, hi=0.16, thr=0.18):        # single knocks cut out of a clatter: each from its onset to the next (or hi)
+    np = _np(); hop = int(SR * 0.002); n = len(x) // hop; env = np.sqrt((x[:n * hop].reshape(n, hop) ** 2).mean(1)); m = env.max()
+    on = [i for i in range(2, n) if env[i] > thr * m and env[i] > 2.2 * env[i - 2] and env[i] >= env[i - 1]]
+    keep = []; [keep.append(i) for i in on if not keep or i - keep[-1] > int(0.03 * SR / hop)]
+    cuts = []
+    for j, i in enumerate(keep):
+        a = max(0, i * hop - int(lo * SR)); b = min(len(x), a + int(hi * SR)); nx = keep[j + 1] * hop - int(0.004 * SR) if j + 1 < len(keep) else b
+        y = x[a:max(a + int(0.03 * SR), min(b, nx))].copy(); f = min(len(y) // 3, int(0.03 * SR)); y[-f:] *= np.cos(np.linspace(0, np.pi / 2, f)) ** 2
+        cuts.append(y / (np.abs(y).max() + 1e-9))
+    return cuts
+
+
+def _put(out, y, at, g=1.0):
+    n = min(len(y), len(out) - at)
+    if n > 0 and at >= 0: out[at:at + n] += y[:n] * g
+
+
+def _stones(dl):
+    if not hasattr(_stones, 'c'):
+        c = []
+        for k in (1, 2, 3, 5, 6, 9):
+            x = load(glob.glob(os.path.join(dl, 'break75/x/bfh1_rock_falling_0%d.ogg' % k))[0], af='highpass=f=70:poles=2'); c += _onsets(x)
+        _stones.c = c
+    return _stones.c
+
+
+def m_crack(dl, seed, size):                        # a crack running through rubble: a snap, a ripple of ticks rising, grit trickling
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * (0.55 + 0.35 * size)); t = np.arange(N) / SR; out = np.zeros(N)
+    src = load(glob.glob(os.path.join(dl, 'fs_groundcrack/x/157804_*'))[0], 0.24, 0.6, 'highpass=f=150:poles=2')
+    _put(out, nrm(_rs(src, 1.05 + 0.25 * size + r.uniform(-0.05, 0.05))), 0, 0.85)
+    tick = crackles(N, 90 + 140 * size, seed, 900 + 1400 * size, 7500, circ=False, dec=(0.0008, 0.004), env=np.exp(-t / (0.12 + 0.18 * size)))
+    out += nrm(tick) * (0.5 + 0.25 * size)
+    grit = band(r.normal(size=N), 1500, 6000) * np.clip(t / 0.06, 0, 1) * np.exp(-t / (0.15 + 0.2 * size)) * 0.18
+    return out + grit
+
+
+def m_knock(dl, seed):                              # a blow into the rubble: the dull weight of it, a stone cracking, chips
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 0.6); t = np.arange(N) / SR; out = np.zeros(N)
+    bd = load(glob.glob(os.path.join(dl, 'boulder/x/boulder_drop_0.ogg'))[0], 0, 0.5, 'highpass=f=40:poles=2')
+    _put(out, nrm(_rs(bd, r.uniform(1.15, 1.35))), 0, 0.8)
+    hit = load(glob.glob(os.path.join(dl, 'break75/x/bfh1_rock_hit_01.ogg'))[0])
+    _put(out, nrm(_rs(hit, r.uniform(0.75, 0.9))), int(0.002 * SR), 0.7)
+    out += np.sin(sweep(N, 120, 48)) * np.exp(-t / 0.07) * 0.45
+    st = _stones(dl)
+    for k in range(r.integers(3, 6)): _put(out, _rs(st[r.integers(len(st))], r.uniform(1.4, 2.0)), int(r.uniform(0.04, 0.32) * SR), r.uniform(0.12, 0.3))
+    return out
+
+
+def m_crumble(dl, seed):                            # the wall coming down
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 3.0); t = np.arange(N) / SR; out = np.zeros(N)
+    # the break: a hard snap and the crunch of it giving
+    rb = load(glob.glob(os.path.join(dl, 'rockbreak/x/rock_break_0.ogg'))[0], 0, None, 'highpass=f=60:poles=2')
+    _put(out, nrm(_rs(rb, r.uniform(0.82, 0.92))), 0, 0.9)
+    cr = load(glob.glob(os.path.join(dl, 'break75/x/bfh1_rock_breaking_0%d.ogg' % (1 + seed % 3)))[0], 0, None, 'highpass=f=50:poles=2')
+    _put(out, nrm(_rs(cr, r.uniform(0.72, 0.82))), int(0.015 * SR), 0.85)
+    snap = crackles(int(0.12 * SR), 400, seed, 1500, 9000, circ=False, dec=(0.0006, 0.003)); _put(out, nrm(snap) * np.exp(-np.arange(len(snap)) / SR / 0.04), 0, 0.5)
+    # its weight: the drop, a low thump falling away
+    bd = load(glob.glob(os.path.join(dl, 'boulder/x/boulder_drop_0.ogg'))[0], 0, None, 'highpass=f=30:poles=2')
+    _put(out, nrm(_rs(bd, r.uniform(0.78, 0.88))), int(0.05 * SR), 0.9)
+    out += np.sin(sweep(N, 78, 30)) * np.clip((t - 0.04) / 0.01, 0, 1) * np.exp(-np.maximum(t - 0.04, 0) / 0.32) * 0.55
+    # the stones: each drops, strikes, and bounces two or three times closer together and quieter; the big ones lower, first
+    st = _stones(dl); n = r.integers(13, 18)
+    for k in range(n):
+        big = k < 5; at = (0.1 + r.uniform(0, 0.25) if big else 0.18 + r.exponential(0.35)) ; g = (r.uniform(0.8, 1.0) if big else r.uniform(0.35, 0.75)) * np.exp(-max(0, at - 0.3) / 1.4)
+        rate = r.uniform(0.62, 0.8) if big else r.uniform(0.9, 1.35); gap = r.uniform(0.12, 0.2) if big else r.uniform(0.07, 0.14)
+        for b in range(r.integers(2, 4)):
+            if at > 2.6: break
+            _put(out, _rs(st[r.integers(len(st))], rate * (1 + 0.06 * b)), int(at * SR), g); at += gap; gap *= r.uniform(0.55, 0.7); g *= r.uniform(0.35, 0.5)
+    # a rattle of small stuff as it settles
+    out += nrm(crackles(N, 50, seed + 7, 700, 5000, circ=False, dec=(0.002, 0.008), env=np.clip((t - 0.2) / 0.2, 0, 1) * np.exp(-np.maximum(t - 0.4, 0) / 0.7))) * 0.1
+    # the rumble under it, and the dust: a long soft hiss, coming up as the stones stop and dying away
+    deb = load(glob.glob(os.path.join(dl, 'fs_stonecrack/x/703247_*'))[0], 0, 3.0, 'lowpass=f=260:poles=2,highpass=f=30:poles=2')
+    deb = np.pad(deb, (0, max(0, N - len(deb))))[:N]; out += nrm(deb) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.55) * 0.32
+    hiss = band(r.normal(size=N), 1800, 6500) * np.clip((t - 0.25) / 0.4, 0, 1) * np.exp(-np.maximum(t - 0.65, 0) / 0.8)
+    out += nrm(hiss) * 0.07
+    return out
+
+
+# For the boss entrance (batch 5): a brazier catching (a whoomp of gas taking light in an iron bowl, the bowl's ring, the fire
+# crackling up: themightyglider's Catching fire over a designed whoomp), the drone after the grate (three low tones beating
+# slowly over a rumble, swelling and dying), flags splitting under a fist with a hot hiss (the crack, a rupture's crunch, a
+# seething hiss), and a heavy stamp for each letter of the title card (a soft low thump, no click).
+def m_ignite(dl, seed):
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 1.6); t = np.arange(N) / SR; out = np.zeros(N)
+    nz = r.normal(size=N); env = np.clip(t / 0.06, 0, 1) ** 2 * np.exp(-np.maximum(t - 0.06, 0) / 0.22)
+    out += nrm(band(nz, 60, 420)) * env * 0.9                                          # the gas taking: a low breath of flame
+    out += np.sin(sweep(N, 95, 42)) * np.clip((t - 0.04) / 0.01, 0, 1) * np.exp(-np.maximum(t - 0.04, 0) / 0.18) * 0.6
+    for f, a in ((410, 1), (1090, 0.5), (1720, 0.3)): out += np.sin(2 * np.pi * f * r.uniform(0.97, 1.03) * t) * np.exp(-t / 0.5) * np.clip(t / 0.005, 0, 1) * 0.05 * a   # the iron bowl's ring
+    fl = load(glob.glob(os.path.join(dl, 'catchfire/x/flame_0.ogg'))[0], 0, None, 'highpass=f=80:poles=2'); fl = _rs(fl, r.uniform(0.85, 0.95))
+    _put(out, nrm(fl) * np.linspace(1, 0.4, len(fl)), int(0.03 * SR), 0.55)
+    out += nrm(crackles(N, 40, seed, 900, 6000, circ=False, dec=(0.001, 0.006), env=np.clip((t - 0.15) / 0.2, 0, 1) * np.exp(-np.maximum(t - 0.4, 0) / 0.6))) * 0.25
+    return out
+
+
+def m_drone(seed):
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 4.5); t = np.arange(N) / SR; T = N / SR
+    sw = np.clip(t / 0.9, 0, 1) ** 1.5 * np.clip((T - t) / 1.6, 0, 1) ** 1.2; x = np.zeros(N)
+    for f, a in ((36, 1), (36.7, 0.8), (54.3, 0.45), (72.5, 0.22), (108.6, 0.08)): x += np.sin(2 * np.pi * f * t + r.uniform(0, 6)) * a
+    x *= 1 + 0.15 * np.sin(2 * np.pi * 0.45 * t)
+    rum = band(r.normal(size=N), 25, 140) * (1 + 0.4 * lfo(N, 1.2, seed)); air = band(r.normal(size=N), 300, 900) * 0.04
+    return (nrm(x) * 0.8 + nrm(rum) * 0.35 + air) * sw
+
+
+def m_floorcrack(dl, seed):
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 1.5); t = np.arange(N) / SR; out = np.zeros(N)
+    ck = m_crack(dl, seed, 1)[:N]; out[:len(ck)] += ck * 0.9                            # the flags splitting
+    ru = load(glob.glob(os.path.join(dl, 'fs_stonecrack/x/70324%d_*' % (7 + seed % 2)))[0], 0, 1.2, 'highpass=f=45:poles=2')
+    _put(out, nrm(ru) * np.exp(-np.arange(len(ru)) / SR / 0.35), int(0.01 * SR), 0.6)    # the crunch of them giving
+    out += np.sin(sweep(N, 85, 34)) * np.exp(-t / 0.25) * 0.5
+    hiss = band(r.normal(size=N), 2500, 9000) * (0.6 + 0.4 * lfo(N, 9, seed + 3)) * np.clip((t - 0.08) / 0.12, 0, 1) * np.exp(-np.maximum(t - 0.2, 0) / 0.5)
+    out += nrm(hiss) * 0.22 + nrm(crackles(N, 120, seed + 9, 2500, 8000, circ=False, dec=(0.0005, 0.002), env=np.exp(-np.maximum(t - 0.15, 0) / 0.4) * np.clip(t / 0.1, 0, 1))) * 0.18
+    return out
+
+
+def m_stamp(seed):
+    np = _np(); r = np.random.default_rng(seed); N = int(SR * 0.45); t = np.arange(N) / SR
+    body = np.sin(sweep(N, r.uniform(78, 92), 40)) * np.clip(t / 0.004, 0, 1) * np.exp(-t / 0.11)
+    thud = band(r.normal(size=N), 40, 260) * np.clip(t / 0.003, 0, 1) * np.exp(-t / 0.05)
+    felt = band(r.normal(size=N), 300, 1200) * np.clip(t / 0.006, 0, 1) * np.exp(-t / 0.018) * 0.25    # (a soft face to it: no click)
+    return nrm(body) * 0.8 + nrm(thud) * 0.45 + nrm(felt) * 0.12
+
+
+MIX = {
+    **{'crumble_%d' % k: ((lambda dl, k=k: m_crumble(dl, 600 + k)), dict(lvl=-10, fade=0.9)) for k in range(1, 4)},
+    **{'chit_%d' % k: ((lambda dl, k=k: m_knock(dl, 620 + k)), dict(lvl=-12, fade=0.15)) for k in range(1, 4)},
+    **{'crkA_%d' % k: ((lambda dl, k=k: m_crack(dl, 640 + k, 0)), dict(lvl=-15, fade=0.2)) for k in range(1, 3)},
+    **{'crkB_%d' % k: ((lambda dl, k=k: m_crack(dl, 650 + k, 1)), dict(lvl=-13, fade=0.25)) for k in range(1, 3)},
+    **{'ignite_%d' % k: ((lambda dl, k=k: m_ignite(dl, 700 + k)), dict(lvl=-12, fade=0.5)) for k in range(1, 3)},
+    'drone': ((lambda dl: m_drone(710)), dict(lvl=-15, fade=1.2)),
+    **{'fcrack_%d' % k: ((lambda dl, k=k: m_floorcrack(dl, 720 + k)), dict(lvl=-11, fade=0.4)) for k in range(1, 3)},
+    **{'stamp_%d' % k: ((lambda dl, k=k: m_stamp(730 + k)), dict(lvl=-13, fade=0.15)) for k in range(1, 4)},
+}
+
+
+def mixes(dl, only=None):
+    n = 0
+    for name, (fn, o) in MIX.items():
+        if only and not any(name == k or name.startswith(k + '_') for k in only): continue
+        write_ogg(name, shape(fn(dl), o), o.get('q', 2)); n += 1
+    print(n, 'mixed')
+
+
 def write_ogg(name, x, q=2):
     import numpy as np, tempfile, wave
     out = os.path.join(SND, name + '.ogg'); pcm = (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
@@ -501,7 +656,8 @@ def pack():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 2 and sys.argv[1] == 'build': build(sys.argv[2], sys.argv[3:] or None); design(sys.argv[3:] or None); pack()
+    if len(sys.argv) > 2 and sys.argv[1] == 'build': build(sys.argv[2], sys.argv[3:] or None); mixes(sys.argv[2], sys.argv[3:] or None); design(sys.argv[3:] or None); pack()
+    elif len(sys.argv) > 2 and sys.argv[1] == 'mix': mixes(sys.argv[2], sys.argv[3:] or None); pack()
     elif len(sys.argv) > 1 and sys.argv[1] == 'design': design(sys.argv[2:] or None); pack()
     elif len(sys.argv) > 1 and sys.argv[1] == 'report': report()
     else: pack()

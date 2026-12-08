@@ -539,7 +539,7 @@ class Tentacle {
       FX.puff(x, y, 9, 46, null, '#6a5c60'); Cam.shake(0.2); Audio2.play('slam', 1.1); return;
     }
     this.state = 'lie'; this.t = 0; this.jaw = 0; this.jawT = 0.25;
-    FX.puff(x, y, this.head ? 9 : 6, 46, null, '#6a5c60'); FX.ring(x, y, 3, this.hitR + 8, 0.25, '#c8b89a'); Cam.shake(this.head ? 0.26 : 0.16); Audio2.play('slam', this.head ? 1.1 : 1.5);
+    FX.puff(x, y, this.head ? 9 : 6, 46, null, '#6a5c60'); RamFX.dust(x, y, this.head ? 12 : 8, 4, this.head ? 70 : 55); Cam.shake(this.head ? 0.26 : 0.16); Audio2.play('slam', this.head ? 1.1 : 1.5);
     if (Math.hypot(P.x - x, (P.y - y) * 1.2) < this.hitR + P.r && P.hurt(G, this.dmg, a) && this.head) { FX.scratch(P.x, P.y - 14, a + 1.2); Audio2.play('rake'); }
     for (const g of Blood.gibs) { const d = Math.hypot(g.x - x, g.y - y); if (d < 30 && d > 0.1) { g.vx += (g.x - x) / d * 80 / g.mass; g.vy += (g.y - y) / d * 80 / g.mass; g.vz += 60 / g.mass; g.rest = false; } }
   }
@@ -1645,7 +1645,7 @@ class BlobBoss extends Blob {
       this.r1 = true; Audio2.play('grind', 0.6); Audio2.play('vomit', 0.5); BossCine.snd('floorCrack', 'thornRupture', 0.8); this.sqv -= 1; Cam.shake(0.45); G.hitstop = Math.max(G.hitstop, 3);
       for (let n = 0; n < 9; n++) { const a = n / 9 * TAU + bv(-0.2, 0.2); G.hazards.push(new FloorCrack(this.x + Math.cos(a) * 60, this.y + 2 + Math.sin(a) * 19, { n: 2, R: 16, a0: a, spread: 0.9, hot: 0.4 })); }
       for (let n = 0; n < 14; n++) { const a = rr(0, TAU), sp = rr(50, 140); Blood.gibs.push(new Gib(BlobBoss.flag(), this.x + Math.cos(a) * 54, this.y + Math.sin(a) * 16, 2, Math.cos(a) * sp, Math.sin(a) * sp * 0.6, rr(90, 200), { spin: rr(-10, 10), bleed: 0, r: 2, mass: 0.8 })); }
-      FX.puff(this.x, this.y, 16, 70, null, '#5a5058'); FX.ring(this.x, this.y, 20, 120, 0.5, '#8a7e8a');
+      RamFX.dust(this.x, this.y, 30, 50, 120);
     }
     this.sink = 0.86 * (1 - easeInOutQuad(k)); this.jitter = k > 0 && k < 1 ? 1 : 0; if (k > 0 && k < 1) { this.conv = 0.7; Cam.shake(0.06); }
     if (k > 0 && k < 1 && rnd() < dt * 46) Bile.drop(this.x + rr(-F[0], F[0]) * 0.8, this.y + rr(-2, 3), rr(10, this.C.top * (1 - this.sink)), rr(-15, 15), rr(-4, 10), rr(-30, 10), rr(0.3, 0.8));   // the black stuff sheeting off it
@@ -1663,7 +1663,7 @@ class BlobBoss extends Blob {
     E.hot = damp(E.hot, 0, 2.2, dt);
     if (u > 1.85 && !this.roared0) {                                     // the howl: the vault shakes, a wave of foul air, the necks tear out of it
       this.roared0 = true; this.scream = 1.2; Cam.shake(0.9); Audio2.play('bossRoar', 0.75); Audio2.play('retch', 0.8); FX.punch = 1;
-      FX.ring(this.x, this.y, 10, 200, 0.8, '#c8b89a'); FX.ring(this.x, this.y - 60, 6, 120, 0.6, '#ff9050'); Light.flash(this.x, this.y - 50, 160, '255,140,70', 0.4);
+      RamFX.roar(G, this.x, this.y, 220, 1.3); Light.flash(this.x, this.y - 50, 160, '255,140,70', 0.4);
       if (typeof Grit !== 'undefined') G.hazards.push(new Grit(G, 1.6, 10));
       for (let n = 0; n < 40; n++) { const a = n / 40 * TAU, sp = rr(140, 240), life = rr(0.5, 0.9), col = n % 3 ? '#4e4848' : '#6a6262'; FX.dust.push({ x: this.x + Math.cos(a) * 40, y: this.y + Math.sin(a) * 13, z: rr(0, 4), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: rr(4, 20), r: rr(1.5, 3), life, max: life, col, hi: FX.tone(col, 0.3), lo: FX.tone(col, -0.38) }); }
       this.tent.forEach((T, k) => { if (T.state === 'wake') T.wake = T.t + 0.05 + k * 0.22; });
@@ -1818,7 +1818,7 @@ class BlobBoss extends Blob {
     if (T.state === 'hold') { T.state = 'lie'; T.t = 0; T.lieT = 1.0; T.hz = 0; }
     if (slam && P.alive) {
       const a = Math.atan2(P.y - this.y, P.x - this.x);
-      P.hurt(G, 24, a); Cam.shake(0.8); G.hitstop = Math.max(G.hitstop, 7); FX.ring(P.x, P.y, 4, 40, 0.4, '#c8b89a'); FX.puff(P.x, P.y, 14, 70); Audio2.play('slam'); Audio2.play('hitHeavy');
+      P.hurt(G, 24, a); Cam.shake(0.8); G.hitstop = Math.max(G.hitstop, 7); RamFX.blow(G, P.x, P.y, 0.8, { life: 8 }); Audio2.play('slam'); Audio2.play('hitHeavy');
       Blood.spray(P.x, P.y, 6, a, 1, 20, 160); Light.flash(P.x, P.y - 8, 60, '255,200,150', 0.15);
     }
   }
@@ -1831,7 +1831,7 @@ class BlobBoss extends Blob {
     if (G.frame % 4 === 0) Blood.spray(this.x + rr(-F[0], F[0]) * 0.7, this.y, rr(10, 60), rr(0, TAU), 1, 3, 90);
     if (this.t > 0.85 && !this.roared) {
       this.roared = true; this.scream = 1.2; Cam.shake(1); Audio2.play('bossRoar', 0.75); Audio2.play('gore', 0.6); G.hitstop = Math.max(G.hitstop, 8);
-      FX.ring(this.x, this.y, 10, 170, 0.7, '#c8b89a'); FX.ring(this.x, this.y, 8, 130, 0.55, '#6a5c60'); Light.flash(this.x, this.y - 40, 160, '255,140,70', 0.45);
+      RamFX.roar(G, this.x, this.y, 190, 1.2); Light.flash(this.x, this.y - 40, 160, '255,140,70', 0.45);
       if (d < 170) { P.vx += Math.cos(ang) * 420; P.vy += Math.sin(ang) * 420; }
       for (let k = 0; k < 14; k++) Gore.chunk(this.x + rr(-30, 30), this.y + 4, rr(10, 50), rr(0, TAU), rr(60, 200), { bleed: 0.9 });
       Blood.spray(this.x, this.y, 30, -Math.PI / 2, 1.4, 60, 200, { vzMin: 120, vzMax: 280 });
@@ -2211,6 +2211,23 @@ TESTS.rammoves = function ({ S, press, aimAt, goTo, at }) {
     at(4.3, 'charge', () => { b.state = 'wind'; b.t = 0; b.lock = -Math.PI / 2 - 0.15; b.bounces = 0; });
     at(9, 'stomp', () => { if (free()) { b.state = 'stomp'; b.t = 0; b.slams = 0; } });
     at(12.5, 'roar', () => { if (free()) { b.state = 'roar'; b.t = 0; b.roared = false; } });
+  };
+};
+// the ram's blows one after another, the camera held on them (he can't be hurt): the smash's crater; the leap, its shade and
+// its landing; a charge into the wall; the stomp's heaving rings; the roar's pressure; stones down out of the vault
+TESTS.ramfx = function ({ S, press, aimAt, goTo, at }) {
+  this.enterDungeon({ px: 480, py: 505 }); this.label = 'TEST  the ram\'s blows'; this.sub = 'smash, leap, charge into the wall, stomp, roar, stones from the vault';
+  const b = new Ram(480, 450); b.stage = 3; b.hp = b.maxHp * 0.3; b.speed = RAMST[3].speed; b.state = 'chase'; this.enemies.push(b); this.player.invuln = true; this.camPin = { x: 470, y: 470 };
+  const P = this.player, G = this, hold = () => { b.cd = b.leapCd = b.chargeCd = b.stompCd = b.roarCd = 99; }, put = (x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.state = 'chase'; b.t = 0; };
+  hold();
+  this.scriptTick = t => {
+    S.move = { x: 0, y: 0 }; aimAt(b.x, b.y - 20); hold(); P.hp = Math.max(P.hp, 60);
+    at(0.4, 'smash', () => b.startSmash(Math.atan2(P.y - b.y, P.x - b.x)));
+    at(2.3, 'leap', () => { put(420, 430); P.x = 540; P.y = 500; b.startLeap(G); });
+    at(5.0, 'charge', () => { put(540, 470); P.x = 690; P.y = 472; G.camPin = { x: 610, y: 470 }; b.state = 'wind'; b.t = 0; b.lock = 0; b.bounces = 2; });
+    at(8.4, 'stomp', () => { put(480, 450); P.x = 480; P.y = 540; G.camPin = { x: 480, y: 460 }; b.state = 'stomp'; b.t = 0; b.slams = 0; });
+    at(11.6, 'roar', () => { put(480, 450); b.state = 'roar'; b.t = 0; b.roared = false; });
+    at(13.4, 'rocks', () => { for (let k = 0; k < 5; k++) dropRock(G, 400 + k * 38, 520 + (k % 2) * 16, k * 0.18, { dmg: 0, big: k % 2 === 0 }); });
   };
 };
 TESTS.blobmoves = function ({ S, press, aimAt, goTo, at }) {

@@ -1129,7 +1129,7 @@ def fx_crack(F, cx, cy, a, L, c, glow=None, seed=0):
         if j < L * 0.55: F.set(x, y + 1, c)
 
 
-SM = [(98, 46, 160), (180, 104, 255), (255, 248, 236)]                       # the boss's swing: dark violet, violet, white-hot
+SM = [(30, 24, 36), (66, 38, 40), (228, 122, 62)]                            # the boss's swing: its own near-black at the tail, a smoked ember body, an ember edge
 DUST = [(92, 76, 84), (146, 128, 124), (196, 180, 166)]
 ROCK = [(40, 32, 44), (76, 64, 76), (118, 104, 108)]
 CRACK = (24, 16, 30)
@@ -1162,8 +1162,8 @@ def _swing_samples(J, phase, n=16):
 
 
 def effects(J, V, phase):
-    """the swing: a solid crescent swept by both hands' claws (smash, impact), white-hot along its leading edge, violet in the body,
-    dark violet at the tail; 2x2 sparks thrown off the claws. The slam (impact to settle): a white flash, a thick shock ring that
+    """the swing: a solid crescent swept by both hands' claws (smash, impact), an ember leading edge, a smoked ember body,
+    its own near-black at the tail; 2x2 sparks thrown off the claws. The slam (impact to settle): a white flash, a thick shock ring that
     spreads and breaks into arcs, then into clumps of dust; cracks running out through the ground; rubble flung up and falling;
     dust puffs that grow and break up. Each effect lies in front of him or behind him by its own depth."""
     P = V.p; yaw = J['yaw']
@@ -1191,7 +1191,7 @@ def effects(J, V, phase):
         for ci in range(7):                                                                      # the cracks, there from the impact on
             a = ci / 7 * 2 * math.pi + 0.4
             fx_crack(F, cx, cy, a, 9 + (ci * 37 % 6) + min(age, 1) * 3, CRACK, glow=SM[1] if age == 0 else None, seed=ci)
-        if age == 0:                                                                             # the flash: white-hot core, violet, dark violet
+        if age == 0:                                                                             # the flash (fx layer only: not baked into the sheet)
             for yy in range(-8, 9):
                 for xx in range(-16, 17):
                     d2 = (xx / 16.0) ** 2 + (yy / 8.0) ** 2
@@ -1240,12 +1240,13 @@ def paint_body(theta, phase, kind):
 
 
 def compose(fr):
-    """the body with its effects: each effect behind him or in front of him by its own depth"""
+    """the body with its swing: behind him or in front of him by its own depth. (The ground burst is not baked in: the game
+    draws the crater, the stone and the dust itself, in the world. It is still in boss_fx.png, for reference.)"""
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    for key in ('burst', 'smear'):
+    for key in ('smear',):
         if fr[key] is not None and not fr[key + '_front']: im.alpha_composite(fr[key])
     im.alpha_composite(fr['body'])
-    for key in ('burst', 'smear'):
+    for key in ('smear',):
         if fr[key] is not None and fr[key + '_front']: im.alpha_composite(fr[key])
     return im
 
@@ -1355,7 +1356,7 @@ if __name__ == '__main__':
                'columns': ['idle %d' % (i + 1) for i in range(12)] + ['walk %d' % (i + 1) for i in range(16)] + ['attack %d' % (i + 1) for i in range(len(ATTACK_PH))] + ['roar %d' % (i + 1) for i in range(len(ROAR_PH))] + ['rise %d' % (i + 1) for i in range(len(RISE_PH))],
                'animations': ANIMS, 'shadow': 'boss_shadow.png',
                'layers': {'body': 'boss_body.png', 'fx': 'boss_fx.png', 'fx_order': fxmeta,
-                          'note': 'boss_sheet.png has the body and its effects put together already. The layers are there for an engine that wants to draw the swing (smear) and the ground burst itself; fx_order says, frame by frame, whether each goes in front of the body or behind it.'},
+                          'note': 'boss_sheet.png has the body and its swing (smear) put together already; the ground burst is not in it (the game draws its own crater). The layers are there for an engine that wants to draw them itself; fx_order says, frame by frame, whether each goes in front of the body or behind it.'},
                'strike': {'animation': 'attack', 'frame': ATTACK_PH.index(4), 'key': 4, 'column': ANIMS['attack']['from'] + ATTACK_PH.index(4)},
                'notes': ['every direction is the figure turned, not mirrored', 'boss_shadow.png goes under every frame', 'the claws strike the ground on attack 5 (index 4): time the hit to it']},
               open(os.path.join(OUT, 'boss_sheet.json'), 'w'), indent=1)

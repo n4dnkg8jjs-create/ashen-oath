@@ -142,10 +142,10 @@ class Demon extends Enemy {
         this.state = 'chase';
         // how it fights is the pack's business (src/ai.js): one or two hold a token and go in, with a feint first; the rest
         // circle out of reach on his flanks; it steps back from his wind-up, and off again after it strikes
-        const m = AI.melee(this, G, dt, this.speed, 40);
+        const k = this.size || 1, m = AI.melee(this, G, dt, this.speed, 40 * k);
         if (m.s > 0) this.steer(dt, m.a + (m.wob ? Math.sin(this.animT * 2 + this.walkDist) * 0.3 : 0), m.s, m.acc); else this.fric(dt, 0.001);
         this.face = m.face;
-        if (m.go && d < 40 && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; this.fxPh = undefined; this.rake = null; Audio2.play('growl', 1.3); AI.strike(this, G); }
+        if (m.go && d < 40 * k && this.cd <= 0) { this.state = 'attack'; this.t = 0; this.lock = ang; this.lunged = false; this.hitDone = false; this.fxPh = undefined; this.rake = null; Audio2.play('growl', 1.3); AI.strike(this, G); }
         break;
       }
       case 'attack': {
@@ -155,12 +155,13 @@ class Demon extends Enemy {
         if (i < 2) { this.lock += angDiff(this.lock, ang) * Math.min(1, dt * 4); this.fric(dt, 0.0005); }
         this.face = this.lock; this.row = rowOf(this.face);
         this.attackFX(G, dt);
-        if (i >= 2 && !this.lunged) { this.lunged = true; this.vx = Math.cos(this.lock) * 190; this.vy = Math.sin(this.lock) * 190; Audio2.play('swing', 0.7); }
+        if (i >= 2 && !this.lunged) { const k = Math.sqrt(this.size || 1); this.lunged = true; this.vx = Math.cos(this.lock) * 190 * k; this.vy = Math.sin(this.lock) * 190 * k; Audio2.play('swing', 0.7); }
         if (i >= 2) this.fric(dt, 0.004);
         if (fi >= s && !this.hitDone) {
           this.hitDone = true;
-          const hx = this.x + Math.cos(this.lock) * 14, hy = this.y + Math.sin(this.lock) * 12;
-          const hit = Math.hypot(P.x - hx, P.y - hy) < 20 + P.r && P.hurt(G, 14, this.lock);
+          const k = this.size || 1, hx = this.x + Math.cos(this.lock) * 14 * k, hy = this.y + Math.sin(this.lock) * 12 * k;
+          const hit = Math.hypot(P.x - hx, P.y - hy) < 20 * k + P.r && P.hurt(G, Math.round(14 * (this.dmgK || 1)), this.lock);
+          if (hit && this.onStrike) this.onStrike(G, P);
           this.slashFX(G, hit);
         }
         if (this.t >= an.total) { this.state = 'recover'; this.t = 0; }
@@ -195,7 +196,8 @@ Object.assign(Demon.prototype, {
     const pts = C.rows[ROWS[this.row]], f = clamp(ph / C.step, 0, pts.length - 1), i = Math.min(Math.floor(f), pts.length - 2), u = f - i;
     const g = k => pts[clamp(k, 0, pts.length - 1)], a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2);
     const cr = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u);
-    return { x: this.x + cr(0), y: this.y + cr(1), h: cr(2) + this.z, front: (u < 0.5 ? b : c)[3] };
+    const k = this.size || 1;
+    return { x: this.x + cr(0) * k, y: this.y + cr(1) * k, h: cr(2) * k + this.z, front: (u < 0.5 ? b : c)[3] };
   },
   attackFX(G, dt) {
     const ph = this.attackPhase(), was = this.fxPh === undefined ? -1 : this.fxPh; this.fxPh = ph;
@@ -213,7 +215,7 @@ Object.assign(Demon.prototype, {
     }
     if (this.ghostN > 0 && (G.frame % 2 === 0)) {                        // afterimages trailing the lunge
       this.ghostN--; const col = this.col, row = this.row, x = this.x, y = this.y - this.z, S = this.P.sheet;
-      FX.ghost(c => S.draw(c, col, row, x, y, { tint: '#3a0810', alpha: c.globalAlpha }), 0.16);
+      const k = this.size || 1; FX.ghost(c => S.draw(c, col, row, x, y, { tint: this.mod === 'frenzied' ? '#5a0a08' : '#3a0810', alpha: c.globalAlpha, sx: k, sy: k }), 0.16);
     }
     // the rake: emitted along the claw's path through the slash, sub-sampled so the curve is smooth at any speed
     const p0 = 2.05, p1 = 4.4;
@@ -325,11 +327,11 @@ class Bloater extends Enemy {
   // the flash on pop 2: hurts everything within the radius — other bloaters go off in a chain
   blast(G) {
     this.blasted = true;
-    const R = this.popJ.damage_radius_px, x = this.x, y = this.y;
+    const R = this.popJ.damage_radius_px * (this.size || 1), x = this.x, y = this.y;
     Cam.shake(0.55); G.hitstop = Math.max(G.hitstop, 5); Light.flash(x, y - 14, 140, '255,160,80', 0.35); G.killFlash = 0.08;
     Audio2.play('slam'); Audio2.play('splat');
     const P = G.player;
-    if (Math.hypot(P.x - x, P.y - y) < R + P.r) P.hurt(G, 18, Math.atan2(P.y - y, P.x - x));
+    if (Math.hypot(P.x - x, P.y - y) < R + P.r) P.hurt(G, Math.round(18 * (this.dmgK || 1)), Math.atan2(P.y - y, P.x - x));
     for (const e of G.enemies) {
       if (e === this || e.dead) continue;
       const d = Math.hypot(e.x - x, e.y - y), a = Math.atan2(e.y - y, e.x - x);

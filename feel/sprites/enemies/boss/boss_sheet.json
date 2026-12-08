@@ -362,7 +362,7 @@
     "burst": "front"
    }
   },
-  "note": "boss_sheet.png has the body and its effects put together already. The layers are there for an engine that wants to draw the swing (smear) and the ground burst itself; fx_order says, frame by frame, whether each goes in front of the body or behind it."
+  "note": "boss_sheet.png has the body and its swing (smear) put together already; the ground burst is not in it (the game draws its own crater). The layers are there for an engine that wants to draw them itself; fx_order says, frame by frame, whether each goes in front of the body or behind it."
  },
  "strike": {
   "animation": "attack",

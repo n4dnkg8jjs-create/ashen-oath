@@ -31,7 +31,7 @@
 | file | what |
 |---|---|
 | `boss_sheet.png` | the finished sheet, 1×: 28 columns × 8 rows of 128 × 160 frames, body and effects together |
-| `boss_body.png`, `boss_fx.png` | the same frames split: the body alone, and the effects alone (swing smear, ground burst) |
+| `boss_body.png`, `boss_fx.png` | the same frames split: the body alone, and the effects alone (swing smear, ground burst). The sheet has the smear baked in but not the burst: the game draws the crater, stones and dust itself (`RamFX` in src/boss.js) |
 | `boss_shadow.png` | the shadow to draw under every frame (128 × 160, same anchor) |
 | `boss_sheet.json` | rows, columns, animations and timings, frame size, feet anchor; `layers.fx_order` says per frame whether each effect goes in front of the body or behind it; `strike` names the strike frame |
 | `preview_boss_8dir.gif` | all eight facings at 3×, cycling walk, attack ×2, roar, idle, with the knight for scale |
@@ -54,8 +54,8 @@
 
 ## The attack's effects
 Bold pixel-art effects: solid shapes with hard edges, three stepped tones each, full opacity (no faint low-alpha streaks, no gradients). The drawing helpers (`fx_crescent`, `fx_spark`, `fx_puff`, `fx_rock`, `fx_ring`, `fx_crack`) live in `make_boss.py` and the demon uses them too.
-- **Smear (smash and impact, attack 4 and 5):** one solid crescent per hand, swept by its three claws from the raised key down to this one. Colours step from dark violet at the tail and along the inner edge, to violet in the body, to a white-hot core along the leading edge toward the head. Chunky 2x2 sparks are thrown off ahead of the claws.
-- **Ground slam (impact to settle, attack 5 to 8):**
+- **Smear (smash and impact, attack 4 and 5):** one solid crescent per hand, swept by its three claws from the raised key down to this one. Colours step from his own near-black at the tail and along the inner edge, to a smoked ember-brown in the body, to an ember edge along the leading edge toward the head (no violet). Chunky 2x2 sparks are thrown off ahead of the claws.
+- **Ground slam (impact to settle, attack 5 to 8): in `boss_fx.png` only, for reference; the game draws its own crater, thrown stones and dust ring.**
   - **Impact:** a white-hot flash with a violet halo, a violet shock ring three bands thick, and glowing cracks running out. Sparks and rubble fly up.
   - **Hold:** the ring spreads as thick dust arcs. Dust puffs (three-tone lumps lit from the upper left) billow up and rubble is flung higher.
   - **Pull out:** the ring spreads further and breaks up. The puffs grow and split into three, and the rubble falls.

@@ -383,11 +383,13 @@ View.dn = lambda self, d: (lambda a: a[2] + 0.05 * a[1])(self.n(d))     # how mu
 
 class RView(View):
     """a body rolling forward: points turned by a about his left-right axis through c, then seen as View sees them"""
-    def __init__(self, theta, a, c):
-        View.__init__(self, theta); self.a, self.c3 = a, c
+    def __init__(self, theta, a, c, sq=None):
+        View.__init__(self, theta); self.a, self.c3, self.sq = a, c, sq
 
     def w(self, q):
-        return View.w(self, rotx(q, self.a, self.c3))
+        r = View.w(self, rotx(q, self.a, self.c3))
+        if self.sq is not None: r[1] *= self.sq                     # (a death: flattened under a weight)
+        return r
 
     def n(self, d):
         return View.w(self, rotx(d, self.a, (0, 0, 0)))
@@ -1073,9 +1075,11 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     # seen from the side, the chest is turned a little toward us (the legs stay in profile), so both shoulders show, as sprite
     # artists draw a side view; otherwise helm, pauldron and arm stack up into a post
     cheat = -math.radians(22) * math.copysign(1, math.sin(theta)) if abs(math.cos(theta)) < 0.3 else 0.0
-    J = keeper_pose(phase, kind[2:], cheat) if KEEPK else pose(phase, kind, cheat, weapon, theta, _nudge)
+    DEAD = kind.startswith('d:')
+    J = death_pose(phase, kind[2:], cheat) if DEAD else keeper_pose(phase, kind[2:], cheat) if KEEPK else pose(phase, kind, cheat, weapon, theta, _nudge)
     V0 = V
-    if J.get('roll'): V = RView(theta, J['roll'], J['rollc'])          # tumbling: everything drawn turned with him
+    if DEAD: V = RView(theta, J['roll'], J['rollc'], J['squash'])
+    elif J.get('roll'): V = RView(theta, J['roll'], J['rollc'])          # tumbling: everything drawn turned with him
     B = Buf(True); B_[0] = B
     P = V.p
     U = J['U']; up = J['up']
@@ -1479,7 +1483,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     WS = WSPEC[weapon]
     effect = None
     g3, sd = J['grip'], J['wdir']
-    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else ({'gone': True} if BOOK or KEEPK else {})
+    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else ({'gone': True} if BOOK or KEEPK or DEAD else {})
     if akey.get('released'): g3 = add(g3, scl(sd, akey['released']))               # thrown: it has left the hand
     gs = P(g3)
 
@@ -1616,9 +1620,13 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                    None if tumble else FX + round(chp[0]), None if tumble else FY + round(chp[1])]
     # a hand holding the weapon should show: if it is hidden behind him or his helm, it moves sideways on screen until it does. The move is
     # decided for the whole animation in this direction, never frame by frame, so the hand never jumps between one frame and the next
-    if _nudge is None and weapon != 'flail' and not KEEPK:
+    if _nudge is None and weapon != 'flail' and not KEEPK and not DEAD:
         amt, sgn = anim_nudge(theta, kind, weapon)
         if amt: return paint(theta, fi, kind, weapon, scl([V.c, 0.0, V.s], amt * sgn))
+    if DEAD:                                                                       # where things are on this frame, for the game
+        pt = lambda q: [FX + round(P(q)[0]), FY + round(P(q)[1]), round(V.w(q)[1], 1)]
+        gnd = lambda q: (lambda a: [FX + round(a[0]), FY + round(0.5 * a[2])])(V.w(q))
+        res['dmeta'] = {'hand': pt(J['handR']), 'handL': pt(J['handL']), 'head': pt(J['head']), 'chest': pt(J['chest']), 'pool': gnd(scl(add(J['chest'], J['pelvis']), 0.5)), 'headG': gnd(J['head'])}
     res['held_ok'] = all(vis.get(f, 0) >= 5 for f in (['fistR'] + (['fistL'] if J['gl'] is not None else [])))
     res['side'] = 1 if P(J['handR'])[0] >= P(J['pelvis'])[0] else -1
     res['holding'] = not (weapon == 'flail' or akey.get('released') or akey.get('gone'))
@@ -2012,6 +2020,129 @@ def keeper_decals(B, J, P, V):
             if B.get(X, Y) == SHADE: B.set(X, Y, (236, 196, 120) if K['eyes'] > 1 else (150, 112, 74))
 
 
+# ---------------------------------------------------------------- his death (paint kinds 'd:<type>', KNIGHT_DEATH=1)
+# The same skeleton, proportions and painter, posed by death_pose: no weapon in his hands (the game drops it as its own sprite), the
+# whole body pitched about his left-right axis (as the roll turns him) once he goes over, and set down so its lowest point rests on the
+# floor. Four ways to die, each its own strip, in all eight facings (the game shows the facing toward whatever killed him):
+#   front   struck down from in front: he reels back a step, his knees go, he drops onto them, sways, and topples onto his face
+#   thrown  a great blow takes him off his feet: thrown back through the air, onto his back, over his shoulders and down on his face
+#   burn    fire or acid: hands to his helm, he folds, sinks to his knees, catches himself on his hands and curls up on the floor
+#   crush   something comes down on him: he buckles under it, is driven down and lies spread flat
+# Per key (local: x his left, y up, z forward): the legs (thigh angle forward, knee bend), how far the foot turns back as he kneels, the
+# legs spread, the lean of the upper body, breath/head offsets, both hands, the pitch of the whole body (+ forward onto his face, -
+# back) about a pivot ('feet', 'knees' or 'pelvis'), and a squash of his height once he lies flat (crushed).
+DEATH_KINDS = ['front', 'thrown', 'burn', 'crush']
+DEATH_N = {'front': 9, 'thrown': 8, 'burn': 8, 'crush': 4}
+DEATH_MS = {'front': [90, 110, 120, 150, 260, 110, 80, 70, 200], 'thrown': [60, 90, 90, 110, 80, 80, 100, 200],
+            'burn': [130, 150, 150, 220, 200, 160, 160, 300], 'crush': [70, 70, 80, 200]}
+
+
+def death_drv(kind, i):
+    d = dict(legs=(-6, 8, 8, 16), fk=0.0, splay=0.0, lean=0.5, bob=0.0, hbob=0.0, hR=(-5.6, 13.6, 2.4), hL=(5.6, 13.6, 2.4),
+             pitch=0.0, pivot='feet', squash=1.0, yawd=0.0)
+    kneel = lambda a, p, fk=60.0: dict(legs=(a, a + 3, a - p + 90, a - p + 93), fk=fk)
+    if kind == 'front':
+        K = [dict(legs=(-10, 12, 6, 22), lean=-1.6, hbob=0.6, hR=(-8.2, 16.4, 2.6), hL=(7.6, 18.2, 3.2), pitch=-7),     # the blow: he reels back
+             dict(legs=(14, -14, 42, 26), lean=-0.6, bob=-0.5, hR=(-7.4, 13.2, 3.2), hL=(7.0, 14.4, 2.6), pitch=-4),     # a step back, the knees going
+             dict(legs=(28, 26, 78, 72), lean=1.4, bob=-1.0, hbob=-0.6, hR=(-6.0, 10.6, 3.4), hL=(6.0, 10.8, 3.0)),   # sagging
+             dict(kneel(4, 0), lean=1.0, hbob=-1.0, hR=(-6.2, 9.6, 1.6), hL=(6.2, 9.8, 1.4)),                         # down on his knees
+             dict(kneel(4, 0), lean=2.6, hbob=-1.8, hR=(-5.2, 9.2, 3.8), hL=(5.0, 9.4, 3.4), yawd=math.radians(4)),     # swaying there
+             dict(kneel(2, 22), lean=2.4, hbob=-1.6, hR=(-5.4, 11.2, 4.4), hL=(5.4, 11.4, 4.0), pitch=22, pivot='knees'),  # going over
+             dict(kneel(0, 52), lean=1.4, hbob=-1.0, hR=(-5.8, 13.4, 3.4), hL=(6.6, 15.4, 4.2), pitch=52, pivot='knees'),
+             dict(kneel(0, 86, 80), lean=0.2, hR=(-6.6, 12.6, 0.6), hL=(7.6, 22.6, 2.8), pitch=86, pivot='knees'),     # face down
+             dict(kneel(0, 90, 85), splay=0.4, lean=0.0, hR=(-6.8, 12.2, 0.2), hL=(8.0, 23.4, 2.0), pitch=90, pivot='knees')]  # still
+        d.update(K[i])
+    elif kind == 'thrown':
+        K = [dict(legs=(24, -6, 30, 14), lean=-1.8, hbob=0.8, hR=(-4.0, 21.0, 7.4), hL=(4.4, 22.0, 7.0), pitch=-18, pivot='pelvis'),   # struck
+             dict(legs=(42, 30, 46, 52), lean=-1.0, hbob=0.6, hR=(-7.6, 25.0, 3.0), hL=(7.4, 26.0, 2.0), pitch=-46, pivot='pelvis'),  # in the air
+             dict(legs=(52, 44, 62, 72), lean=-0.6, hR=(-8.8, 22.4, 0.4), hL=(8.8, 22.6, 0.2), pitch=-76, pivot='pelvis'),
+             dict(legs=(34, 58, 44, 84), lean=-0.2, hR=(-9.4, 19.6, -0.6), hL=(9.2, 19.4, -1.0), pitch=-94, pivot='pelvis'),  # on his back
+             dict(legs=(104, 100, 124, 126), lean=1.6, hR=(-3.6, 12.8, 6.4), hL=(3.6, 12.8, 6.4), pitch=-148, pivot='pelvis'),  # over
+             dict(legs=(100, 96, 120, 122), lean=1.6, hR=(-3.6, 12.8, 6.4), hL=(3.6, 12.8, 6.4), pitch=-214, pivot='pelvis'),
+             dict(legs=(36, 48, 50, 64), lean=0.6, hR=(-6.4, 19.0, 4.6), hL=(6.6, 19.4, 4.2), pitch=-262, pivot='pelvis'),     # onto his face
+             dict(legs=(2, 12, 10, 26), splay=0.5, lean=0.0, hR=(-7.0, 13.4, 1.0), hL=(7.8, 23.6, 1.8), pitch=-271, pivot='pelvis')]
+        d.update(K[i])
+    elif kind == 'burn':
+        K = [dict(legs=(-6, 8, 14, 22), lean=-0.8, hbob=0.4, hR=(-2.6, 24.6, 5.0), hL=(2.6, 24.8, 4.8)),             # hands to his helm
+             dict(legs=(14, 18, 44, 48), lean=2.0, bob=-0.6, hbob=-0.8, hR=(-2.8, 23.4, 6.6), hL=(2.8, 23.6, 6.4), yawd=math.radians(-6)),
+             dict(legs=(40, 36, 104, 100), lean=3.0, bob=-0.8, hbob=-1.2, hR=(-2.8, 21.6, 7.8), hL=(2.8, 21.8, 7.6), yawd=math.radians(5)),
+             dict(kneel(6, 0), lean=3.4, hbob=-1.6, hR=(-2.8, 20.4, 8.4), hL=(2.8, 20.6, 8.2)),                          # on his knees
+             dict(kneel(14, 20), lean=3.4, hbob=-1.6, hR=(-3.8, 13.6, 9.2), hL=(3.8, 13.8, 9.0), pitch=20, pivot='knees'), # falls forward
+             dict(kneel(30, 46), lean=2.8, hbob=-1.2, hR=(-4.2, 12.0, 9.6), hL=(4.2, 12.2, 9.4), pitch=46, pivot='knees'),  # on his hands
+             dict(kneel(56, 80, 70), lean=1.8, hbob=-0.8, hR=(-3.0, 15.4, 5.6), hL=(3.0, 15.6, 5.4), pitch=80, pivot='knees'),  # curled up
+             dict(kneel(60, 85, 75), lean=1.8, hbob=-0.8, hR=(-3.0, 15.0, 5.2), hL=(3.0, 15.2, 5.0), pitch=85, pivot='knees')]
+        d.update(K[i])
+    elif kind == 'crush':
+        K = [dict(legs=(36, 30, 84, 78), lean=2.6, bob=-1.0, hbob=-1.4, hR=(-4.8, 27.6, 2.2), hL=(4.8, 27.8, 2.0)),    # buckling under it
+             dict(kneel(8, 44), lean=1.2, hR=(-9.0, 22.0, 2.2), hL=(9.0, 22.2, 2.0), pitch=44, pivot='knees', squash=0.82),
+             dict(kneel(0, 90, 85), splay=2.0, lean=0.0, hR=(-10.2, 21.0, 0.2), hL=(10.2, 21.2, 0.0), pitch=90, pivot='knees', squash=0.62),
+             dict(kneel(0, 90, 85), splay=2.5, lean=0.0, hR=(-10.6, 20.6, 0.0), hL=(10.6, 20.8, -0.2), pitch=90, pivot='knees', squash=0.52)]
+        d.update(K[i])
+    return d
+
+
+def death_pose(phase, kind, cheat=0.0):
+    """his joints for one key of a death (as pose returns them), with the whole body's pitch in J['roll'] about J['rollc']"""
+    i = int(round(phase)); D = death_drv(kind, i)
+    J = {}
+    aL, aR, bL, bR = D['legs']
+    yaw = math.radians(4) + D['yawd'] + cheat
+    for side, a, b in (('L', aL, bL), ('R', aR, bR)):
+        sg = 1 if side == 'L' else -1
+        hip = v(2.7 * sg, HIP_Y, 0)
+        ar, br = math.radians(a), math.radians(a - b)
+        out = (0.85 + D['splay']) * sg
+        knee = add(hip, [out, -LEG_T * math.cos(ar), LEG_T * math.sin(ar)])
+        ank = add(knee, [out * 0.6, -LEG_S * math.cos(br), LEG_S * math.sin(br)])
+        foot = rotx([1.1 * sg, -1.0 + 0.8 * math.sin(math.radians(max(0, -a + b * 0.3))) if D['fk'] == 0 else -1.0, 2.8], math.radians(b - a) * (1 if D['fk'] else 0) + math.radians(D['fk']), (0, 0, 0))
+        J['hip' + side], J['knee' + side], J['ank' + side], J['toe' + side] = hip, knee, ank, add(ank, foot)
+    low = min(J['ankL'][1], J['ankR'][1], J['kneeL'][1], J['kneeR'][1]) - 2.0
+    for k in list(J): J[k] = add(J[k], [0, -low, 0])
+    up = -low; bob, hbob, lean = D['bob'], D['hbob'], D['lean']
+    pel = v(0, HIP_Y + up, 0)
+    J['pelvis'] = pel
+    U = lambda p, wgt=1.0: roty(p, yaw * wgt, pel)
+    J['chest'] = U(v(0, CHEST_Y + up + bob - 0.2 * lean, 0.4 + 0.6 * lean), 0.8)
+    J['neck'] = U(v(0, NECK_Y + up + hbob - 0.3 * lean, 0.6 + 1.0 * lean))
+    J['head'] = U(v(0, HEAD_Y + up + hbob - 0.4 * lean, 0.8 + 1.2 * lean))
+    shR, shL = U(v(-SH_X, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean)), U(v(SH_X, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean))
+    J['shR'], J['shL'] = shR, shL
+    VOL = [(J['chest'], (5.1, 4.6, 4.8)), (v(0, HIP_Y + 0.2 + up, 0.0), (4.6, 3.0, 4.4)), (J['head'], (3.8 * HELM_W, 3.2 * HELM_H, 4.1 * HELM_W))]
+    def body(p, m):
+        best = 9.0
+        for c, r in VOL:
+            q = roty(sub(p, c), -yaw)
+            best = min(best, math.sqrt((q[0] / (r[0] + m)) ** 2 + (q[1] / (r[1] + m)) ** 2 + (q[2] / (r[2] + m)) ** 2))
+        return best
+    def back(E):
+        z = roty(sub(E, pel), -yaw)[2]
+        return 4.0 * max(0.0, -2.4 - z) ** 2
+    poleR, poleL = roty([-1, -0.45, -0.35], yaw), roty([1, -0.45, -0.35], yaw)
+    hr = U(v(D['hR'][0], D['hR'][1] + up + bob, D['hR'][2])); hl = U(v(D['hL'][0], D['hL'][1] + up + bob, D['hL'][2]))
+    J['elR'], J['handR'] = ik_clear(shR, hr, UPPER, FORE, poleR, body, back)
+    J['elL'], J['handL'] = ik_clear(shL, hl, UPPER, FORE, poleL, body, back)
+    J['grip'], J['wdir'] = J['handR'], [0.0, -1.0, 0.0]
+    J['sword'] = J['wdir']; J['wedge'] = [1.0, 0.0, 0.0]; J['ballkey'] = None; J['gl'] = None
+    J['body'] = body; J['yaw'] = yaw; J['cheat'] = cheat; J['bob'] = bob; J['swing'] = 0.0; J['up'] = up; J['lag'] = 0; J['U'] = U
+    J['weapon'] = 'none'; J['lean'] = lean; J['drag'] = 0.0; J['flut'] = 0.0; J['fine'] = False; J['fineang'] = False
+    # over he goes: the whole body pitched about the pivot, then set down (or, in the air, its lowest point on the floor all the same:
+    # the game lifts him), as the roll does
+    roll = math.radians(D['pitch']) % (2 * math.pi)
+    pts = ('hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR', 'pelvis', 'chest', 'neck', 'head', 'shR', 'shL', 'elR', 'elL', 'handR', 'handL')
+    if D['pivot'] == 'knees': c = scl(add(J['kneeL'], J['kneeR']), 0.5)
+    elif D['pivot'] == 'pelvis': c = list(J['pelvis'])
+    else: c = [0.0, 0.0, 0.0]
+    c = [0.0, c[1], c[2]]
+    rad = {'head': 4.4, 'chest': 4.2, 'pelvis': 3.2, 'toeL': 0.6, 'toeR': 0.6, 'handR': 1.4, 'handL': 1.4, 'elR': 1.6, 'elL': 1.6}
+    sq = D['squash']
+    lowy = min(rotx(J[k], roll, c)[1] * sq - rad.get(k, 2.0) * sq for k in pts)
+    sh = (0.6 - lowy) / sq
+    for k in pts + ('grip',): J[k] = add(J[k], [0, sh, 0])
+    J['up'] = up + sh; J['roll'] = roll; J['rollc'] = add(c, [0, sh, 0]); J['squash'] = sq
+    J['death'] = D
+    return J
+
+
 _NUDGE = {}
 def anim_nudge(theta, kind, weapon):
     """how far (0, 2.5 or 4.5) and which way to move the hands sideways on screen for a whole animation in one direction: the least that
@@ -2224,6 +2355,8 @@ def scabbard_line(J, kind, phase):
     elif kind == 'roll': pitch, roll_ = 0, 0
     else: pitch, roll_ = tab((0, 0, 1, 1.5, 1, 0), phase, 6), 0
     d = list(SCAB_DIR)
+    if J.get('death'):                                                            # down: it falls in along his legs (not up off his back)
+        k = clamp(abs(math.sin(J['roll'])) * 1.3, 0, 1); d = nrm([d[0], d[1], d[2] * (1 - k) + 0.25 * k])
     d = rotx(d, math.radians(pitch), (0, 0, 0))                                   # (pitch: about his left-right axis; + swings the tip down/forward)
     c, s_ = math.cos(math.radians(roll_)), math.sin(math.radians(roll_)); d = [d[0] * c - d[1] * s_, d[0] * s_ + d[1] * c, d[2]]
     m = U(v(4.8, ty(18.1) + up, 1.2), 0.4); d = nrm(roty(d, J['yaw'] * 0.4))
@@ -2594,11 +2727,88 @@ def keeper_main(OUT):
         pv.save(os.path.join(OUT, 'keeper_preview_4x.png'))
 
 
+DROP_F = 64
+def dropped_sheet():
+    """each weapon lying on the floor (sword, flail, halberd, javelin as rows), turned to 16 angles (0 = pointing up, clockwise), its
+    middle at the middle of the frame: what falls from his hand when he dies"""
+    im = Image.new('RGBA', (DROP_F * 16, DROP_F * 4), (0, 0, 0, 0)); p = im.load()
+    for r, weapon in enumerate(WEAPONS):
+        for k in range(16):
+            a = math.radians(k * 22.5); us = snap_dir(math.sin(a), -math.cos(a))
+            if weapon == 'flail':                                                  # the haft, the ring, a slack chain and the ball
+                pix = {}; ux, uy = us; nx, ny = -uy, ux
+                for t in range(-3, 9):
+                    x, y = round(ux * t), round(uy * t)
+                    pix[(x, y)] = ((WOOD[4] if t < 6 else DSTEEL[3]) if (x + y) % 2 else (WOOD[3] if t < 6 else DSTEEL[2]),)
+                for i in range(10):                                                   # the chain lies in a loose curve
+                    t = 9 + i * 0.9; sw = math.sin(i / 9 * math.pi) * 2.2
+                    x, y = round(ux * t + nx * sw), round(uy * t + ny * sw)
+                    pix[(x, y)] = ((STEEL[5], STEEL[4], IRON6[1])[i % 3],)
+                bx, by = round(ux * 20.5), round(uy * 20.5); art = MACE_ART[k % 2]
+                for y_, row in enumerate(art):
+                    for x_, ch in enumerate(row):
+                        if ch in MACE_COL: pix[(bx - 5 + x_, by - 5 + y_)] = (MACE_COL[ch],)
+            else:
+                wv = (-us[1], us[0]) if weapon == 'halberd' else (0.0, 0.0)            # (the axe lies flat, its edge out to one side)
+                pix = raster_weapon(weapon, 0, 0, us, 1.0, (-us[1], us[0]), (0.0, 0.0), wv, 0.0, 0.0, 0.0)
+            xs = [q[0] for q in pix]; ys = [q[1] for q in pix]
+            ox, oy = DROP_F // 2 - (min(xs) + max(xs) + 1) // 2, DROP_F // 2 - (min(ys) + max(ys) + 1) // 2
+            body = {q: c[0] for q, c in pix.items() if not (len(c) > 2 and c[2] == 'outline')}
+            for (x, y), c in body.items():
+                X, Y = k * DROP_F + x + ox, r * DROP_F + y + oy
+                if k * DROP_F <= X < (k + 1) * DROP_F and r * DROP_F <= Y < (r + 1) * DROP_F: p[X, Y] = c + (255,)
+            for (x, y) in body:                                                       # its own outline
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    q = (x + dx, y + dy)
+                    if q in body: continue
+                    X, Y = k * DROP_F + q[0] + ox, r * DROP_F + q[1] + oy
+                    if k * DROP_F <= X < (k + 1) * DROP_F and r * DROP_F <= Y < (r + 1) * DROP_F and p[X, Y][3] == 0: p[X, Y] = INK + (255,)
+    return im
+
+
+def death_main(OUT):
+    """KNIGHT_DEATH=1: this look's death sheet (8 facings; the four deaths one after another), merged into knight_death.json; the plate
+    run also writes the dropped weapons. KNIGHT_INSTALL=1 puts them in sprites/knight/death/."""
+    import json
+    from concurrent.futures import ProcessPoolExecutor
+    cols = [(k, i) for k in DEATH_KINDS for i in range(DEATH_N[k])]
+    dst = os.path.normpath(os.path.join(HERE, '..', 'sprites', 'knight', 'death')) if os.environ.get('KNIGHT_INSTALL') else OUT
+    os.makedirs(dst, exist_ok=True)
+    sheet = Image.new('RGBA', (W * len(cols), H * len(ROWS)), (0, 0, 0, 0)); meta = {}
+    jobs = [(r, c, d, k, i) for r, d in enumerate(ROWS) for c, (k, i) in enumerate(cols)]
+    with ProcessPoolExecutor(int(os.environ.get('KNIGHT_JOBS', '4'))) as ex:
+        for (r, c, d, k, i), (body, m) in zip(jobs, ex.map(_death_frame, [(ARMOUR, d, k, i) for r, c, d, k, i in jobs])):
+            sheet.alpha_composite(body, (c * W, r * H)); meta['%s/%s%d' % (d, k, i)] = m
+    name = 'knight_death_%s.png' % ARMOUR
+    save_png(sheet, os.path.join(dst, name))
+    jp = os.path.join(dst, 'knight_death.json')
+    js = json.load(open(jp)) if os.path.exists(jp) else {}
+    A, at = {}, 0
+    for k in DEATH_KINDS: A[k] = {'from': at, 'frames': DEATH_N[k], 'ms': DEATH_MS[k], 'loop': False}; at += DEATH_N[k]
+    js.update({'note': 'his deaths, rendered by source/make_knight.py (KNIGHT_DEATH=1, per look) on his skeleton: front (struck down: reels, kneels, falls on his face), thrown (off his feet, onto his back, over and down on his face; the game lifts him through the air in the first keys), burn (hands to his helm, folds, curls up), crush (buckles, flattened). No weapon in hand: it falls as its own sprite (dropped). Per frame (native frame pixels): hand / handL / head / chest = [x, y, height above the floor], pool and headG = [x, y] on the floor under his middle and his head.',
+               'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS, 'columns': ['%s %d' % (k, i + 1) for k, i in cols], 'animations': A, 'frames': meta})
+    js.setdefault('images', {})[ARMOUR] = name
+    if ARMOUR == 'plate':
+        save_png(dropped_sheet(), os.path.join(dst, 'knight_dropped.png'))
+        js['dropped'] = {'image': 'knight_dropped.png', 'frame': {'w': DROP_F, 'h': DROP_F}, 'rows': WEAPONS, 'angles': 16, 'angle_step': 22.5,
+                         'note': 'row per weapon, frame k points k * 22.5 degrees (0 = up, clockwise), the weapon\'s middle at the frame centre'}
+    json.dump(js, open(jp, 'w'), indent=1)
+    print('death', ARMOUR, '->', dst)
+
+
+def _death_frame(a):
+    look, d, k, i = a
+    set_armour(look)
+    fr = paint(math.radians(DIRS[d]), i, 'd:' + k, 'sword')
+    return fr['body'], fr['dmeta']
+
+
 if __name__ == '__main__':
     import json, sys
     only = sys.argv[1:] or WEAPONS
     OUT = os.environ.get('KNIGHT_OUT', HERE)            # (where the working sheets and previews go)
     if KEEPK: keeper_main(OUT); sys.exit(0)
+    if os.environ.get('KNIGHT_DEATH'): death_main(OUT); sys.exit(0)
     if os.environ.get('KNIGHT_BACK'):                   # KNIGHT_BACK=1: the slung weapons for this look -> sprites/knight/back/
         dst = os.path.join(HERE, '..', 'sprites', 'knight', 'back'); os.makedirs(dst, exist_ok=True)
         im, anc = back_sheet(); name = 'knight_back_%s.png' % ARMOUR

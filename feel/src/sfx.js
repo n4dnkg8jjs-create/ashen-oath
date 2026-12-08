@@ -53,10 +53,12 @@
     A.within({ map: { step: null, splat: null } }, orig, this, arguments);
     try {
       const R = has(typeof Gen !== 'undefined' && Gen) && Gen.floor && Gen.roomAt ? Gen.roomAt(this.x, this.y) : null;
-      const wet = this.bloodFeet > 0.1 || (this.slick && this.slick() > 1.5), grass = R && R.theme && R.theme.growth >= 2;
+      const wade = has(typeof Water !== 'undefined' && Water) ? Water.band(this.x, this.y) : 0;
+      const wet = wade >= 3 || this.bloodFeet > 0.1 || (this.slick && this.slick() > 1.5), grass = R && R.theme && R.theme.growth >= 2;
       const run = clamp((sp || 0) / ((typeof TUNE !== 'undefined' && TUNE.runSpeed) || 100), 0.3, 1.2);
       A.play(wet ? 'stepWet' : grass ? 'stepGrass' : 'stepStone', 1, { vol: 0.6 + 0.4 * run });
-      if (wet) A.play('splat', 1.1, { vol: 0.5 });
+      if (wade >= 4) A.play('splat', wade >= 6 ? 0.8 : 0.95, { vol: wade >= 5 ? 0.7 : 0.45 });
+      else if (wet) A.play('splat', 1.1, { vol: 0.5 });
       const ar = this.armour; A.play(ar === 'mail' || ar === 'brig' ? 'mail' : ar === 'leather' ? 'leatherStep' : 'plate', 1, { vol: 0.5 + 0.5 * run });
     } catch (e) {}
   });

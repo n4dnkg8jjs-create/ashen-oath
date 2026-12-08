@@ -83,3 +83,17 @@ Freesound takes were cut from each sound's HQ preview; every page was checked to
 | whip_4 | JayRom01, whip and crack sound, https://freesound.org/people/JayRom01/sounds/615761/ |
 | whip_5 | SciFiSounds, Whip Crack, https://freesound.org/people/SciFiSounds/sounds/529925/ |
 | beam_loop, beam_hum, beamon, beamoff, sear_1-4, thrum_1-2, well, heart, coin_1-6, coins_1-2, tink_1-6, breath_1-3, inhale | made for this game in numpy (`python3 tools/bake_sounds.py design`): no source recording, public domain (CC0) |
+
+## Added in batch 5 (the crumbling wall)
+
+Mixed in numpy (`python3 tools/bake_sounds.py mix DL`) round single knocks and breaks cut from CC0 recordings already listed
+above; the rumble, hiss, rattles and low weight are synthesised. No new source recordings; the takes are CC0.
+
+| files | made from |
+|---|---|
+| crumble_1-3 | the wall coming down: a snap and a crunch (themightyglider, Breaking Rock; rubberduck, 75 CC0 breaking / falling / hit sfx, rock breaking), its weight (themightyglider, Moving Boulder, the drop), its stones dropping and bouncing (single knocks cut at their onsets from rubberduck's rock falls), a rumble (xkeril, Big falling debris (crash), low-passed) and a hiss of dust (noise) |
+| chit_1-3 | a blow into rubble: the boulder drop played fast, rubberduck's rock hit, a falling sine, chips (cut rock-fall knocks) |
+| crkA_1-2, crkB_1-2 | a crack running through stone, short and long: SoundCollectah, rock falls with cracking (the crack), with designed ticks and trickling grit |
+| ignite_1-2 | a brazier catching: themightyglider, Catching fire (https://opengameart.org/content/catching-fire), over a designed whoomp, the bowl's ring and crackle |
+| drone, stamp_1-3 | designed in numpy: the drone after the boss's grate, the title card's stamps; no source recording |
+| fcrack_1-2 | flags split under a fist: the crack above (SoundCollectah), xkeril's falling debris (the crunch), a designed hiss |

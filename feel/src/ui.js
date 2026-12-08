@@ -390,32 +390,66 @@ const UI = {
     // the shader's grade follows him down: colour thins when he's nearly gone, and drains (and the picture dims) once he's dead.
     // Dead, the body stays where it fell (it doesn't fade with the rest), and the camera settles on it.
     const D = this.dead;
-    Post.sat = D ? lerp(1, 0.3, easeInOutQuad(clamp((D.t - 0.25) / 1.9, 0, 1))) : 1 - 0.3 * this.low;
-    Post.fade = D ? 0.16 * easeInOutQuad(clamp((D.t - 0.6) / 2.2, 0, 1)) : 0;
+    // (the title waits for the body to come to rest: D.title is when it comes up)
+    const T0 = D ? (D.title === undefined ? 9 : D.title) : 0;
+    Post.sat = D ? lerp(1, 0.3, easeInOutQuad(clamp((D.t - 0.25) / (T0 + 0.2), 0, 1))) : 1 - 0.3 * this.low;
+    Post.fade = D ? 0.16 * easeInOutQuad(clamp((D.t - 0.6) / (T0 + 0.5), 0, 1)) : 0;
     if (D) {
       D.t += dt; P.hp = 0;
       for (const g of D.gibs) g.restT = 0;
       const g = D.gibs[0]; if (g) { P.x = damp(P.x, g.x, 2.5, dt); P.y = damp(P.y, g.y, 2.5, dt); }
-      if (D.t >= 1.9 && !D.tolled) D.tolled = true;     // (no second toll here: src/sfx.js sounds the death's sting the moment he falls)
+      if (P.dying && D.title === undefined && P.dying.rest >= 0) D.title = Math.max(1.9, D.t + 0.4);
+      if (D.title === undefined && D.t > 4) D.title = D.t;
+      // the camera eases off him: it drifts to the middle of the body, slower and slower, and settles there
+      const c = g ? { x: g.x, y: g.y - 8 } : typeof KnightDeath !== 'undefined' && P.dying ? KnightDeath.centre(P) : { x: P.x, y: P.y - 10 };
+      D.body = c; const k = lerp(4, 1.2, clamp(D.t / 2.5, 0, 1)); D.cam.x = damp(D.cam.x, c.x, k, dt); D.cam.y = damp(D.cam.y, c.y - lerp(4, 30, easeInOutQuad(clamp((D.t - 0.8) / 2, 0, 1))), k, dt);     // (and rises off him, so he lies under the words)
+      if (D.t >= T0 && !D.tolled) D.tolled = true;     // (no second toll here: src/sfx.js sounds the death's sting the moment he falls)
     }
   },
 
   // ---------------------------------------------------------------- death
-  die(G, P, ang) {
+  // dmg: the blow's size; how he dies is read off what dealt it (UI.cause, set while a hazard or a great beast acts; see the
+  // wiring below), G.deathKind (tests), and the blow: front | thrown | burn | crush (see KnightDeath in src/player.js)
+  deathKind(G, P, dmg) {
+    if (G.deathKind) return G.deathKind;
+    const c = this.cause;
+    if (c === 'burn' || c === 'crush') return c;
+    if (c === 'fall') return 'front';
+    return (c === 'big' && dmg >= 16) || dmg >= 24 ? 'thrown' : 'front';
+  },
+  // the words under THE OATH IS BROKEN: how, and (if something stood over him) by what
+  epitaph(G, P, kind) {
+    const c = this.cause, near = G.enemies.filter(e => !e.dead && !e.untargetable).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0];
+    const NAMES = [['Brute', 'THE FORSWORN'], ['Ram', 'THE RAM'], ['BlobBoss', 'THE MONOLITH'], ['MonolithBoss', 'THE MONOLITH'], ['Gullet', 'A GULLET'], ['Bloater', 'A BLOATER'], ['Monolith', 'A MONOLITH'], ['HeadCrawler', 'A CRAWLER'], ['Demon', 'A DEMON']];
+    const cls = k => { try { return eval(k); } catch (e) { return undefined; } };
+    let who = null; if (near && Math.hypot(near.x - P.x, near.y - P.y) < 90) for (const [k, n] of NAMES) { const C = cls(k); if (typeof C === 'function' && near instanceof C) { who = n; break; } }
+    if (c === 'fall') return 'BROKEN BY THE FALL';
+    if (kind === 'burn') return c === 'burn' && this.causeOf === 'fire' ? 'BURNED IN THE FLAMES' : who ? 'BURNED BY ' + who : 'EATEN BY THE BILE';
+    if (kind === 'crush') return this.causeOf === 'stone' ? 'BURIED UNDER THE STONE' : 'CRUSHED IN THE WALL';
+    return (kind === 'thrown' ? 'CAST DOWN' : 'STRUCK DOWN') + (who ? ' BY ' + who : '');
+  },
+  die(G, P, ang, dmg = 0) {
     if (this.dead) return;
+    const kind = this.deathKind(G, P, dmg), epi = this.epitaph(G, P, kind);
     P.alive = false; P.hp = 0; P.state = 'dead'; P.vx = P.vy = 0; P.bookOut = false; P.sliding = false;
     Object.assign(Items, { out: false, beaming: false, end: null, aimEnd: null, healT: 0, strT: 0 });
-    // he drops: the frame he died on, thrown back whole by the blow, toppling like a dead weight
-    const n = Blood.gibs.length, S = P.S.sheet;
-    try { Gore.kill(G, P, S.frame(clamp(P.col, 0, S.cols - 1), P.row), S.ax, S.ay, { kb: 64, death: 'impale', style: 'impale' }, ang, ang); } catch (e) {}
-    const gibs = Blood.gibs.slice(n).filter(g => g.big);
-    // (a dead weight: whatever lunges through him afterwards doesn't punt the body across the room)
-    if (gibs[0]) { gibs[0].toppleDelay = 0.1; gibs[0].mass = 30; gibs[0].bleed = 0.22; }
+    // he goes down on his own frames (KnightDeath, src/player.js), the way the blow sends him
+    let gibs = [];
+    if (!(typeof KnightDeath !== 'undefined' && KnightDeath.ok() && KnightDeath.start(G, P, ang, kind))) {
+      // (no death sheets: the frame he died on, thrown back whole, toppling like a dead weight)
+      const n = Blood.gibs.length, S = P.S.sheet;
+      try { Gore.kill(G, P, S.frame(clamp(P.col, 0, S.cols - 1), P.row), S.ax, S.ay, { kb: 64, death: 'impale', style: 'impale' }, ang, ang); } catch (e) {}
+      gibs = Blood.gibs.slice(n).filter(g => g.big);
+      // (a dead weight: whatever lunges through him afterwards doesn't punt the body across the room)
+      if (gibs[0]) { gibs[0].toppleDelay = 0.1; gibs[0].mass = 30; gibs[0].bleed = 0.22; }
+    }
+    // the blow itself: a spray off him the way it drove him
+    if (kind !== 'burn') { Blood.spray(P.x, P.y, 16, ang, 0.6, 26, 210); Blood.mistPuff(P.x, P.y, 16, ang, 6, 60); }
     this.card = null;
-    this.dead = { t: 0, gibs, x: P.x, y: P.y, coins: typeof Coins !== 'undefined' ? Coins.n : 0, kills: G.run ? Math.max(this.kills, G.run.kills || 0) : this.kills, time: G.run ? Math.max(this.runT, G.run.time || 0) : this.runT, depth: G.run ? G.run.depth : 0, tolled: false };
-    G.hitstop = Math.max(G.hitstop, 20); G.slow = Math.max(G.slow, 2.4); G.hurtFlash = 0.42;
+    this.dead = { t: 0, gibs, kind, epi, x: P.x, y: P.y, cam: { x: P.x, y: P.y - 14 }, title: P.dying ? undefined : 1.9, coins: typeof Coins !== 'undefined' ? Coins.n : 0, kills: G.run ? Math.max(this.kills, G.run.kills || 0) : this.kills, time: G.run ? Math.max(this.runT, G.run.time || 0) : this.runT, depth: G.run ? G.run.depth : 0, tolled: false };
+    G.hitstop = Math.max(G.hitstop, kind === 'thrown' || kind === 'crush' ? 16 : 20); G.slow = Math.max(G.slow, 1.4); G.hurtFlash = 0.42;
     Cam.shake(0.9); Cam.kick(ang, 7);
-    Light.flash(P.x, P.y - 16, 90, '255,70,50', 0.5); FX.ring(P.x, P.y - 12, 4, 46, 0.5, '#b9241f');
+    Light.flash(P.x, P.y - 16, 44, '150,40,30', 0.12);
     // what stood over him is thrown back off the body by the blow's ring, and loses interest
     for (const e of G.enemies) {
       e.dummy = true;
@@ -644,24 +678,34 @@ const UI = {
   },
   // the dark closing in round where he fell
   drawDark(c, G) {
-    const D = this.dead, g = D.gibs[0], e = easeInOutQuad(clamp((D.t - 0.35) / 2.3, 0, 1));
-    const sx = (g ? g.x : D.x) - Cam.fx, sy = (g ? g.y : D.y) - Cam.fy - 6;
+    const D = this.dead, T0 = D.title === undefined ? 9 : D.title, e = easeInOutQuad(clamp((D.t - 0.35) / (T0 + 0.4), 0, 1));
+    const B = D.body || D.cam, sx = B.x - Cam.fx, sy = B.y - Cam.fy - 2;
     this.R(c, `rgba(46,2,6,${(0.26 * e).toFixed(3)})`, 0, 0, W, H);
     const r0 = lerp(320, 30, e), r1 = r0 + lerp(240, 170, e), gr = c.createRadialGradient(sx, sy, r0, sx, sy, r1);
     gr.addColorStop(0, 'rgba(5,3,7,0)'); gr.addColorStop(1, `rgba(5,3,7,${(0.93 * e).toFixed(3)})`);
     c.fillStyle = gr; c.fillRect(0, 0, W, H);
   },
   drawDeath(c, G) {
-    const D = this.dead, L = this.PAL, t = D.t - 1.9; if (t < 0) return;
-    const a = clamp(t / 1.1, 0, 1), y = 92 + Math.round((1 - easeOutCubic(clamp(t / 1.3, 0, 1))) * 5);
+    // the title rises into place as the body comes to rest; under it how he died (typed in), then what the run came to, the
+    // figures counting up one after another; then the call to rise again, breathing slowly
+    const D = this.dead, L = this.PAL; if (D.title === undefined) return; const t = D.t - D.title; if (t < 0) return;
+    const a = clamp(t / 1.1, 0, 1), y = 88 + Math.round((1 - easeOutCubic(clamp(t / 1.3, 0, 1))) * 6);
     c.globalAlpha = a;
     const tw = this.text(c, 'THE OATH IS BROKEN', W / 2, y, { font: 'display', size: 32, align: 'center', track: 3, outline: L.k, shadow: L.k, bands: [[0.4, '#d8362c'], [0.75, L.R], [1, L.r]] });
-    this.rule(c, W / 2, y + 7, Math.round((tw / 2 + 10) * easeOutCubic(clamp((t - 0.3) / 1.2, 0, 1))), L.u);
-    const mm = Math.floor(D.time / 60), ss = Math.floor(D.time % 60), line = (D.depth ? 'DEPTH ' + D.depth + '    ' : '') + D.kills + (D.kills === 1 ? ' DEMON' : ' DEMONS') + ' SLAIN    ' + (D.coins ? D.coins + (D.coins === 1 ? ' COIN' : ' COINS') + ' FOUND    ' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + ' ENDURED';
-    c.globalAlpha = clamp((t - 0.9) / 0.7, 0, 1);
-    this.text(c, line, W / 2, y + 23, { font: 'label', size: 8, align: 'center', track: 1, col: L.v, outline: L.k });
-    if (t > 1.4) {
-      c.globalAlpha = clamp((t - 1.4) / 0.5, 0, 1) * (0.55 + 0.45 * Math.sin(this.t * 3.2) ** 2);
+    const ru = Math.round((tw / 2 + 10) * easeOutCubic(clamp((t - 0.3) / 1.2, 0, 1)));
+    this.rule(c, W / 2, y + 7, ru, L.u);
+    if (t > 0.3 && t < 1.5 && ru > 2) { c.globalAlpha = 1 - clamp((t - 0.9) / 0.6, 0, 1); this.R(c, '#fff0c8', W / 2 - ru, y + 7, 2, 1); this.R(c, '#fff0c8', W / 2 + ru - 2, y + 7, 2, 1); }
+    if (D.epi) {
+      const n = Math.floor(clamp((t - 0.55) / 0.035, 0, D.epi.length));
+      c.globalAlpha = 1; if (n > 0) { const ow = this.width ? this.width(D.epi, { font: 'label', size: 8, track: 2 }) : 0; this.text(c, D.epi.slice(0, n), W / 2 - ow / 2, y + 21, { font: 'label', size: 8, track: 2, col: '#c86a5a', outline: L.k }); }
+    }
+    const cnt = (v, t0) => Math.round(v * easeOutCubic(clamp((t - t0) / 0.6, 0, 1)));
+    const tm = cnt(D.time, 1.6), mm = Math.floor(tm / 60), ss = Math.floor(tm % 60), kl = cnt(D.kills, 1.2), cn = cnt(D.coins, 1.4);
+    const line = (D.depth ? 'DEPTH ' + D.depth + '    ' : '') + kl + (D.kills === 1 ? ' DEMON' : ' DEMONS') + ' SLAIN    ' + (D.coins ? cn + (D.coins === 1 ? ' COIN' : ' COINS') + ' FOUND    ' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + ' ENDURED';
+    c.globalAlpha = clamp((t - 1.1) / 0.6, 0, 1);
+    this.text(c, line, W / 2, y + (D.epi ? 35 : 23), { font: 'label', size: 8, align: 'center', track: 1, col: L.v, outline: L.k });
+    if (t > 2.2) {
+      c.globalAlpha = clamp((t - 2.2) / 0.6, 0, 1) * (0.55 + 0.45 * Math.sin(this.t * 2.4) ** 2);
       this.text(c, Touch.on ? 'TAP ATTACK TO RISE AGAIN' : 'PRESS R OR CLICK TO RISE AGAIN', W / 2, H - 42, { font: 'label', size: 8, align: 'center', track: 1, col: L.w, outline: L.k });
     }
     c.globalAlpha = 1;
@@ -782,13 +826,29 @@ const UI = {
   Knight.prototype.hurt = function (G, dmg, ang) {
     if (!this.alive) return false;
     const before = this.hp, hit = hurt0.call(this, G, dmg, ang);
-    if (hit && before - dmg <= 0 && (!G.manual || G.allowDeath)) UI.die(G, this, ang);
+    if (hit && before - dmg <= 0 && (!G.manual || G.allowDeath)) UI.die(G, this, ang, dmg);
     return hit;
   };
   // a dead knight does nothing and isn't drawn (his body is the gore system's now)
   const kUpdate = Knight.prototype.update;
-  Knight.prototype.update = function (dt, G) { if (!this.alive) { this.t += dt; this.iframes = 0; this.flash = 0; return; } return kUpdate.call(this, dt, G); };
-  for (const k of ['draw', 'drawShadow', 'drawAim', 'drawCooldown']) { const f = Knight.prototype[k]; Knight.prototype[k] = function (...a) { if (this.alive) return f.apply(this, a); }; }
+  // (dead, he goes down on his death frames: KnightDeath, src/player.js; its clock runs on the real time, eased in)
+  Knight.prototype.update = function (dt, G) {
+    if (!this.alive) { this.t += dt; this.iframes = 0; this.flash = 0; if (this.dying) KnightDeath.update(G, this, G.slow > 0 ? dt / (G.slowScale || 1) : dt); return; }
+    return kUpdate.call(this, dt, G);
+  };
+  for (const k of ['draw', 'drawShadow', 'drawAim', 'drawCooldown']) {
+    const f = Knight.prototype[k];
+    Knight.prototype[k] = function (...a) { if (this.alive) return f.apply(this, a); if (this.dying && k === 'draw') KnightDeath.draw(a[0], this); if (this.dying && k === 'drawShadow') KnightDeath.drawShadow(a[0], this); };
+  }
+  // the camera, once he is dead, follows UI.dead.cam (easing off and settling on the body) instead of him
+  const cam0 = Cam.update; Cam.update = function (dt, tx, ty, b) { const D = UI.dead; if (D && D.cam) { tx = D.cam.x; ty = D.cam.y; } return cam0.call(this, dt, tx, ty, b); };
+  // what is dealing a blow, for how he dies: flame and bile burn, the crusher and falling stone crush, the pit's fall breaks,
+  // the great beasts throw him (UI.cause while their update runs)
+  const causeOn = (o, m, cause, of) => { if (!o || typeof o[m] !== 'function') return; const f = o[m]; o[m] = function () { const c0 = UI.cause, o0 = UI.causeOf; UI.cause = cause; UI.causeOf = of; try { return f.apply(this, arguments); } finally { UI.cause = c0; UI.causeOf = o0; } }; };
+  const glob = n => { try { return eval(n); } catch (e) { return undefined; } };
+  for (const [n, cause, of] of [['FlameRow', 'burn', 'fire'], ['Crusher', 'crush', 'wall'], ['FloodWave', 'burn', 'bile'], ['BilePool', 'burn', 'bile'], ['Sludge', 'burn', 'bile'],
+    ['Ram', 'big'], ['Brute', 'big'], ['BlobBoss', 'big'], ['MonolithBoss', 'big'], ['ShockRing', 'big'], ['Burrow', 'big']]) { const C = glob(n); if (C && C.prototype) causeOn(C.prototype, 'update', cause, of); }
+  for (const [n, cause, of] of [['Rockfall', 'crush', 'stone'], ['Bile', 'burn', 'bile'], ['Pits', 'fall', 'pit']]) causeOn(glob(n), 'update', cause, of);
   const outline0 = Game.behindOutline; Game.behindOutline = function (c) { if (this.player.alive) outline0.call(this, c); };
   const bodies0 = Game.bodies; Game.bodies = function () { if (this.player.alive) bodies0.call(this); };
   const items0 = Items.update; Items.update = function (G, dt) { if (G.player.alive) return items0.call(this, G, dt); this.cd = Math.max(0, this.cd - dt); this.wellCd = Math.max(0, this.wellCd - dt); };
@@ -800,7 +860,7 @@ const UI = {
       this.waveT = 0;                                              // no new wave comes for a dead man
       for (const e of this.enemies) e.dummy = true;                // and what's here loses interest in him
       const again = Input.pressed.has('Enter') || Input.pressed.has('Space') || Input.buf.attack >= TUNE.bufferTime - 1e-6;
-      if (!this.manual && UI.dead.t > 3.0 && again) { Input.buf.attack = 0; this.sandbox(); }
+      if (!this.manual && UI.dead.title !== undefined && UI.dead.t > UI.dead.title + 1.9 && again) { Input.buf.attack = 0; this.sandbox(); }
     }
     const r = update0.call(this, dt);
     UI.tick(this, dt);
@@ -899,6 +959,52 @@ const UI = {
       }
       if (ph === 'coins') { aimAt(P.x, P.y - 40); if (goTo(510, 2560, 2) || T > 3) { ph = 'done'; log('coins ' + Coins.n); } return; }
       S.move = { x: 0, y: 0 };
+    };
+  };
+  // death2: each way he can die, one after another (six seconds each), in a different look, weapon and facing: struck down
+  // from the front (plate, sword), thrown by a great blow (mail, halberd), burned (brigandine, flail), crushed (leather, javelin)
+  TESTS.death2 = function ({ S, press, aimAt, goTo, at }) {
+    const G = this, LIST = [['front', 'plate', 'sword', 0.4], ['thrown', 'mail', 'halberd', 2.6], ['burn', 'brig', 'flail', -1.2], ['crush', 'leather', 'spear', 1.9]];
+    let cur = -1;
+    const scene = k => {
+      const [kind, look, wpn, ang] = LIST[k];
+      G.setup({ arena: testArena({ trees: [], torches: [[250, 150], [420, 290]] }), px: 330, py: 215, seed: 17 + k, weapon: wpn });
+      G.allowDeath = true; G.deathKind = kind; G.player.wear(look); G.player.aim = ang + Math.PI;
+      G.label = 'TEST  death2  ' + (k + 1) + '/4  ' + kind.toUpperCase(); G.sub = 'his death by how he died: ' + look + ', ' + wpn;
+      if (kind === 'burn') FX.ember(330, 200, 10, 30);
+      const d = new Demon(330 - Math.cos(ang) * 30, 215 - Math.sin(ang) * 20, { dummy: true, hp: 60 }); if (kind === 'front' || kind === 'thrown') G.enemies.push(d);
+    };
+    this.scriptTick = t => {
+      const k = Math.min(LIST.length - 1, Math.floor(t / 6));
+      if (k !== cur) { cur = k; scene(k); G.segT = t; }
+      S.move = { x: 0, y: 0 }; const ang = LIST[k][3], P = G.player;
+      if (P.alive) aimAt(P.x - Math.cos(ang) * 40, P.y - Math.sin(ang) * 40);
+      if (P.alive && t - G.segT > 0.6) P.hurt(G, 999, ang);
+    };
+  };
+  // gore2: cutting things in half, everything that comes loose falls. A row of demons (facing every way; a sweep through the
+  // body, a halberd's chop, a flail's crush, a limb, a head), gullets, a bloater, and three of the Forsworn,
+  // each killed in turn by the blow named over it: every piece of a frame that is no longer joined to the piece it went with
+  // (an arm hanging past the cut, a hand by the hip) drops away as a gib of its own and lies bleeding from where it was cut.
+  TESTS.gore2 = function ({ S, press, aimAt, goTo, at }) {
+    this.setup({ arena: testArena({ trees: [], rocks: [], torches: [[120, 300], [540, 210]] }), px: 330, py: 286, seed: 23 });
+    this.label = 'TEST  gore2'; this.sub = 'cut in half: what comes loose falls (arms, hands, horns), every enemy, every blow';
+    const P = this.player; P.invuln = true; if (typeof srand === 'function') srand(5);
+    const B = { sweep: { death: 'sweep', weapon: 'sword', style: 'bisect' }, chop: { death: 'chop', weapon: 'halberd', style: 'split' }, crush: { death: 'crush', weapon: 'flail', style: 'crush' },
+      limb: { death: 'sweep', weapon: 'sword', style: 'limb' }, decap: { death: 'sweep', weapon: 'sword', style: 'decap', finisher: true } };
+    const L = [];
+    const add = (e, row, blow, cut) => { e.dummy = true; e.face = angOfRow(row); e.row = row; e.hp = e.maxHp = 999; this.enemies.push(e); L.push({ e, blow, cut }); };
+    [['sweep', 0], ['sweep', 2], ['sweep', 6], ['chop', 1], ['crush', 3], ['limb', 7], ['decap', 5], ['sweep', 4]].forEach(([b, r], k) => add(new Demon(134 + k * 56, 212), r, b, k % 2 ? Math.PI : 0));
+    [['sweep', 0], ['chop', 2], ['crush', 6]].forEach(([b, r], k) => add(new Gullet(130 + k * 46, 280), r, b, k % 2 ? 0 : Math.PI));
+    add(new Bloater(470, 282), 1, 'sweep', 0);
+    if (typeof Brute !== 'undefined') [['sweep', 0], ['chop', 2], ['sweep', 6]].forEach(([b, r], k) => add(new Brute(190 + k * 140, 386, {}), r, b, k % 2 ? 0 : Math.PI));
+    this.gore2 = L;
+    this.scriptTick = t => {
+      S.move = { x: 0, y: 0 }; aimAt(P.x, P.y + 40);
+      L.forEach((q, k) => at(0.6 + k * 0.45, 'g' + k, () => {
+        const e = q.e; if (e.dead) return; const away = Math.atan2(e.y - P.y, e.x - P.x) || 0;
+        e.hp = 1; e.hurt(this, Object.assign({ dmg: 999, kb: 140, heavy: true, stop: 2, shake: 0.2, kick: 1 }, B[q.blow]), q.cut, away);
+      }));
     };
   };
   // death: a knight with little left in him, two demons, no defence. The second blow kills him: hit-stop, slow motion, he

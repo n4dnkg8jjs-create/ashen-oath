@@ -2,17 +2,23 @@
 // their methods (Gen.sleeper, Gen.wake, Gen.populate, Game.nav) and wraps Game.update, Game.hitEnemy and a few others.
 //
 //  SENSES (one model for sleepers and for the awake that have not found him)
-//   * sight: a cone the way it faces (120 deg, 150 px; in a dark room only as far as his lantern carries), blocked by walls,
-//     pillars and crates. Being seen fills a meter (faster near, faster in the middle of the cone, slower for a sleeper); half
-//     full, it turns its head toward him (the only tell); full, it has him.
+//   * sight: a cone the way it faces (120 deg, 150 px; a watcher 190; in a dark room only as far as his lantern carries),
+//     blocked by walls, pillars and crates. Being seen fills a meter: faster near, in the middle of the cone, deeper down, for a
+//     watcher, and when he moves, swings or carries his light into the dark (slower standing still, in leather, for a sleeper).
+//     Half full, it turns its head toward him (the tell); full, it has him. A light sleeper: if he walks plainly into its room
+//     in front of it, it has him within a beat (about a second on the first floor, half a second by the seventh).
 //   * feel: anything within 26 px all round.
-//   * hearing: his steps, rolls and swings, blows landing, things breaking, a book, a cry. Each is a noise with a radius (the
-//     knight's own shrink by his stealth); through a wall it carries half as far. Heard, a sleeper wakes; heard faintly, it
-//     stirs and looks that way; an awake hunter goes to where the sound came from.
+//   * hearing: his steps (plate clanks: 48 px, mail 35, leather 14 with his stealth), rolls and swings, blows landing, things
+//     breaking, a book, a cry. Through a wall it carries half as far. Heard, a sleeper wakes; heard faintly (out to 2.4 times as
+//     far), it stirs and turns to look; an awake hunter goes to where the sound came from. While he moves about its room a
+//     sleeper is restless: it turns its head more often, often his way (not for leather).
 //   * waking is a beat, not a switch: the head snaps round, a growl, a flinch, a short pause, and only then the chase. The one
-//     that found him cries out, and the rest of the room wake one after another.
-//   * lost: once he is out of sight for a while, the awake go to where they last saw (or heard) him, look about, and if he
-//     doesn't turn up they walk back the way they came and stand guard again (never in the boss chamber).
+//     that found him cries out, and the rest of the room wake one after another. Blows landing in a room wake all of it; a loud
+//     one (a heavy, a kill) is heard in a room next door whose doorway is near. Struck, or seeing one of its own cut down, it
+//     always wakes.
+//   * watchers: some are not asleep at all but stand guard facing the doorways, looking from one to the next.
+//   * lost: once he is out of sight for a while, the awake go to where they last saw (or heard) him and search round it in a
+//     widening ring (out to 150 px, 7-11 s), then walk back the way they came and stand guard again (never in the boss chamber).
 //  THE PACK (AI.melee, for the demon and anything else that fights hand to hand)
 //   * attack tokens: one or two at a time go in; the rest circle out of his reach, spread round him, drawn to his flanks and
 //     back. The one going in may feint (a strafe across him) before it commits; after the strike it backs off.
@@ -53,7 +59,18 @@ const AI = {
     return Math.min(this.SIGHT, (110 - Math.min(22, (this.depth() - 1) * 2.4)) * 0.95);
   },
 
-  range(G, e, doze) { return this.sightRange(G) * (doze ? 0.85 : 1) * (e.mass >= 50 ? 0.8 : 1); },
+  range(G, e, doze) { return this.sightRange(G) * (doze ? 0.85 : e.watch ? 1.25 : 1) * (e.mass >= 50 ? 0.8 : 1) * (1 - 0.3 * clamp(G.player.stealth || 0, 0, 0.9)); },
+  // deeper down they sleep lighter and look sharper (1 on the first floor, 1.5 by the seventh)
+  keen() { return 1 + Math.min(0.5, (this.depth() - 1) * 0.085); },
+  // how loud his steps are in what he wears: plate clanks, leather is near silent (and his stealth shrinks it again)
+  clank(P) { return { plate: 1.6, brig: 1.3, mail: 1.15, leather: 1 }[P.armour] || 1.3; },
+  // how much he stands out, by what he is doing: still, walking, running, rolling, swinging; his lantern in the dark
+  showing(G, P) {
+    const st = P.state, sp = Math.hypot(P.vx || 0, P.vy || 0);
+    let k = st === 'attack' || st === 'heavy' ? 1.7 : st === 'roll' ? 1.15 : sp > 25 ? 1.3 : 0.55;
+    if (P.light !== false && typeof Sight !== 'undefined' && Sight.inDark) k *= 1.3;
+    return k * (1 - 0.45 * clamp(P.stealth || 0, 0, 0.9));
+  },
   // ---------------------------------------------------------------- senses
   // one step of looking: fills or drains e.aw; true once it has him. Feel is instant.
   perceive(G, e, dt, alert) {
@@ -65,9 +82,16 @@ const AI = {
     if (d < R) {
       const off = Math.abs(angDiff(e.face, Math.atan2(dy, dx))), half = e.mass >= 50 ? Math.PI : this.HALF;
       if (off < half && this.clear(A, e.x, e.y - 4, P.x, P.y - 4)) {
-        // (a second and more at the edge of its sight, a blink close in front of it)
+        // (a second and more at the edge of its sight, a blink close in front of it; quicker when he moves, swings or carries
+        // his light into the dark, deeper down, and for a watcher; slower for a sleeper)
         const near = d < 50 ? 6 : 5 - (d - 50) / Math.max(1, R - 50) * 3.8, mid = 1.2 - 0.6 * off / half;
-        seen = near * mid * (doze ? 0.7 : 1) * (alert ? 2 : 1) * (P.state === 'roll' ? 0.8 : 1);
+        seen = near * mid * (doze ? 0.8 : 1) * (alert ? 2 : 1) * (e.watch ? 1.3 : 1) * this.showing(G, P) * this.keen();
+        // a light sleeper: he has walked plainly into its room, in front of it: it has him within a beat
+        // (half a second deep down, about a second on the first floor; less for leather, nothing if he stands still in the dark)
+        if (e.asleep && e.room && Gen.floor && P.state !== 'roll' && Gen.roomAt(P.x, P.y) === e.room) {
+          const beat = clamp(1.1 - (this.depth() - 1) * 0.11, 0.45, 1.1) / Math.max(0.3, this.showing(G, P) / 1.3);
+          seen = Math.max(seen, 1 / beat);
+        }
       }
     }
     if (seen > 0) { e.aw = (e.aw || 0) + dt * seen; e.awT = G.time; }
@@ -87,11 +111,11 @@ const AI = {
       if (e.dead || e.hidden || e.boss || e.tentacleEnd || (e.room && e.room.kind === 'boss')) continue;
       const dx = e.x - x, dy = e.y - y; if (Math.abs(dx) > R || Math.abs(dy) > R) continue;
       const d = Math.hypot(dx, dy); if (d > R) continue;
-      const wall = !this.clear(A, x, y - 4, e.x, e.y - 4), Rr = R * (wall ? 0.5 : 1) * (e.asleep && e.doze ? 0.6 : 1);
+      const wall = !this.clear(A, x, y - 4, e.x, e.y - 4), Rr = R * (wall ? 0.5 : 1) * (e.asleep && e.doze ? 0.75 : 1);
       if (e.asleep) {
         if (e.startleT !== undefined) continue;
         if (d < Rr) { if (e.room && Gen.floor) Gen.wake(G, e.room, kind === 'cry' ? 'echo' : 'heard', e, { x, y }); }   // (a cry heard through the wall rouses that one only: no chain across the floor)
-        else if (d < Rr * 1.5) { e.faceTo = Math.atan2(y - e.y, x - e.x); e.stirT = 1.2; }        // faint: it stirs and looks
+        else if (d < Rr * (wall ? 1.5 : 2.4)) { e.faceTo = Math.atan2(y - e.y, x - e.x); e.stirT = 1.6; e.aw = Math.max(e.aw || 0, 0.2); }   // faint: it stirs and looks that way
       } else if (d < Rr && e.hunt && (by === 'knight' || kind === 'cry' || kind === 'combat')) { e.hunt.x = x; e.hunt.y = y; e.hunt.mode = 'go'; e.hunt.t = 0; }   // it heard where he is
       else if (d < Rr && !e.dummy && by === 'knight' && e.lastSeen) { e.lastSeen.x = P.x; e.lastSeen.y = P.y; e.lostT = Math.min(e.lostT || 0, 0.6); }
     }
@@ -100,7 +124,8 @@ const AI = {
   listen(G, dt) {
     const P = G.player; if (!P || !P.alive) return;
     const sp = Math.hypot(P.vx || 0, P.vy || 0), st = P.state;
-    if (st === 'roll' && this.pState !== 'roll') this.noise(G, P.x, P.y, P.sliding ? 95 : 70, 'roll', 'knight');
+    const clank = this.clank(P), keen = this.keen();
+    if (st === 'roll' && this.pState !== 'roll') this.noise(G, P.x, P.y, (P.sliding ? 95 : 70) * Math.sqrt(clank) * keen, 'roll', 'knight');
     const lunged = (st === 'attack' || st === 'heavy') && !!P.lunged;
     if (lunged && !this.pLunged) this.noise(G, P.x, P.y, st === 'heavy' ? 75 : 58, 'swing', 'knight');
     if ((st === 'attack' || st === 'heavy') && !P.lunged && !(this.pState === st && this.swingWas)) this.swingId++;
@@ -108,7 +133,8 @@ const AI = {
     this.pLunged = lunged; this.pState = st;
     if (st === 'move' && sp > 25) {
       this.stepT -= dt * sp / 60;
-      if (this.stepT <= 0) { this.stepT = 0.3; const run = typeof TUNE !== 'undefined' && TUNE.runSpeed ? clamp(sp / TUNE.runSpeed, 0.35, 1) : 1; this.noise(G, P.x, P.y, 30 * run, 'step', 'knight'); }
+      // (plate clanks: his steps carry 48 px on the first floor, 60 deep down; leather's 14 px or so)
+      if (this.stepT <= 0) { this.stepT = 0.3; const run = typeof TUNE !== 'undefined' && TUNE.runSpeed ? clamp(sp / TUNE.runSpeed, 0.35, 1) : 1; this.noise(G, P.x, P.y, 30 * run * clank * Math.min(1.25, keen), 'step', 'knight'); }
     }
     const well = typeof Items !== 'undefined' && !!Items.well;
     if (well && !this.wellWas) this.noise(G, Items.well.x || P.x, Items.well.y || P.y, 160, 'book');
@@ -127,7 +153,7 @@ const AI = {
     const P = G.player;
     for (const e of this.rousing) {
       if (e.dead) { e.startleT = undefined; continue; }
-      if (e.hp < (e.hpWas !== undefined ? e.hpWas : e.maxHp) && e.startleT > 0) e.startleT = 0;      // struck while it was coming to
+      if ((e.struck || e.hp < (e.hpWas !== undefined ? e.hpWas : e.maxHp)) && e.startleT > 0) e.startleT = 0;      // struck while it was coming to
       e.startleT -= dt;
       if (e.startleT > 0) continue;
       if (!e.snapped) {
@@ -141,11 +167,41 @@ const AI = {
       }
       if (e.startleT > -e.startleP) { e.jitter = e.startleT > -0.12 ? 1 : 0; continue; }       // (a shudder as it snaps round, then still)
       // and it comes: the one that found him cries out to the rest
-      e.startleT = undefined; e.dummy = false; e.jitter = 0; e.hpWas = undefined; e.aw = 1; e.cd = Math.max(e.cd || 0, rr(0.25, 0.6));
+      e.startleT = undefined; e.dummy = false; e.jitter = 0; e.hpWas = undefined; e.aw = 1; e.struck = false; e.cd = Math.max(e.cd || 0, rr(0.25, 0.6));
       if (e.state === 'idle') e.state = 'chase';
       if (e.crier) { e.crier = false; this.cry(G, e); }
     }
     this.rousing = this.rousing.filter(e => e.startleT !== undefined);
+  },
+  // blows landing in a room wake all of it (a sleeper by the fight is not left dozing); a loud one (a heavy, a kill) is heard in
+  // the rooms next door, which come a moment later
+  fight(G, e, loud) {
+    if (!Gen.floor) return;
+    // (the room the blows land in, and the one it came from if it followed him)
+    const here = Gen.roomAt(e.x, e.y), rooms = here && here !== e.room ? [here, e.room] : [e.room];
+    for (const q of rooms) {
+      if (!q || q.kind === 'boss') continue;
+      if (q.enemies.some(o => !o.dead && o.asleep && !o.hidden && o.startleT === undefined)) Gen.wake(G, q, 'fight', null, { x: e.x, y: e.y });
+      if (loud) this.carry(G, q, e.x, e.y);
+    }
+  },
+  // a loud fight at (x, y) in room q is heard next door: in a neighbour whose doorway is within 200 px of it, the sleepers come
+  // a moment later (further off it doesn't carry: no chain of rooms waking across the floor)
+  carry(G, q, x, y) {
+    for (const n of q.next || []) {
+      if (n.cleared || n.kind === 'boss' || n.heardT > 0 || !n.enemies.some(o => o.asleep && !o.dead && !o.hidden && !o.boss)) continue;
+      if (!(n.doors || []).some(o => Math.hypot(o.x - x, o.y - y) < 200)) continue;
+      n.heardT = rr(0.5, 1.3); n.heardLoud = true; n.heardFrom = { x, y };
+    }
+  },
+  // one of them cut down: any sleeper that sees it fall (in its room, or a clear line within 170 px) wakes, and its room with it
+  fell(G, e) {
+    if (!Gen.floor || !e || e.tentacleEnd) return;
+    for (const o of G.enemies) {
+      if (o === e || o.dead || !o.asleep || o.hidden || o.boss || o.startleT !== undefined || !o.room || o.room.kind === 'boss') continue;
+      const d = Math.hypot(o.x - e.x, o.y - e.y);
+      if ((o.room === e.room && d < 260) || (d < 170 && this.clear(G.arena, o.x, o.y - 4, e.x, e.y - 4))) Gen.wake(G, o.room, 'ally', o, { x: e.x, y: e.y });
+    }
   },
   cry(G, e) {
     this.stats.cries++;
@@ -166,18 +222,34 @@ const AI = {
       const p = e.pace, t = p.to ? p.b : p.a, d2 = Math.hypot(t.x - e.x, t.y - e.y);
       if (p.wait > 0) { p.wait -= dt; if (p.look === undefined || p.wait < p.look) { p.look = p.wait - rr(0.6, 1.4); e.faceTo = e.face + rr(-1.4, 1.4); } }
       else if (d2 < 5) { p.to = 1 - p.to; p.wait = rr(1.2, 3.5); p.look = undefined; }
-      else { const a = Math.atan2(t.y - e.y, t.x - e.x); e.vx = Math.cos(a) * 24; e.vy = Math.sin(a) * 24; e.face = a; e.faceTo = undefined; }
+      else {
+        // walking, it glances aside now and then (its head turned off the way it walks for a moment)
+        const a = Math.atan2(t.y - e.y, t.x - e.x); e.vx = Math.cos(a) * 24; e.vy = Math.sin(a) * 24; e.faceTo = undefined;
+        if ((p.glT = (p.glT === undefined ? rr(1, 3) : p.glT) - dt) <= 0) { p.glT = rr(1.6, 3.4); p.gl = (rnd() < 0.5 ? -1 : 1) * rr(0.9, 1.6); p.glD = rr(0.5, 0.9); }
+        if (p.glD > 0) { p.glD -= dt; e.face = a + p.gl; } else e.face = a;
+      }
       return;
     }
     if (e.backHome) {                                                         // the hunt over, walking back
       const h = this.walkBack(G, e, dt, 30); if (h) { e.backHome = false; e.faceTo = e.homeFace !== undefined ? e.homeFace : e.face; }
       return;
     }
-    // asleep on its feet: now and then it shifts and turns
-    if ((e.turnT = (e.turnT === undefined ? rr(2, 9) : e.turnT) - dt) <= 0) {
-      e.turnT = rr(4.5, 11);
-      e.faceTo = e.face + (rnd() < 0.5 ? -1 : 1) * rr(0.7, 1.7);
-      if (e.mass < 3 && rnd() < 0.6) { const a = rr(0, TAU); e.vx = Math.cos(a) * 14; e.vy = Math.sin(a) * 14; }
+    // a watcher looks from one doorway to another, and round the room between
+    if (e.watch && e.watchA && e.watchA.length) {
+      if ((e.turnT = (e.turnT === undefined ? rr(0.5, 2) : e.turnT) - dt) <= 0) {
+        e.turnT = rr(1.4, 3.2); e.wi = ((e.wi || 0) + 1) % (e.watchA.length + 1);
+        e.faceTo = e.wi < e.watchA.length ? e.watchA[e.wi] + rr(-0.25, 0.25) : e.face + (rnd() < 0.5 ? -1 : 1) * rr(1.2, 2.2);
+      }
+      return;
+    }
+    // asleep on its feet: now and then it shifts and turns its head (more often deeper down; the unaware more than a dozer).
+    // Restless while something moves about in its room: it turns more often, and (unless he's sneaking in leather) often his way
+    const P = G.player, near = P.alive && e.room && Gen.floor && Gen.roomAt(P.x, P.y) === e.room && Math.hypot(P.vx || 0, P.vy || 0) > 25 && (P.stealth || 0) < 0.3;
+    if ((e.turnT = (e.turnT === undefined ? rr(1.5, 6) : e.turnT) - dt * (near ? 2.5 : 1)) <= 0) {
+      const k = 1 / this.keen();
+      e.turnT = (e.doze ? rr(3, 7) : rr(1.6, 4.2)) * k;
+      e.faceTo = near && rnd() < 0.45 ? Math.atan2(P.y - e.y, P.x - e.x) + rr(-0.7, 0.7) : e.face + (rnd() < 0.5 ? -1 : 1) * rr(0.7, 1.9);
+      if (e.mass < 3 && rnd() < 0.4) { const a = rr(0, TAU); e.vx = Math.cos(a) * 14; e.vy = Math.sin(a) * 14; }
     }
   },
 
@@ -216,7 +288,7 @@ const AI = {
     const sp = (e.speed || 40) * 0.75;
     if (H.mode === 'go') {
       const d = Math.hypot(H.x - e.x, H.y - e.y);
-      if (d < 14 || H.t > 7) { H.mode = 'look'; H.t = 0; H.look = 0; return; }
+      if (d < 14 || H.t > 9) { H.mode = 'look'; H.t = 0; H.look = 0; H.cx = e.x; H.cy = e.y; return; }
       const nav = G.nav(e.r);
       let a = nav.los(e.x, e.y, H.x, H.y) ? Math.atan2(H.y - e.y, H.x - e.x) : nav.dir(e.x, e.y);
       if (a === null) { H.mode = 'look'; H.t = 0; return; }
@@ -224,14 +296,20 @@ const AI = {
       e.steer(dt, a, sp, 500); e.face = a;
       const c = e.crumbs, l = c && c[c.length - 1]; if (l && Math.hypot(e.x - l.x, e.y - l.y) > 22 && c.length < 140) c.push({ x: e.x, y: e.y });
     } else if (H.mode === 'look') {
+      // it searches, in a widening ring round where it lost him (40 px at first, 150 by the end), turning its head at each stop;
+      // longer deeper down (7 s on the first floors, 11 by the ninth)
+      if (H.cx === undefined) { H.cx = e.x; H.cy = e.y; }
       e.vx *= 0.8; e.vy *= 0.8;
       if ((H.look -= dt) <= 0) {
-        H.look = rr(0.6, 1.1); e.faceTo = e.face + (rnd() < 0.5 ? -1 : 1) * rr(0.8, 2.2);
-        if (rnd() < 0.35) { const a = rr(0, TAU), tx = e.x + Math.cos(a) * 40, ty = e.y + Math.sin(a) * 40; if (G.nav(e.r).los(e.x, e.y, tx, ty)) { H.wx = tx; H.wy = ty; } }
+        H.look = rr(0.5, 1.0); e.faceTo = e.face + (rnd() < 0.5 ? -1 : 1) * rr(0.8, 2.2);
+        if (H.wx === undefined && rnd() < 0.6) {
+          const nav = G.nav(e.r), Rw = Math.min(150, 40 + H.t * 16);
+          for (let k = 0; k < 6; k++) { const a = rr(0, TAU), rw = Rw * rr(0.6, 1), tx = H.cx + Math.cos(a) * rw, ty = H.cy + Math.sin(a) * rw; if (!G.arena.blocked(tx, ty, e.r + 1) && nav.los(e.x, e.y, tx, ty)) { H.wx = tx; H.wy = ty; H.wt = 0; break; } }
+        }
       }
-      if (H.wx !== undefined) { const d = Math.hypot(H.wx - e.x, H.wy - e.y); if (d < 6) H.wx = undefined; else e.steer(dt, Math.atan2(H.wy - e.y, H.wx - e.x), sp * 0.6, 400); }
-      if (H.t > 3.6) {                                                           // nothing: it gives him up and goes home
-        e.hunt = null; e.asleep = true; e.unaware = true; e.doze = false; e.dummy = true; e.aw = 0; e.backHome = true; e.lastSeen = null; e.lostT = 0; e.hpWas = e.hp;
+      if (H.wx !== undefined) { const d = Math.hypot(H.wx - e.x, H.wy - e.y); H.wt = (H.wt || 0) + dt; if (d < 6 || H.wt > 3) H.wx = undefined; else { const a = Math.atan2(H.wy - e.y, H.wx - e.x); e.steer(dt, a, sp * 0.7, 400); if (e.faceTo === undefined) e.face = a; } }
+      if (H.t > 6.5 + Math.min(4.5, this.depth() * 0.5)) {                     // nothing: it gives him up and goes home
+        e.hunt = null; e.asleep = true; e.unaware = true; e.doze = false; e.dummy = true; e.aw = 0.3; e.backHome = true; e.lastSeen = null; e.lostT = 0; e.hpWas = e.hp; e.struck = false;
         if (e.state !== 'stun') e.state = 'idle';
       }
     }
@@ -591,13 +669,14 @@ Game.nav = function (r) {
   Gen.sleeper = function (G, q, e, dt) {
     if (e.startleT !== undefined) return false;
     if (q.kind === 'boss' || e.boss) { if (e.hp < e.maxHp) { this.wake(G, q); return true; } return false; }     // (the boss chamber wakes as he comes in)
-    if (e.hp < (e.hpWas !== undefined ? e.hpWas : e.maxHp)) { this.wake(G, q, 'hurt', e); return true; }   // struck in its sleep
+    if (e.struck || e.hp < (e.hpWas !== undefined ? e.hpWas : e.maxHp)) { e.struck = false; this.wake(G, q, 'hurt', e); return true; }   // struck in its sleep
     if (AI.perceive(G, e, dt, !e.doze)) { this.wake(G, q, 'seen', e); return true; }                  // it has him
     AI.idle(G, e, dt);
     return false;
   };
   // how: 'enter' (he came in: only the boss chamber wakes for that), 'seen' / 'hurt' / 'heard' (`who` found him: it startles
-  // at once and cries out when it comes to; the rest of the room after it, one by one), 'cry', 'quiet' (no cry)
+  // at once and cries out when it comes to; the rest of the room after it, one by one), 'cry', 'fight' (blows in the room:
+  // everything in it, quickly), 'ally' (`who` saw one of its own cut down), 'quiet' (no cry)
   Gen.wake = function (G, q, how, who, from) {
     if (!q) return 0;
     if (q.kind === 'boss' || q.enemies.some(e => e.boss && !e.dead && e.asleep)) return wake0.call(this, G, q, how === 'enter' ? undefined : how);
@@ -607,7 +686,7 @@ Game.nav = function (r) {
     for (const e of q.enemies) {
       if (e.dead || !e.asleep || e.hidden || e.startleT !== undefined) continue;
       const d = Math.hypot(e.x - o.x, e.y - o.y);
-      const delay = e === who ? 0 : how === 'quiet' ? rr(0.1, 0.8) : 0.3 + d / 300 + rr(0, 0.35);
+      const delay = e === who ? 0 : how === 'quiet' ? rr(0.1, 0.8) : how === 'fight' ? 0.12 + d / 450 + rr(0, 0.25) : 0.3 + d / 300 + rr(0, 0.35);
       AI.startle(G, e, delay, e === who ? how : 'cry', e === who ? from : o);
       if (e === who && how !== 'quiet') e.crier = true;
       n++;
@@ -617,11 +696,27 @@ Game.nav = function (r) {
   // put on clear floor (a crate, a chest or a bone pile may have been set down where it was planned), and how it rests
   Gen.populate = function (G, d) {
     populate0.call(this, G, d); AI.reset();
-    const A = G.arena;
-    for (const q of d.floor.rooms) for (const e of q.enemies) {
-      if (A.blocked(e.x, e.y, (e.r || 7) + (e.boss ? 0 : 1)) || (A.pitM && A.pitNear(e.x, e.y, 4))) AI.unstick(G, e, 'spawn');
-      if (e.pace && (A.blocked(e.pace.b.x, e.pace.b.y, (e.r || 7) + 1) || !G.nav(e.r).los(e.x, e.y, e.pace.b.x, e.pace.b.y))) e.pace = null;
-      e.doze = !e.pace; e.homeFace = e.face; e.aw = 0;
+    const A = G.arena, F = d.floor, depth = F.depth || 1, rw = this.rng(F.seed + '/' + depth + '/watch');
+    for (const q of F.rooms) {
+      // watchers: some are not asleep at all but stand guard, facing the doorways (one in five on the first floor, nearly half
+      // by the sixth; at least one in a room of three or more from the second floor)
+      const pick = q.kind === 'boss' || q.kind === 'ambush' ? [] : q.enemies.filter(e => !e.boss && !e.pace && !e.hidden && !(e instanceof Bloater));
+      const pw = Math.min(0.45, 0.17 + depth * 0.05); let nw = 0;
+      for (const e of pick) if (rw() < pw) { e.watch = true; nw++; }
+      if (!nw && depth >= 2 && pick.length >= 3) { pick[Math.floor(rw() * pick.length)].watch = true; }
+      for (const e of q.enemies) {
+        if (A.blocked(e.x, e.y, (e.r || 7) + (e.boss ? 0 : 1)) || (A.pitM && A.pitNear(e.x, e.y, 4))) AI.unstick(G, e, 'spawn');
+        if (e.pace && (A.blocked(e.pace.b.x, e.pace.b.y, (e.r || 7) + 1) || !G.nav(e.r).los(e.x, e.y, e.pace.b.x, e.pace.b.y))) e.pace = null;
+        e.doze = !e.pace && !e.watch;
+        if (e.watch) {
+          // the ways in, as it sees them (a point a little inside each doorway); it faces one, the one he'll most likely use
+          const D = q.doors.map(o => ({ o, x: o.x + (o.dir === 'e' ? -14 : o.dir === 'w' ? 14 : 0), y: o.y + (o.dir === 'n' ? 20 : o.dir === 's' ? -14 : 0) }));
+          e.watchA = D.map(p => Math.atan2(p.y - e.y, p.x - e.x));
+          const s = D.findIndex(p => p.o.dir === 's'), i0 = s >= 0 && rw() < 0.7 ? s : Math.floor(rw() * Math.max(1, D.length));
+          if (e.watchA.length) { e.face = e.watchA[i0] + (rw() - 0.5) * 0.3; e.wi = i0; }
+        }
+        e.homeFace = e.face; e.aw = 0;
+      }
     }
   };
 }
@@ -637,10 +732,17 @@ Game.nav = function (r) {
   };
   const hit = Game.hitEnemy;
   Game.hitEnemy = function (p, e, A, cut, away) {
+    if (e) e.struck = true;                                                   // (struck: it wakes, whatever the blow did to it)
     const r = hit.call(this, p, e, A, cut, away);
-    if (e && !e.tentacleEnd) AI.noise(this, e.x, e.y, A && (A.heavy || A.finisher) ? 160 : 135, 'combat');
+    if (e && !e.tentacleEnd) {
+      const loud = !!(r || (A && (A.heavy || A.finisher)));
+      AI.noise(this, e.x, e.y, loud ? 160 : 135, 'combat');
+      AI.fight(this, e, loud);
+    }
     return r;
   };
+  const kill = Game.onKill;
+  Game.onKill = function (e, A) { const r = kill.apply(this, arguments); try { AI.fell(this, e); } catch (err) { console.warn(err); } return r; };
   const setup = Game.setup; Game.setup = function (o) { AI.reset(); return setup.call(this, o); };
   if (typeof PropRoom !== 'undefined' && PropRoom.prototype.smash) {
     const sm = PropRoom.prototype.smash;
@@ -677,7 +779,7 @@ AI.overlay = {
     for (const e of G.enemies) {
       if (e.dead || e.hidden || e.tentacleEnd || Math.abs(e.x - P.x) > 420 || Math.abs(e.y - P.y) > 300) continue;
       if (e.asleep || e.hunt) {
-        const doze = e.doze && !e.hunt, R = AI.range(G, e, doze), half = e.mass >= 50 ? Math.PI : AI.HALF, col = e.hunt ? '#ffb040' : doze ? '#7090ff' : '#40e0ff';
+        const doze = e.doze && !e.hunt, R = AI.range(G, e, doze), half = e.mass >= 50 ? Math.PI : AI.HALF, col = e.hunt ? '#ffb040' : e.watch ? '#ffe040' : doze ? '#7090ff' : '#40e0ff';
         for (let k = -8; k <= 8; k++) { const a = e.face + half * k / 8; dot(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, col); }
         for (let s = 0; s <= R; s += 6) for (const a of [e.face - half, e.face + half]) dot(e.x + Math.cos(a) * s, e.y + Math.sin(a) * s, col);
         ring(e.x, e.y, AI.FEEL + (e.r || 7) * 0.5, '#e0e0e0', 5);
@@ -736,6 +838,7 @@ TESTS.senses = function ({ S, press, aimAt, goTo }) {
   const mk = (o, face) => { const e = new Demon(o.l.x, o.l.y0, { hp: 40 }); e.room = o.q; e.asleep = true; e.dummy = true; e.doze = true; e.face = face; e.home = { x: e.x, y: e.y }; e.homeFace = face; e.turnT = 99; o.q.enemies.push(e); this.enemies.push(e); return e; };
   const a = mk(r1, -Math.PI / 2), b = mk(r2, Math.PI / 2);                 // a faces north (he comes from the south: behind it); b faces south, at him
   const log = this.sensesLog = { behindAsleep: null, behindClosest: 999, frontWokeAt: null, frontStartle: null, frontCame: null };
+  if (P.wear) P.wear('leather');                                          // (the careful one: in plate his steps would wake it)
   P.x = r1.l.x; P.y = r1.l.y1; P._px = P.x; P._py = P.y; Cam.snap(P.x, P.y - 14);
   let ph = 0, t0 = 0, next = 0;
   this.scriptTick = t => {
@@ -745,7 +848,7 @@ TESTS.senses = function ({ S, press, aimAt, goTo }) {
       if (!goTo(a.x, a.y + 32, 2)) {} else { ph = 1; t0 = t; }
       log.behindClosest = Math.min(log.behindClosest, Math.round(Math.hypot(P.x - a.x, P.y - a.y)));
     } else if (ph === 1) {
-      if (t - t0 > 2.5) { log.behindAsleep = a.asleep && a.startleT === undefined; ph = 2; P.x = r2.l.x; P.y = r2.l.y1 + 40; P._px = P.x; P._py = P.y; Cam.snap(P.x, P.y - 14); t0 = t; }
+      if (t - t0 > 2.5) { log.behindAsleep = a.asleep && a.startleT === undefined; ph = 2; if (P.wear) P.wear('plate'); P.x = r2.l.x; P.y = r2.l.y1 + 40; P._px = P.x; P._py = P.y; Cam.snap(P.x, P.y - 14); t0 = t; }
     } else if (ph === 2) {                                                // in front of b: walk straight at it
       aimAt(b.x, b.y - 10);
       if (b.startleT !== undefined && log.frontStartle === null) log.frontStartle = { t: +(t - t0).toFixed(2), d: Math.round(Math.hypot(P.x - b.x, P.y - b.y)) };
@@ -754,5 +857,39 @@ TESTS.senses = function ({ S, press, aimAt, goTo }) {
       if (b.asleep || b.dummy) goTo(b.x, b.y + 40, 2);
       else if (Math.hypot(b.x - P.x, b.y - P.y) < 36 && t > next) { press('attack'); next = t + 0.3; }
     }
+  };
+};
+// wake2: he walks plainly into rooms of a generated floor (in plate, not creeping, no blows), one room after another with the
+// rest of the floor put aside, in by a doorway and on toward the middle. Each room should wake within a beat or two of his
+// coming in. Game.wakeLog: per room, the seconds from his crossing in to the first of them stirring awake, how near the
+// nearest was then, and how it found him.
+TESTS.wake2 = function ({ S, aimAt }) {
+  this.level = null; this.enterFloor(3, 'wake2-a'); this.player.invuln = true;
+  this.label = 'TEST  wake2'; this.sub = 'he walks plainly into each room: they wake within a beat';
+  const F = Gen.floor, P = this.player, all = this.enemies.slice();
+  const rooms = F.rooms.filter(q => q.enemies.length && !['boss', 'ambush', 'shop', 'entry', 'bridge', 'ruin', 'chasm'].includes(q.kind) && q.doors.length && !q.theme.dark).slice(0, 4);
+  const log = this.wakeLog = []; let i = -1, q = null, tIn = null, t0 = 0, via = [], wi = 0;
+  const inside = o => ({ x: o.x + (o.dir === 'e' ? -18 : o.dir === 'w' ? 18 : 0), y: o.y + (o.dir === 'n' ? 24 : o.dir === 's' ? -16 : 0) });
+  const outside = o => ({ x: o.x + (o.dir === 'e' ? 24 : o.dir === 'w' ? -24 : 0), y: o.y + (o.dir === 'n' ? -10 : o.dir === 's' ? 22 : 0) });
+  const next = t => {
+    i++; q = rooms[i]; if (!q) return;
+    this.enemies = all.filter(e => e.room === q && !e.dead);
+    const din = q.doors.find(o => o.dir === 's') || q.doors[0], st = outside(din); if (this.arena.blocked(st.x, st.y, 7)) Object.assign(st, inside(din));
+    P.x = P._px = st.x; P.y = P._py = st.y; Cam.snap(P.x, P.y - 14);
+    const dout = q.doors.filter(o => o !== din).sort((a, b) => Math.hypot(b.x - din.x, b.y - din.y) - Math.hypot(a.x - din.x, a.y - din.y))[0];
+    via = [inside(din), { x: q.cx, y: (q.y0 + 48 + q.y1) / 2 }].concat(dout ? [inside(dout)] : []); wi = 0; tIn = null; t0 = t;
+    log.push({ room: q.id, kind: q.kind, n: this.enemies.length, watchers: this.enemies.filter(e => e.watch).length, woke: null, dist: null, how: null, nearest: 999 });
+  };
+  next(0);
+  this.scriptTick = t => {
+    S.move = { x: 0, y: 0 }; if (!q) return;
+    const o = log[log.length - 1], nav = this.nav(7);
+    if (tIn === null && Gen.roomAt(P.x, P.y) === q) tIn = t;
+    const w = via[wi];
+    if (w) { const d = Math.hypot(w.x - P.x, w.y - P.y); if (d < 10) wi++; else { const a = nav.los(P.x, P.y, w.x, w.y) ? Math.atan2(w.y - P.y, w.x - P.x) : (nav.dir(P.x, P.y) ?? Math.atan2(w.y - P.y, w.x - P.x)); S.move = { x: Math.cos(a), y: Math.sin(a) }; aimAt(P.x + S.move.x * 40, P.y + S.move.y * 40); } }
+    for (const x of this.enemies) if (!x.dead) o.nearest = Math.min(o.nearest, Math.round(Math.hypot(x.x - P.x, x.y - P.y)));
+    const e = this.enemies.find(e => !e.dead && (e.startleT !== undefined || !e.asleep));
+    if (e && o.woke === null) { o.woke = tIn === null ? 0 : +(t - tIn).toFixed(2); o.dist = Math.round(Math.min(...this.enemies.filter(x => !x.dead).map(x => Math.hypot(x.x - P.x, x.y - P.y)))); o.how = e.startleHow || 'awake'; }
+    if (t - t0 > 6) { for (const x of this.enemies) { x.asleep = true; x.dummy = true; } next(t); }
   };
 };

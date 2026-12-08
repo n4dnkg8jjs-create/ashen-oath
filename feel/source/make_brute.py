@@ -1,5 +1,10 @@
 """The brute: an elite for a top-down pixel-art game. A knight the corruption took and grew: half of him still in his plate, the
-other half swollen into something else. Eight directions; idle, walk, slam, sweep, charge, hurt, stagger, death.
+other half swollen into something else. Eight directions; idle (12, heavy breathing, the rot shoulder twitching), walk (16, by
+distance), slam (32), sweep (21), charge (7: the wind-up), run (8, by distance), skid (8), hurt (6), stagger (14: the plate torn
+off, the roar), daze (12: into a wall), death (18). The moves are timelines of eased keys sampled into frames, densely where
+they are fast (with smears), sparsely on the holds; the JSON carries each frame's ms, the events on their frames and the phases,
+and brute.js plays them as they are.
+      PATCH=slam,sweep python3 make_brute.py   re-render just those animations into the installed sheets (same layout).
 
 Run:  python3 make_brute.py [preview.png]     (needs make_boss.py and make_demon.py beside it, for the sculptor, the materials
                                                and the clean-up; Pillow and numpy. Several minutes on four cores.)
@@ -124,89 +129,265 @@ def clamp_(x, a, b): return a if x < a else b if x > b else x
 
 
 # ---------------------------------------------------------------- the animations
-COLS = ([('idle', i) for i in range(8)] + [('walk', i) for i in range(12)] + [('slam', i) for i in range(10)] +
-        [('sweep', i) for i in range(8)] + [('charge', i) for i in range(9)] + [('hurt', i) for i in range(2)] +
-        [('stagger', i) for i in range(5)] + [('death', i) for i in range(8)])
-ANIMS = {}
-_c = 0
-for k, n, ms, loop in (('idle', 8, 150, True), ('walk', 12, 95, True),
-                       ('slam', 10, [140, 160, 260, 260, 70, 90, 260, 260, 150, 180], False),
-                       ('sweep', 8, [150, 260, 260, 70, 60, 90, 160, 200], False),
-                       ('charge', 9, [150, 170, 200, 80, 80, 80, 80, 80, 80], False),
-                       ('hurt', 2, [90, 160], False), ('stagger', 5, [120, 160, 200, 240, 260], False),
-                       ('death', 8, [90, 130, 150, 180, 120, 90, 120, 400], False)):
-    ANIMS[k] = {'from': _c, 'frames': n, 'ms': ms, 'loop': loop}; _c += n
-ANIMS['run'] = {'from': ANIMS['charge']['from'] + 3, 'frames': 6, 'ms': 80, 'loop': True}
-
-# keys for the attacks. hR: the right (great) hand; sd: the sword's direction (None: resting on the floor, turned 'rest' from
-# ahead toward his right); two: the left hand on the grip too; hL: the left hand's place when it isn't
+# The attacks, hurts and the death are timelines of keys in seconds, eased between, and sampled into frames: densely where the
+# motion is fast (the swings are drawn every 30-40 ms, with smears), sparsely on the holds. Each frame lasts until the next
+# sample, so the sheet plays the timeline at its real speed; brute.js steps through these frames with these durations and fires
+# the events on the frames they fall on. The loops (idle, walk, run) are drawn by phase.
+# Keys: hR the great hand (rig units, absolute); sd the sword's direction (None: resting, its point on the floor, turned 'rest'
+# from ahead toward his right, lifted 'tipup'); two: how far the left hand has gone to the grip (0..1); hL the left hand
+# otherwise; yaw the shoulders' turn (the hips lead it by 'hlead' seconds); twitch: the rot shoulder's spasm.
 BASE = dict(crouch=0.35, lean=0.34, yaw=0.0, roll=0.07, lunge=0.0, sway=0.0, hR=(-14.4, 6.6, 4.0), sd=None, rest=0.62, bw=0.1,
-            two=False, hL=(8.4, 7.4, 1.2), mouth=0.15, glow=0.5, hpitch=0.0, tremble=0.0, fall=0.0, side=0.0, kneel=0.0, sword=True, br=0.0,
-            stride=0.0, legs=None, spread=0.0)
-SLAM = [dict(hR=(-8.0, 8.4, 7.2), rest=0.3, two=True, lean=0.58, crouch=0.72, yaw=0.15, mouth=0.3, hpitch=-0.1, spread=0.4),   # gather: down, both hands on the grip
-        dict(hR=(-9.0, 18.0, 2.6), sd=(-0.7, 0.62, -0.3), two=True, lean=0.3, crouch=0.45, yaw=-0.25, mouth=0.5, glow=0.7, bw=0.55, spread=0.5),   # heave it up his right side
-        dict(hR=(-4.6, 28.0, 0.0), sd=(-0.4, 0.88, -0.2), two=True, lean=0.05, crouch=0.25, yaw=-0.35, lunge=-1.0, mouth=0.8, glow=0.9, bw=0.55, hpitch=0.25, spread=0.6),   # raised high over the right shoulder (the tell)
-        dict(hR=(-4.4, 28.4, -0.8), sd=(-0.42, 0.8, -0.42), two=True, lean=-0.06, crouch=0.2, yaw=-0.42, lunge=-1.5, mouth=1.0, glow=1.0, bw=0.55, hpitch=0.38, tremble=1, spread=0.7),   # arched back to the limit
-        dict(hR=(-4.0, 21.0, 7.6), sd=(-0.3, 0.6, 0.74), two=True, lean=0.4, crouch=0.45, yaw=0.0, lunge=1.0, mouth=1.0, glow=1.0, bw=0.05, spread=0.9),   # the downswing
-        dict(hR=(-4.2, 9.0, 9.8), sd=(-0.3, -0.7, 0.65), two=True, lean=0.76, crouch=0.98, yaw=0.15, lunge=2.6, mouth=1.0, glow=1.0, bw=0.05, hpitch=-0.15, spread=1.0),   # buried
-        dict(hR=(-4.2, 9.2, 9.2), sd=(-0.3, -0.72, 0.63), two=True, lean=0.6, crouch=0.9, yaw=0.12, lunge=1.8, mouth=0.7, glow=0.8, bw=0.05, tremble=1, spread=1.0),
-        dict(hR=(-4.2, 9.8, 8.8), sd=(-0.3, -0.72, 0.63), two=True, lean=0.48, crouch=0.8, yaw=0.08, lunge=1.2, mouth=0.9, glow=0.8, bw=0.05, tremble=-1, spread=1.0, hpitch=0.2),
-        dict(hR=(-4.6, 12.5, 7.2), sd=(-0.28, -0.2, 0.94), two=True, lean=0.36, crouch=0.55, lunge=0.6, mouth=0.4, glow=0.6, bw=0.2, spread=0.5),   # wrenched free
-        dict(hR=(-11.0, 8.6, 5.0), rest=0.45, two=False, lean=0.36, crouch=0.4)]
-SWEEP = [dict(hR=(-10.0, 12.0, -1.5), sd=(-0.8, 0.12, -0.6), yaw=-0.5, crouch=0.5, hL=(8.6, 12.5, 3.5), mouth=0.4, bw=0.0),
-         dict(hR=(-8.6, 13.0, -5.0), sd=(-0.5, 0.18, -0.85), yaw=-0.85, crouch=0.62, hL=(9.4, 13.5, 5.0), mouth=0.8, glow=1.0, bw=0.0, spread=0.6),
-         dict(hR=(-8.4, 13.4, -5.4), sd=(-0.46, 0.2, -0.86), yaw=-0.9, crouch=0.64, hL=(9.6, 13.8, 5.2), mouth=0.9, glow=1.0, bw=0.0, spread=0.6, tremble=1),
-         dict(hR=(-10.4, 11.0, 3.4), sd=(-0.96, 0.0, 0.3), yaw=-0.4, crouch=0.6, lunge=0.8, hL=(9.0, 11.0, 1.0), mouth=1.0, glow=1.0, bw=0.0, spread=0.8),
-         dict(hR=(-2.0, 10.4, 9.6), sd=(0.0, -0.04, 1.0), yaw=0.25, crouch=0.62, lunge=1.6, hL=(9.0, 10.0, -2.5), mouth=1.0, glow=1.0, bw=0.0, spread=1.0),
-         dict(hR=(7.0, 10.0, 6.4), sd=(0.95, -0.06, 0.3), yaw=0.8, crouch=0.58, lunge=1.4, hL=(8.0, 9.0, -5.0), mouth=0.8, glow=0.8, bw=0.0, spread=0.9),
-         dict(hR=(8.2, 9.0, 0.6), sd=(0.72, -0.16, -0.68), yaw=0.95, crouch=0.5, lunge=1.0, hL=(7.0, 8.0, -5.0), mouth=0.5, glow=0.7, bw=0.1, spread=0.7),
-         dict(hR=(-6.4, 8.6, 4.4), rest=0.55, yaw=0.25, crouch=0.4, lunge=0.3, mouth=0.2)]
-CHARGE = [dict(crouch=0.7, lean=0.6, yaw=0.45, hR=(-9.2, 7.0, -2.6), rest=2.35, hL=(6.6, 9.0, 4.0), mouth=0.5, glow=0.7, hpitch=-0.2, spread=0.6, bw=0.15),
-          dict(crouch=0.88, lean=0.72, yaw=0.6, hR=(-9.4, 6.6, -3.4), rest=2.45, hL=(6.0, 9.4, 4.6), mouth=1.0, glow=1.0, hpitch=0.15, spread=0.9, bw=0.15, tremble=1),
-          dict(crouch=0.95, lean=0.78, yaw=0.66, hR=(-9.4, 6.4, -3.8), rest=2.5, hL=(5.8, 9.4, 4.8), mouth=0.9, glow=1.0, hpitch=-0.1, spread=1.0, bw=0.15, legs=((0.5, 0.0), (-0.7, 0.0)))]
-HURT = [dict(lean=0.14, lunge=-1.4, hpitch=0.35, mouth=0.6, crouch=0.3, roll=0.0, hL=(9.4, 9.0, -1.0)),
-        dict(lean=0.24, lunge=-0.9, hpitch=0.2, mouth=0.3, crouch=0.4, roll=0.03)]
-STAGGER = [dict(lean=0.08, lunge=-1.8, roll=-0.22, yaw=-0.4, hpitch=0.4, mouth=0.8, hL=(11.0, 14.0, -2.0), crouch=0.4, glow=0.9, legs=((-0.4, 0.0), (0.3, 0.0))),
-           dict(lean=0.3, lunge=-2.2, roll=-0.14, yaw=-0.25, hpitch=0.1, mouth=0.5, hL=(10.4, 10.0, -1.0), crouch=0.75, glow=0.7, legs=((-0.5, 0.0), (0.4, 0.0))),
-           dict(lean=0.5, lunge=-1.6, roll=0.04, yaw=-0.1, hpitch=-0.2, mouth=0.3, crouch=0.8, glow=0.6),
-           dict(lean=0.04, lunge=-1.2, roll=0.0, yaw=0.0, hpitch=0.65, mouth=1.0, crouch=0.45, glow=1.0, hL=(10.6, 12.6, 2.4), hR=(-11.2, 9.2, 3.2), rest=0.9, spread=0.8),
-           dict(lean=0.06, lunge=-1.2, roll=0.0, yaw=0.0, hpitch=0.7, mouth=1.0, crouch=0.45, glow=1.0, hL=(10.8, 13.0, 2.6), hR=(-11.4, 9.6, 3.4), rest=0.9, spread=0.8, tremble=1)]
-# dying: the blow throws his head back, he reels, drops to his knees, sways, then the weight of the grown side takes him over
-# onto it (forward and to his right): the great arm flung out, the plate side up, the head lolling
-DEATH = [dict(lean=-0.05, lunge=-1.8, hpitch=0.6, mouth=1.0, crouch=0.35, roll=-0.1, hL=(10.8, 14.0, -1.0), hR=(-15.0, 13.0, 1.0), sword=False, glow=1.0, spread=0.6),
-         dict(lean=0.2, lunge=-2.4, hpitch=0.3, mouth=0.7, crouch=0.8, roll=-0.06, yaw=0.15, hL=(9.6, 9.0, 0.5), hR=(-14.0, 7.0, 2.0), sword=False, glow=0.7, spread=1.0),
-         dict(lean=0.42, lunge=-1.0, hpitch=-0.1, mouth=0.5, crouch=1.0, kneel=0.6, roll=0.04, hL=(8.6, 5.0, 3.0), hR=(-12.0, 3.4, 3.0), sword=False, glow=0.5),
-         dict(lean=0.56, lunge=0.0, hpitch=-0.35, mouth=0.4, crouch=1.0, kneel=1.0, roll=-0.08, hL=(7.4, 3.0, 5.0), hR=(-12.0, 2.0, 4.0), sword=False, glow=0.4),
-         dict(lean=0.6, lunge=0.3, hpitch=-0.3, mouth=0.3, crouch=1.0, kneel=1.0, fall=0.4, side=-0.7, hL=(8.0, 4.0, 6.0), hR=(-12.0, 9.0, 8.0), sword=False, glow=0.3),
-         dict(lean=0.6, lunge=0.4, hpitch=-0.2, mouth=0.4, crouch=1.0, kneel=1.0, fall=0.95, side=-0.7, hL=(7.0, 3.0, 8.0), hR=(-10.0, 12.0, 11.0), sword=False, glow=0.25),
-         dict(lean=0.5, lunge=0.4, hpitch=0.1, mouth=0.6, crouch=1.0, kneel=1.0, fall=1.42, side=-0.7, hL=(6.0, 3.0, 9.0), hR=(-6.0, 14.0, 14.0), sword=False, glow=0.15),
-         dict(lean=0.5, lunge=0.4, hpitch=0.2, mouth=0.7, crouch=1.0, kneel=1.0, fall=1.56, side=-0.7, hL=(6.0, 2.6, 9.4), hR=(-5.0, 14.6, 14.6), sword=False, glow=0.0)]
-TABLES = {'slam': SLAM, 'sweep': SWEEP, 'charge': CHARGE, 'hurt': HURT, 'stagger': STAGGER, 'death': DEATH}
+            two=0.0, hL=(8.4, 7.4, 1.2), mouth=0.15, glow=0.5, hpitch=0.0, tremble=0.0, fall=0.0, side=0.0, kneel=0.0, sword=True, br=0.0,
+            stride=0.0, legs=((0.12, 0.0), (-0.15, 0.0)), spread=0.0, twitch=0.0, tipup=0.0, hyaw=None)
+REST = {}
+EASE = {'io': lambda u: u * u * (3 - 2 * u), 'in': lambda u: u * u, 'out': lambda u: 1 - (1 - u) * (1 - u), 'lin': lambda u: u,
+        'in3': lambda u: u * u * u}
+STUCK = dict(hR=(-3.2, 9.0, 9.4), sd=(-0.13, -0.46, 0.88), two=1.0, bw=0.05, spread=1.0)      # the slam's blade, buried
+RAISED = dict(two=1.0, bw=0.55)
+
+TL = {
+    # the slam: down to gather, heave the blade up his right side, raise it over the shoulder (the tell), hold (arched, shaking),
+    # then the arc (fast, smeared), the impact, the body carried on down after it; three heaves at the stuck blade, the wrench
+    # (it comes out and up, overshooting), and the blade let down to the floor
+    'slam': [(0.00, REST, 'io'),
+             (0.22, dict(hR=(-8.0, 8.4, 7.2), rest=0.3, two=1.0, lean=0.62, crouch=0.8, yaw=0.18, mouth=0.3, hpitch=-0.12, spread=0.4, glow=0.6), 'io'),
+             (0.44, dict(hR=(-9.4, 17.5, 2.4), sd=(-0.78, 0.5, -0.36), lean=0.3, crouch=0.45, yaw=-0.28, mouth=0.6, glow=0.8, spread=0.5, **RAISED), 'io'),
+             (0.62, dict(hR=(-4.6, 28.0, 0.0), sd=(-0.4, 0.88, -0.2), lean=0.05, crouch=0.25, yaw=-0.35, lunge=-1.0, mouth=0.8, glow=0.9, hpitch=0.25, spread=0.6), 'out'),
+             (0.80, dict(hR=(-4.5, 28.4, -0.6), sd=(-0.42, 0.84, -0.34), lean=-0.02, crouch=0.22, lunge=-1.3, hpitch=0.32, mouth=1.0, glow=1.0, tremble=1.0), 'io'),
+             (0.98, dict(hR=(-4.4, 28.6, -1.2), sd=(-0.42, 0.78, -0.46), lean=-0.08, crouch=0.2, yaw=-0.45, lunge=-1.6, hpitch=0.38, tremble=-1.0), 'io'),
+             (1.10, dict(hR=(-3.4, 22.0, 7.4), sd=(-0.2, 0.62, 0.76), lean=0.38, crouch=0.45, yaw=0.0, lunge=1.0, hpitch=0.1, tremble=0.0, bw=0.05), 'in'),
+             (1.16, dict(hR=(-3.3, 13.0, 9.6), sd=(-0.16, -0.15, 0.97), lean=0.62, crouch=0.8, yaw=0.1, lunge=2.0, hpitch=-0.05, spread=0.9), 'lin'),
+             (1.20, dict(STUCK, lean=0.76, crouch=0.98, yaw=0.15, lunge=2.6, hpitch=-0.15), 'lin'),
+             (1.30, dict(lean=0.88, crouch=1.06, lunge=2.9, hpitch=-0.32, mouth=0.9, twitch=1.0), 'out'),
+             (1.48, dict(lean=0.7, crouch=0.92, lunge=2.4, hpitch=-0.05, twitch=0.0), 'io'),
+             (1.64, dict(lean=0.3, crouch=0.72, lunge=0.9, hpitch=0.32, mouth=1.0, tremble=1.0, yaw=0.05), 'io'),
+             (1.80, dict(lean=0.66, crouch=0.9, lunge=2.2, hpitch=-0.1, mouth=0.5, tremble=0.0, yaw=0.18), 'io'),
+             (1.98, dict(lean=0.18, crouch=0.68, lunge=0.5, hpitch=0.4, mouth=1.0, tremble=-1.0, yaw=-0.08), 'io'),
+             (2.12, dict(lean=0.6, crouch=0.88, lunge=2.0, hpitch=0.0, mouth=0.6, tremble=0.0, yaw=0.16), 'io'),
+             (2.28, dict(lean=0.1, crouch=0.6, lunge=0.2, hpitch=0.45, mouth=1.0, tremble=1.0, yaw=-0.12), 'in'),
+             (2.36, dict(hR=(-3.8, 13.5, 7.0), sd=(-0.16, 0.1, 0.98), lean=0.16, crouch=0.55, lunge=0.0, tremble=0.0, spread=0.8), 'out'),
+             (2.48, dict(hR=(-5.6, 17.0, 4.8), sd=(-0.4, 0.55, 0.73), lean=0.1, crouch=0.45, lunge=-0.7, hpitch=0.2, mouth=0.6, spread=0.6), 'out'),
+             (2.70, dict(hR=(-9.5, 11.0, 5.5), sd=(-0.45, -0.2, 0.87), lean=0.3, crouch=0.45, lunge=-0.2, two=0.4, hpitch=0.0, mouth=0.3), 'io'),
+             (2.92, REST, 'io')],
+    # the sweep: the hips turn first, the shoulders after, the blade drawn back level to his right (the tell); a deeper coil; the
+    # arc round in front of him (fast, smeared); the weight carries him on round a step; back to the rest
+    'sweep': [(0.00, REST, 'io'),
+              (0.16, dict(hR=(-12.5, 10.5, 1.0), sd=(-0.92, 0.05, 0.38), yaw=-0.45, crouch=0.45, hL=(8.6, 11.0, 3.0), mouth=0.3, bw=0.0, glow=0.7), 'io'),
+              (0.34, dict(hR=(-9.4, 13.2, -4.6), sd=(-0.55, 0.18, -0.82), yaw=-0.9, crouch=0.62, spread=0.6, hL=(9.4, 13.5, 5.0), mouth=0.8, glow=1.0, legs=((0.3, 0.0), (-0.35, 0.0))), 'out'),
+              (0.60, dict(hR=(-9.0, 13.6, -5.4), sd=(-0.48, 0.22, -0.85), yaw=-1.0, crouch=0.66, tremble=1.0), 'io'),
+              (0.70, dict(hR=(-9.2, 13.4, -5.6), sd=(-0.45, 0.22, -0.87), yaw=-1.05, crouch=0.68, tremble=0.0), 'io'),
+              (0.78, dict(hR=(-10.6, 11.4, 2.8), sd=(-0.97, 0.02, 0.25), yaw=-0.5, lunge=0.6, crouch=0.6, spread=0.8, mouth=1.0), 'in'),
+              (0.84, dict(hR=(-3.0, 10.6, 9.6), sd=(-0.1, -0.03, 1.0), yaw=0.15, lunge=1.5, spread=1.0, legs=((0.3, 0.0), (0.0, 0.25))), 'lin'),
+              (0.90, dict(hR=(6.4, 10.2, 7.0), sd=(0.92, -0.06, 0.38), yaw=0.75, lunge=1.5, hL=(8.0, 9.0, -5.0), legs=((0.3, 0.0), (0.35, 0.4))), 'lin'),
+              (0.96, dict(hR=(8.4, 9.2, 1.0), sd=(0.75, -0.15, -0.64), yaw=1.0, lunge=1.2, roll=0.12, legs=((0.2, 0.0), (0.6, 0.25))), 'out'),
+              (1.06, dict(hR=(7.6, 8.6, -2.6), sd=(0.45, -0.25, -0.86), yaw=1.15, lunge=1.0, roll=0.14, mouth=0.7, legs=((0.1, 0.0), (0.7, 0.0))), 'out'),
+              (1.18, dict(yaw=1.1, crouch=0.55, roll=0.1, mouth=0.5, legs=((0.05, 0.0), (0.65, 0.0))), 'io'),
+              (1.38, dict(hR=(-6.0, 8.8, 5.0), sd=None, rest=0.55, yaw=0.3, crouch=0.42, lunge=0.4, roll=0.07, hL=(8.4, 7.4, 1.2), legs=((0.12, 0.1), (0.3, 0.0)), spread=0.2), 'io'),
+              (1.58, REST, 'io')],
+    # the charge's wind: down, a roar with the head thrown up, then the shoulder dropped and the weight forward (the tell)
+    'charge': [(0.00, REST, 'io'),
+               (0.14, dict(crouch=0.7, lean=0.55, yaw=0.3, hR=(-9.4, 7.0, -2.0), rest=2.3, hL=(6.6, 9.0, 4.0), mouth=0.3, glow=0.7, bw=0.15), 'io'),
+               (0.28, dict(crouch=0.5, lean=0.25, yaw=0.2, hpitch=0.55, mouth=1.0, glow=1.0, twitch=1.0, spread=0.5), 'out'),
+               (0.46, dict(crouch=0.95, lean=0.8, yaw=0.66, hpitch=-0.1, mouth=0.9, spread=1.0, twitch=0.0, rest=2.5, legs=((0.5, 0.0), (-0.7, 0.0)), hL=(5.8, 9.4, 4.8)), 'io'),
+               (0.62, dict(crouch=0.98, lean=0.82, tremble=1.0), 'io')],
+    # the stop: feet thrown forward and braced, the body still going, he skids, pitches forward over them, rights himself
+    'skid': [(0.00, dict(crouch=0.9, lean=0.8, yaw=0.6, hR=(-9.4, 6.6, -4.0), rest=2.6, hL=(5.8, 9.6, 4.6), mouth=0.8, glow=0.9, hpitch=-0.15, legs=((0.4, 0.0), (-0.5, 0.0))), 'io'),
+             (0.10, dict(crouch=0.85, lean=0.05, lunge=-2.0, yaw=0.3, hpitch=0.35, mouth=1.0, legs=((1.0, 0.0), (0.6, 0.0)), spread=0.8, hL=(10.0, 13.0, 0.0), rest=1.6), 'out'),
+             (0.24, dict(crouch=0.9, lean=0.2, lunge=-1.6, legs=((1.1, 0.0), (0.7, 0.0)), tremble=1.0), 'io'),
+             (0.36, dict(crouch=0.8, lean=0.72, lunge=1.2, hpitch=-0.3, mouth=0.6, legs=((1.0, 0.0), (0.2, 0.5)), tremble=0.0, hL=(8.0, 6.0, 5.0)), 'in'),
+             (0.46, dict(crouch=0.62, lean=0.5, lunge=0.6, hpitch=0.0, legs=((0.7, 0.0), (0.6, 0.0)), rest=1.2), 'out'),
+             (0.62, dict(REST, legs=((0.3, 0.0), (0.2, 0.0)), yaw=0.15), 'io')],
+    'hurt': [(0.00, REST, 'io'),
+             (0.05, dict(lean=-0.06, lunge=-2.4, hpitch=0.55, mouth=0.8, roll=-0.12, yaw=-0.2, hL=(10.4, 11.0, -1.4), hR=(-16.0, 9.5, 2.0), rest=0.9, tipup=0.12, twitch=1.0, crouch=0.3, glow=0.9), 'out'),
+             (0.16, dict(lean=-0.02, lunge=-2.8, hpitch=0.4, crouch=0.5, twitch=0.3, mouth=1.0, tipup=0.04, yaw=-0.12), 'out'),
+             (0.32, dict(lean=0.3, lunge=-1.2, hpitch=-0.05, crouch=0.48, roll=0.06, mouth=0.4, twitch=0.0, hL=(8.6, 8.0, 0.6), hR=(-14.6, 6.8, 3.6), rest=0.7, tipup=0.0, yaw=0.0), 'io'),
+             (0.50, REST, 'io')],
+    # the plate torn away: he reels, a stumbling step back, catches himself, and roars (head back, arms out, shaking)
+    'stagger': [(0.00, REST, 'io'),
+                (0.08, dict(lean=0.02, lunge=-2.0, roll=-0.22, yaw=-0.4, hpitch=0.45, mouth=0.8, hL=(11.0, 14.0, -2.0), crouch=0.4, glow=0.9, legs=((-0.4, 0.0), (0.3, 0.0)), twitch=0.8), 'out'),
+                (0.20, dict(lean=0.3, lunge=-2.4, roll=-0.12, yaw=-0.25, hpitch=0.1, mouth=0.5, hL=(10.4, 10.0, -1.0), crouch=0.75, legs=((-0.7, 0.35), (0.4, 0.0)), twitch=0.2), 'io'),
+                (0.34, dict(lean=0.5, lunge=-1.8, roll=0.04, yaw=-0.1, hpitch=-0.25, mouth=0.3, crouch=0.88, legs=((-0.7, 0.0), (0.4, 0.0)), twitch=0.0), 'out'),
+                (0.52, dict(lean=0.02, lunge=-1.2, roll=0.0, yaw=0.0, hpitch=0.68, mouth=1.0, crouch=0.42, glow=1.0, hL=(10.6, 12.6, 2.4), hR=(-12.4, 9.6, 3.2), rest=0.9, spread=0.8, twitch=1.0), 'out'),
+                (0.68, dict(tremble=1.0, twitch=0.4), 'io'), (0.84, dict(tremble=-1.0, twitch=1.0), 'io'), (1.0, dict(tremble=1.0, twitch=0.3), 'io'),
+                (1.16, dict(lean=0.3, hpitch=0.1, mouth=0.4, tremble=0.0, crouch=0.45, twitch=0.0, legs=((-0.3, 0.0), (0.2, 0.0))), 'io'),
+                (1.32, REST, 'io')],
+    # into a wall: thrown back, slumped, shaking his head clear
+    'daze': [(0.00, REST, 'io'),
+             (0.06, dict(lean=-0.06, lunge=-2.0, hpitch=0.5, mouth=0.9, crouch=0.4, legs=((-0.3, 0.0), (0.2, 0.0)), hL=(10.0, 12.0, 0.0)), 'out'),
+             (0.24, dict(lean=0.62, lunge=-1.0, hpitch=-0.45, mouth=0.2, crouch=0.92, glow=0.2, hL=(8.0, 6.0, 3.0)), 'io'),
+             (0.46, dict(yaw=-0.5, hpitch=-0.3, roll=-0.12, twitch=0.6), 'io'), (0.66, dict(yaw=0.5, roll=0.18, twitch=0.0), 'io'), (0.86, dict(yaw=-0.35, roll=-0.05, twitch=0.5), 'io'),
+             (1.10, dict(yaw=0.0, lean=0.4, hpitch=0.1, crouch=0.55, mouth=0.6, glow=0.7), 'io'),
+             (1.40, REST, 'io')],
+    # dying: the blow throws his head back, he reels, the knees go and he drops on them, sways, then the grown side takes him
+    # over (forward, onto his plate side) and he hits the floor, the great arm flung on top
+    'death': [(0.00, dict(lean=-0.05, lunge=-1.8, hpitch=0.6, mouth=1.0, crouch=0.35, roll=-0.1, hL=(10.8, 14.0, -1.0), hR=(-15.0, 13.0, 1.0), sword=False, glow=1.0, spread=0.6, twitch=1.0), 'io'),
+              (0.12, dict(lean=0.2, lunge=-2.4, hpitch=0.3, mouth=0.7, crouch=0.8, roll=-0.06, yaw=0.15, hL=(9.6, 9.0, 0.5), hR=(-14.0, 7.0, 2.0), glow=0.7, spread=1.0, twitch=0.3, legs=((-0.4, 0.3), (0.2, 0.0))), 'io'),
+              (0.28, dict(lean=0.36, lunge=-1.4, hpitch=0.0, mouth=0.5, crouch=1.0, kneel=0.4, roll=0.0, hL=(8.8, 6.0, 2.0), hR=(-12.5, 4.5, 2.5), glow=0.5, twitch=0.0), 'in'),
+              (0.40, dict(lean=0.5, lunge=-0.6, hpitch=-0.25, crouch=1.0, kneel=1.0, roll=0.04, hL=(8.0, 3.6, 4.0), hR=(-12.0, 2.4, 3.6), glow=0.45), 'in'),
+              (0.54, dict(lean=0.3, lunge=-0.3, hpitch=0.25, mouth=0.8, roll=-0.06), 'out'),
+              (0.72, dict(lean=0.58, lunge=0.1, hpitch=-0.35, mouth=0.4, roll=-0.1, hL=(7.4, 3.0, 5.0), hR=(-12.0, 2.0, 4.0), glow=0.35), 'io'),
+              (0.86, dict(lean=0.6, lunge=0.3, fall=0.25, side=-0.7, hL=(8.0, 4.0, 6.0), hR=(-12.5, 6.0, 6.0)), 'io'),
+              (1.04, dict(fall=0.95, lunge=0.4, hL=(7.0, 3.0, 8.0), hR=(-10.0, 12.0, 11.0), glow=0.25, hpitch=-0.2), 'in3'),
+              (1.12, dict(fall=1.6, lean=0.5, hL=(6.0, 3.0, 9.0), hR=(-6.0, 14.0, 14.0), hpitch=0.1, mouth=0.6, glow=0.15), 'in'),
+              (1.20, dict(fall=1.47, hR=(-5.6, 14.6, 14.4), hpitch=0.15), 'out'),
+              (1.32, dict(fall=1.56, hL=(6.0, 2.6, 9.4), hR=(-5.0, 14.6, 14.6), hpitch=0.2, mouth=0.7, glow=0.0), 'io')],
+}
+TL['death'] = [(t, dict(k, sword=False), e) for t, k, e in TL['death']]
+# the frames: when along each timeline they are drawn, and how long the last one holds
+SAMPLES = {
+    'slam': ([0.07, 0.15, 0.22, 0.31, 0.38, 0.45, 0.53, 0.62, 0.74, 0.86, 0.98, 1.04, 1.08, 1.12, 1.16, 1.20, 1.25, 1.31, 1.40, 1.50,
+              1.64, 1.80, 1.98, 2.12, 2.28, 2.33, 2.38, 2.44, 2.52, 2.62, 2.74, 2.86], 0.08),
+    'sweep': ([0.08, 0.17, 0.26, 0.34, 0.47, 0.60, 0.70, 0.75, 0.78, 0.81, 0.84, 0.87, 0.90, 0.93, 0.96, 1.01, 1.07, 1.14, 1.24, 1.36, 1.48], 0.1),
+    'charge': ([0.07, 0.14, 0.22, 0.30, 0.40, 0.50, 0.62], 0.08),
+    'skid': ([0.0, 0.06, 0.12, 0.2, 0.3, 0.38, 0.48, 0.6], 0.1),
+    'hurt': ([0.0, 0.05, 0.12, 0.2, 0.32, 0.42], 0.08),
+    'stagger': ([0.03, 0.08, 0.15, 0.22, 0.30, 0.38, 0.46, 0.54, 0.64, 0.76, 0.88, 1.0, 1.12, 1.24], 0.08),
+    'daze': ([0.03, 0.08, 0.16, 0.26, 0.38, 0.5, 0.62, 0.74, 0.86, 1.0, 1.16, 1.3], 0.1),
+    'death': ([0.0, 0.08, 0.16, 0.24, 0.32, 0.40, 0.48, 0.58, 0.70, 0.80, 0.90, 0.98, 1.04, 1.09, 1.12, 1.16, 1.22, 1.32], 0.4),
+}
+# events, at times along the timelines (each fires on the frame it falls in)
+EVENTS = {'slam': [(0.62, 'tell'), (0.98, 'swing'), (1.20, 'impact'), (1.64, 'strain'), (1.98, 'strain'), (2.28, 'strain'), (2.38, 'free')],
+          'sweep': [(0.34, 'tell'), (0.75, 'swing')],
+          'charge': [(0.22, 'roar'), (0.46, 'tell')],
+          'skid': [(0.06, 'brace'), (0.38, 'stumble')],
+          'stagger': [(0.54, 'roar')], 'daze': [(0.06, 'thud')],
+          'death': [(0.40, 'knees'), (1.12, 'thud')]}
+# phases, as [first, last] frames (inclusive), for brute.js: what can be interrupted, when he turns, when the blade cuts
+PHASE_T = {'slam': {'wind': (0, 0.97), 'tell': (0.62, 0.97), 'swing': (0.98, 1.19), 'impact': (1.2, 1.2), 'stuck': (1.25, 2.37), 'free': (2.38, 2.38), 'recover': (2.44, 9)},
+           'sweep': {'wind': (0, 0.74), 'tell': (0.34, 0.74), 'cut': (0.75, 0.97), 'follow': (1.01, 9)},
+           'charge': {'tell': (0.46, 9)}}
+LOOPS = {'idle': (12, 130), 'walk': (16, None), 'run': (8, None)}
+ORDER = ['idle', 'walk', 'slam', 'sweep', 'charge', 'run', 'skid', 'hurt', 'stagger', 'daze', 'death']
+
+
+def _resolve(keys):
+    """each key carries forward what it doesn't set; the sword's rest is made a direction so it can be eased"""
+    out = []; cur = dict(BASE)
+    for t, k, e in keys:
+        cur = dict(cur); cur.update(BASE if k is REST else {}); cur.update(k if k is not REST else {})
+        if k is REST: cur['sd'] = None
+        out.append((t, cur, e))
+    return out
+
+
+def _sdv(D):
+    if not D['sword']: return [-0.3, -0.6, 0.7]
+    return nrm(list(D['sd'])) if D['sd'] is not None else rest_dir(list(D['hR']), D['rest'], D['tipup'])
+
+
+def _mix(a, b, u):
+    out = {}
+    for k in a:
+        x, y = a[k], b[k]
+        if k == 'sd': continue
+        if isinstance(x, bool) or isinstance(y, bool) or x is None or y is None: out[k] = x if u < 0.5 else y
+        elif isinstance(x, tuple) and isinstance(x[0], tuple): out[k] = tuple(tuple(p + (q - p) * u for p, q in zip(xa, ya)) for xa, ya in zip(x, y))
+        elif isinstance(x, tuple): out[k] = tuple(p + (q - p) * u for p, q in zip(x, y))
+        else: out[k] = x + (y - x) * u
+    out['sd'] = nrm(lerp(_sdv(a), _sdv(b), u)) if a['sword'] or b['sword'] else None
+    return out
+
+
+_RES = {}
+
+
+def at(kind, t):
+    """the drivers of a timeline at time t"""
+    R = _RES.get(kind) or _RES.setdefault(kind, _resolve(TL[kind]))
+    if t <= R[0][0]: D = _mix(R[0][1], R[0][1], 0)
+    elif t >= R[-1][0]: D = _mix(R[-1][1], R[-1][1], 0)
+    else:
+        for (t0, a, _), (t1, b, e) in zip(R, R[1:]):
+            if t0 <= t <= t1: D = _mix(a, b, EASE[e]((t - t0) / (t1 - t0))); break
+    return D
+
+
+def timeline(kind, t):
+    D = at(kind, t)
+    # the hips lead the shoulders (their turn taken a little ahead in time), the blade trails the hand (a little behind)
+    if D['hyaw'] is None: D['hyaw'] = 0.55 * at(kind, t + 0.06)['yaw']
+    if kind != 'death':
+        D['sd'] = nrm(lerp(D['sd'], at(kind, max(0.0, t - 0.03))['sd'], 0.5)) if D['sd'] is not None else None
+    return D
+
+
+def _frames():
+    cols, anims = [], {}
+    for k in ORDER:
+        if k in LOOPS:
+            n, ms = LOOPS[k]; anims[k] = {'from': len(cols), 'frames': n, 'ms': ms or 80, 'loop': True}
+            cols += [(k, i) for i in range(n)]
+        else:
+            ts, last = SAMPLES[k]
+            ms = [int(round((b - a) * 1000)) for a, b in zip(ts, ts[1:])] + [int(round(last * 1000))]
+            anims[k] = {'from': len(cols), 'frames': len(ts), 'ms': ms, 'loop': False}
+            cols += [(k, i) for i in range(len(ts))]
+    return cols, anims
+
+
+COLS, ANIMS = _frames()
+
+
+def frame_index(kind, t):
+    """the frame of an animation a time along its timeline falls in"""
+    ts = SAMPLES[kind][0]; i = 0
+    while i + 1 < len(ts) and ts[i + 1] <= t + 1e-6: i += 1
+    return i
+
+
+def anim_meta():
+    ev = {k: {} for k in EVENTS}
+    for k, L in EVENTS.items():
+        for t, name in L:
+            i = frame_index(k, t)
+            while str(i) in ev[k]: i += 1
+            ev[k][str(i)] = name
+    ph = {k: {p: [frame_index(k, a), frame_index(k, b)] for p, (a, b) in P.items()} for k, P in PHASE_T.items()}
+    return ev, ph
 
 
 def drivers(kind, i):
     D = dict(BASE)
     if kind == 'idle':
-        ph = i / 8 * 2 * math.pi; br = (1 - math.cos(ph)) / 2
-        D.update(br=br, crouch=0.33 + 0.12 * br, lean=0.36 - 0.05 * br, hR=(-14.4, 6.6 + 0.6 * br, 4.0), hL=(8.4, 7.4 + 0.5 * br, 1.2 - 0.3 * br),
-                 glow=0.35 + 0.5 * br, mouth=0.15 + 0.3 * br, hpitch=0.06 * br)
-    elif kind == 'walk' or (kind == 'charge' and i >= 3):
-        run = kind == 'charge'
-        ph = (i if not run else i - 3) / (12 if not run else 6) * 2 * math.pi; s, c = math.sin(ph), math.cos(ph)
-        D.update(stride=1.0 if not run else 1.5, legs=((s, max(0.0, c)), (-s, max(0.0, -c))), sway=1.1 * s if not run else 0.4 * s,
-                 crouch=(0.32 + 0.32 * math.sin(ph - 1.7) ** 2) if not run else (0.55 + 0.3 * math.sin(ph - 1.4) ** 2),
-                 roll=0.07 + 0.1 * s if not run else 0.05 + 0.05 * s, yaw=0.13 * s if not run else 0.6 + 0.08 * s,
-                 lean=0.38 + 0.03 * math.cos(2 * ph) if not run else 0.78, glow=0.5 if not run else 0.9,
-                 hR=(-9.4 + 0.3 * s, 7.2 + 0.4 * math.cos(2 * ph), -1.2 + 1.2 * s) if not run else (-9.4, 6.6, -4.0 + 0.6 * s),
-                 rest=2.55 if not run else 2.65, bw=0.15,
-                 hL=(8.2, 7.6, 1.2 - 3.6 * s) if not run else (5.8, 9.6, 4.6 + 1.2 * s), mouth=0.2 if not run else 0.85,
-                 hpitch=0.04 * c if not run else -0.15)
+        # heavy breathing: the chest and the great shoulder heave, the mouth opens on the breath out; the rot shoulder twitches
+        ph = i / 12 * 2 * math.pi; br = (1 - math.cos(ph)) / 2
+        tw = {7: 1.0, 8: -0.5, 9: 0.3}.get(i, 0.0)
+        D.update(br=br, crouch=0.32 + 0.14 * br, lean=0.37 - 0.07 * br, hR=(-14.4, 6.6 + 0.8 * br, 4.0 + 0.3 * br), hL=(8.4, 7.4 + 0.6 * br, 1.2 - 0.4 * br),
+                 glow=0.35 + 0.55 * br, mouth=0.1 + 0.45 * max(0.0, math.sin(ph - 0.6)), hpitch=0.1 * br - 0.04, twitch=tw, roll=0.07 + 0.02 * br,
+                 tipup=0.02 * tw)
+    elif kind == 'walk':
+        # a lumbering stride: down on the planted foot as it takes the weight, up over it as the other passes; the hips swing ahead
+        # of the shoulders; the heavy side dips when its foot lands; the sword trails, its point dragging and bouncing on the stone
+        ph = i / 16 * 2 * math.pi; s, c = math.sin(ph), math.cos(ph)
+        # (the left foot lands at frame 4, the right at 12)
+        bob = 0.5 + 0.5 * math.cos(2 * ph - 0.4)                        # 1 passing, 0 just after a foot lands (taking the weight)
+        dipR = max(0.0, -math.sin(ph - 0.25)) ** 2                        # the right foot's landing (the heavy side)
+        bounce = max(0.0, math.cos(2 * (ph - math.pi / 2 - 0.2))) ** 3     # the dragged point jumps on each footfall
+        D.update(stride=1.4, legs=((s, max(0.0, c) * 0.9), (-s, max(0.0, -c) * 0.9)), sway=1.3 * s,
+                 crouch=0.5 - 0.3 * bob, roll=0.06 + 0.12 * s + 0.05 * dipR, hyaw=0.22 * s, yaw=-0.1 * math.sin(ph - 0.5),
+                 lean=0.4 + 0.04 * (1 - bob), glow=0.5, hR=(-9.6 + 0.5 * s, 7.0 + 0.6 * bob, -1.6 + 1.8 * math.sin(ph - 0.7)),
+                 rest=2.55 + 0.06 * math.sin(ph - 0.7), bw=0.15, tipup=0.06 * bounce,
+                 hL=(8.2, 7.6 + 0.3 * bob, 1.0 - 4.0 * s), mouth=0.2 + 0.15 * (1 - bob), hpitch=0.06 * c - 0.04 * (1 - bob))
+    elif kind == 'run':
+        ph = i / 8 * 2 * math.pi; s, c = math.sin(ph), math.cos(ph)
+        bob = 0.5 + 0.5 * math.cos(2 * ph - 0.3)
+        bounce = max(0.0, math.cos(2 * (ph - math.pi / 2 - 0.25))) ** 3
+        D.update(stride=1.9, legs=((s, max(0.0, c) * 1.2), (-s, max(0.0, -c) * 1.2)), sway=0.6 * s,
+                 crouch=0.8 - 0.35 * bob, roll=0.05 + 0.08 * s, yaw=0.6 + 0.08 * s, hyaw=0.3 + 0.2 * s, lean=0.8 + 0.05 * bob, glow=0.9,
+                 hR=(-9.4, 6.6 + 0.8 * bob, -4.0 + 1.0 * s), rest=2.65, bw=0.15, tipup=0.09 * bounce,
+                 hL=(5.8, 9.6 + 0.6 * bob, 4.6 + 1.6 * s), mouth=0.85, hpitch=-0.15 + 0.05 * c, spread=0.3)
     else:
-        T = TABLES[kind]; k = T[min(i, len(T) - 1)]
-        D.update(k)
-        if kind == 'charge': D['legs'] = k.get('legs')
+        D = timeline(kind, SAMPLES[kind][0][i])
+    if D['hyaw'] is None: D['hyaw'] = 0.4 * D['yaw']
     if D['tremble']:
         D['lunge'] += 0.25 * D['tremble']; D['roll'] += 0.02 * D['tremble']
+    return D
+
+
+def drivers_t(kind, t):
+    """(for the smears: the drivers between frames)"""
+    D = timeline(kind, t)
+    if D['hyaw'] is None: D['hyaw'] = 0.4 * D['yaw']
     return D
 
 
@@ -217,14 +398,14 @@ UPR, FOR = 7.4, 7.0            # the great arm
 UPL, FOL = 5.4, 5.2            # the man's arm
 
 
-def pose(kind, i, broken=False):
-    D = drivers(kind, i); J = {'D': D}
+def pose(kind, i, broken=False, D=None):
+    D = D or drivers(kind, i); J = {'D': D}
     cr = D['crouch']; lean, yaw, roll, lunge = D['lean'], D['yaw'], D['roll'], D['lunge']
     kneel = D['kneel']
     py = HIP - 2.6 * cr - 4.6 * kneel + 0.5 * D['br']
     pel = v(D['sway'], py, lunge)
     T = lambda p: roty(rotz(rotx(p, lean, pel), roll, pel), yaw, pel)           # the trunk's frame
-    T0 = lambda p: roty(rotx(p, lean * 0.25, pel), yaw * 0.4, pel)              # the hips': they follow the trunk a little
+    T0 = lambda p: roty(rotx(p, lean * 0.25, pel), D['hyaw'], pel)               # the hips': they lead the trunk's turn
     J['pel'] = pel
     b = D['br']
     J['waist'] = T(add(pel, [0, 3.6, 0.3]))
@@ -232,7 +413,8 @@ def pose(kind, i, broken=False):
     J['hump'] = T(add(pel, [-1.6, 11.4 + 0.5 * b, -2.0]))
     J['neck'] = T(add(pel, [0.8, 11.6 + 0.4 * b, 2.4]))
     J['shR'] = T(add(pel, [-8.6, 11.0 + 0.7 * b, 0.4]))
-    J['massR'] = T(add(pel, [-5.6, 12.2 + 0.8 * b, -0.8]))
+    tw = D['twitch']
+    J['massR'] = T(add(pel, [-5.6 - 0.5 * tw, 12.2 + 0.8 * b + 0.8 * tw, -0.8 + 0.3 * tw]))      # (the twitch: the grown shoulder jerks up and out)
     J['shL'] = T(add(pel, [7.0, 8.8 + 0.4 * b, 0.2]))
     J['belt'] = T(add(pel, [0, 1.6, 0.2]))
     # the head: low and forward between the shoulders, shifted to the man's side by the growth
@@ -262,7 +444,7 @@ def pose(kind, i, broken=False):
     # arms: the great right arm and the man's left
     hR = list(D['hR'])
     if D['sword']:
-        sd = nrm(list(D['sd'])) if D['sd'] is not None else rest_dir(hR, D['rest'])
+        sd = nrm(list(D['sd'])) if D['sd'] is not None else rest_dir(hR, D['rest'], D['tipup'])
     else:
         sd = nrm([-0.3, -0.6, 0.7])
     J['sd'] = sd
@@ -270,10 +452,9 @@ def pose(kind, i, broken=False):
         hR = add(hR, [0, 0.25 * D['tremble'], 0])
     el, hd = ik(J['shR'], hR, UPR, FOR, nrm(add(scl(J['axes'][0], -1.6), [0, -0.2, -0.7])))
     J['elR'], J['handR'] = el, hd
-    if D['two'] and D['sword']:
-        tL = add(hd, scl(sd, -2.2))
-    else:
-        tL = list(D['hL'])
+    tL = list(D['hL'])
+    if D['two'] > 0 and D['sword']:
+        tL = lerp(tL, add(hd, scl(sd, -2.2)), min(1.0, D['two']))
     el, hd2 = ik(J['shL'], tL, UPL, FOL, nrm(add(J['axes'][0], [0, -0.4, -0.7])))
     J['elL'], J['handL'] = el, hd2
     # the sword: grip, guard, blade; its flat turned by bw (0: the flat to the sky, 1: the edge down)
@@ -840,24 +1021,27 @@ def face(F, key, S, J, V, ids, D):
 
 # ---------------------------------------------------------------- render
 # the swings' smears: (anim, frame) -> how much of the way from the previous key the smear reaches back (1: all of it)
-SMEARS = {('slam', 4): 0.75, ('sweep', 3): 0.55, ('sweep', 4): 0.8, ('sweep', 5): 0.8, ('sweep', 6): 0.35}
-SM = [(58, 64, 84), (118, 130, 154), (178, 190, 208), (226, 232, 238)]          # dark tail, body, leading edge, the hot line at the edge
+SMEAR_T = {'slam': [(1.03, 1.21), (2.36, 2.46)], 'sweep': [(0.77, 1.08)]}      # when the blade is fast enough to smear
+SMEAR_WIN = 0.065                                                      # how far back in time a smear reaches
+SMEAR_MIN = 13.0                                                       # (px the point must have moved in that time to leave one)
+SM = [(50, 56, 76), (100, 112, 136), (156, 168, 190), (212, 220, 232)]          # dark tail, body, leading edge, the hot line at the edge
 
 
 def smear(F, im, V, kind, i, J1):
-    """a solid crescent swept by the blade from the previous key to this one: stepped tones (dark at the tail, pale toward the
+    """a solid crescent swept by the blade over the last moment of the timeline: stepped tones (dark at the tail, pale toward the
     blade, a bright line along the path of the point), drawn behind what is nearer than it and never over the sword itself"""
-    back = SMEARS.get((kind, i))
-    if not back: return im
-    J0 = pose(kind, i - 1)
-    n = 14
-    def blade(t):
-        h = lerp(J0['handR'], J1['handR'], t); d = nrm(lerp(J0['sd'], J1['sd'], t))
-        return h, d
+    if kind not in SMEAR_T or not J1['D']['sword']: return im
+    t1 = SAMPLES[kind][0][i]; t0 = max(0.0, t1 - SMEAR_WIN)
+    if not any(a <= t1 <= b for a, b in SMEAR_T[kind]): return im
+    if t1 - t0 < 0.02: return im
+    J0 = pose(kind, None, D=drivers_t(kind, t0))
+    a_, b_ = V.p(J0['tip']), V.p(J1['tip'])
+    if math.hypot(a_[0] - b_[0], a_[1] - b_[1]) < SMEAR_MIN: return im
+    n = 12
+    Js = [pose(kind, None, D=drivers_t(kind, t0 + (t1 - t0) * k / n)) for k in range(n)] + [J1]
     samples = []
     for k in range(n + 1):
-        t = 1 - back + back * k / n
-        h, d = blade(t)
+        h, d = Js[k]['handR'], Js[k]['sd']
         L0 = L_GUARD + 0.4 + L_BLADE
         q = []
         tt = k / n; w = 0.1 + 0.34 * tt                                              # the band widens from the tail to the blade
@@ -1023,7 +1207,7 @@ if __name__ == '__main__':
     variants = [False, True] if not (only or anims) else ([True] if brk == '1' else [False, True] if brk == 'both' else [False])
     jobs = [(d, k, i, br) for br in variants for d in rows for k, i in cols]
     extras = os.environ.get('EXTRAS') == '1'
-    if extras: jobs = []
+    if extras or os.environ.get('PATCH'): jobs = []
     from multiprocessing import Pool
     with Pool(4) as pool: F = dict(pool.map(_job, jobs, chunksize=2))
     sheets = {br: Image.new('RGBA', (W * len(cols), H * len(rows)), (0, 0, 0, 0)) for br in variants}
@@ -1038,6 +1222,21 @@ if __name__ == '__main__':
             G = Image.new('RGBA', sheets[br].size, (70, 64, 72, 255)); G.alpha_composite(sheets[br])
             if not br and os.environ.get('CRACKS'): G.alpha_composite(Image.fromarray(np.where((np.array(cks)[:, :, 3:] > 0), np.concatenate([np.array(cks)[:, :, :3], np.full(cks.size[::-1] + (1,), 255, np.uint8)], 2), 0).astype(np.uint8), 'RGBA'))
             G.resize((G.width * Z, G.height * Z), Image.NEAREST).save(sys.argv[1].replace('.png', '_broken.png') if br else sys.argv[1])
+    patch = os.environ.get('PATCH')
+    if patch:                                                         # re-render these animations into the installed sheets (same layout)
+        names = patch.split(','); cols = COLS
+        jobs = [(d, k, i, br) for br in (False, True) for d in ROWS for k, i in COLS if k in names]
+        with Pool(4) as pool: F = dict(pool.map(_job, jobs, chunksize=2))
+        sh = {False: Image.open(os.path.join(OUT, 'brute_sheet.png')).convert('RGBA'), True: Image.open(os.path.join(OUT, 'brute_broken.png')).convert('RGBA')}
+        ck = Image.open(os.path.join(OUT, 'brute_cracks.png')).convert('RGBA')
+        assert sh[False].width == W * len(COLS), 'the installed sheet has another layout: render it whole'
+        blank = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        for (d, k, i, br), (im, c_) in F.items():
+            x, y = COLS.index((k, i)) * W, ROWS.index(d) * H
+            sh[br].paste(blank, (x, y)); sh[br].paste(im, (x, y))
+            if not br: ck.paste(blank, (x, y)); ck.paste(c_, (x, y))
+        sh[False].save(os.path.join(OUT, 'brute_sheet.png')); sh[True].save(os.path.join(OUT, 'brute_broken.png')); ck.save(os.path.join(OUT, 'brute_cracks.png'))
+        only = None; anims = None; extras = True
     if not (only or anims):
         os.makedirs(OUT, exist_ok=True)
         if not extras:
@@ -1055,17 +1254,21 @@ if __name__ == '__main__':
             for k, i in COLS:
                 q = points(d, k, i)
                 for f in q: P[d][f].append(q[f])
+        EV, PH = anim_meta()
         json.dump({'image': 'brute_sheet.png', 'broken': 'brute_broken.png', 'cracks': 'brute_cracks.png', 'shadow': 'brute_shadow.png',
                    'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS, 'columns': ['%s %d' % (k, i + 1) for k, i in COLS],
                    'animations': ANIMS, 'head_r': [6, 6],
-                   'strike': {'slam': {'raise': 2, 'impact': 5, 'free': 8}, 'sweep': {'glint': 1, 'from': 3, 'to': 6}, 'charge': {'run': 3}},
+                   'strike': {'slam': {'raise': PH['slam']['tell'][0], 'impact': PH['slam']['impact'][0], 'free': PH['slam']['free'][0]},
+                              'sweep': {'glint': PH['sweep']['tell'][0], 'from': PH['sweep']['cut'][0], 'to': PH['sweep']['cut'][1]}},
+                   'events': EV, 'phases': PH, 'contacts': {'walk': [4, 12], 'run': [2, 6]}, 'cycle_px': {'walk': 45, 'run': 61},
                    'points': {'fields': ['x', 'g', 'h', 'front'], 'rows': P,
                               'notes': 'per row, per column of the sheet: hand (the great hand), tip and guard of the sword, shL (the armoured shoulder), chest: [x across, g down the screen on the ground, h up, front: nearer the viewer than the chest]; head: its centre in frame pixels'},
                    'sword': {'image': 'brute_sword.png', 'frame': {'w': SW_W, 'h': SW_H}, 'anchor': {'x': SW_W // 2, 'y': SW_H // 2}, 'angles': 16, 'notes': 'frame k: the point toward screen angle k * 22.5 deg (0 east, clockwise)'},
                    'debris': {'image': 'brute_debris.png', 'frame': {'w': DB_W, 'h': DB_H}, 'anchor': {'x': DB_W // 2, 'y': DB_H // 2 + 4}, 'pieces': {'pauldron': [0, 1, 2, 3], 'breastplate': [4, 5, 6, 7]}},
                    'notes': ['every direction is the figure turned, not mirrored', 'brute_broken.png: the same frames with the pauldron and half breastplate gone',
                              'brute_cracks.png: crack pixels over brute_sheet.png; alpha 255 - level (1..3): draw the levels reached',
-                             'slam: the blade sinks into the floor on frame 6 (index 5) and is stuck through index 7; sweep: the cut runs from index 3 to 6',
+                             'each animation plays its frames for its ms; events: per animation, frame index -> what happens on entering it; phases: [first, last] frame of each part',
+                             'walk and run are played by distance (contacts: the frames a foot lands on)',
                              'death frames have no sword: he drops it as he dies (brute_sword.png lies where it fell)']},
                   open(os.path.join(OUT, 'brute_sheet.json'), 'w'), indent=None, separators=(',', ':'))
     print('written brute', len(F), 'frames')

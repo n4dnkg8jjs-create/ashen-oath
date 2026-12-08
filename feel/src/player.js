@@ -1235,3 +1235,165 @@ class Lodged {
   }
   draw() {}
 }
+
+// ------------------------------------------------------------------ HIS DEATH
+// The knight dies on his own frames (sprites/knight/death/, rendered by source/make_knight.py with KNIGHT_DEATH=1 for each
+// look): four ways down, in all eight facings, chosen by what killed him (src/ui.js decides: UI.die):
+//   front   struck down: he reels back a step, his knees go, he drops onto them, sways, and falls on his face
+//   thrown  a great blow takes him off his feet: through the air, onto his back with a thud, over his shoulders, still on his face
+//   burn    flame or bile: hands to his helm, he folds and sinks, catches himself on his hands, curls up; he blackens and smokes
+//   crush   the crusher or the falling stone: he buckles and is driven flat in a burst of blood
+// His weapon is not in those frames: it leaves his hand as its own sprite, tumbles, clatters and lies where it fell (DroppedArm).
+// Blood pools out from under him once he is down, a last breath of dust leaves his helm, and the body stays.
+const KnightDeath = {
+  // the frame each way he lies flat on the floor from (the pool starts there), and the keys where he hits the floor
+  LIE: { front: 7, thrown: 3, burn: 6, crush: 1 },
+  HITS: { front: { 3: 0.5, 7: 1 }, thrown: { 3: 1.1, 6: 0.6 }, burn: { 3: 0.4, 5: 0.4, 6: 0.6 }, crush: { 1: 0.8, 2: 1 } },
+  UPRIGHT: { front: 4, thrown: -1, burn: 3, crush: 0 },
+  BLEED: { front: 1, thrown: 1, burn: 0.35, crush: 1.7 },
+  ok() { return typeof Pack !== 'undefined' && !!Pack.ok && !!this.pack(); },
+  pack() {
+    if (this._p !== undefined) return this._p;
+    const j = Pack.J('knight/death/knight_death.json'); if (!j) return (this._p = null);
+    const sheets = {}; for (const look in j.images) { const im = Pack.I('knight/death/' + j.images[look]); if (im) sheets[look] = new Sheet(im, j.frame.w, j.frame.h, j.feet.x, j.feet.y); }
+    if (!sheets.plate) return (this._p = null);
+    const anim = {}; for (const k in j.animations) anim[k] = new Anim(j.animations[k]);
+    const dj = j.dropped, di = dj && Pack.I('knight/death/' + dj.image);
+    return (this._p = { j, sheets, anim, meta: j.frames, dropped: di ? new Sheet(di, dj.frame.w, dj.frame.h, dj.frame.w / 2, dj.frame.h / 2) : null, rows: dj ? dj.rows : [] });
+  },
+  // P: the knight; ang: the way the killing blow drove him (from what struck him toward him); kind: front | thrown | burn | crush
+  start(G, P, ang, kind) {
+    const K = this.pack(); if (!K || !K.anim[kind]) return false;
+    const face = kind === 'burn' || kind === 'crush' ? (P.state === 'roll' ? P.moveDir : P.aim) : ang + Math.PI;
+    const D = P.dying = { kind, t: 0, rt: 0, row: rowOf(face), ang, x0: P.x, y0: P.y, z: 0, vz: 0, last: -1, rest: -1, pool: 0, armed: true, char: 0, smokeT: 0, breath: false };
+    D.sheet = K.sheets[P.armour] || K.sheets.plate; D.an = K.anim[kind];
+    D.air = kind === 'thrown' ? D.an.start(3) : 0;                       // (thrown: up and back until his back hits the floor)
+    if (kind === 'thrown') { const tv = D.air || 0.24; D.vz = 0.5 * 520 * tv; D.vx = Math.cos(ang) * 44 / tv; D.vy = Math.sin(ang) * 30 / tv; }
+    else if (kind === 'front') { D.vx = Math.cos(ang) * 26; D.vy = Math.sin(ang) * 18; }
+    else { D.vx = Math.cos(ang) * 10; D.vy = Math.sin(ang) * 7; }
+    P.vx = P.vy = 0; P.z = 0;
+    if (kind === 'crush') this.crushBurst(G, P);
+    if (kind === 'burn') { Light.flash(P.x, P.y - 14, 50, '255,140,60', 0.16); FX.ember(P.x, P.y - 18, 14, 40); }
+    return true;
+  },
+  meta(D, i) { const K = this.pack(); return K.meta[ROWS[D.row] + '/' + D.kind + i]; },
+  // a frame point (from the JSON) in the world: its ground point, and its height
+  at(P, m) { const D = P.dying; return { x: P.x + m[0] - 48, y: P.y + m[1] - 72 + (m[2] || 0), h: (m[2] || 0) + D.z }; },
+  index(D) { return D.an.index(D.t); },
+  update(G, P, dt) {
+    const D = P.dying; if (!D) return;
+    // his own clock: slowed in the first moments of the blow (the world is in slow motion), then at speed
+    D.rt += dt; const k = lerp(0.5, 1, clamp(D.rt / 0.7, 0, 1)); D.t += dt * k;
+    const A = G.arena, i = this.index(D), sdt = dt * k;
+    // carried by the blow: across the floor (and, thrown, through the air), stopping against walls
+    if (D.vx || D.vy) {
+      const fr = D.kind === 'thrown' ? (D.z > 0 ? 1 : Math.pow(0.02, sdt)) : Math.pow(D.kind === 'front' && i < 2 ? 0.2 : 0.004, sdt);
+      const col = A.move(P, D.vx * sdt, D.vy * sdt, 4); if (col.hitX) D.vx *= -0.2; if (col.hitY) D.vy *= -0.2;
+      D.vx *= fr; D.vy *= fr; if (Math.hypot(D.vx, D.vy) < 2) D.vx = D.vy = 0;
+      if (D.kind === 'thrown' && D.z <= 0 && i >= 3 && D.t > D.air + 0.02 && !D.slid) { D.slid = true; D.vx *= 0.35; D.vy *= 0.35; }
+    }
+    if (D.kind === 'thrown' && (D.z > 0 || D.vz > 0)) { D.vz -= 520 * sdt; D.z = Math.max(0, D.z + D.vz * sdt); if (D.z <= 0) D.vz = 0; }
+    // each new key: the weapon leaving his hand, the body meeting the floor
+    if (i !== D.last) { for (let q = D.last + 1; q <= i; q++) this.key(G, P, D, q); D.last = i; }
+    if (D.rest < 0 && D.t >= D.an.total) D.rest = D.t;
+    // the pool: once he is down, blood spreads out from under him (a little from a burned man), fresh for a while, then slower
+    const lie = i >= this.LIE[D.kind] && D.z <= 0;
+    if (lie && typeof Blood !== 'undefined' && Blood.floor) {
+      D.pool += dt; const m = this.meta(D, i).pool, x = P.x + m[0] - 48, y = P.y + m[1] - 72;
+      const rate = this.BLEED[D.kind] * clamp(1.4 - D.pool * 0.16, 0.12, 1.4), R = Math.min(9, 2 + D.pool * 2.2);
+      for (let n = 0; n < 3; n++) if (rnd() < dt * 26 * rate) { const a = rr(0, TAU), r = Math.sqrt(rnd()) * R; Blood.floor.deposit(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.6, rr(0.35, 0.8) * rate, Blood.time); }
+    }
+    // burned: he blackens as he goes down, and smokes for a long while after (embers early on)
+    if (D.kind === 'burn') {
+      D.char = Math.min(0.62, D.char + dt * 0.45);
+      if ((D.smokeT -= dt) <= 0) {
+        D.smokeT = D.rt < 2 ? 0.05 : D.rt < 6 ? 0.12 : 0.3;
+        const c = this.at(P, this.meta(D, i).chest);
+        if (D.rt < 9) {
+          FX.puff(c.x + rr(-4, 4), c.y, 1, 6, -Math.PI / 2, rnd() < 0.5 ? '#2a2628' : '#3c3638');
+          const p = FX.dust[FX.dust.length - 1]; if (p) { p.z = c.h + rr(0, 4); p.vz = rr(14, 26); p.r = rr(1.6, 3.2); p.life = p.max = rr(0.9, 1.6); p.vx *= 0.4; p.vy *= 0.3; }
+          if (D.rt < 2.5 && rnd() < 0.4) FX.ember(c.x + rr(-5, 5), c.y - c.h - rr(0, 4), 1, 16);
+        }
+      }
+    }
+    // the last breath: a thin pale puff from his helm a beat after he has gone still
+    if (D.rest >= 0 && !D.breath && D.t > D.rest + 0.55 && D.kind !== 'crush') {
+      D.breath = true; const h = this.at(P, this.meta(D, i).head), g = this.meta(D, i).headG;
+      for (let n = 0; n < 3; n++) { FX.puff(P.x + g[0] - 48 + rr(-1, 1), P.y + g[1] - 72, 1, 8, rr(0, TAU), '#b4aebe'); const p = FX.dust[FX.dust.length - 1]; if (p) { p.z = Math.max(1, h.h - 1); p.vz = rr(3, 7); p.life = p.max = rr(0.7, 1.1); p.r = rr(1.2, 2); } }
+      Audio2.play('breath', 0.4);
+    }
+  },
+  key(G, P, D, q) {
+    // the weapon: it slips from his hand as his knees go (front), is flung (thrown), let fall (burn), knocked away (crush)
+    const drop = { front: 1, thrown: 0, burn: 0, crush: 0 }[D.kind];
+    if (q === drop && D.armed) { D.armed = false; this.dropArm(G, P, D, q); }
+    const hit = this.HITS[D.kind][q]; if (!hit) return;
+    const m = this.meta(D, q), c = this.at(P, m.chest), pl = m.pool, gx = P.x + pl[0] - 48, gy = P.y + pl[1] - 72;
+    FX.puff(gx, gy, Math.round(5 + hit * 6), 24 + hit * 18, null, '#6a6470');
+    Cam.shake(0.12 + hit * 0.18); if (hit >= 1) Cam.kick(D.ang, 2);
+    Audio2.play('step', 0.5 + hit * 0.4); Audio2.play(P.armour === 'leather' ? 'leatherStep' : P.armour === 'plate' ? 'plate' : 'mail', 0.7);
+    if (hit >= 0.6) { Audio2.play('slam', 0.25 + hit * 0.2); if (D.kind !== 'burn') Audio2.play('clang', 0.25); }
+    if (D.kind !== 'burn' && typeof Blood !== 'undefined') {
+      Blood.splat(gx + rr(-2, 2), gy, 1.6 * hit);
+      for (let n = 0; n < 6 * hit; n++) Blood.drop(c.x, c.y, Math.max(2, c.h), rr(-50, 50), rr(-30, 30), rr(40, 90), rr(0.2, 0.45));
+    }
+  },
+  dropArm(G, P, D, q) {
+    const K = this.pack(); if (!K.dropped) return;
+    const w = P.weapon, row = K.rows.indexOf(w); if (row < 0 || (w === 'spear' && !(P.spears > 0))) return;
+    const m = this.meta(D, q).hand, h = this.at(P, m), a = D.ang, s = D.kind === 'thrown' ? 1 : D.kind === 'crush' ? 0.8 : 0.35;
+    const side = (rnd() < 0.5 ? -1 : 1) * rr(0.4, 1.2), dir = D.kind === 'front' ? a + Math.PI + side : a + side * 0.6;
+    G.hazards.push(new DroppedArm(K.dropped, row, h.x, h.y, Math.max(4, h.h), Math.cos(dir) * 90 * s + rr(-10, 10), Math.sin(dir) * 60 * s, rr(60, 110) * (0.6 + s * 0.6), rr(-1, 1) * (8 + 14 * s)));
+  },
+  crushBurst(G, P) {
+    Blood.spray(P.x, P.y, 6, rr(0, TAU), Math.PI, 70, 220, { vzMin: 30, vzMax: 120 }); Blood.mistPuff(P.x, P.y, 8, 0, 14, 80);
+    for (let k = 0; k < 7; k++) Gore.chunk(P.x, P.y, 6, rr(0, TAU), rr(50, 160), { bleed: 0.8 });
+    Gore.chunk(P.x, P.y, 6, rr(0, TAU), rr(60, 120), { bone: true, bleed: 0.3 });
+    for (let k = 0; k < 6; k++) Blood.splat(P.x + rr(-12, 12), P.y + rr(-6, 6), rr(1.5, 3));
+    Audio2.play('gore'); Audio2.play('splat');
+  },
+  drawShadow(c, P) {
+    const D = P.dying; if (!D) return;
+    const i = this.index(D), up = i <= this.UPRIGHT[D.kind] || D.z > 0;
+    if (!up) return;
+    c.globalAlpha = D.z > 0 ? clamp(1 - D.z / 40, 0.3, 1) : 1; Pack.knightShadow.draw(c, 0, 0, P.x, P.y); c.globalAlpha = 1;
+  },
+  draw(c, P) {
+    const D = P.dying; if (!D) return;
+    const S = D.sheet, col = D.an.col(D.t), x = P.x, y = P.y - D.z;
+    S.draw(c, col, D.row, x, y);
+    if (D.char > 0.01) S.draw(c, col, D.row, x, y, { tint: '#140c0e', alpha: D.char });
+  },
+  // where the camera and the dark settle: the middle of the body as it lies
+  centre(P) { const D = P.dying; if (!D) return { x: P.x, y: P.y }; const m = this.meta(D, this.index(D)).chest; return { x: P.x + m[0] - 48, y: P.y + m[1] - 72 - D.z }; },
+};
+
+// his weapon, fallen from his hand: it turns over as it falls, rings off the floor once or twice, and lies there
+class DroppedArm {
+  constructor(sheet, row, x, y, z, vx, vy, vz, spin) {
+    Object.assign(this, { sheet, row, x, y, z, vx, vy, vz, spin, a: 180 + rr(-35, 35), bounces: 0, rest: false, t: 0 });      // (hanging from his hand as it goes)
+  }
+  update(dt, G) {
+    if (G.slow > 0 && G.player && !G.player.alive) dt /= G.slowScale || 1;          // (it falls at speed while the world is slowed round his death)
+    this.t += dt; if (this.rest) return true;
+    this.vz -= 520 * dt; this.z += this.vz * dt; this.a += this.spin * 22.5 * dt * 2;
+    const col = G.arena.move(this, this.vx * dt, this.vy * dt, 2); if (col.hitX) this.vx *= -0.4; if (col.hitY) this.vy *= -0.4;
+    if (this.z <= 0) {
+      this.z = 0;
+      if (this.vz < -50 && this.bounces < 2) {
+        this.bounces++; this.vz = -this.vz * 0.32; this.vx *= 0.55; this.vy *= 0.55; this.spin *= 0.4;
+        Audio2.play('clang', this.bounces === 1 ? 0.7 : 0.4); Audio2.play('drop', 0.6); FX.spark(this.x, this.y, -Math.PI / 2, 3, 70); FX.puff(this.x, this.y, 2, 14);
+      } else {
+        this.vz = 0; this.vx *= Math.pow(0.002, dt); this.vy *= Math.pow(0.002, dt); this.spin *= Math.pow(0.001, dt);
+        if (Math.hypot(this.vx, this.vy) < 3) { this.rest = true; let a = ((Math.round(this.a / 22.5) * 22.5) % 360 + 360) % 360; if (a % 180 < 30 || a % 180 > 150) a += a % 180 < 90 ? 45 : -45; this.a = a; }    // (never lying straight up the screen: that reads as stuck upright in the floor)
+      }
+    }
+    return true;
+  }
+  draw(c) {
+    const k = ((Math.round(this.a / 22.5) % 16) + 16) % 16, x = Math.round(this.x), y = Math.round(this.y - this.z);
+    if (this.z > 1) { c.globalAlpha = 0.35; this.sheet.draw(c, k, this.row, x, Math.round(this.y), { tint: '#0c080e' }); c.globalAlpha = 1; }
+    else { c.globalAlpha = 0.45; this.sheet.draw(c, k, this.row, x, y + 1, { tint: '#0c080e' }); c.globalAlpha = 1; }
+    this.sheet.draw(c, k, this.row, x, y);
+  }
+}

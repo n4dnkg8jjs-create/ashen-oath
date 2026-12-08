@@ -337,7 +337,7 @@ const Ruins = {
       if (c.gone) { c.fall += dt; continue; }
       const s = c.s;
       if (c.t < 0) {
-        if (P.alive && !air && !(G.dl && G.dl.falling) && this.on(P, s)) { c.t = 0; c.spr = this.grab(G.arena, s); Audio2.play('rock', 0.55); Cam.shake(0.15); }
+        if (P.alive && !air && !(G.dl && G.dl.falling) && this.on(P, s)) { c.t = 0; c.spr = this.grab(G.arena, s); Audio2.play('stoneCrack', 0.95, { x: s.x, y: s.y }); Audio2.play('rock', 0.55); Cam.shake(0.15); }
         continue;
       }
       c.t += dt;
@@ -374,7 +374,7 @@ const Ruins = {
     }
     if (P && P.maskC) { const mc = P.maskC.getContext('2d'); mc.fillStyle = '#000'; mc.fillRect(s.x0 - 2 - P.x0, s.y0 - 2 - P.y0, s.x1 - s.x0 + 4, s.y1 - s.y0 + 5); }
     G.navs = {};
-    Audio2.play('caveIn', 0.45); Audio2.play('rock', 0.8); Cam.shake(0.4);
+    Audio2.play('crumbleBreak', 0.8, { x: s.x, y: s.y, vol: 0.75 }); Cam.shake(0.4);
     for (let k = 0; k < 10; k++) FX.dust.push({ x: rr(s.x0, s.x1), y: rr(s.y0, s.y1), z: rr(0, 8), vx: rr(-20, 20), vy: rr(-8, 8), vz: rr(0, 20), r: rr(2, 4), life: rr(0.6, 1.1), max: 1.1, col: rnd() < 0.5 ? '#8a8490' : '#6e6874' });
   },
   // a pier giving way: shaking in place (drawn over the baked one), its cracks opening; then dropping into the dark
@@ -446,81 +446,46 @@ if (typeof Knight !== 'undefined') {
 }
 
 // ------------------------------------------------------------------ THE NEW ROOMS' FURNISHINGS
-// What stands in the crypt, the chapel, the ossuary and the shop, and what is painted into the ruin, the bridge and the crypt's
-// water. Painted things go into the floor's baked layers (Gen.hooks.paint, before the walls are laid over the floor);
-// standing things (coffins, the altar, pews, candle stands, the shop's counter) are sprites drawn here in code from a few
-// flat stone and wood tones, outlined, lit from the upper left, sorted with the bodies by their foot, solid at their
-// footprint (mask 2, as a crate is). Furnish.build runs before the props are placed, so barrels keep off them.
+// What is painted into the ruin, the bridge, the ossuary and the shop, and what stands in the shop. Painted things go into the
+// floor's baked layers (Gen.hooks.paint, before the walls are laid over the floor); standing things (the shop's counter) are
+// sprites drawn here in code from a few flat tones, outlined, lit from the upper left, sorted with the bodies by their foot,
+// solid at their footprint (mask 2, as a crate is). Furnish.build runs before the props are placed, so barrels keep off them.
 const Furnish = {
   ST: ['#1c1822', '#3a3442', '#5a5462', '#7c7682', '#9e98a0', '#bcb6b4', '#d4cec6'],      // stone, dark to light
   WD: ['#2a1a10', '#4a2e1a', '#6a4426', '#8c5e34', '#a87a46', '#c49a62'],                    // wood
-  WATER: [26, 40, 46],
   list: [], lights: [],
   sprite(key, w, h, ax, ay, fn) { return typeof PropArt !== 'undefined' ? PropArt.get('fu_' + key, () => PropArt.draw(w, h, ax, ay, fn)) : null; },
   // ---- the sprites
-  // a stone coffin lying north-south: its lid (a cross, an effigy, slid ajar, cracked through) and its front with two panels;
-  // in water its foot darkens
-  sarc(v, wet) {
-    const S = this.ST;
-    return this.sprite('sarc' + v + (wet ? 'w' : ''), 26, 46, 12, 45, put => {
-      const ox = v === 2 ? 2 : 0, oy = v === 2 ? 2 : 0;
-      if (v === 2) for (let y = 0; y < 34; y++) for (let x = 1; x < 23; x++) put(x, y, '#07060a');                       // the dark inside, where the lid has slid
-      for (let y = 34; y < 44; y++) for (let x = 1; x < 23; x++) {                                                         // the front
-        let c = S[2]; if (y === 34) c = S[1]; else if (y === 43) c = S[1]; else if (x === 1) c = S[3]; else if (x === 22) c = S[1];
-        const pan = (x >= 4 && x <= 10 || x >= 13 && x <= 19) && y >= 37 && y <= 41; if (pan) c = y === 37 ? S[0] : S[1];
-        if (wet && y >= 41) c = y === 43 ? '#1c2a2e' : '#2c3c40';
+  // the shopkeeper's counter: a board along the mouth of his recess on two trestles, its end toward us. The props' dark wood
+  // (it stands in the nook's lamplight: the pale tones would glow): planks laid lengthwise, a lit west edge, a shaded east one,
+  // the joints and a nail or two; the end grain and the trestle's legs under it
+  counter(h) {
+    const D = ['#281a10', '#3a2616', '#503620', '#72502c', '#86603a', '#96683a'];
+    return this.sprite('counter' + h, 12, h + 12, 6, h + 11, put => {
+      for (let y = 0; y < h; y++) for (let x = 1; x < 11; x++) {
+        let c = x === 1 ? D[4] : x === 2 ? D[5] : x === 10 ? D[1] : x === 9 ? D[2] : x === 5 || x === 6 ? (x === 5 ? D[2] : D[4]) : D[3];
+        if (y === 0) c = x < 9 ? D[5] : D[3];
+        if ((y + (x < 6 ? 0 : 9)) % 23 === 22 && x > 1 && x < 10) c = D[1];                                  // the boards' butt joints, staggered
+        if ((y % 23 === 4 || y % 23 === 17) && (x === 3 || x === 8)) c = '#9a9ca6';                          // nails
         put(x, y, c);
       }
-      for (let y = 0; y < 34; y++) for (let x = 1; x < 23; x++) {                                                         // the lid
-        let c = S[3]; if (x === 1 || y === 0) c = S[4]; else if (x === 22 || y === 33) c = S[2];
-        if ((x === 3 || x === 20) && y >= 2 && y <= 31 || (y === 2 || y === 31) && x >= 3 && x <= 20) c = S[2];
-        if ((x === 4 && y >= 3 && y <= 30) || (y === 3 && x >= 4 && x <= 19)) c = S[4];
-        if (v === 0 && ((x === 11 || x === 12) && y >= 7 && y <= 26 || (y === 12 || y === 13) && x >= 7 && x <= 16)) c = x === 12 || y === 13 ? S[2] : S[5];
-        if (v === 1) { const hy = y - 7, bw = y < 11 ? Math.round(3 - Math.abs(hy - 1.5) * 0.6) : y < 29 ? Math.round(5 - (y - 11) * 0.12) : 0;
-          if (y >= 6 && y < 11 && Math.abs(x - 11.5) <= bw) c = x < 11 ? S[5] : S[4];
-          else if (y >= 11 && y < 29 && Math.abs(x - 11.5) <= bw) c = x - 11.5 > bw - 1.5 ? S[2] : x < 11 ? S[4] : S[3];
-          if ((y === 17 || y === 18) && x >= 9 && x <= 14) c = y === 17 ? S[5] : S[2]; }
-        if (v === 3 && Math.abs((y - 4) * 0.55 - (x - 5)) < 0.6 && y > 4 && y < 30) c = S[0];
-        put(x + ox, y + oy, c);
-      }
+      for (let y = h; y < h + 6; y++) for (let x = 1; x < 11; x++) put(x, y, y === h ? D[4] : y === h + 5 ? D[0] : x === 1 ? D[3] : x >= 9 ? D[1] : (x === 5 || x === 6) ? D[1] : D[2]);   // the end of the boards
+      for (let y = h + 6; y < h + 11; y++) for (const x of [2, 3, 8, 9]) put(x, y, x === 2 || x === 8 ? D[2] : D[0]);   // the trestle's legs
     });
   },
-  // the altar: a block of pale stone under a white cloth with a red border, a candle at each end of it
-  altar() {
-    const S = this.ST;
-    return this.sprite('altar', 48, 34, 24, 33, put => {
-      for (let y = 18; y < 32; y++) for (let x = 1; x < 47; x++) { let c = y === 18 ? S[1] : y === 31 ? S[1] : x === 1 ? S[4] : x === 46 ? S[2] : S[3]; if ((x - 1) % 15 === 0 && y > 19) c = S[2]; put(x, y, c); }
-      for (let y = 4; y < 18; y++) for (let x = 1; x < 47; x++) put(x, y, x === 1 || y === 4 ? S[6] : x === 46 || y === 17 ? S[4] : S[5]);
-      for (let y = 5; y < 18; y++) for (let x = 9; x < 39; x++) put(x, y, x === 9 ? '#f2eadc' : x === 38 ? '#b8ae9c' : y === 5 ? '#f2eadc' : '#e0d6c4');      // the cloth over its top
-      for (let y = 18; y < 28; y++) for (let x = 15; x < 33; x++) put(x, y, y >= 25 ? (y === 27 ? '#4a1414' : '#8a2a22') : x === 15 ? '#e8e0d0' : x === 32 ? '#a89e8c' : '#d0c6b4');  // its drape down the front
-      for (const cx of [5, 42]) { for (let y = 0; y < 8; y++) { put(cx, y, '#efe4c8'); put(cx + 1, y, '#c8b890'); } put(cx - 1, 8, S[2]); put(cx, 8, S[2]); put(cx + 1, 8, S[2]); put(cx + 2, 8, S[2]); }
-    });
-  },
-  // a candle stand of black iron: three feet, a shaft, a dish, a candle in it
-  stand() {
-    return this.sprite('stand', 9, 34, 4, 33, put => {
-      const I = TrapArt.IRON;
-      for (let y = 8; y < 31; y++) { put(4, y, I[3]); put(5, y, I[1]); }
-      for (const [x, y] of [[1, 32], [2, 31], [3, 30], [7, 32], [6, 31], [4, 31], [5, 32]]) put(x, y, I[2]);
-      for (let x = 1; x < 8; x++) put(x, 8, x < 3 ? I[4] : I[2]); for (let x = 2; x < 7; x++) put(x, 9, I[1]);
-      for (let y = 1; y < 8; y++) { put(3, y, '#f0e6cc'); put(4, y, '#efe4c8'); put(5, y, '#c8b890'); }
-    });
-  },
-  // a pew: a plank seat on two trestles, a back board along its south side
-  pew(w) {
-    const D = this.WD;
-    return this.sprite('pew' + w, w + 2, 14, 0, 13, put => {
-      for (let x = 1; x <= w; x++) { for (let y = 0; y < 5; y++) put(x, y, y === 0 ? D[5] : y === 4 ? D[2] : (x * 7 + y * 3) % 23 < 2 ? D[3] : D[4]); for (let y = 5; y < 11; y++) put(x, y, y === 5 ? D[4] : y === 10 ? D[1] : x === 1 ? D[3] : D[2]); }
-      for (const x of [3, w - 2]) for (let y = 11; y < 13; y++) { put(x, y, D[1]); put(x + 1, y, D[0]); }
-    });
-  },
-  // the shopkeeper's counter: planks along the mouth of his recess, its end toward us
-  counter(h) {
-    const D = this.WD;
-    return this.sprite('counter' + h, 12, h + 12, 6, h + 11, put => {
-      for (let y = 0; y < h; y++) for (let x = 1; x < 11; x++) put(x, y, x === 1 ? D[5] : x === 10 ? D[2] : x === 5 ? D[3] : y % 21 === 0 ? D[3] : D[4]);
-      for (let y = h; y < h + 11; y++) for (let x = 1; x < 11; x++) put(x, y, y === h ? D[4] : y === h + 10 ? D[0] : x === 1 ? D[3] : (y - h) % 5 === 0 ? D[1] : D[2]);
-    });
+  // what lies in an ossuary niche (10 x 9 inside): a skull facing out or turned, long bones stacked under a skull's dome, bones
+  // crossed before a skull, ribs and a spine, a jaw and a bone; drawn with the bone piles' own pieces (PropArt), each outlined
+  niche(k) {
+    if (typeof PropArt === 'undefined') return { cv: makeCanvas(1, 1) };
+    const A = PropArt, B = A.BONEP;
+    return A.get('niche' + k, () => A.layers(10, 9, 0, 0, [
+      [p => A.skull(p, 1, 2, 'front')],
+      [p => A.skull(p, 2, 2, 'right')],
+      [p => A.skull(p, 1, 2, 'left')],
+      [p => A.bone(p, 1, 7, 8, 7), p => A.bone(p, 0, 5, 7, 5), p => A.skull(p, 3, 1, 'dome')],
+      [p => A.skull(p, 2, 1, 'front'), p => A.bone(p, 0, 7, 9, 5), p => A.bone(p, 1, 5, 8, 8)],
+      [p => A.rib(p, 1, 5, 6), p => A.rib(p, 2, 7, 6), p => A.spine(p, 1, 8, 4), p => { p(7, 2, B.L); p(8, 2, B.H); p(7, 3, B.M); p(8, 3, B.S); }],
+    ][k]));
   },
   // ---- painting (Gen.hooks.paint)
   paint(A, F, L) {
@@ -530,9 +495,7 @@ const Furnish = {
     for (const q of F.rooms) {
       if (q.kind === 'ruin') this.paintRuin(A, q, g, R, rng);
       else if (q.kind === 'bridge') this.paintBridge(A, q, g, R, rng);
-      else if (q.kind === 'crypt') this.paintWater(A, q, g, L.face, R, rng);
       else if (q.kind === 'ossuary') this.paintOssuary(A, q, g, L.face, R, rng);
-      else if (q.kind === 'chapel') this.paintChapel(A, q, g, R, rng);
       else if (q.kind === 'shop') this.paintShop(A, q, g, L.face, R, rng);
     }
   },
@@ -576,27 +539,6 @@ const Furnish = {
     for (let y = b[1] + rng.int(10, 30); y < b[3] - 10; y += rng.int(30, 60)) this.crack(g, R, b[0] + rng.int(6, 20), y, rng.int(4, 9), rng.chance(0.5) ? 1 : -1, rng);
     for (const yy of [q.ledges.yN, q.ledges.yS]) for (let x = q.x0 + rng.int(8, 30); x < q.x1 - 10; x += rng.int(30, 64)) if (x < b[0] - 16 || x > b[2] + 8) this.rubble(g, R, x, yy === q.ledges.yN ? yy - 6 : yy + 7, rng.int(1, 2), rng);
   },
-  // ankle-deep black water over the crypt's flags: the stone shows through it, darker and cold; a pale line where it meets a
-  // wall or a coffin; slow long glints across it in a few places
-  paintWater(A, q, g, face, R, rng) {
-    const [x0, y0, x1, y1] = q.water, w = x1 - x0, h = y1 - y0, im = g.getImageData(x0, y0, w, h), d = im.data, Wc = this.WATER;
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const o = (j * w + i) * 4, k = 0.56;
-      d[o] = d[o] * (1 - k) + Wc[0] * k; d[o + 1] = d[o + 1] * (1 - k) + Wc[1] * k; d[o + 2] = d[o + 2] * (1 - k) + Wc[2] * k;
-    }
-    g.putImageData(im, x0, y0);
-    // the waterline at the foot of every face, and round each coffin
-    for (const st of q.wallN || []) { R(g, 'rgba(120,160,160,0.55)', st.x0, st.y, st.x1 - st.x0, 1); R(g, 'rgba(10,16,20,0.5)', st.x0, st.y + 1, st.x1 - st.x0, 1); }
-    for (const c of q.sarcs || []) { R(g, 'rgba(120,160,160,0.5)', c.x - 1, c.y + 44, c.w + 2, 1); R(g, 'rgba(120,160,160,0.35)', c.x - 2, c.y + 12, 1, 32); R(g, 'rgba(120,160,160,0.35)', c.x + c.w + 1, c.y + 12, 1, 32); }
-    // glints: long thin pale strokes lying across the water, in twos and threes
-    for (let k = 0, n = Math.round(w * h / 2600); k < n; k++) {
-      const x = rng.int(x0 + 8, x1 - 30), y = rng.int(y0 + 6, y1 - 6);
-      if ((q.sarcs || []).some(c => x > c.x - 30 && x < c.x + c.w + 4 && y > c.y && y < c.y + 50)) continue;
-      for (let j = 0, m = rng.int(1, 3); j < m; j++) R(g, j ? 'rgba(130,170,172,0.28)' : 'rgba(150,190,190,0.42)', x + rng.int(-4, 4), y + j * 3, rng.int(5, 14), 1);
-    }
-    // the wet foot of the walls (on the faces' layer): the stone darker for a hand above the water
-    for (const st of q.wallN || []) R(face, 'rgba(10,20,24,0.35)', st.x0, st.y - 4, st.x1 - st.x0, 4);
-  },
   // the ossuary: every face in the room is a wall of niches, a skull or a stack of bones in each
   paintOssuary(A, q, g, face, R, rng) {
     const niches = (x0, x1, top) => {
@@ -605,14 +547,10 @@ const Furnish = {
         R(face, TrapArt.INK, x - 1, y - 1, 12, 11);
         R(face, 'rgb(14,11,18)', x + 2, y, 6, 1); R(face, 'rgb(14,11,18)', x + 1, y + 1, 8, 1); R(face, 'rgb(14,11,18)', x, y + 2, 10, 7);
         R(face, 'rgb(150,144,146)', x - 1, y + 9, 12, 1); R(face, 'rgb(100,95,102)', x - 1, y + 10, 12, 1);       // the sill
-        const v = rng();
-        if (v < 0.5) {                                                                                                // a skull
-          const sx = x + 2 + rng.int(0, 1); R(face, '#b4a892', sx, y + 3, 6, 5); R(face, '#e2d8be', sx, y + 3, 5, 3); R(face, '#d0c6aa', sx + 1, y + 2, 4, 1);
-          R(face, '#2c2432', sx + 1, y + 5, 1, 1); R(face, '#2c2432', sx + 3, y + 5, 1, 1); R(face, '#7e7470', sx + 2, y + 8, 3, 1);
-        } else if (v < 0.85) {                                                                                       // long bones stacked
-          for (let b = 0; b < 3; b++) { const by = y + 8 - b * 2; R(face, b % 2 ? '#c8bca0' : '#e2d8be', x + 1, by, 8, 1); R(face, '#e2d8be', x, by - 1, 1, 2); R(face, '#e2d8be', x + 9, by - 1, 1, 2); }
-          if (rng.chance(0.4)) { R(face, '#e2d8be', x + 3, y + 2, 4, 2); R(face, '#2c2432', x + 4, y + 3, 1, 1); }
-        }
+        // what lies in it: the bone piles' own skulls, long bones, ribs (PropArt), in the niche's shade
+        const v = rng(), k = v < 0.24 ? 0 : v < 0.4 ? 1 : v < 0.52 ? 2 : v < 0.7 ? 3 : v < 0.82 ? 4 : v < 0.9 ? 5 : -1;
+        if (k >= 0) { const sp = this.niche(k); face.drawImage(sp.cv, x - 1, y - 1); }
+        R(face, 'rgba(10,8,14,0.35)', x, y, 10, 2);                                                              // the shade under its head
       }
     };
     for (const sh of q.shelves || []) niches(sh[0], sh[2], sh[3]);
@@ -624,28 +562,9 @@ const Furnish = {
       const sp = PropArt.stray(rng.int(0, 3)); g.drawImage(sp.cv, x - sp.ax, y - sp.ay);
     }
   },
-  // the chapel: a worn red runner up the nave to a dais of pale flags in the crossing, where the altar stands
-  paintChapel(A, q, g, R, rng) {
-    const a = q.altar, C = q.cross, cx = Math.round((C.nx0 + C.nx1) / 2);
-    const dx0 = a.x - 44, dy0 = a.y - 40, dx1 = a.x + 44, dy1 = a.y + 18;
-    R(g, 'rgba(210,200,186,0.16)', dx0, dy0, dx1 - dx0, dy1 - dy0);
-    R(g, 'rgba(230,222,210,0.45)', dx0, dy0, dx1 - dx0, 1); R(g, 'rgba(230,222,210,0.3)', dx0, dy0, 1, dy1 - dy0);
-    R(g, 'rgba(14,10,20,0.55)', dx0, dy1, dx1 - dx0, 2); R(g, 'rgba(14,10,20,0.4)', dx1, dy0, 1, dy1 - dy0 + 2);
-    for (let x = dx0 + 22; x < dx1; x += 22) R(g, 'rgba(20,16,26,0.35)', x, dy0 + 1, 1, dy1 - dy0 - 1);
-    // the runner
-    const ry0 = dy1 + 4, ry1 = q.y1 - 6;
-    R(g, '#2a1418', cx - 11, ry0, 22, ry1 - ry0); R(g, '#45181a', cx - 10, ry0, 20, ry1 - ry0); R(g, '#5a2220', cx - 8, ry0, 16, ry1 - ry0);
-    R(g, '#7a6236', cx - 9, ry0, 1, ry1 - ry0); R(g, '#7a6236', cx + 8, ry0, 1, ry1 - ry0);
-    for (let y = ry0 + 10; y < ry1 - 6; y += 18) { R(g, '#7a6236', cx - 2, y, 4, 1); R(g, '#7a6236', cx - 1, y - 1, 2, 3); }
-    for (let y = ry0; y < ry1; y += rng.int(14, 30)) R(g, 'rgba(30,24,30,0.35)', cx - 7 + rng.int(0, 8), y, rng.int(3, 7), rng.int(2, 4));       // worn through
-    for (let x = cx - 10; x < cx + 10; x += 2) R(g, '#5a2220', x, ry0 - 2, 1, 2);
-  },
-  // the shop: a rug before the stall; shelves of jars on the back of the recess, a lantern hung in it
+  // the shop: shelves of jars on the back of the recess, a lantern hung in it
   paintShop(A, q, g, face, R, rng) {
-    const N = q.nook, west = N.side === 'W', fx = west ? N.x1 + 4 : N.x0 - 64, ry0 = N.y0 + 44, ry1 = N.y1 + 14;
-    R(g, '#2a1416', fx, ry0, 60, ry1 - ry0); R(g, '#6a2a1e', fx + 1, ry0 + 1, 58, ry1 - ry0 - 2); R(g, '#8a4a26', fx + 3, ry0 + 3, 54, ry1 - ry0 - 6); R(g, '#5a1e1a', fx + 5, ry0 + 5, 50, ry1 - ry0 - 10);
-    for (let y = ry0 + 10; y < ry1 - 10; y += 12) { R(g, '#a8763a', fx + 28, y, 4, 1); R(g, '#a8763a', fx + 29, y - 1, 2, 3); }
-    for (let x = fx + 2; x < fx + 58; x += 3) { R(g, '#b48a52', x, ry0 - 2, 1, 2); R(g, '#b48a52', x, ry1, 1, 2); }
+    const N = q.nook, west = N.side === 'W';                                                         // (the rug before the stall is the shop's own)
     // the recess's back wall: two shelves with pots and bottles
     const bx0 = N.x0 + 4, bx1 = N.x1 - 4;
     for (const sy of [N.y0 + 18, N.y0 + 34]) {
@@ -659,18 +578,12 @@ const Furnish = {
   },
   // ---- standing things (Gen.hooks.build, before the props)
   build(A, F) {
-    this.list = []; this.water = []; if (!F || !F.rooms) return;
+    this.list = []; if (!F || !F.rooms) return;
     const put = (s, x, y, foot, o = {}) => { if (!s) return; const it = Object.assign({ s, x: Math.round(x), y: Math.round(y) }, o); this.list.push(it); if (foot) A.blockRect(foot[0], foot[1], foot[2], foot[3], 2); return it; };
     for (const q of F.rooms) {
-      if (q.kind === 'crypt') { this.water.push(q.water); for (const c of q.sarcs || []) put(this.sarc(c.lid, true), c.x + 11, c.y + 45, [c.x, c.y + 14, c.x + c.w, c.y + 44]); }
-      if (q.kind === 'chapel') {
-        const a = q.altar; put(this.altar(), a.x, a.y + 8, [a.x - 22, a.y - 8, a.x + 22, a.y + 8], { candles: [[a.x - 19, a.y - 33], [a.x + 18, a.y - 33]] });
-        for (const [dx, dy] of [[-50, -30], [50, -30], [-50, 14], [50, 14]]) { const x = a.x + dx, y = a.y + dy; put(this.stand(), x, y, [x - 3, y - 2, x + 4, y + 1], { candles: [[x - 1, y - 33]] }); A.lights.push({ x, y: y - 30, r: 54, ph: (x + y) % 6 }); }
-        for (const p of q.pews || []) put(this.pew(p.w), p.x, p.y + 6, [p.x, p.y - 4, p.x + p.w + 1, p.y + 5]);
-      }
       if (q.kind === 'shop') {
         const c = q.shop.counter, N = q.nook, h = c.y1 - c.y0;
-        put(this.counter(h), (c.x0 + c.x1) / 2, c.y1 + 11, [c.x0 - 1, c.y0, c.x1 + 1, c.y1 + 2]);
+        put(this.counter(h), (c.x0 + c.x1) / 2, c.y1 + 11, [c.x0 - 1, c.y0, c.x1 + 1, c.y1 + 2], { rows: h });      // (long north to south: sorted a row at a time)
         A.lights.push({ x: Math.round((N.x0 + N.x1) / 2), y: N.y0 + 14, r: 90, ph: 1 }); A.lights.push({ x: Math.round(q.cx), y: q.y0 + 120, r: 110, ph: 3 });
       }
     }
@@ -678,30 +591,280 @@ const Furnish = {
   items(G, c, list) {
     for (const it of this.list) {
       if (!TrapArt.onCam(it.x, it.y, 60)) continue;
+      if (it.rows) {
+        // a thing lying long north to south (the counter): its top in 2 px rows, each sorted by the ground it stands over, so
+        // a body beside its north end is not drawn under its south end; its end face with its foot
+        const S = it.s, x0 = it.x - S.ax, y0 = it.y - S.ay;
+        for (let j = 0; j < it.rows; j += 2) list.push([y0 + j + 1.6, () => c.drawImage(S.cv, 0, j, S.w, Math.min(2, it.rows - j), x0, y0 + j, S.w, Math.min(2, it.rows - j))]);
+        list.push([it.y - 11.5, () => c.drawImage(S.cv, 0, it.rows, S.w, S.h - it.rows, x0, y0 + it.rows, S.w, S.h - it.rows)]);
+        continue;
+      }
       list.push([it.y - 0.5, () => {
         c.drawImage(it.s.cv, it.x - it.s.ax, it.y - it.s.ay);
         for (const [x, y] of it.candles || []) { const f = Math.floor(G.time * 9 + x) % 3; c.fillStyle = '#ffb040'; c.fillRect(x, y - 3 - (f === 1 ? 1 : 0), 2, 3 + (f === 1 ? 1 : 0)); c.fillStyle = '#fff2c0'; c.fillRect(x, y - 2, 1, 2); }
       }]);
     }
   },
-  // the water: he wades (slower), a ring spreads from each step, a splash from a roll
-  wet(x, y) { return (this.water || []).some(w => x >= w[0] && x < w[2] && y >= w[1] && y < w[3]); },
+};
+
+// ------------------------------------------------------------------ WATER
+// A low stretch of a floor under dark still water (where: Gen's floor.flood). Painted into the floor once, flag by flag: each
+// flag (found from the tile laid there: Arena.groutAt) lies at its own depth, the mortar round it a little lower, so the water
+// takes the floor's own shapes. Out from the lowest part: damp stone, then the joints run wet (thin puddles in the mortar),
+// then the lowest flags go under, ankle-deep with the joints showing through, then deeper, where the flags all but vanish. A
+// wet darker band on the stone at its edge, a thin lit rim on the water at the stone. Every frame over that: a murk over the
+// deeper water (blood spilt in it thins), slow ripples, the torches and the bodies in it reflected as broken highlights, rings
+// where something wades or a drip falls from the roof, splashes. Wading is slower the deeper it is, for demons too
+// (Arena.move asks A.wadeK). Bands: 1 damp, 2 wetter, 3 mortar puddle, 4 ankle-deep, 5 shin-deep, 6 deep.
+const Water = {
+  W: [18, 38, 44],                                     // the water's own tone: cold, near black, a little green-blue
+  RIM: [122, 152, 150], RIM2: [80, 106, 108], DARK: [10, 16, 20],     // the lit rim where it meets stone, its fainter run, the near edge
+  band(x, y) { const T = this.T; if (!T || (Game.arena && Game.arena.water !== T)) return 0; x = x | 0; y = y | 0; x -= T.x0; y -= T.y0; return x < 0 || y < 0 || x >= T.w || y >= T.h ? 0 : T.b[y * T.w + x]; },
+  wet(x, y) { return this.band(x, y) >= 4; },
+  // ---- painting (Gen.hooks.paint, after the rooms are furnished: bones and stones in it lie under the water)
+  paint(A, F, L) {
+    A.water = null; const fl = F && F.flood, PI = A.paintInfo; if (!fl || !PI || !fl.basins.length) return;
+    const w = A.w, h = A.h, ok = new Set(fl.rooms), ph = fl.ph;
+    const wander = (x, y) => 0.08 * Math.sin(x * 0.043 + ph[0]) * Math.cos(y * 0.049 + ph[1]) + 0.05 * Math.sin((x + y) * 0.071 + ph[2]) + 0.035 * Math.sin(x * 0.12 - y * 0.1 + ph[3]);
+    const D0 = (x, y) => { let m = -9; for (const b of fl.basins) { const v = b.L - Math.hypot(x - b.x, (y - b.y) * 1.12) / b.R; if (v > m) m = v; } return m + wander(x, y); };
+    // where it may lie: the wet rooms and the flat ways between them, as far as a basin reaches
+    const boxes = []; for (const q of F.rooms) if (ok.has(q.id)) boxes.push([q.x0, q.y0, q.x1, q.y1]); for (const k of fl.conns) boxes.push(k.slice());
+    const use = boxes.filter(b => fl.basins.some(o => Math.hypot(Math.max(b[0] - o.x, 0, o.x - b[2]), Math.max(b[1] - o.y, 0, o.y - b[3])) < (o.L + 0.4) * o.R));
+    if (!use.length) return;
+    let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9; for (const b of use) { X0 = Math.min(X0, b[0]); Y0 = Math.min(Y0, b[1]); X1 = Math.max(X1, b[2]); Y1 = Math.max(Y1, b[3]); }
+    X0 = Math.max(0, X0 - 2); Y0 = Math.max(0, Y0 - 2); X1 = Math.min(w, X1 + 2); Y1 = Math.min(h, Y1 + 2);
+    const bw = X1 - X0, bh = Y1 - Y0, N = bw * bh, cand = new Uint8Array(N), gr = new Uint8Array(N);
+    // (only as far out as any basin could reach: a box per basin, and the joints read straight from the tiles laid)
+    const gw8 = Math.ceil(bw / 8) + 1, gh8 = Math.ceil(bh / 8) + 1, c8 = new Float32Array(gw8 * gh8), n8 = new Uint8Array(gw8 * gh8);
+    for (let gy = 0; gy < gh8; gy++) for (let gx = 0; gx < gw8; gx++) c8[gy * gw8 + gx] = D0(X0 + gx * 8 + 4, Y0 + gy * 8 + 4);
+    for (let gy = 0; gy < gh8; gy++) for (let gx = 0; gx < gw8; gx++) { let m = -9; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = gx + dx, yy = gy + dy; if (xx >= 0 && yy >= 0 && xx < gw8 && yy < gh8) m = Math.max(m, c8[yy * gw8 + xx]); } n8[gy * gw8 + gx] = m > -0.42 ? 1 : 0; }
+    const TS = A.tileSrc, T = A.T, LM = (A.tileImg || []).map(im => im ? Arena.lum(im) : null), PM = A.pitM, SO = PI.solid, FD = PI.fd;
+    for (const b of use) for (let y = Math.max(b[1], Y0); y < Math.min(b[3], Y1); y++) {
+      const r = (y / T) | 0, row8 = ((y - Y0) >> 3) * gw8;
+      for (let x = Math.max(b[0], X0); x < Math.min(b[2], X1); x++) {
+        if (n8[row8 + ((x - X0) >> 3)] !== 1) continue;
+        const gi = y * w + x; if (SO[gi] || FD[gi] >= 0 || (PM && PM[gi])) continue;
+        const i = (y - Y0) * bw + x - X0; cand[i] = 1;
+        const c = (x / T) | 0, v = TS ? TS[r * A.cols + c] : 0, Lm = LM[v >> 10];
+        if (Lm) gr[i] = Lm.d[(((v >> 5) & 31) * T + y - r * T) * Lm.w + (v & 31) * T + x - c * T] < 43 ? 1 : 0;
+      }
+    }
+    for (const s of A.dun.stairs || []) for (let y = s.y - 2; y < s.y + s.h + 3; y++) for (let x = s.x - 1; x < s.x + s.w + 1; x++) { const i = (y - Y0) * bw + x - X0; if (x >= X0 && x < X1 && y >= Y0 && y < Y1) cand[i] = 0; }
+    // the flags: each a run of stone between joints, at the depth of the floor at its middle (a hair either way: laid unevenly)
+    const lab = new Int32Array(N).fill(-1), sd = [], st = [], q = new Int32Array(N);
+    for (let i0 = 0; i0 < N; i0++) {
+      if (!cand[i0] || gr[i0] || lab[i0] >= 0) continue;
+      const id = sd.length; let qn = 0; q[qn++] = i0; lab[i0] = id; let sx = 0, sy = 0, n = 0;
+      while (qn) {
+        const i = q[--qn], x = i % bw, y = (i - x) / bw; sx += x; sy += y; n++;
+        if (x > 0) { const j = i - 1; if (cand[j] && !gr[j] && lab[j] < 0) { lab[j] = id; q[qn++] = j; } }
+        if (x < bw - 1) { const j = i + 1; if (cand[j] && !gr[j] && lab[j] < 0) { lab[j] = id; q[qn++] = j; } }
+        if (y > 0) { const j = i - bw; if (cand[j] && !gr[j] && lab[j] < 0) { lab[j] = id; q[qn++] = j; } }
+        if (y < bh - 1) { const j = i + bw; if (cand[j] && !gr[j] && lab[j] < 0) { lab[j] = id; q[qn++] = j; } }
+      }
+      const cx = X0 + sx / n, cy = Y0 + sy / n, hsh = Math.sin(cx * 12.9898 + cy * 78.233) * 43758.5453;
+      sd.push(n > 1600 ? null : D0(cx, cy) + ((hsh - Math.floor(hsh)) - 0.5) * 0.2); st.push(n);
+    }
+    const dd = new Float32Array(N).fill(-9), OX = [1, -1, 0, 0, 2, -2, 0, 0], OY = [0, 0, 1, -1, 0, 0, 2, -2];
+    for (let i = 0; i < N; i++) if (cand[i] && !gr[i]) { const v = sd[lab[i]]; dd[i] = v === null ? D0(X0 + (i % bw & ~7) + 4, Y0 + ((i / bw) | 0 & ~7) + 4) : v; }
+    // the mortar: a little lower than the flags either side of it
+    for (let i = 0; i < N; i++) {
+      if (!cand[i] || !gr[i]) continue; let m = -9; const x = i % bw;
+      for (let k = 0; k < 8; k++) { const xx = x + OX[k], j = i + OY[k] * bw + OX[k]; if (xx >= 0 && xx < bw && j >= 0 && j < N && cand[j] && !gr[j] && dd[j] > m) m = dd[j]; }
+      dd[i] = (m > -9 ? m : D0(X0 + x, Y0 + ((i / bw) | 0))) + 0.15;
+    }
+    // the bands
+    const B = new Uint8Array(N), stoneUnder = i => cand[i] && !gr[i] && dd[i] > 0;
+    for (let i = 0; i < N; i++) {
+      if (!cand[i]) continue; const d = dd[i];
+      if (d <= -0.16) continue;
+      if (d <= 0) { B[i] = d <= -0.07 ? 1 : 2; continue; }
+      if (!gr[i]) { B[i] = d <= 0.14 ? 4 : d <= 0.33 ? 5 : 6; continue; }
+      // a joint: water if a flag beside it is under, else a puddle in the mortar
+      const x = i % bw; let under = false;
+      for (let k = 0; k < 8 && !under; k++) { const xx = x + OX[k], j = i + OY[k] * bw + OX[k]; if (xx >= 0 && xx < bw && j >= 0 && j < N && stoneUnder(j)) under = true; }
+      B[i] = under ? (d <= 0.23 ? 4 : d <= 0.42 ? 5 : 6) : 3;
+    }
+    // ---- into the floor
+    const g = L.ground, im = g.getImageData(X0, Y0, bw, bh), P = im.data, Wc = this.W;
+    const water = i => B[i] >= 4, isFloor = i => cand[i] === 1;
+    const mix = (o, c, k) => { P[o] += (c[0] - P[o]) * k; P[o + 1] += (c[1] - P[o + 1]) * k; P[o + 2] += (c[2] - P[o + 2]) * k; };
+    const mul = (o, r, g_, b) => { P[o] *= r; P[o + 1] *= g_; P[o + 2] *= b; };
+    // how near the water each dry pixel is (the wet band round it: two pixels)
+    const near = new Uint8Array(N);
+    for (let i = 0; i < N; i++) if (water(i)) { const x = i % bw, y = (i - x) / bw; if (x > 0 && x < bw - 1 && y > 0 && y < bh - 1 && water(i - 1) && water(i + 1) && water(i - bw) && water(i + bw)) continue; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= bw || yy >= bh) continue; const j = yy * bw + xx, k = Math.max(Math.abs(dx), Math.abs(dy)); if (!water(j) && isFloor(j) && (!near[j] || near[j] > k)) near[j] = k; } }
+    for (let i = 0; i < N; i++) {
+      if (!cand[i]) continue; const o = i * 4, b = B[i], x = i % bw, y = (i / bw) | 0;
+      if (b === 1) mul(o, 0.87, 0.88, 0.93);
+      else if (b === 2) { if (gr[i]) mix(o, Wc, 0.45); else mul(o, 0.77, 0.79, 0.86); }
+      else if (b === 3) {                                                                                     // a puddle in a joint: dark, a glint along its top now and then
+        mix(o, Wc, 0.62);
+        const run = (y > 0 && cand[i - bw] && !gr[i - bw]) ? x : (x > 0 && cand[i - 1] && !gr[i - 1]) ? y : -1;   // (a glint along a joint, broken)
+        if (run >= 0 && (run + ((x * 7 + y * 3) >> 3)) % 9 === 0) mix(o, this.RIM2, 0.6);
+      } else if (b >= 4) mix(o, Wc, b === 4 ? 0.5 : b === 5 ? 0.58 : 0.64);
+      if (b < 4 && near[i]) { if (near[i] === 1) mul(o, 0.74, 0.75, 0.8); else mul(o, 0.85, 0.86, 0.9); }   // the wet band on the stone at its edge
+    }
+    // the rim: a thin lit line on the water where it meets stone (brighter on its far, north side, where the light lies on it)
+    for (let i = 0; i < N; i++) {
+      if (!water(i)) continue; const x = i % bw, y = (i / bw) | 0, o = i * 4;
+      const n = y > 0 && !water(i - bw), s = y < bh - 1 && !water(i + bw), wv = x > 0 && !water(i - 1), e = x < bw - 1 && !water(i + 1);
+      if (n) mix(o, this.RIM, 0.85); else if (wv) mix(o, this.RIM2, 0.75); else if (s || e) mix(o, this.DARK, 0.55);
+    }
+    g.putImageData(im, X0, Y0);
+    // what is kept: the bands (wading, ripples, rings), the murk over the deeper water, the water as a mask (reflections)
+    const veil = makeCanvas(bw, bh), vc = veil.getContext('2d'), vi = vc.createImageData(bw, bh), mask = makeCanvas(bw, bh), mc = mask.getContext('2d'), mi = mc.createImageData(bw, bh);
+    for (let i = 0; i < N; i++) {
+      const b = B[i]; if (b < 4) continue; const o = i * 4, x = i % bw, y = (i / bw) | 0;
+      mi.data[o + 3] = 255;
+      const edge = (y > 0 && !water(i - bw)) || (x > 0 && !water(i - 1)) || (y < bh - 1 && !water(i + bw)) || (x < bw - 1 && !water(i + 1));
+      if (b >= 5 && !edge) { vi.data[o] = Wc[0]; vi.data[o + 1] = Wc[1]; vi.data[o + 2] = Wc[2]; vi.data[o + 3] = b === 5 ? 92 : 150; }
+    }
+    vc.putImageData(vi, 0, 0); mc.putImageData(mi, 0, 0);
+    A.water = { b: B, x0: X0, y0: Y0, w: bw, h: bh, veil, mask, deep: B.reduce((t, v) => t + (v >= 5), 0) };
+  },
+
+  // ---- in play
+  init(G) {
+    const A = G.arena; this.G = G; this.T = A.water || null; this.rings = []; this.drops = []; this.spl = []; this.glints = []; this.refl = []; this.dripT = 1;
+    if (!this.T) { A.wadeK = null; return; }
+    const T = this.T;
+    A.wadeK = e => { if (e.z > 2) return 1; const b = this.band(e.x, e.y); return b >= 6 ? 0.6 : b === 5 ? 0.73 : b === 4 ? 0.86 : 1; };
+    // slow ripples: places on the deeper water, a short pale stroke that comes and goes
+    const r = Gen.rng((Gen.floor ? Gen.floor.seed + '/' + Gen.floor.depth : 'w') + '/water');
+    for (let k = 0, n = Math.min(160, Math.round(T.deep / 900) + 4), t = 0; k < n && t < n * 20; t++) {
+      const x = T.x0 + r.int(4, T.w - 8), y = T.y0 + r.int(2, T.h - 3); if (this.band(x, y) < 5 || this.band(x + 6, y) < 5) continue;
+      this.glints.push({ x, y, len: r.int(3, 6), ph: r.range(0, 9), per: r.range(4.5, 8), dx: r.range(-1.2, 1.2) }); k++;
+    }
+    // the torches over it: a light on a wall's face whose reflection falls in the water
+    for (const L of A.lights) {
+      if (!A.solid(L.x, L.y)) continue; let f = L.y; while (f < L.y + 90 && A.solid(L.x, f)) f++;
+      const ry = f + Math.round((f - L.y) * 0.85); if (this.band(L.x, ry) >= 4 || this.band(L.x, ry - 6) >= 4) this.refl.push({ L, x: Math.round(L.x), y: ry, ph: L.ph || 0 });
+    }
+    if (!this.tmp) { this.tmp = makeCanvas(64, 64); this.tx = this.tmp.getContext('2d'); }
+  },
+  ring(x, y, r1, life, k = 1) { if (this.T && this.rings.length < 60) this.rings.push({ x, y, r1, life, t: 0, k }); },
+  splash(x, y, n, sp = 1) { for (let k = 0; k < n && this.spl.length < 80; k++) { const a = rr(0, TAU); this.spl.push({ x: x + rr(-3, 3), y: y + rr(-1, 2), z: rr(1, 4), vx: Math.cos(a) * rr(10, 40) * sp, vy: Math.sin(a) * rr(4, 14) * sp, vz: rr(40, 90) * sp, t: 0 }); } },
   update(G, dt) {
-    if (!this.water || !this.water.length) return;
-    const P = G.player;
-    for (const b of [P].concat(G.enemies)) {
-      if (b.dead || b.z > 2 || !this.wet(b.x, b.y) || !TrapArt.onCam(b.x, b.y)) continue;
-      const sp = Math.hypot(b.vx || 0, b.vy || 0); b._wade = (b._wade || 0) - dt * Math.min(2, sp / 50);
-      if (sp > 20 && b._wade <= 0) { b._wade = 0.32; FX.ring(b.x, b.y + 1, 2, 9 + (b.r || 6) * 0.4, 0.55, '#5c8486'); if (b === P) Audio2.play('step', 0.25); }
-      if (b === P && P.state === 'roll' && !P._splash) { P._splash = true; FX.ring(P.x, P.y, 3, 16, 0.5, '#7aa2a2'); for (let k = 0; k < 6; k++) FX.dust.push({ x: P.x + rr(-5, 5), y: P.y, z: 2, vx: rr(-30, 30), vy: rr(-10, 10), vz: rr(40, 90), r: rr(0.8, 1.6), life: 0.45, max: 0.45, col: '#8ab4b4' }); Audio2.play('splat', 0.35); }
-      if (b === P && P.state !== 'roll') P._splash = false;
+    if (!this.T) return;
+    for (const q of this.rings) q.t += dt; this.rings = this.rings.filter(q => q.t < q.life);
+    for (const d of this.spl) { d.t += dt; d.vz -= 420 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; }
+    this.spl = this.spl.filter(d => d.z > 0 && d.t < 1.2);
+    // whatever wades: a ring at each stride (bigger the deeper), a wash of spray off a run or a roll in the deeper water
+    for (const b of [G.player].concat(G.enemies)) {
+      if (!b || b.dead || b.hidden || b.z > 2 || !TrapArt.onCam(b.x, b.y)) continue;
+      const k = this.band(b.x, b.y); if (k < 4) { b._wd = 0; continue; }
+      const sp = Math.hypot(b.vx || 0, b.vy || 0), big = (b.r || 6) / 6;
+      b._wd = (b._wd || 0) - dt * (sp > 12 ? Math.min(2.4, sp / 40) : 0.5);
+      if (b._wd <= 0) {
+        b._wd = sp > 12 ? 0.34 : 1.3;
+        this.ring(b.x + rr(-2, 2), b.y + 1, (5 + (k - 4) * 3) * big * (sp > 12 ? 1 : 0.7), sp > 12 ? 0.9 : 1.4, sp > 12 ? 1 : 0.6);
+        if (sp > 60 && k >= 5) this.splash(b.x, b.y, 2 + (k - 4) * 2, 0.8);
+        if (b !== G.player && sp > 20 && rnd() < 0.5) Audio2.play('stepWet', 1.1 - big * 0.1, { x: b.x, y: b.y, vol: 0.35 });
+      }
+      if (b === G.player) {
+        if (b.state === 'roll' && !b._wsp) { b._wsp = true; this.splash(b.x, b.y, 4 + (k - 4) * 3, 1.1); this.ring(b.x, b.y, 12 + (k - 4) * 3, 1, 1); Audio2.play('splat', 0.7, { vol: 0.45 }); }
+        if (b.state !== 'roll') b._wsp = false;
+      }
+    }
+    // drips from the roof, on the water in view: a bead falling, a ring, a tick
+    if ((this.dripT -= dt) <= 0) {
+      this.dripT = rr(0.6, 2.2);
+      for (let t = 0; t < 12; t++) {
+        const x = Math.round(Cam.fx + rr(10, W - 10)), y = Math.round(Cam.fy + rr(10, H - 10)); if (this.band(x, y) < 4) continue;
+        this.drops.push({ x, y, z: rr(70, 110), vz: 0 }); break;
+      }
+    }
+    for (const d of this.drops) { d.vz -= 520 * dt; d.z += d.vz * dt; if (d.z <= 0 && !d.done) { d.done = true; this.ring(d.x, d.y, 7, 1.3, 0.8); this.splash(d.x, d.y, 2, 0.35); Audio2.play('drip', rr(0.85, 1.2), { x: d.x, y: d.y, vol: 0.55 }); } }
+    this.drops = this.drops.filter(d => !d.done);
+  },
+  // on the floor, over the blood: the murk, ripples, reflections, rings
+  ground(G, c) {
+    const T = this.T; if (!T) return;
+    const vx0 = Math.floor(Cam.fx) - 2, vy0 = Math.floor(Cam.fy) - 2, sx = Math.max(vx0, T.x0), sy = Math.max(vy0, T.y0), ex = Math.min(vx0 + W + 4, T.x0 + T.w), ey = Math.min(vy0 + H + 4, T.y0 + T.h);
+    if (ex <= sx || ey <= sy) return;
+    c.drawImage(T.veil, sx - T.x0, sy - T.y0, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+    const t = G.time, px = (x, y, col) => { if (this.band(x, y) >= 4) { c.fillStyle = col; c.fillRect(x, y, 1, 1); } };
+    // the bodies in it, upside down under their feet, dark and broken into drifting strokes
+    let nr = 0;                                                                                       // (six at most: each costs a read-back)
+    for (const b of [G.player].concat(G.enemies)) {
+      if (nr >= 6 || !b || b.dead || b.hidden || !b.draw || (b === G.player && G.dl && G.dl.falling) || !TrapArt.onCam(b.x, b.y, 30)) continue;
+      if (this.band(b.x, b.y + 6) < 4 && this.band(b.x, b.y + 14) < 4 && this.band(b.x, b.y + 1) < 4) continue;
+      this.reflect(c, b, t); nr++;
+    }
+    // the torches: a broken column of warm strokes under each, wavering
+    for (const r of this.refl) {
+      if (!TrapArt.onCam(r.x, r.y, 20)) continue; const fl = Math.floor(t * 9 + r.ph * 3) % 3;
+      for (let j = -4; j <= 5; j++) {
+        if ((j + Math.floor(t * 3 + r.ph)) % 4 === 0) continue;
+        const wv = [1, 2, 3, 3, 4, 3, 3, 2, 2, 1][j + 4] + (fl === 1 && Math.abs(j) < 2 ? 1 : 0), ox = Math.round(Math.sin(t * 1.7 + j * 1.3 + r.ph) * 1.3), y = r.y + j * 2;
+        const col = Math.abs(j) <= 1 ? 'rgb(214,142,64)' : Math.abs(j) <= 3 ? 'rgb(150,86,40)' : 'rgb(96,58,34)';
+        for (let i = 0; i < wv; i++) px(r.x - (wv >> 1) + i + ox, y, col);
+      }
+    }
+    // ripples: a short pale stroke drifting and fading in steps
+    for (const g of this.glints) {
+      if (!TrapArt.onCam(g.x, g.y, 8)) continue;
+      const u = ((t + g.ph) % g.per) / g.per; if (u > 0.5) continue;
+      const k = Math.sin(u / 0.5 * Math.PI), x = Math.round(g.x + g.dx * u * 6), len = Math.max(1, Math.round(g.len * (0.4 + 0.6 * k)));
+      const col = k > 0.75 ? 'rgb(104,132,136)' : k > 0.35 ? 'rgb(72,96,100)' : 'rgb(46,64,68)';
+      for (let i = 0; i < len; i++) px(x + i, g.y, col);
+      if (k > 0.5 && len > 3) for (let i = 1; i < len - 2; i++) px(x + i + 1, g.y + 2, 'rgb(46,64,68)');
+    }
+    // rings: an ellipse a pixel wide, pale as it opens, breaking up as it fades
+    for (const q of this.rings) {
+      const u = q.t / q.life, R = 1.5 + (q.r1 - 1.5) * (1 - Math.pow(1 - u, 2)), n = Math.ceil(R * 6.5);
+      const col = u < 0.3 ? (q.k >= 1 ? 'rgb(130,156,158)' : 'rgb(104,130,134)') : u < 0.65 ? 'rgb(84,108,112)' : 'rgb(56,74,78)';
+      for (let i = 0; i < n; i++) {
+        if (u > 0.55 && (i >> 1) % 3 === 0) continue;
+        const a = i / n * TAU; px(Math.round(q.x + Math.cos(a) * R), Math.round(q.y + Math.sin(a) * R * 0.5), col);
+      }
+      if (u < 0.25 && q.k >= 1) px(Math.round(q.x), Math.round(q.y), 'rgb(150,174,176)');
     }
   },
+  // a body's reflection: its sprite drawn upside down from its feet into a scratch canvas, cut to the water, darkened, then laid
+  // down a row at a time, each row nudged sideways by a slow wave and every third one left out
+  reflect(c, b, t) {
+    const T = this.T, tw = 64, th = 56, x0 = Math.round(b.x) - 32, fy = Math.round(b.y) + 1, X = this.tx;
+    X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.clearRect(0, 0, tw, th);
+    X.setTransform(1, 0, 0, -1, -x0, fy + (b.z || 0) * 2);
+    try { b.draw(X); } catch (e) {}
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    X.globalCompositeOperation = 'destination-in'; X.drawImage(T.mask, x0 - T.x0, fy - T.y0, tw, th, 0, 0, tw, th);
+    X.globalCompositeOperation = 'source-over';
+    // what of it shows: its lit parts as pale strokes, the rest as a dark shape in the water, fading with distance from the feet
+    const im = X.getImageData(0, 0, tw, th), d = im.data;
+    const tq = Math.floor(t * 2.5);
+    for (let j = 0; j < th; j++) {
+      const fade = j < 5 ? 1 : Math.max(0, 1 - (j - 5) / (th * 0.7)), rowGap = (j + tq) % 4 === 3;
+      for (let i = 0; i < tw; i++) {
+        const o = (j * tw + i) * 4; if (d[o + 3] < 100) { d[o + 3] = 0; continue; }
+        const L = d[o] * 0.3 + d[o + 1] * 0.55 + d[o + 2] * 0.15, sat = Math.max(d[o], d[o + 1], d[o + 2]) - Math.min(d[o], d[o + 1], d[o + 2]);
+        const broken = ((((i + (j * 7) % 5 + tq) >> 2) + j) % 3) === 0;                                // (lit parts in short strokes)
+        if (L > 150 || (sat > 90 && L > 75)) { const warm = d[o] > d[o + 2] + 40; d[o] = warm ? 140 : 104; d[o + 1] = warm ? 96 : 132; d[o + 2] = warm ? 66 : 134; d[o + 3] = broken || rowGap ? 0 : Math.round(170 * fade); }
+        else { d[o] = 6; d[o + 1] = 12; d[o + 2] = 16; d[o + 3] = rowGap ? 0 : Math.round(110 * fade); }
+      }
+    }
+    X.putImageData(im, 0, 0);
+    for (let j = 0; j < th; j++) {
+      const ox = Math.round(Math.sin(t * 1.9 + j * 0.5) * (j < 4 ? 0 : 0.7 + j * 0.02));
+      c.drawImage(this.tmp, 0, j, tw, 1, x0 + ox, fy + j, tw, 1);
+    }
+  },
+  // standing: the water's surface round the legs of whatever wades in the deeper part, and the spray in the air
+  items(G, c, list) {
+    if (!this.T) return;
+    for (const b of [G.player].concat(G.enemies)) {
+      if (!b || b.dead || b.hidden || b.z > 2 || (b === G.player && G.dl && G.dl.falling) || !TrapArt.onCam(b.x, b.y)) continue;
+      const k = this.band(b.x, b.y); if (k < 5) continue;
+      const hw = Math.round((b.r || 6) * 1.1) + 2, d = k === 6 ? 3 : 2, x = Math.round(b.x), y = Math.round(b.y), ph = Math.floor(G.time * 5);
+      list.push([b.y + 0.05, () => {
+        for (let j = 0; j < d; j++) for (let i = -hw + j; i <= hw - j; i++) { if (!this.wet(x + i, y - j) && !this.wet(x + i, y + 1)) continue; c.fillStyle = j === d - 1 ? ((i + ph) % 4 === 0 ? 'rgb(132,158,160)' : 'rgb(78,102,106)') : 'rgb(24,36,42)'; c.fillRect(x + i, y - j, 1, 1); }
+      }]);
+    }
+    for (const d of this.spl) list.push([d.y, () => { c.fillStyle = d.t < 0.25 ? 'rgb(150,176,178)' : 'rgb(100,126,130)'; c.fillRect(Math.round(d.x), Math.round(d.y - d.z), 1, d.vz > 30 ? 2 : 1); }]);
+    for (const d of this.drops) list.push([d.y, () => { c.fillStyle = 'rgb(150,176,178)'; c.fillRect(d.x, Math.round(d.y - d.z), 1, 2); }]);
+  },
 };
-if (typeof Knight !== 'undefined' && Knight.prototype.runSpeed) {
-  const rs = Knight.prototype.runSpeed;
-  Knight.prototype.runSpeed = function () { const v = rs.apply(this, arguments); return Furnish.wet(this.x, this.y) ? v * 0.8 : v; };
-}
 
 // ------------------------------------------------------------------ THE COLLAPSE
 // The short stairway: its mouth has a lintel across it, already cracked, and now and then a grain of grit runs from the crack.
@@ -792,8 +955,8 @@ const Rockfall = {
       const st = t < 0.35 ? 1 : t < 0.7 ? 2 : 3;
       if (st !== this.stage) {
         this.stage = st;
-        if (st === 1) { this.cracked = 0.45; Audio2.play('rock', 0.8); }
-        if (st === 2) { this.cracked = 0.75; Audio2.play('rock', 0.65); this.chipOff(G); }
+        if (st === 1) { this.cracked = 0.45; Audio2.play('stoneCrack', 0.92); Audio2.play('rock', 0.8); }
+        if (st === 2) { this.cracked = 0.75; Audio2.play('stoneCrack', 1.04); Audio2.play('rock', 0.65); this.chipOff(G); }
         if (st === 3) { this.cracked = 1; this.sag = 1; Audio2.play('rumble', 1.1); Audio2.play('rock', 0.5); Cam.kick(Math.PI / 2, 2); this.chipOff(G); }
       }
       if (see && rnd() < dt * [0, 10, 22, 60][st]) this.grain(st < 3 ? mx + 3 + rr(-3, 3) : rr(m.x0 + 4, m.x1 - 4));
@@ -802,7 +965,7 @@ const Rockfall = {
     // ---- it breaks: the way shut, the blast shoves him back the way he came
     if (t >= B && !this.blocked) {
       this.blocked = true; this.sag = 2; G.arena.blockRect(m.x0, plane - 66, m.x1, plane + 13, 4); G.navs = {};
-      Cam.shake(1.3); Cam.kick(Math.PI / 2 * this.from, 7); G.hitstop = Math.max(G.hitstop, 6); Audio2.play('caveIn', 1); Audio2.play('slam'); Audio2.play('hitHeavy');
+      Cam.shake(1.3); Cam.kick(Math.PI / 2 * this.from, 7); G.hitstop = Math.max(G.hitstop, 6); Audio2.play('caveIn', 1); Audio2.play('crumbleBreak', 0.78); Audio2.play('slam'); Audio2.play('hitHeavy');
       if (P.alive && !(G.dl && G.dl.falling)) {
         const caught = P.x > m.x0 - 8 && P.x < m.x1 + 8 && P.y > plane - 70 && P.y < plane + 18, dn = Math.hypot(P.x - mx, (P.y - plane) * 1.3);
         if (caught) { const up = this.from < 0; P.x = clamp(P.x, m.x0 + 8, m.x1 - 8); P.y = up ? plane - 74 : plane + 22; P._px = P.x; P._py = P.y; P.hurt(G, 8, up ? -Math.PI / 2 : Math.PI / 2); }      // caught under it: thrown clear, back the way he came
@@ -1246,57 +1409,107 @@ const Ports = {
 };
 
 // ------------------------------------------------------------------ THE CRUMBLING WALL
-// A vault walled up: the passage into it is filled with stone and looks like the rest of the side wall, but for the cracks
-// across its capstones, a stone or two fallen at its foot and now and then a grain of grit. Three blows (or a roll into it)
-// bring it down: each knocks chips and dust off it and opens the cracks further; the third drops it in a tumble of blocks
-// and dust, and the way is open. The fill is drawn the way the painter would have drawn the wall had the passage never been
-// cut (capstones within reach of open floor, ink beyond, black rock beyond that), only where that differs from what is
-// painted, in 16 px rows sorted with the other wall tops.
+// A vault walled up. The passage into it is there to see, a doorway in the side wall like any other, its floor and its far
+// wall running on dim into the dark beyond; but its mouth has been filled, later and badly: a block of rough rubble set in
+// the doorway, warmer and darker than the dressed stone round it, small stones in crooked courses, the mortar crumbling out
+// of the joints, a crack down it and near its head a hole where a stone has fallen out, dark behind, with a cold draught of
+// grit drifting out of it. Stones lie fallen at its foot. Three blows (or a roll into it) bring it down: each knocks chips off
+// it and opens the cracks; the third breaks it: its stones tumble back into the passage and out at its mouth, bounce and
+// lie there, a cloud of dust rolls out and the way on is open. The block is drawn as a wall is in this view: its top over
+// the passage's far wall, its front face standing on the passage floor, sorted with the bodies by its foot.
 // list: [{ x0, x1 (the passage between the two rooms), y (its floor line), s (1: the vault lies east of the host), room, host }]
 const Crumble = {
-  V: 5,
+  V: 5, IW: 18,
+  TOP: { j: 'rgb(44,38,44)', s: 'rgb(108,99,96)', b: 'rgb(136,126,118)', l: 'rgb(160,150,140)', h: 'rgb(180,170,158)', lip: 'rgb(200,192,182)' },
+  FACE: { j: 'rgb(22,18,24)', s: [64, 56, 56], b: [90, 80, 76], l: [116, 106, 98], h: [134, 124, 114] },
   init(G, list) {
-    this.G = G; this.list = (list || []).map(o => Object.assign({ hits: 0, cd: 0, broken: false, t: 0, debris: [], spr: null }, o));
-    for (const c of this.list) { this.block(G, c, true); c.spr = this.fill(G, c); c.hm = c.s > 0 ? c.x0 : c.x1; }
+    this.G = G; this.list = (list || []).map(o => Object.assign({ hits: 0, cd: 0, broken: false, t: 0, debris: [], blocks: [], motes: [], dust: [] }, o));
+    for (const c of this.list) {
+      c.hm = c.s > 0 ? c.x0 : c.x1; c.ix0 = c.s > 0 ? c.x0 : c.x1 - this.IW; c.ix1 = c.ix0 + this.IW;
+      c.rng = Gen.rng('crumble/' + c.x0 + '/' + c.y);
+      this.block(G, c, true); c.spr = this.sprite(c); this.dim(G, c); this.plan(c);
+      c.fx = Object.assign(Object.create(Rockfall), { m: { x0: c.ix0 - 30, x1: c.ix1 + 30, y: c.y }, dust: c.dust, buf: null, buf2: null });
+    }
   },
+  // only the block's footprint is shut (the passage floor under its face); the rest of the passage is passage
   block(G, c, on) {
     const A = G.arena, M = A.mask, w = A.w;
-    for (let y = c.y - 96; y < c.y; y++) for (let x = c.x0; x < c.x1; x++) { const i = y * w + x; if (on) { if (!M[i]) M[i] = this.V; } else if (M[i] === this.V) M[i] = 0; }
+    for (let y = c.y - 96; y < c.y; y++) for (let x = c.ix0; x < c.ix1; x++) { const i = y * w + x; if (on) { if (!M[i]) M[i] = this.V; } else if (M[i] === this.V) M[i] = 0; }
     G.navs = {};
   },
-  // the wall as it would have been painted: { cv, x, y }
-  fill(G, c) {
-    const A = G.arena, dun = A.dun, D = Pack.dungeon, J = D.json, dep = J.wall_top.depth, pad = dep + 4;
-    const rx = c.x0 - 24, ry = c.y - 96 - 24, rw = c.x1 - c.x0 + 48, rh = 96 + 48, ex = rx - pad, ey = ry - pad, ew = rw + pad * 2, eh = rh + pad * 2;
-    if (!Crumble.TP) { const cv = makeCanvas(D.top.width, D.top.height), x = cv.getContext('2d'); x.drawImage(D.top, 0, 0); Crumble.TP = { d: x.getImageData(0, 0, D.top.width, D.top.height).data, w: D.top.width, h: D.top.height }; }
-    const TP = Crumble.TP, blkS = (x, y) => dun.solid(((x / 16) | 0) * 16 + 8, ((y / 16) | 0) * 16 + 8);
-    const real = new Uint8Array(ew * eh), now = new Uint8Array(ew * eh);
-    for (let j = 0; j < eh; j++) for (let i = 0; i < ew; i++) { const x = ex + i, y = ey + j, s = x < 0 || y < 0 || x >= A.w || y >= A.h || blkS(x, y) ? 1 : 0; real[j * ew + i] = s; now[j * ew + i] = s || (x >= c.x0 && x < c.x1 && y >= c.y - 96 && y < c.y) ? 1 : 0; }
-    const dist = S => {
-      const d = new Uint16Array(ew * eh); for (let k = 0; k < d.length; k++) d[k] = S[k] ? 999 : 0;
-      for (let j = 0; j < eh; j++) for (let i = 0; i < ew; i++) { const k = j * ew + i; if (!d[k]) continue; let v = d[k]; if (i > 0) v = Math.min(v, d[k - 1] + 1); if (j > 0) v = Math.min(v, d[k - ew] + 1); d[k] = v; }
-      for (let j = eh - 1; j >= 0; j--) for (let i = ew - 1; i >= 0; i--) { const k = j * ew + i; if (!d[k]) continue; let v = d[k]; if (i < ew - 1) v = Math.min(v, d[k + 1] + 1); if (j < eh - 1) v = Math.min(v, d[k + ew] + 1); d[k] = v; }
-      return d;
-    };
-    const dR = dist(real), dN = dist(now), cv = makeCanvas(rw, rh), g = cv.getContext('2d'), im = g.createImageData(rw, rh);
-    const rim = J.wall_top.rim, ink = J.wall_top.ink, vd = J.wall_top.void, S = (i, j) => i < 0 || j < 0 || i >= ew || j >= eh || now[j * ew + i];
-    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) {
-      const I = i + pad, Jj = j + pad, k = Jj * ew + I; if (!now[k]) continue;
-      const cap = v => v > dep + 1 ? 2 : v > dep ? 1 : 0;
-      if (real[k] && cap(dR[k]) === cap(dN[k]) && cap(dN[k]) === 2) continue;
-      if (real[k] && dR[k] === dN[k]) continue;                                                   // (unchanged: leave what is painted, moss and all)
-      const x = rx + i, y = ry + j, d = dN[k]; let col;
-      if (d > dep + 1) col = vd; else if (d > dep) col = ink;
-      else {
-        const t = ((y % TP.h) * TP.w + (x % TP.w)) * 4; col = [TP.d[t], TP.d[t + 1], TP.d[t + 2]];
-        if (!S(I, Jj + 1)) col = rim[0]; else if (!S(I, Jj - 1) || !S(I - 1, Jj) || !S(I + 1, Jj)) col = ink; else if (d === dep) col = [col[0] * 0.72, col[1] * 0.72, col[2] * 0.76];
-      }
-      const o = (j * rw + i) * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255;
-    }
-    g.putImageData(im, 0, 0);
-    return { cv, x: rx, y: ry, dep };
+  // the passage beyond it: no light reaches it, it is a step darker (baked into the floor)
+  dim(G, c) {
+    const g = G.arena.floorC.getContext('2d'), a = c.s > 0 ? c.ix1 : c.x0, b = c.s > 0 ? c.x1 : c.ix0;
+    g.fillStyle = 'rgba(6,5,10,0.3)'; g.fillRect(a, c.y - 96, b - a, 96);
+    const n = Math.min(10, b - a); g.fillStyle = 'rgba(6,5,10,0.22)'; g.fillRect(c.s > 0 ? a : b - n, c.y - 96, n, 96);      // (deepest right behind it)
   },
-  // a blow: does it reach the wall's face on the host's side?
+  // the block: its top (IW x 48) over its face (IW x 48), an ink line round it; { cv, x, y, hole: [x, y] }
+  sprite(c) {
+    const W_ = this.IW, r = c.rng, cv = makeCanvas(W_ + 2, 98), g = cv.getContext('2d'), T = this.TOP, F = this.FACE;
+    const R = (col, x, y, w, h) => { g.fillStyle = Array.isArray(col) ? `rgb(${col.map(v => Math.round(v)).join(',')})` : col; g.fillRect(x, y, w, h); };
+    R(TrapArt.INK, 0, 0, W_ + 2, 98);
+    // the top: rough stones of a chance size in crooked rows, dark joints, each lit along its upper left
+    for (let y = 1; y < 49;) {
+      const rh = Math.min(49 - y, r.int(5, 9)); let x = 1 - r.int(0, 4);
+      while (x < W_ + 1) {
+        const sw = r.int(4, 9), x0 = Math.max(1, x), x1 = Math.min(W_ + 1, x + sw), hh = rh - 1 - (r.chance(0.3) ? 1 : 0);
+        if (x1 - x0 >= 2) {
+          R(T.b, x0, y, x1 - x0 - 1, hh); R(T.l, x0, y, x1 - x0 - 1, 1); R(T.l, x0, y, 1, hh); R(T.s, x1 - 2, y + 1, 1, hh - 1); R(T.s, x0 + 1, y + hh - 1, x1 - x0 - 2, 1);
+          if (r.chance(0.25)) R(T.h, x0 + 1, y + 1, 2, 1);
+          if (r.chance(0.2)) R(T.j, x1 - 3, y + hh - 2, 2, 2);                                        // a corner knocked off
+        }
+        x += sw;
+      }
+      y += rh;
+    }
+    R(T.j, 1, 1, W_, 1);                                                                              // where it meets the old capstones
+    R(T.lip, 1, 48, W_, 1);                                                                           // the lit lip over its face
+    // the face: small rough stones in crooked courses, the joints crumbling, darker toward its foot
+    const k = y => 1 - 0.24 * Math.pow((y - 49) / 48, 1.5), tone = (t, y) => t.map(v => v * k(y));
+    for (let y = 49; y < 97;) {
+      const rh = Math.min(97 - y, r.int(5, 7)); let x = 1 - r.int(0, 5);
+      while (x < W_ + 1) {
+        const sw = r.int(4, 8), x0 = Math.max(1, x), x1 = Math.min(W_ + 1, x + sw), hh = rh - 1;
+        if (x1 - x0 >= 2) {
+          R(tone(F.b, y), x0, y, x1 - x0 - 1, hh); R(tone(F.l, y), x0, y, x1 - x0 - 1, 1); R(tone(F.l, y), x0, y, 1, hh); R(tone(F.s, y), x0 + 1, y + hh - 1, x1 - x0 - 2, 1); R(tone(F.s, y), x1 - 2, y + 1, 1, hh - 1);
+          if (r.chance(0.3)) R(F.j, r.chance(0.5) ? x0 : x1 - 2, y + hh - 1, 1, 1);                 // mortar gone from a corner
+          if (r.chance(0.15)) R(tone(F.h, y), x0 + 1, y + 1, 1, 1);
+        }
+        x += sw;
+      }
+      if (r.chance(0.5)) { const gx = r.int(2, W_ - 3); R(F.j, gx, y + rh - 1, r.int(2, 4), 1); }    // a joint washed out wider
+      y += rh;
+    }
+    // a hole near its head where a stone has fallen out, the dark behind it; a crack running down from it
+    const hx = c.s > 0 ? r.int(7, 10) : r.int(W_ - 12, W_ - 9), hy = r.int(53, 57);
+    R(TrapArt.INK, hx - 1, hy - 1, 6, 5); R('rgb(4,3,6)', hx, hy, 4, 3); R('rgb(10,8,12)', hx, hy, 4, 1); R(tone(F.s, hy), hx - 1, hy + 4, 6, 1);
+    let cx = hx + 1; for (let y = hy + 4; y < 92; y++) { R(F.j, cx, y, 1, 1); if (y % 2 === 0) R(tone(F.h, y), cx - 1, y, 1, 1); if (r.chance(0.35)) cx += r.chance(0.5) ? 1 : -1; cx = clamp(cx, 2, W_ - 1); }
+    // wet and dark at its foot
+    R('rgba(14,10,16,0.35)', 1, 92, W_, 5);
+    // the doorway it fills: dressed stone, as the walls are, down both sides of it and a lintel over its face (the rubble sits
+    // inside the old frame)
+    const WT = [[46, 40, 54], [116, 110, 118], [150, 144, 148], [178, 172, 170]], WF = TrapArt.WALL;
+    for (const x of [1, W_ - 1]) {
+      R(WT[2], x, 2, 2, 46); R(x === 1 ? WT[3] : WT[1], x === 1 ? x : x + 1, 2, 1, 46);
+      for (let y = 9; y < 48; y += 13) R(WT[0], x, y, 2, 1);
+      R(WF[2], x, 53, 2, 44); R(x === 1 ? WF[3] : WF[1], x === 1 ? x : x + 1, 53, 1, 44);
+      for (let y = 62; y < 97; y += 11) R(WF[0], x, y, 2, 1);
+    }
+    R(WF[0], 3, 2, 1, 46); R(WF[0], W_ - 2, 2, 1, 46); R(WF[0], 3, 53, 1, 44); R(WF[0], W_ - 2, 53, 1, 44);     // (the joint where the rubble meets the frame)
+    R(WF[3], 1, 49, W_, 1); R(WF[2], 1, 50, W_, 2); R(WF[1], 1, 52, W_, 1); R(WF[0], 1, 53, W_, 1);              // the lintel
+    return { cv, x: c.ix0 - 1, y: c.y - 97, hole: [c.ix0 + hx - 1 + 2, c.y - 97 + hy + 1] };
+  },
+  // its stones as they will fall: each a block (Rockfall's), where it sits in the wall, and where it comes to rest
+  plan(c) {
+    const r = c.rng, s = c.s;
+    for (let k = 0; k < 16; k++) {
+      const cls = k < 5 ? 0 : k < 11 ? 1 : 2, w = [r.int(7, 10), r.int(5, 7), r.int(3, 5)][cls], d = [r.int(4, 6), r.int(3, 5), 2][cls], h = [r.int(5, 7), r.int(4, 5), r.int(2, 4)][cls];
+      const back = r.chance(0.72);                                                                   // (most fall back into the passage)
+      c.blocks.push({ x: r.range(c.ix0 + 3, c.ix1 - 3), y: c.y - r.range(6, 44), z: r.range(0, 60), w, d, h, rz: 0, vx: (back ? s : -s) * r.range(20, 95), vy: r.range(-14, 14), vz: r.range(10, 70),
+        t0: r.range(0, 0.18), rest: false, landed: false, spr: null, cls, shade: r.range(0.78, 0.98), chip: r.chance(0.4) ? r.int(1, 2) : 0, crack: r.chance(0.3), tilt: cls ? r.int(-1, 1) : 0 });
+    }
+  },
+  // a blow: does it reach the block's face on the host's side?
   struck(G, test, dir) {
     let n = 0;
     for (const c of this.list) {
@@ -1309,18 +1522,22 @@ const Crumble = {
   },
   hit(G, c) {
     c.hits++; c.cd = 0.25; const x = c.hm - c.s * 2, y = c.y - 20;
-    Cam.shake(0.25); Cam.kick(c.s > 0 ? 0 : Math.PI, 2); G.hitstop = Math.max(G.hitstop, 4);
-    FX.spark(x, y - 10, c.s > 0 ? Math.PI : 0, 6, 120, '#c8c0b8'); for (let k = 0; k < 4; k++) FX.dust.push({ x: x - c.s * rr(2, 8), y: y + rr(-14, 14), z: rr(8, 30), vx: -c.s * rr(10, 30), vy: rr(-4, 4), vz: rr(-10, 10), r: rr(2, 3.5), life: 0.8, max: 0.8, col: '#8a8490' });
-    for (let k = 0; k < 2 + c.hits; k++) c.debris.push(this.stone(c, rr(2, 3)));
-    Audio2.play('rock', 0.9); Audio2.play('hit', 0.5);
-    if (c.hits >= 3) this.collapse(G, c);
+    Cam.shake(0.25 + c.hits * 0.06); Cam.kick(c.s > 0 ? 0 : Math.PI, 2); G.hitstop = Math.max(G.hitstop, 4);
+    FX.spark(x, y - 10, c.s > 0 ? Math.PI : 0, 6, 120, '#c8c0b8'); for (let k = 0; k < 3 + c.hits; k++) FX.dust.push({ x: x - c.s * rr(2, 8), y: y + rr(-14, 14), z: rr(8, 30), vx: -c.s * rr(10, 30), vy: rr(-4, 4), vz: rr(-10, 10), r: rr(2, 3.5), life: 0.8, max: 0.8, col: '#8a7e78' });
+    for (let k = 0; k < 2 + c.hits; k++) c.debris.push(this.stone(c, rr(1.5, 3)));
+    if (c.hits < 3) for (let k = 0; k < 6 + c.hits * 6; k++) c.motes.push(this.mote(c, true));          // grit pours out of the hole
+    if (c.hits >= 3) this.collapse(G, c); else Audio2.play('crumbleHit', 0.92 + c.hits * 0.06, { x: c.hm, y: c.y - 20, vol: 0.9 + c.hits * 0.12 });
   },
-  stone(c, s) { return { x: c.hm + c.s * rr(0, 10), y: c.y - rr(4, 44), z: rr(10, 40), vx: -c.s * rr(20, 80), vy: rr(-14, 20), vz: rr(20, 80), s: Math.round(s), w: Math.round(s + rr(0, 2)), shade: rr(0.75, 1.05), rest: false }; },
+  stone(c, s) { return { x: c.hm + c.s * rr(0, 6), y: c.y - rr(4, 44), z: rr(10, 40), vx: -c.s * rr(20, 80), vy: rr(-14, 20), vz: rr(20, 80), s: Math.round(s), w: Math.round(s + rr(0, 2)), shade: rr(0.75, 1.05), rest: false }; },
+  mote(c, burst) { const [x, hy] = c.spr.hole, y = c.y - rr(0.5, 3); return { x: x + rr(-1, 2), y, z: y - hy + rr(-1, 1), vx: -c.s * (burst ? rr(15, 45) : rr(5, 14)), vy: rr(-2, 3), vz: burst ? rr(-30, 10) : rr(-6, 2), t: 0, life: burst ? rr(0.5, 1.1) : rr(1.6, 2.8), c: rnd() < 0.5 ? 'rgb(150,142,140)' : 'rgb(112,106,108)' }; },
   collapse(G, c) {
     c.broken = true; c.t = 0; this.block(G, c, false);
-    Cam.shake(0.7); Audio2.play('caveIn', 0.7); Audio2.play('slam', 0.8);
-    for (let k = 0; k < 11; k++) { const d = this.stone(c, rr(2, 6)); d.vx *= 0.6; c.debris.push(d); }
-    for (let k = 0; k < 14; k++) FX.dust.push({ x: c.hm + c.s * rr(-10, 30), y: c.y - rr(2, 46), z: rr(0, 20), vx: -c.s * rr(10, 50), vy: rr(-6, 10), vz: rr(0, 12), r: rr(3, 6), life: rr(1.2, 2.2), max: 2.2, col: rnd() < 0.5 ? '#8a8490' : '#6e6874' });
+    Cam.shake(0.8); Cam.kick(c.s > 0 ? 0 : Math.PI, 4); G.hitstop = Math.max(G.hitstop, 6);
+    Audio2.play('crumbleBreak', 1, { x: c.hm, y: c.y - 20 });
+    for (let k = 0; k < 8; k++) { const d = this.stone(c, rr(2, 4)); d.vx *= 0.6; c.debris.push(d); }
+    // the dust: out of the mouth into the room, and back down the passage
+    for (let k = 0; k < 9; k++) c.fx.cloud(c.hm + c.s * rr(-4, 14), c.y - rr(4, 40), rr(0, 10), rr(3.5, 6), -c.s * rr(10, 46), rr(-6, 8), rr(1.6, 2.6), rr(1.5, 1.9));
+    for (let k = 0; k < 5; k++) c.fx.cloud(c.hm + c.s * rr(16, 40), c.y - rr(8, 40), rr(0, 8), rr(3, 5), c.s * rr(8, 30), rr(-4, 4), rr(1.4, 2.2), rr(1.4, 1.7));
     Light.flash(c.hm, c.y - 30, 50, '200,190,170', 0.2);
     const F = Gen.floor, q = F && F.rooms[c.room]; if (q && Gen.wake) Gen.wake(G, q, 'quiet');
   },
@@ -1333,63 +1550,79 @@ const Crumble = {
       c.cd -= dt; if (c.broken) c.t += dt;
       // a roll into it does it too
       if (!c.broken && c.cd <= 0 && P.state === 'roll' && Math.abs(P.x - c.hm) < 12 && P.y > c.y - 50 && P.y < c.y + 4 && Math.sign(Math.cos(P.rollDir || 0)) === c.s) this.hit(G, c);
-      if (!c.broken && TrapArt.onCam(c.hm, c.y) && rnd() < dt * 0.6) FX.dust.push({ x: c.hm - c.s * 2, y: c.y - rr(6, 40), z: rr(20, 40), vx: 0, vy: 0, vz: -26, r: 1, life: 0.8, max: 0.8, col: '#8a8490' });
+      // the draught: grit drifting out of the hole
+      const see = TrapArt.onCam(c.hm, c.y, 60);
+      if (!c.broken && see && rnd() < dt * 2.2) c.motes.push(this.mote(c, false));
+      for (const m of c.motes) { m.t += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z = Math.max(0, m.z + m.vz * dt); m.vx *= Math.pow(0.6, dt); }
+      c.motes = c.motes.filter(m => m.t < m.life && m.z > 0);
       for (const d of c.debris) {
         if (d.rest) continue;
         d.vz -= 700 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
-        if (c.s > 0 ? d.x > c.x0 + 40 : d.x < c.x1 - 40) d.vx = -Math.abs(d.vx) * c.s;
         if (d.y > c.y - 2) { d.y = c.y - 2; d.vy = -Math.abs(d.vy) * 0.3; } if (d.y < c.y - 46) { d.y = c.y - 46; d.vy = Math.abs(d.vy) * 0.3; }
         if (d.z <= 0) { d.z = 0; if (d.vz < -50) { d.vz = -d.vz * 0.3; d.vx *= 0.5; d.vy *= 0.5; } else { d.vz = d.vx = d.vy = 0; d.rest = true; } }
       }
+      // its stones coming down: out of the wall, tumbling, bouncing, a knock off each, a tick as the small ones settle
+      if (c.broken) for (const b of c.blocks) {
+        if (b.rest || c.t < b.t0) continue;
+        b.vz -= 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+        const lo = c.s > 0 ? c.x0 - 26 : c.x0 + 6, hi = c.s > 0 ? c.x1 - 6 : c.x1 + 26;
+        if (b.x < lo) { b.x = lo; b.vx = Math.abs(b.vx) * 0.3; } if (b.x > hi) { b.x = hi; b.vx = -Math.abs(b.vx) * 0.3; }
+        const inP = b.x > c.x0 && b.x < c.x1;                                                        // (in the passage: between its walls)
+        if (inP) { if (b.y > c.y - 3) { b.y = c.y - 3; b.vy = -Math.abs(b.vy) * 0.3; } if (b.y < c.y - 46 + b.d) { b.y = c.y - 46 + b.d; b.vy = Math.abs(b.vy) * 0.3; } }
+        if (b.z <= 0) {
+          b.z = 0;
+          if (b.vz < -70) { b.vz = -b.vz * (b.cls ? 0.3 : 0.22); b.vx *= 0.55; b.vy *= 0.55; if (!b.landed) { b.landed = true; if (b.cls === 0 && TrapArt.onCam(b.x, b.y)) { Cam.shake(0.12); FX.puff(b.x, b.y, 2, 10, null, '#6e6470'); } } }
+          else { b.vz = 0; b.vx *= Math.pow(0.02, dt); b.vy *= Math.pow(0.02, dt); if (Math.abs(b.vx) < 4) { b.vx = b.vy = 0; b.rest = true; } }
+        }
+      }
+      // the dust cloud: rolls out, slows, hangs, thins
+      for (const d of c.dust) { d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z = Math.max(0, d.z + d.vz * dt); const f = Math.pow(d.drag, dt); d.vx *= f; d.vy *= f; d.vz *= Math.pow(0.4, dt); d.x += Math.sin(G.time * 0.7 + d.ph) * dt * 2.5; }
+      for (let i = c.dust.length - 1; i >= 0; i--) if (c.dust[i].life <= 0) c.dust.splice(i, 1);
     }
   },
   ground(G, c) {
     for (const q of this.list) {
       if (!TrapArt.onCam(q.hm, q.y, 80)) continue;
-      // a few stones fallen at its foot, and its cracks' grit on the flags
+      // a few stones fallen at its foot, the grit of its cracks on the flags
       if (!q.broken) { const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-        for (const [dx, dy, w] of [[-4, -6, 3], [-8, -22, 2], [-3, -31, 4], [-11, -12, 2]]) { const x = q.hm + q.s * dx - (q.s < 0 ? w : 0); R('rgb(34,28,40)', x, q.y + dy + 2, w + 1, 1); R('rgb(150,144,146)', x, q.y + dy, w, 2); R('rgb(100,95,102)', x, q.y + dy + 1, w, 1); } }
+        for (const [dx, dy, w] of [[-4, -6, 3], [-8, -22, 2], [-3, -31, 4], [-11, -12, 2], [-6, -40, 2]]) { const x = q.hm + q.s * dx - (q.s < 0 ? w : 0); R('rgb(34,28,40)', x, q.y + dy + 2, w + 1, 1); R('rgb(124,114,108)', x, q.y + dy, w, 2); R('rgb(90,80,76)', x, q.y + dy + 1, w, 1); } }
       for (const d of q.debris) if (d.z < 20) { c.fillStyle = `rgba(8,6,12,${(0.35 * (1 - d.z / 20)).toFixed(2)})`; c.fillRect(Math.round(d.x - d.w / 2), Math.round(d.y), d.w + 1, 1); }
+      for (const b of q.blocks) if (q.broken && q.t >= b.t0 && b.z < 30) { c.fillStyle = `rgba(8,6,12,${(0.4 * (1 - b.z / 30)).toFixed(2)})`; c.fillRect(Math.round(b.x - b.w / 2), Math.round(b.y) - 1, b.w + 1, 2); }
     }
   },
   items(G, c, list) {
     for (const q of this.list) {
       if (!TrapArt.onCam(q.hm, q.y, 120)) continue;
-      if (!q.broken || q.t < 0.12) {
+      if (!q.broken) {
         const F = q.spr;
-        for (let y = Math.floor(F.y / 2) * 2; y < F.y + F.cv.height; y += 2) {            // (2 px rows, as the wall tops are sorted)
-          const a = Math.max(y, F.y), b = Math.min(y + 2, F.y + F.cv.height); if (b <= a) continue;
-          list.push([y + 1.52, () => { c.drawImage(F.cv, 0, a - F.y, F.cv.width, b - a, F.x, a, F.cv.width, b - a); }]);
-        }
-        // the cracks across its capstones, opening with each blow
-        list.push([q.y - 0.4, () => this.cracks(c, q)]);
+        list.push([q.y - 0.5, () => { c.drawImage(F.cv, F.x, F.y); this.cracks(c, q); }]);
+      }
+      for (const b of q.blocks) {
+        if (!q.broken || q.t < b.t0) continue;
+        const S = Rockfall.sprite(b);
+        list.push([b.y + 0.1, () => c.drawImage(S, Math.round(b.x - b.w / 2) - 1, Math.round(b.y - b.z) - b.h - b.d - 3)]);
       }
       for (const d of q.debris) list.push([d.y + 0.2, () => {
         const x = Math.round(d.x - d.w / 2), y = Math.round(d.y - d.z) - d.s, v = d.shade;
         c.fillStyle = 'rgb(34,28,40)'; c.fillRect(x + 1, y + d.s, d.w, 1); c.fillRect(x + d.w, y + 1, 1, d.s);
-        c.fillStyle = `rgb(${Math.round(160 * v)},${Math.round(154 * v)},${Math.round(155 * v)})`; c.fillRect(x, y, d.w, Math.max(1, d.s - 1));
-        if (d.s > 1) { c.fillStyle = `rgb(${Math.round(104 * v)},${Math.round(99 * v)},${Math.round(106 * v)})`; c.fillRect(x, y + d.s - 1, d.w, 1); }
+        c.fillStyle = `rgb(${Math.round(150 * v)},${Math.round(140 * v)},${Math.round(134 * v)})`; c.fillRect(x, y, d.w, Math.max(1, d.s - 1));
+        if (d.s > 1) { c.fillStyle = `rgb(${Math.round(100 * v)},${Math.round(90 * v)},${Math.round(88 * v)})`; c.fillRect(x, y + d.s - 1, d.w, 1); }
       }]);
+      for (const m of q.motes) list.push([m.y + 0.3, () => { c.globalAlpha = clamp(Math.min(m.t / 0.2, (m.life - m.t) / 0.5), 0, 1) * 0.8; c.fillStyle = m.c; c.fillRect(Math.round(m.x), Math.round(m.y - m.z), 1, 1); c.globalAlpha = 1; }]);
+      if (q.dust.length) { const inP = q.dust.filter(d => (d.x - q.hm) * q.s > 0), out = q.dust.filter(d => (d.x - q.hm) * q.s <= 0); if (inP.length) list.push([q.y - 0.3, () => q.fx.drawCloud(c, inP)]); if (out.length) list.push([q.y + 12, () => q.fx.drawCloud(c, out)]); }
     }
   },
+  // the blows: cracks spreading over its face from where it is struck, a chip out, the hole torn wider
   cracks(c, q) {
-    const dep = q.spr.dep, R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, s = q.s, k = q.hits;
-    const X = i => s > 0 ? q.hm + i : q.hm - 1 - i;                    // i: pixels into the wall top from its edge on the host's side
-    const INK = TrapArt.INK, LIP = 'rgb(206,200,192)', VOID = 'rgb(7,6,10)';
-    // a stone of the capstones pushed out toward the room, its shadow under it
-    const py = q.y - 64; R('rgba(8,6,12,0.45)', s > 0 ? X(-3) : X(-1), py + 2, 3, 12); R(INK, s > 0 ? X(-2) : X(9), py - 1, 12, 13);
-    R('rgb(150,144,147)', s > 0 ? X(-1) : X(8), py, 10, 4); R('rgb(108,103,109)', s > 0 ? X(-1) : X(8), py + 4, 10, 7); R(LIP, s > 0 ? X(-1) : X(8), py, 10, 1);
-    // cracks running across the band, two pixels wide where they open, a pale lip on the lit side; each blow opens them further
-    const runs = [[q.y - 90, [0, 1, 1, 0, -1, 0, 1, 1, 0, 0, -1, 0, 1, 1]], [q.y - 44, [0, -1, 0, 1, 1, 0, -1, -1, 0, 1, 0, 1, 1, 0]], [q.y - 22, [1, 0, 0, -1, 0, 1, 1, 0, -1, 0, 0, 1, 0, 0]], [q.y - 74, [0, 1, 0, 0, -1, -1, 0, 1, 0, 1, 0, 0, -1, 0]]];
-    runs.forEach(([y0, d], n) => {
-      if (n === 3 && k < 1) return;
-      let y = y0; const len = n === 3 ? Math.min(dep, 6 + k * 3) : dep + 1;
-      for (let i = 0; i < len; i++) { const w = i < len - 3 && (k >= 1 || i % 2) ? 2 : 1; R(INK, X(i), y, 1, w); if (i % 2 === 0) R(LIP, X(i), y - 1, 1, 1); y += d[i % d.length]; }
-      if (k >= 2) { const yy = y0 + 1; R(VOID, s > 0 ? X(2) : X(5), yy, 4, 3); R(INK, s > 0 ? X(2) : X(5), yy + 3, 4, 1); }
+    const k = q.hits; if (!k) return;
+    const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, INK = TrapArt.INK, LIP = 'rgb(150,140,130)', [hx, hy] = q.spr.hole;
+    const runs = [[[0, 1], [1, 1], [0, 1], [1, 1], [1, 0], [0, 1], [1, 1], [0, 1], [-1, 1], [0, 1], [1, 1], [0, 1]], [[-1, 1], [0, 1], [-1, 1], [-1, 0], [0, 1], [-1, 1], [0, 1], [0, 1], [-1, 1], [0, 1]], [[1, 0], [1, 1], [1, 0], [0, 1], [1, 1], [1, 0], [0, 1]]];
+    runs.forEach((run, n) => {
+      if (n > k) return; let x = hx + (n === 1 ? -1 : 2), y = hy + 3; const len = Math.min(run.length, 4 + k * 4);
+      for (let i = 0; i < len; i++) { const [dx, dy] = run[i]; x += dx * (q.s > 0 ? 1 : -1); y += dy; if (x <= q.ix0 || x >= q.ix1) break; R(INK, x, y, k >= 2 ? 2 : 1, 1); if (i % 2) R(LIP, x - 1, y, 1, 1); }
     });
-    // its joint with the wall either side: a dark seam down the edge it is set into
-    R('rgba(20,16,26,0.55)', X(0), q.y - 94, 1, 92);
-    if (k >= 1) for (let y = q.y - 92; y < q.y - 2; y += 11) R(INK, X(1 + (y % 3)), y, 2, 1);
+    if (k >= 2) { R(INK, hx - 2, hy - 2, 8, 6); R('rgb(4,3,6)', hx - 1, hy - 1, 6, 4); }                         // the hole torn wider
+    R('rgba(150,140,130,0.5)', q.s > 0 ? q.ix0 : q.ix1 - 1, q.y - 46, 1, 44);                                    // its edge scraped pale
   },
 };
 
@@ -1553,5 +1786,32 @@ TESTS.parkour = function (args) {
     else if (phase === 3) { walk(t); P.invuln = true; if (P.y < R.ledges.yN - 6) phase = 4; }
     else args.S.move = { x: 0, y: 0 };
     pk.leaps = W ? W.leaps || 0 : 0; pk.y = Math.round(P.y); pk.done = P.y < R.ledges.yN;
+  };
+};
+// water: a floor with a flooded stretch; the knight wades in from its dry edge to the deepest part (slower and slower), stands
+// (his reflection, the drips), rolls through it (spray), and a demon wades after him
+Water.seed = function (depth = 3) { for (let k = 0; k < 80; k++) { const s = 'water-' + k, d = Gen.build(depth, s); if (Gen.check(d) || !d.floor.flood) continue; const f = d.floor.flood; if (f.basins[0].L > 0.66) return s; } return 'water-0'; };
+TESTS.water = function ({ S, press, aimAt, goTo, at }) {
+  const seed = Water.seed(3); this.level = null; this.enterFloor(3, seed); const P = this.player, F = Gen.floor, b = F.flood.basins[0], q = F.rooms[F.flood.room];
+  P.invuln = true; for (const e of this.enemies) { e.asleep = true; e.dummy = true; } this.enemies = this.enemies.filter(e => e.room !== q);
+  this.label = 'TEST  water'; this.sub = 'a flooded stretch: damp stone, mortar puddles, ankle-deep, deep; wading, ripples, reflections, drips';
+  // from the room's dry side toward the basin
+  const A = this.arena; let deep = { x: b.x, y: b.y }, bd = -1;
+  for (let y = q.y0 + 60; y < q.y1 - 8; y += 4) for (let x = q.x0 + 8; x < q.x1 - 8; x += 4) { const k = Water.band(x, y); if (k > bd && !A.blocked(x, y, 8)) { bd = k; deep = { x, y }; } }
+  // (the dry floor nearest the deep water, a little way off)
+  const dry = q.free.filter(f => Water.band(f.x, f.y) <= 1 && Math.hypot(f.x - deep.x, f.y - deep.y) > 50);
+  const st = dry.sort((u, v) => Math.hypot(u.x - deep.x, u.y - deep.y) - Math.hypot(v.x - deep.x, v.y - deep.y))[0] || { x: q.x0 + 30, y: q.y1 - 20 };
+  P.x = P._px = st.x; P.y = P._py = st.y; Cam.snap(P.x, P.y - 14);
+  this.water = { start: st, deep, band: bd, slow: [] };
+  const path = [[deep.x, deep.y, 'in'], ['hold', 3.5], ['demon'], ['roll', st.x, st.y], [st.x, st.y, 'out'], ['hold', 1.5]];
+  let k = 0, t1 = 0, dm = null;
+  this.scriptTick = t => {
+    S.move = { x: 0, y: 0 }; aimAt(P.x + 30, P.y + 10); const p = path[k]; if (!p || t < 0.6) return;
+    const v = Math.hypot(P.vx, P.vy); if (v > 5 && P.state === 'move') this.water.slow.push([Water.band(P.x, P.y), Math.round(Math.hypot(P.x - (P._lx || P.x), P.y - (P._ly || P.y)) * 600) / 10]);
+    P._lx = P.x; P._ly = P.y;
+    if (p[0] === 'hold') { if (t > t1 + p[1]) { k++; t1 = t; } }
+    else if (p[0] === 'demon') { dm = new Demon(st.x, st.y, { hp: 60 }); dm.cd = 9; this.enemies.push(dm); k++; t1 = t; }
+    else if (p[0] === 'roll') { const dx = p[1] - P.x, dy = p[2] - P.y, d = Math.hypot(dx, dy) || 1; S.move = { x: dx / d, y: dy / d }; if (t > t1 + 0.3 && P.state === 'move') { press('roll'); k++; t1 = t; } }
+    else if (goTo(p[0], p[1], 4) || t > t1 + 8) { k++; t1 = t; }
   };
 };
