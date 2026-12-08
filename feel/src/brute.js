@@ -560,6 +560,7 @@ class BruteScar {
 const BruteHUD = {
   fade: new Map(), shown: [],
   draw(G, c) {
+    return;                                                                    // (no name plates or bars over elites: they read by their look)
     if (!G.player || G.cine || G.noBrutePlate) return;
     const live = G.enemies.filter(e => (e instanceof Brute || (e.mod && e.elite)) && e.engaged && !e.dead && !e.hidden);
     for (const e of this.shown) if (e.dead && !live.includes(e) && !this.fade.has(e)) this.fade.set(e, 0);
