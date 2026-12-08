@@ -168,7 +168,7 @@ const AI = {
       if (e.startleT > -e.startleP) { e.jitter = e.startleT > -0.12 ? 1 : 0; continue; }       // (a shudder as it snaps round, then still)
       // and it comes: the one that found him cries out to the rest
       e.startleT = undefined; e.dummy = false; e.jitter = 0; e.hpWas = undefined; e.aw = 1; e.struck = false; e.cd = Math.max(e.cd || 0, rr(0.25, 0.6));
-      if (e.state === 'idle') e.state = 'chase';
+      if (e.state === 'idle' && !(typeof Blob !== 'undefined' && e instanceof Blob)) e.state = 'chase';   // (a monolith stands: it has no chase)
       if (e.crier) { e.crier = false; this.cry(G, e); }
     }
     this.rousing = this.rousing.filter(e => e.startleT !== undefined);
@@ -281,7 +281,7 @@ const AI = {
     if (this.perceive(G, e, dt, true)) {
       e.hunt = null; e.dummy = false; e.lostT = 0; e.lastSeen.x = P.x; e.lastSeen.y = P.y; e.cd = Math.max(e.cd || 0, 0.3);
       Audio2.play('growl', rr(1.05, 1.25), { x: e.x, y: e.y }); const hp = e.headPoint && e.P ? e.headPoint() : null; if (hp) FX.glint(hp.x, hp.y, 4, 0.25, 'eye');
-      if (e.state === 'idle') e.state = 'chase';
+      if (e.state === 'idle' && !(typeof Blob !== 'undefined' && e instanceof Blob)) e.state = 'chase';   // (a monolith stands: it has no chase)
       return;
     }
     if (e.faceTo !== undefined) { e.face += clamp(angDiff(e.face, e.faceTo), -dt * 6, dt * 6); if (Math.abs(angDiff(e.face, e.faceTo)) < 0.05) e.faceTo = undefined; }

@@ -1505,6 +1505,7 @@ class BlobMonolith extends Blob {
   sprout(G, r) { if (!this.gone) this.grow(G, r.slot); }
   onCut(G, T) { super.onCut(G, T); this.regrow.push({ t: 3.6, slot: T.slot }); }
   think(dt, G) {
+    if (this.state === 'chase') this.state = 'idle';                         // (it doesn't walk: woken, it simply starts on him from where it stands)
     const P = G.player; if (this.dummy || !P.alive || this.state !== 'idle') return;
     const d = Math.hypot(P.x - this.x, (P.y - this.y) / YK); this.vcd -= dt;
     if (this.cd <= 0) {                                                   // the lash, at whatever comes in reach
