@@ -579,19 +579,7 @@ const BruteHUD = {
     c.globalAlpha = a;
     // the name, small, over the bar
     if (typeof UI !== 'undefined' && UI.text) UI.text(c, e.name, x, y - 2, { font: 'tiny', size: 8, align: 'center', col: '#d8c8a8', outline: '#0a070c' });
-    // the bar: an iron housing with a little horned cap at each end
-    R('#0a070c', x0 - 1, y, w + 2, 5); R('#433d4d', x0, y, w, 1); R('#1c0509', x0, y + 1, w, 3);
-    const fw = Math.round(w * f), gw = Math.round(w * g);
-    if (gw > fw) R('#c8b8a0', x0 + fw, y + 1, gw - fw, 3);
-    if (fw > 0) { R('#b9241f', x0, y + 1, fw, 1); R('#8d1318', x0, y + 2, fw, 1); R('#5a0b11', x0, y + 3, fw, 1); }
-    if (e.hitT < 0.08 && fw > 0) R('#e9dfc4', x0, y + 1, fw, 1);
-    for (const s of [-1, 1]) { const cx = s < 0 ? x0 - 3 : x0 + w + 1; R('#0a070c', cx, y - 1, 2, 7); R('#6a6471', cx + (s < 0 ? 1 : 0), y, 1, 5); R('#0a070c', cx + (s < 0 ? -1 : 2), y - 2, 1, 2); }
-    // his plate: a steel line under the bar for what's left of it; gone, a broken red mark
-    const A = e.armour || e.plates, ay = y + 5;
-    if (e.mod === 'warded' && e.ward) { const on = e.ward.ally && !e.ward.ally.dead; R('#0a070c', x - 3, ay, 7, 3); R(on ? '#b8a2f0' : '#3a2c5a', x - 2, ay + 1, 5, 1); }
-    if (!A) { c.globalAlpha = 1; return; }
-    if (!A.broken) { const aw = Math.max(1, Math.round((w - 8) * A.hp / A.max)); R('#0a070c', x0 + 3, ay, w - 6, 3); R('#27222e', x0 + 4, ay + 1, w - 8, 1); R('#93a2b6', x0 + 4, ay + 1, aw, 1); R('#dbe2ea', x0 + 4, ay + 1, Math.min(aw, 3), 1); }
-    else { R('#0a070c', x0 + 3, ay, 9, 3); R('#5a0b11', x0 + 4, ay + 1, 3, 1); R('#5a0b11', x0 + 8, ay + 1, 3, 1); }
+    // (no bars over elites: the name alone; his plate and a ward read on the body itself)
     c.globalAlpha = 1;
   },
 };
