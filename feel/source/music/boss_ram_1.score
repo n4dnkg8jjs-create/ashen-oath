@@ -1,0 +1,15 @@
+# THE BLACK RAM, I: the riff, timpani and bass drum, the low brass on power fifths (E | F | E | D F), the horns with the
+# oath turned to E.
+include ram.inc
+bars 16
+loop yes
+lufs -14
+gain 0.85
+at 1    cbs:  @riff*8
+at 1    vcs:  @riff+12*8
+at 1    tp:   @kit*8
+at 1    bd:   @boom*8
+at 1    tbn:  @chords
+at 1    tub:  @tchords
+at 5    hn:   @oath
+at 13   hn:   @oath2

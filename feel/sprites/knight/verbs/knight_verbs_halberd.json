@@ -1,0 +1,5067 @@
+{
+ "note": "the verbs, rendered by source/make_knight.py (KNIGHT_VERBS=1) on his skeleton, one sheet per look (images): guard (raised, held), gwalk (the guard held as he edges along), ghit (a blow taken on the guard), parry (the snap that meets a blow), broken (the guard beaten aside), kick (a front kick), riposte (the finisher). weapon_per_frame and gear_per_frame as in the main sheets; foot: the kicking foot [x, y, height] in native frame pixels.",
+ "weapon": "halberd",
+ "frame": {
+  "w": 96,
+  "h": 96
+ },
+ "feet": {
+  "x": 48,
+  "y": 72
+ },
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "guard 1",
+  "guard 2",
+  "gwalk 1",
+  "gwalk 2",
+  "gwalk 3",
+  "gwalk 4",
+  "ghit 1",
+  "ghit 2",
+  "parry 1",
+  "parry 2",
+  "parry 3",
+  "broken 1",
+  "broken 2",
+  "broken 3",
+  "kick 1",
+  "kick 2",
+  "kick 3",
+  "kick 4",
+  "kick 5",
+  "riposte 1",
+  "riposte 2",
+  "riposte 3",
+  "riposte 4",
+  "riposte 5",
+  "riposte 6",
+  "kneel 1",
+  "kneel 2",
+  "kneel 3",
+  "kneel 4",
+  "kneel 5",
+  "kneel 6",
+  "kneel 7",
+  "kneel 8",
+  "kneel 9"
+ ],
+ "animations": {
+  "guard": {
+   "from": 0,
+   "frames": 2,
+   "ms": [
+    60,
+    100
+   ],
+   "loop": false
+  },
+  "gwalk": {
+   "from": 2,
+   "frames": 4,
+   "ms": [
+    130,
+    130,
+    130,
+    130
+   ],
+   "loop": true
+  },
+  "ghit": {
+   "from": 6,
+   "frames": 2,
+   "ms": [
+    90,
+    120
+   ],
+   "loop": false
+  },
+  "parry": {
+   "from": 8,
+   "frames": 3,
+   "ms": [
+    50,
+    90,
+    120
+   ],
+   "loop": false
+  },
+  "broken": {
+   "from": 11,
+   "frames": 3,
+   "ms": [
+    90,
+    260,
+    200
+   ],
+   "loop": false
+  },
+  "kick": {
+   "from": 14,
+   "frames": 5,
+   "ms": [
+    80,
+    60,
+    110,
+    90,
+    110
+   ],
+   "loop": false
+  },
+  "riposte": {
+   "from": 19,
+   "frames": 6,
+   "ms": [
+    150,
+    70,
+    60,
+    170,
+    120,
+    170
+   ],
+   "loop": false
+  },
+  "kneel": {
+   "from": 25,
+   "frames": 9,
+   "ms": [
+    110,
+    110,
+    120,
+    160,
+    600,
+    600,
+    120,
+    110,
+    110
+   ],
+   "loop": false
+  }
+ },
+ "contact": {
+  "parry": 1,
+  "kick": 2,
+  "riposte": 2
+ },
+ "weapon_per_frame": {
+  "frames": {
+   "S/guard0": {
+    "grip_x": 43,
+    "grip_y": 54,
+    "angle": -45.0
+   },
+   "S/guard1": {
+    "grip_x": 42,
+    "grip_y": 52,
+    "angle": -63.4
+   },
+   "S/gwalk0": {
+    "grip_x": 42,
+    "grip_y": 52,
+    "angle": -63.4
+   },
+   "S/gwalk1": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -63.4
+   },
+   "S/gwalk2": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -63.4
+   },
+   "S/gwalk3": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -63.4
+   },
+   "S/ghit0": {
+    "grip_x": 44,
+    "grip_y": 52,
+    "angle": -63.4
+   },
+   "S/ghit1": {
+    "grip_x": 43,
+    "grip_y": 52,
+    "angle": -63.4
+   },
+   "S/parry0": {
+    "grip_x": 41,
+    "grip_y": 51,
+    "angle": -45.0
+   },
+   "S/parry1": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "S/parry2": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -45.0
+   },
+   "S/broken0": {
+    "grip_x": 38,
+    "grip_y": 46,
+    "angle": -0.0
+   },
+   "S/broken1": {
+    "grip_x": 36,
+    "grip_y": 55,
+    "angle": -116.6
+   },
+   "S/broken2": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": -26.6
+   },
+   "S/kick0": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "S/kick1": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "S/kick2": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "S/kick3": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "S/kick4": {
+    "grip_x": 43,
+    "grip_y": 53,
+    "angle": -26.6
+   },
+   "S/riposte0": {
+    "grip_x": 41,
+    "grip_y": 45,
+    "angle": -0.0
+   },
+   "S/riposte1": {
+    "grip_x": 42,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "S/riposte2": {
+    "grip_x": 44,
+    "grip_y": 60,
+    "angle": 180.0
+   },
+   "S/riposte3": {
+    "grip_x": 44,
+    "grip_y": 61,
+    "angle": 180.0
+   },
+   "S/riposte4": {
+    "grip_x": 42,
+    "grip_y": 56,
+    "angle": -153.4
+   },
+   "S/riposte5": {
+    "grip_x": 40,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "S/kneel0": {
+    "grip_x": 44,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "S/kneel1": {
+    "grip_x": 44,
+    "grip_y": 56,
+    "angle": -26.6
+   },
+   "S/kneel2": {
+    "grip_x": 44,
+    "grip_y": 58,
+    "angle": -26.6
+   },
+   "S/kneel3": {
+    "grip_x": 44,
+    "grip_y": 59,
+    "angle": -0.0
+   },
+   "S/kneel4": {
+    "grip_x": 44,
+    "grip_y": 59,
+    "angle": -0.0
+   },
+   "S/kneel5": {
+    "grip_x": 44,
+    "grip_y": 60,
+    "angle": -0.0
+   },
+   "S/kneel6": {
+    "grip_x": 44,
+    "grip_y": 57,
+    "angle": -26.6
+   },
+   "S/kneel7": {
+    "grip_x": 44,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "S/kneel8": {
+    "grip_x": 44,
+    "grip_y": 54,
+    "angle": -26.6
+   },
+   "SE/guard0": {
+    "grip_x": 47,
+    "grip_y": 56,
+    "angle": -63.4
+   },
+   "SE/guard1": {
+    "grip_x": 48,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "SE/gwalk0": {
+    "grip_x": 48,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "SE/gwalk1": {
+    "grip_x": 48,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "SE/gwalk2": {
+    "grip_x": 48,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "SE/gwalk3": {
+    "grip_x": 48,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "SE/ghit0": {
+    "grip_x": 48,
+    "grip_y": 53,
+    "angle": -63.4
+   },
+   "SE/ghit1": {
+    "grip_x": 48,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "SE/parry0": {
+    "grip_x": 45,
+    "grip_y": 53,
+    "angle": -45.0
+   },
+   "SE/parry1": {
+    "grip_x": 42,
+    "grip_y": 53,
+    "angle": -63.4
+   },
+   "SE/parry2": {
+    "grip_x": 47,
+    "grip_y": 55,
+    "angle": -45.0
+   },
+   "SE/broken0": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": -45.0
+   },
+   "SE/broken1": {
+    "grip_x": 45,
+    "grip_y": 58,
+    "angle": -116.6
+   },
+   "SE/broken2": {
+    "grip_x": 51,
+    "grip_y": 55,
+    "angle": -45.0
+   },
+   "SE/kick0": {
+    "grip_x": 46,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "SE/kick1": {
+    "grip_x": 46,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "SE/kick2": {
+    "grip_x": 45,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "SE/kick3": {
+    "grip_x": 46,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "SE/kick4": {
+    "grip_x": 47,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "SE/riposte0": {
+    "grip_x": 48,
+    "grip_y": 47,
+    "angle": -26.6
+   },
+   "SE/riposte1": {
+    "grip_x": 51,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "SE/riposte2": {
+    "grip_x": 54,
+    "grip_y": 58,
+    "angle": 153.4
+   },
+   "SE/riposte3": {
+    "grip_x": 55,
+    "grip_y": 59,
+    "angle": 153.4
+   },
+   "SE/riposte4": {
+    "grip_x": 53,
+    "grip_y": 55,
+    "angle": 153.4
+   },
+   "SE/riposte5": {
+    "grip_x": 52,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "SE/kneel0": {
+    "grip_x": 48,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "SE/kneel1": {
+    "grip_x": 49,
+    "grip_y": 57,
+    "angle": -26.6
+   },
+   "SE/kneel2": {
+    "grip_x": 50,
+    "grip_y": 59,
+    "angle": -0.0
+   },
+   "SE/kneel3": {
+    "grip_x": 51,
+    "grip_y": 60,
+    "angle": -0.0
+   },
+   "SE/kneel4": {
+    "grip_x": 51,
+    "grip_y": 60,
+    "angle": -0.0
+   },
+   "SE/kneel5": {
+    "grip_x": 51,
+    "grip_y": 60,
+    "angle": -0.0
+   },
+   "SE/kneel6": {
+    "grip_x": 50,
+    "grip_y": 58,
+    "angle": -0.0
+   },
+   "SE/kneel7": {
+    "grip_x": 49,
+    "grip_y": 56,
+    "angle": -26.6
+   },
+   "SE/kneel8": {
+    "grip_x": 48,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "E/guard0": {
+    "grip_x": 53,
+    "grip_y": 55,
+    "angle": -45.0
+   },
+   "E/guard1": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "E/gwalk0": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "E/gwalk1": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "E/gwalk2": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "E/gwalk3": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "E/ghit0": {
+    "grip_x": 52,
+    "grip_y": 53,
+    "angle": -63.4
+   },
+   "E/ghit1": {
+    "grip_x": 52,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "E/parry0": {
+    "grip_x": 49,
+    "grip_y": 53,
+    "angle": -26.6
+   },
+   "E/parry1": {
+    "grip_x": 44,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "E/parry2": {
+    "grip_x": 50,
+    "grip_y": 55,
+    "angle": -63.4
+   },
+   "E/broken0": {
+    "grip_x": 46,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "E/broken1": {
+    "grip_x": 48,
+    "grip_y": 59,
+    "angle": -116.6
+   },
+   "E/broken2": {
+    "grip_x": 53,
+    "grip_y": 55,
+    "angle": -45.0
+   },
+   "E/kick0": {
+    "grip_x": 49,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "E/kick1": {
+    "grip_x": 48,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "E/kick2": {
+    "grip_x": 48,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "E/kick3": {
+    "grip_x": 48,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "E/kick4": {
+    "grip_x": 49,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "E/riposte0": {
+    "grip_x": 49,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "E/riposte1": {
+    "grip_x": 53,
+    "grip_y": 51,
+    "angle": 45.0
+   },
+   "E/riposte2": {
+    "grip_x": 56,
+    "grip_y": 58,
+    "angle": 135.0
+   },
+   "E/riposte3": {
+    "grip_x": 57,
+    "grip_y": 58,
+    "angle": 153.4
+   },
+   "E/riposte4": {
+    "grip_x": 55,
+    "grip_y": 55,
+    "angle": 135.0
+   },
+   "E/riposte5": {
+    "grip_x": 54,
+    "grip_y": 55,
+    "angle": -45.0
+   },
+   "E/kneel0": {
+    "grip_x": 54,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "E/kneel1": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": -26.6
+   },
+   "E/kneel2": {
+    "grip_x": 54,
+    "grip_y": 58,
+    "angle": -0.0
+   },
+   "E/kneel3": {
+    "grip_x": 54,
+    "grip_y": 58,
+    "angle": -0.0
+   },
+   "E/kneel4": {
+    "grip_x": 54,
+    "grip_y": 58,
+    "angle": -0.0
+   },
+   "E/kneel5": {
+    "grip_x": 54,
+    "grip_y": 59,
+    "angle": -0.0
+   },
+   "E/kneel6": {
+    "grip_x": 54,
+    "grip_y": 57,
+    "angle": -0.0
+   },
+   "E/kneel7": {
+    "grip_x": 54,
+    "grip_y": 56,
+    "angle": -26.6
+   },
+   "E/kneel8": {
+    "grip_x": 54,
+    "grip_y": 55,
+    "angle": -26.6
+   },
+   "NE/guard0": {
+    "grip_x": 58,
+    "grip_y": 53,
+    "angle": 45.0
+   },
+   "NE/guard1": {
+    "grip_x": 58,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "NE/gwalk0": {
+    "grip_x": 58,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "NE/gwalk1": {
+    "grip_x": 58,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "NE/gwalk2": {
+    "grip_x": 58,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "NE/gwalk3": {
+    "grip_x": 58,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "NE/ghit0": {
+    "grip_x": 57,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "NE/ghit1": {
+    "grip_x": 58,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "NE/parry0": {
+    "grip_x": 57,
+    "grip_y": 52,
+    "angle": 26.6
+   },
+   "NE/parry1": {
+    "grip_x": 56,
+    "grip_y": 54,
+    "angle": -63.4
+   },
+   "NE/parry2": {
+    "grip_x": 58,
+    "grip_y": 52,
+    "angle": 63.4
+   },
+   "NE/broken0": {
+    "grip_x": 55,
+    "grip_y": 50,
+    "angle": -63.4
+   },
+   "NE/broken1": {
+    "grip_x": 58,
+    "grip_y": 58,
+    "angle": -153.4
+   },
+   "NE/broken2": {
+    "grip_x": 59,
+    "grip_y": 52,
+    "angle": -45.0
+   },
+   "NE/kick0": {
+    "grip_x": 54,
+    "grip_y": 53,
+    "angle": -26.6
+   },
+   "NE/kick1": {
+    "grip_x": 54,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "NE/kick2": {
+    "grip_x": 54,
+    "grip_y": 54,
+    "angle": -26.6
+   },
+   "NE/kick3": {
+    "grip_x": 54,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "NE/kick4": {
+    "grip_x": 54,
+    "grip_y": 52,
+    "angle": -0.0
+   },
+   "NE/riposte0": {
+    "grip_x": 53,
+    "grip_y": 47,
+    "angle": -45.0
+   },
+   "NE/riposte1": {
+    "grip_x": 56,
+    "grip_y": 48,
+    "angle": 26.6
+   },
+   "NE/riposte2": {
+    "grip_x": 58,
+    "grip_y": 53,
+    "angle": 135.0
+   },
+   "NE/riposte3": {
+    "grip_x": 58,
+    "grip_y": 54,
+    "angle": 135.0
+   },
+   "NE/riposte4": {
+    "grip_x": 58,
+    "grip_y": 50,
+    "angle": 116.6
+   },
+   "NE/riposte5": {
+    "grip_x": 59,
+    "grip_y": 52,
+    "angle": -45.0
+   },
+   "NE/kneel0": {
+    "grip_x": 59,
+    "grip_y": 52,
+    "angle": -26.6
+   },
+   "NE/kneel1": {
+    "grip_x": 58,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "NE/kneel2": {
+    "grip_x": 58,
+    "grip_y": 54,
+    "angle": -0.0
+   },
+   "NE/kneel3": {
+    "grip_x": 58,
+    "grip_y": 55,
+    "angle": -0.0
+   },
+   "NE/kneel4": {
+    "grip_x": 58,
+    "grip_y": 55,
+    "angle": -0.0
+   },
+   "NE/kneel5": {
+    "grip_x": 58,
+    "grip_y": 55,
+    "angle": -0.0
+   },
+   "NE/kneel6": {
+    "grip_x": 58,
+    "grip_y": 54,
+    "angle": -0.0
+   },
+   "NE/kneel7": {
+    "grip_x": 58,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "NE/kneel8": {
+    "grip_x": 59,
+    "grip_y": 52,
+    "angle": -26.6
+   },
+   "N/guard0": {
+    "grip_x": 58,
+    "grip_y": 50,
+    "angle": 45.0
+   },
+   "N/guard1": {
+    "grip_x": 58,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "N/gwalk0": {
+    "grip_x": 58,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "N/gwalk1": {
+    "grip_x": 58,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "N/gwalk2": {
+    "grip_x": 58,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "N/gwalk3": {
+    "grip_x": 58,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "N/ghit0": {
+    "grip_x": 57,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "N/ghit1": {
+    "grip_x": 58,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "N/parry0": {
+    "grip_x": 59,
+    "grip_y": 49,
+    "angle": 45.0
+   },
+   "N/parry1": {
+    "grip_x": 59,
+    "grip_y": 51,
+    "angle": 63.4
+   },
+   "N/parry2": {
+    "grip_x": 58,
+    "grip_y": 49,
+    "angle": 45.0
+   },
+   "N/broken0": {
+    "grip_x": 58,
+    "grip_y": 49,
+    "angle": 63.4
+   },
+   "N/broken1": {
+    "grip_x": 60,
+    "grip_y": 55,
+    "angle": 153.4
+   },
+   "N/broken2": {
+    "grip_x": 57,
+    "grip_y": 50,
+    "angle": 45.0
+   },
+   "N/kick0": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "N/kick1": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "N/kick2": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "N/kick3": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "N/kick4": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "N/riposte0": {
+    "grip_x": 55,
+    "grip_y": 45,
+    "angle": 45.0
+   },
+   "N/riposte1": {
+    "grip_x": 54,
+    "grip_y": 44,
+    "angle": -0.0
+   },
+   "N/riposte2": {
+    "grip_x": 52,
+    "grip_y": 51,
+    "angle": 180.0
+   },
+   "N/riposte3": {
+    "grip_x": 52,
+    "grip_y": 53,
+    "angle": 135.0
+   },
+   "N/riposte4": {
+    "grip_x": 54,
+    "grip_y": 47,
+    "angle": 116.6
+   },
+   "N/riposte5": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": 45.0
+   },
+   "N/kneel0": {
+    "grip_x": 57,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "N/kneel1": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "N/kneel2": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "N/kneel3": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": -0.0
+   },
+   "N/kneel4": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": -0.0
+   },
+   "N/kneel5": {
+    "grip_x": 56,
+    "grip_y": 52,
+    "angle": -0.0
+   },
+   "N/kneel6": {
+    "grip_x": 56,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "N/kneel7": {
+    "grip_x": 56,
+    "grip_y": 50,
+    "angle": -0.0
+   },
+   "N/kneel8": {
+    "grip_x": 57,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "NW/guard0": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 26.6
+   },
+   "NW/guard1": {
+    "grip_x": 46,
+    "grip_y": 47,
+    "angle": 45.0
+   },
+   "NW/gwalk0": {
+    "grip_x": 46,
+    "grip_y": 47,
+    "angle": 45.0
+   },
+   "NW/gwalk1": {
+    "grip_x": 46,
+    "grip_y": 47,
+    "angle": 45.0
+   },
+   "NW/gwalk2": {
+    "grip_x": 46,
+    "grip_y": 47,
+    "angle": 45.0
+   },
+   "NW/gwalk3": {
+    "grip_x": 46,
+    "grip_y": 47,
+    "angle": 45.0
+   },
+   "NW/ghit0": {
+    "grip_x": 46,
+    "grip_y": 48,
+    "angle": 45.0
+   },
+   "NW/ghit1": {
+    "grip_x": 46,
+    "grip_y": 47,
+    "angle": 45.0
+   },
+   "NW/parry0": {
+    "grip_x": 47,
+    "grip_y": 47,
+    "angle": 26.6
+   },
+   "NW/parry1": {
+    "grip_x": 50,
+    "grip_y": 48,
+    "angle": 63.4
+   },
+   "NW/parry2": {
+    "grip_x": 46,
+    "grip_y": 48,
+    "angle": 26.6
+   },
+   "NW/broken0": {
+    "grip_x": 50,
+    "grip_y": 46,
+    "angle": 45.0
+   },
+   "NW/broken1": {
+    "grip_x": 49,
+    "grip_y": 52,
+    "angle": 116.6
+   },
+   "NW/broken2": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 45.0
+   },
+   "NW/kick0": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 26.6
+   },
+   "NW/kick1": {
+    "grip_x": 46,
+    "grip_y": 49,
+    "angle": 26.6
+   },
+   "NW/kick2": {
+    "grip_x": 46,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "NW/kick3": {
+    "grip_x": 46,
+    "grip_y": 49,
+    "angle": 26.6
+   },
+   "NW/kick4": {
+    "grip_x": 45,
+    "grip_y": 49,
+    "angle": 26.6
+   },
+   "NW/riposte0": {
+    "grip_x": 48,
+    "grip_y": 45,
+    "angle": 45.0
+   },
+   "NW/riposte1": {
+    "grip_x": 45,
+    "grip_y": 46,
+    "angle": -26.6
+   },
+   "NW/riposte2": {
+    "grip_x": 42,
+    "grip_y": 52,
+    "angle": -135.0
+   },
+   "NW/riposte3": {
+    "grip_x": 41,
+    "grip_y": 53,
+    "angle": -135.0
+   },
+   "NW/riposte4": {
+    "grip_x": 43,
+    "grip_y": 49,
+    "angle": -153.4
+   },
+   "NW/riposte5": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 26.6
+   },
+   "NW/kneel0": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": -0.0
+   },
+   "NW/kneel1": {
+    "grip_x": 44,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "NW/kneel2": {
+    "grip_x": 44,
+    "grip_y": 52,
+    "angle": -0.0
+   },
+   "NW/kneel3": {
+    "grip_x": 44,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "NW/kneel4": {
+    "grip_x": 44,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "NW/kneel5": {
+    "grip_x": 44,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "NW/kneel6": {
+    "grip_x": 44,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "NW/kneel7": {
+    "grip_x": 44,
+    "grip_y": 50,
+    "angle": -0.0
+   },
+   "NW/kneel8": {
+    "grip_x": 44,
+    "grip_y": 49,
+    "angle": 26.6
+   },
+   "W/guard0": {
+    "grip_x": 39,
+    "grip_y": 50,
+    "angle": -26.6
+   },
+   "W/guard1": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "W/gwalk0": {
+    "grip_x": 41,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "W/gwalk1": {
+    "grip_x": 41,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "W/gwalk2": {
+    "grip_x": 41,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "W/gwalk3": {
+    "grip_x": 41,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "W/ghit0": {
+    "grip_x": 43,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "W/ghit1": {
+    "grip_x": 41,
+    "grip_y": 48,
+    "angle": -26.6
+   },
+   "W/parry0": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": -0.0
+   },
+   "W/parry1": {
+    "grip_x": 43,
+    "grip_y": 47,
+    "angle": 45.0
+   },
+   "W/parry2": {
+    "grip_x": 40,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "W/broken0": {
+    "grip_x": 44,
+    "grip_y": 44,
+    "angle": 45.0
+   },
+   "W/broken1": {
+    "grip_x": 40,
+    "grip_y": 52,
+    "angle": 116.6
+   },
+   "W/broken2": {
+    "grip_x": 38,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "W/kick0": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "W/kick1": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "W/kick2": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "W/kick3": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": 26.6
+   },
+   "W/kick4": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": -0.0
+   },
+   "W/riposte0": {
+    "grip_x": 44,
+    "grip_y": 44,
+    "angle": 26.6
+   },
+   "W/riposte1": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "W/riposte2": {
+    "grip_x": 38,
+    "grip_y": 56,
+    "angle": -135.0
+   },
+   "W/riposte3": {
+    "grip_x": 37,
+    "grip_y": 57,
+    "angle": -135.0
+   },
+   "W/riposte4": {
+    "grip_x": 38,
+    "grip_y": 52,
+    "angle": -116.6
+   },
+   "W/riposte5": {
+    "grip_x": 38,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "W/kneel0": {
+    "grip_x": 39,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "W/kneel1": {
+    "grip_x": 39,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "W/kneel2": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": -0.0
+   },
+   "W/kneel3": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": -0.0
+   },
+   "W/kneel4": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": -0.0
+   },
+   "W/kneel5": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": -0.0
+   },
+   "W/kneel6": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": -0.0
+   },
+   "W/kneel7": {
+    "grip_x": 39,
+    "grip_y": 52,
+    "angle": 26.6
+   },
+   "W/kneel8": {
+    "grip_x": 40,
+    "grip_y": 51,
+    "angle": 26.6
+   },
+   "SW/guard0": {
+    "grip_x": 41,
+    "grip_y": 52,
+    "angle": -26.6
+   },
+   "SW/guard1": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "SW/gwalk0": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "SW/gwalk1": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "SW/gwalk2": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "SW/gwalk3": {
+    "grip_x": 40,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "SW/ghit0": {
+    "grip_x": 42,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "SW/ghit1": {
+    "grip_x": 41,
+    "grip_y": 50,
+    "angle": -45.0
+   },
+   "SW/parry0": {
+    "grip_x": 39,
+    "grip_y": 49,
+    "angle": -26.6
+   },
+   "SW/parry1": {
+    "grip_x": 40,
+    "grip_y": 47,
+    "angle": 26.6
+   },
+   "SW/parry2": {
+    "grip_x": 38,
+    "grip_y": 51,
+    "angle": -26.6
+   },
+   "SW/broken0": {
+    "grip_x": 41,
+    "grip_y": 44,
+    "angle": 26.6
+   },
+   "SW/broken1": {
+    "grip_x": 38,
+    "grip_y": 52,
+    "angle": 116.6
+   },
+   "SW/broken2": {
+    "grip_x": 37,
+    "grip_y": 52,
+    "angle": -0.0
+   },
+   "SW/kick0": {
+    "grip_x": 42,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "SW/kick1": {
+    "grip_x": 42,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "SW/kick2": {
+    "grip_x": 42,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "SW/kick3": {
+    "grip_x": 42,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "SW/kick4": {
+    "grip_x": 42,
+    "grip_y": 51,
+    "angle": -0.0
+   },
+   "SW/riposte0": {
+    "grip_x": 43,
+    "grip_y": 44,
+    "angle": 26.6
+   },
+   "SW/riposte1": {
+    "grip_x": 40,
+    "grip_y": 48,
+    "angle": -45.0
+   },
+   "SW/riposte2": {
+    "grip_x": 38,
+    "grip_y": 58,
+    "angle": -153.4
+   },
+   "SW/riposte3": {
+    "grip_x": 38,
+    "grip_y": 59,
+    "angle": -153.4
+   },
+   "SW/riposte4": {
+    "grip_x": 38,
+    "grip_y": 54,
+    "angle": -135.0
+   },
+   "SW/riposte5": {
+    "grip_x": 37,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "SW/kneel0": {
+    "grip_x": 39,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "SW/kneel1": {
+    "grip_x": 39,
+    "grip_y": 54,
+    "angle": -0.0
+   },
+   "SW/kneel2": {
+    "grip_x": 39,
+    "grip_y": 56,
+    "angle": -0.0
+   },
+   "SW/kneel3": {
+    "grip_x": 39,
+    "grip_y": 56,
+    "angle": -0.0
+   },
+   "SW/kneel4": {
+    "grip_x": 39,
+    "grip_y": 56,
+    "angle": -0.0
+   },
+   "SW/kneel5": {
+    "grip_x": 39,
+    "grip_y": 57,
+    "angle": -0.0
+   },
+   "SW/kneel6": {
+    "grip_x": 39,
+    "grip_y": 55,
+    "angle": -0.0
+   },
+   "SW/kneel7": {
+    "grip_x": 39,
+    "grip_y": 53,
+    "angle": -0.0
+   },
+   "SW/kneel8": {
+    "grip_x": 39,
+    "grip_y": 52,
+    "angle": 26.6
+   }
+  }
+ },
+ "gear_per_frame": {
+  "frames": {
+   "S/guard0": [
+    53,
+    60,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "S/guard1": [
+    53,
+    60,
+    -47.2,
+    1,
+    48,
+    56
+   ],
+   "S/gwalk0": [
+    53,
+    60,
+    -47.2,
+    1,
+    48,
+    56
+   ],
+   "S/gwalk1": [
+    53,
+    61,
+    -47.2,
+    1,
+    48,
+    56
+   ],
+   "S/gwalk2": [
+    53,
+    60,
+    -48.4,
+    1,
+    48,
+    56
+   ],
+   "S/gwalk3": [
+    53,
+    60,
+    -49.0,
+    1,
+    48,
+    56
+   ],
+   "S/ghit0": [
+    53,
+    60,
+    -46.0,
+    1,
+    48,
+    56
+   ],
+   "S/ghit1": [
+    53,
+    60,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "S/parry0": [
+    53,
+    61,
+    -48.5,
+    1,
+    48,
+    56
+   ],
+   "S/parry1": [
+    52,
+    61,
+    -49.5,
+    1,
+    48,
+    56
+   ],
+   "S/parry2": [
+    53,
+    60,
+    -48.9,
+    1,
+    48,
+    56
+   ],
+   "S/broken0": [
+    53,
+    61,
+    -48.8,
+    1,
+    48,
+    55
+   ],
+   "S/broken1": [
+    53,
+    61,
+    -47.2,
+    1,
+    48,
+    56
+   ],
+   "S/broken2": [
+    53,
+    60,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "S/kick0": [
+    53,
+    61,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "S/kick1": [
+    53,
+    61,
+    -47.7,
+    1,
+    48,
+    56
+   ],
+   "S/kick2": [
+    53,
+    61,
+    -49.1,
+    1,
+    48,
+    56
+   ],
+   "S/kick3": [
+    53,
+    61,
+    -49.0,
+    1,
+    48,
+    56
+   ],
+   "S/kick4": [
+    53,
+    60,
+    -47.2,
+    1,
+    48,
+    56
+   ],
+   "S/riposte0": [
+    53,
+    60,
+    -48.3,
+    1,
+    48,
+    55
+   ],
+   "S/riposte1": [
+    53,
+    60,
+    -45.7,
+    1,
+    48,
+    56
+   ],
+   "S/riposte2": [
+    53,
+    60,
+    -45.3,
+    1,
+    48,
+    59
+   ],
+   "S/riposte3": [
+    53,
+    60,
+    -44.5,
+    1,
+    48,
+    59
+   ],
+   "S/riposte4": [
+    53,
+    60,
+    -45.3,
+    1,
+    48,
+    57
+   ],
+   "S/riposte5": [
+    53,
+    60,
+    -44.6,
+    1,
+    48,
+    56
+   ],
+   "S/kneel0": [
+    53,
+    61,
+    -46.3,
+    1,
+    48,
+    57
+   ],
+   "S/kneel1": [
+    53,
+    62,
+    -46.3,
+    1,
+    48,
+    58
+   ],
+   "S/kneel2": [
+    53,
+    64,
+    -47.5,
+    1,
+    48,
+    60
+   ],
+   "S/kneel3": [
+    53,
+    64,
+    -48.1,
+    1,
+    48,
+    61
+   ],
+   "S/kneel4": [
+    53,
+    64,
+    -47.5,
+    1,
+    48,
+    61
+   ],
+   "S/kneel5": [
+    53,
+    64,
+    -46.3,
+    1,
+    48,
+    61
+   ],
+   "S/kneel6": [
+    53,
+    63,
+    -46.3,
+    1,
+    48,
+    59
+   ],
+   "S/kneel7": [
+    53,
+    61,
+    -46.3,
+    1,
+    48,
+    57
+   ],
+   "S/kneel8": [
+    53,
+    60,
+    -47.5,
+    1,
+    48,
+    56
+   ],
+   "SE/guard0": [
+    52,
+    58,
+    12.1,
+    0,
+    48,
+    56
+   ],
+   "SE/guard1": [
+    52,
+    58,
+    10.5,
+    1,
+    48,
+    56
+   ],
+   "SE/gwalk0": [
+    52,
+    58,
+    10.5,
+    1,
+    48,
+    56
+   ],
+   "SE/gwalk1": [
+    52,
+    59,
+    10.5,
+    1,
+    48,
+    56
+   ],
+   "SE/gwalk2": [
+    52,
+    59,
+    12.3,
+    1,
+    48,
+    56
+   ],
+   "SE/gwalk3": [
+    52,
+    58,
+    13.2,
+    1,
+    48,
+    56
+   ],
+   "SE/ghit0": [
+    52,
+    58,
+    16.6,
+    0,
+    48,
+    56
+   ],
+   "SE/ghit1": [
+    52,
+    58,
+    12.1,
+    0,
+    48,
+    56
+   ],
+   "SE/parry0": [
+    53,
+    59,
+    0.6,
+    1,
+    48,
+    56
+   ],
+   "SE/parry1": [
+    53,
+    59,
+    -12.5,
+    1,
+    48,
+    56
+   ],
+   "SE/parry2": [
+    52,
+    58,
+    8.9,
+    1,
+    48,
+    56
+   ],
+   "SE/broken0": [
+    53,
+    59,
+    -2.7,
+    1,
+    48,
+    55
+   ],
+   "SE/broken1": [
+    52,
+    59,
+    10.5,
+    1,
+    48,
+    56
+   ],
+   "SE/broken2": [
+    52,
+    58,
+    20.1,
+    0,
+    48,
+    56
+   ],
+   "SE/kick0": [
+    52,
+    59,
+    12.1,
+    0,
+    48,
+    56
+   ],
+   "SE/kick1": [
+    52,
+    59,
+    7.3,
+    1,
+    48,
+    56
+   ],
+   "SE/kick2": [
+    52,
+    59,
+    7.2,
+    1,
+    48,
+    56
+   ],
+   "SE/kick3": [
+    52,
+    59,
+    13.2,
+    1,
+    48,
+    56
+   ],
+   "SE/kick4": [
+    52,
+    58,
+    18.6,
+    0,
+    48,
+    56
+   ],
+   "SE/riposte0": [
+    53,
+    58,
+    2.3,
+    1,
+    48,
+    55
+   ],
+   "SE/riposte1": [
+    52,
+    58,
+    18.1,
+    0,
+    48,
+    56
+   ],
+   "SE/riposte2": [
+    52,
+    58,
+    25.7,
+    0,
+    50,
+    58
+   ],
+   "SE/riposte3": [
+    52,
+    58,
+    30.5,
+    0,
+    50,
+    58
+   ],
+   "SE/riposte4": [
+    52,
+    58,
+    25.7,
+    0,
+    49,
+    56
+   ],
+   "SE/riposte5": [
+    52,
+    58,
+    22.2,
+    0,
+    48,
+    56
+   ],
+   "SE/kneel0": [
+    52,
+    59,
+    15.1,
+    0,
+    48,
+    57
+   ],
+   "SE/kneel1": [
+    52,
+    60,
+    15.1,
+    0,
+    49,
+    58
+   ],
+   "SE/kneel2": [
+    52,
+    62,
+    17.1,
+    0,
+    49,
+    60
+   ],
+   "SE/kneel3": [
+    52,
+    62,
+    18.1,
+    0,
+    49,
+    60
+   ],
+   "SE/kneel4": [
+    52,
+    62,
+    17.1,
+    0,
+    49,
+    60
+   ],
+   "SE/kneel5": [
+    52,
+    62,
+    15.1,
+    0,
+    49,
+    61
+   ],
+   "SE/kneel6": [
+    52,
+    61,
+    15.1,
+    0,
+    49,
+    59
+   ],
+   "SE/kneel7": [
+    52,
+    59,
+    15.1,
+    0,
+    49,
+    57
+   ],
+   "SE/kneel8": [
+    52,
+    58,
+    17.1,
+    0,
+    48,
+    56
+   ],
+   "E/guard0": [
+    50,
+    57,
+    47.9,
+    0,
+    48,
+    56
+   ],
+   "E/guard1": [
+    50,
+    57,
+    47.6,
+    0,
+    48,
+    56
+   ],
+   "E/gwalk0": [
+    50,
+    57,
+    47.6,
+    0,
+    48,
+    56
+   ],
+   "E/gwalk1": [
+    50,
+    58,
+    47.6,
+    0,
+    48,
+    56
+   ],
+   "E/gwalk2": [
+    50,
+    57,
+    49.1,
+    0,
+    48,
+    56
+   ],
+   "E/gwalk3": [
+    50,
+    57,
+    49.8,
+    0,
+    48,
+    56
+   ],
+   "E/ghit0": [
+    50,
+    57,
+    48.5,
+    0,
+    47,
+    56
+   ],
+   "E/ghit1": [
+    50,
+    57,
+    47.9,
+    0,
+    48,
+    56
+   ],
+   "E/parry0": [
+    51,
+    58,
+    45.9,
+    0,
+    48,
+    56
+   ],
+   "E/parry1": [
+    51,
+    58,
+    42.6,
+    0,
+    48,
+    56
+   ],
+   "E/parry2": [
+    50,
+    57,
+    48.7,
+    0,
+    48,
+    56
+   ],
+   "E/broken0": [
+    51,
+    58,
+    45.2,
+    0,
+    47,
+    55
+   ],
+   "E/broken1": [
+    50,
+    58,
+    47.6,
+    0,
+    48,
+    56
+   ],
+   "E/broken2": [
+    50,
+    57,
+    50.0,
+    0,
+    49,
+    56
+   ],
+   "E/kick0": [
+    50,
+    58,
+    47.9,
+    0,
+    48,
+    56
+   ],
+   "E/kick1": [
+    50,
+    58,
+    47.1,
+    0,
+    48,
+    56
+   ],
+   "E/kick2": [
+    50,
+    58,
+    48.4,
+    0,
+    48,
+    56
+   ],
+   "E/kick3": [
+    50,
+    58,
+    49.8,
+    0,
+    48,
+    56
+   ],
+   "E/kick4": [
+    50,
+    57,
+    49.9,
+    0,
+    48,
+    56
+   ],
+   "E/riposte0": [
+    51,
+    57,
+    46.3,
+    0,
+    48,
+    55
+   ],
+   "E/riposte1": [
+    50,
+    57,
+    48.6,
+    0,
+    48,
+    56
+   ],
+   "E/riposte2": [
+    50,
+    58,
+    50.5,
+    0,
+    50,
+    58
+   ],
+   "E/riposte3": [
+    49,
+    57,
+    51.4,
+    0,
+    50,
+    58
+   ],
+   "E/riposte4": [
+    50,
+    57,
+    50.5,
+    0,
+    49,
+    56
+   ],
+   "E/riposte5": [
+    50,
+    57,
+    49.1,
+    0,
+    48,
+    56
+   ],
+   "E/kneel0": [
+    50,
+    58,
+    48.3,
+    0,
+    49,
+    56
+   ],
+   "E/kneel1": [
+    50,
+    59,
+    48.3,
+    0,
+    49,
+    58
+   ],
+   "E/kneel2": [
+    50,
+    61,
+    49.7,
+    0,
+    49,
+    60
+   ],
+   "E/kneel3": [
+    50,
+    61,
+    50.4,
+    0,
+    49,
+    60
+   ],
+   "E/kneel4": [
+    50,
+    61,
+    49.7,
+    0,
+    49,
+    60
+   ],
+   "E/kneel5": [
+    50,
+    61,
+    48.3,
+    0,
+    49,
+    61
+   ],
+   "E/kneel6": [
+    50,
+    60,
+    48.3,
+    0,
+    49,
+    59
+   ],
+   "E/kneel7": [
+    50,
+    58,
+    48.3,
+    0,
+    49,
+    57
+   ],
+   "E/kneel8": [
+    50,
+    57,
+    49.7,
+    0,
+    49,
+    56
+   ],
+   "NE/guard0": [
+    46,
+    57,
+    44.0,
+    0,
+    48,
+    56
+   ],
+   "NE/guard1": [
+    46,
+    57,
+    44.3,
+    0,
+    48,
+    56
+   ],
+   "NE/gwalk0": [
+    46,
+    57,
+    44.3,
+    0,
+    48,
+    56
+   ],
+   "NE/gwalk1": [
+    46,
+    58,
+    44.3,
+    0,
+    48,
+    56
+   ],
+   "NE/gwalk2": [
+    46,
+    57,
+    44.9,
+    0,
+    48,
+    56
+   ],
+   "NE/gwalk3": [
+    46,
+    57,
+    45.2,
+    0,
+    48,
+    56
+   ],
+   "NE/ghit0": [
+    46,
+    57,
+    43.3,
+    0,
+    48,
+    56
+   ],
+   "NE/ghit1": [
+    46,
+    57,
+    44.0,
+    0,
+    48,
+    56
+   ],
+   "NE/parry0": [
+    46,
+    57,
+    45.6,
+    0,
+    48,
+    56
+   ],
+   "NE/parry1": [
+    47,
+    57,
+    47.1,
+    0,
+    48,
+    56
+   ],
+   "NE/parry2": [
+    46,
+    57,
+    45.3,
+    0,
+    48,
+    56
+   ],
+   "NE/broken0": [
+    46,
+    57,
+    46.0,
+    0,
+    47,
+    56
+   ],
+   "NE/broken1": [
+    46,
+    58,
+    44.3,
+    0,
+    48,
+    56
+   ],
+   "NE/broken2": [
+    45,
+    57,
+    43.6,
+    0,
+    48,
+    56
+   ],
+   "NE/kick0": [
+    46,
+    58,
+    44.0,
+    0,
+    48,
+    56
+   ],
+   "NE/kick1": [
+    46,
+    58,
+    44.7,
+    0,
+    48,
+    56
+   ],
+   "NE/kick2": [
+    46,
+    58,
+    45.6,
+    0,
+    48,
+    56
+   ],
+   "NE/kick3": [
+    46,
+    58,
+    45.2,
+    0,
+    48,
+    56
+   ],
+   "NE/kick4": [
+    46,
+    58,
+    43.9,
+    0,
+    48,
+    56
+   ],
+   "NE/riposte0": [
+    46,
+    57,
+    45.4,
+    0,
+    48,
+    55
+   ],
+   "NE/riposte1": [
+    45,
+    57,
+    43.1,
+    0,
+    48,
+    56
+   ],
+   "NE/riposte2": [
+    45,
+    58,
+    42.6,
+    0,
+    49,
+    57
+   ],
+   "NE/riposte3": [
+    45,
+    58,
+    42.0,
+    0,
+    49,
+    57
+   ],
+   "NE/riposte4": [
+    45,
+    58,
+    42.6,
+    0,
+    49,
+    56
+   ],
+   "NE/riposte5": [
+    45,
+    57,
+    42.3,
+    0,
+    48,
+    56
+   ],
+   "NE/kneel0": [
+    46,
+    58,
+    43.6,
+    0,
+    49,
+    56
+   ],
+   "NE/kneel1": [
+    46,
+    59,
+    43.6,
+    0,
+    49,
+    57
+   ],
+   "NE/kneel2": [
+    46,
+    61,
+    44.1,
+    0,
+    49,
+    59
+   ],
+   "NE/kneel3": [
+    46,
+    61,
+    44.4,
+    0,
+    49,
+    60
+   ],
+   "NE/kneel4": [
+    46,
+    61,
+    44.1,
+    0,
+    49,
+    60
+   ],
+   "NE/kneel5": [
+    46,
+    61,
+    43.6,
+    0,
+    49,
+    60
+   ],
+   "NE/kneel6": [
+    46,
+    60,
+    43.6,
+    0,
+    49,
+    58
+   ],
+   "NE/kneel7": [
+    46,
+    58,
+    43.6,
+    0,
+    49,
+    57
+   ],
+   "NE/kneel8": [
+    46,
+    57,
+    44.1,
+    0,
+    48,
+    56
+   ],
+   "N/guard0": [
+    43,
+    59,
+    24.8,
+    0,
+    48,
+    56
+   ],
+   "N/guard1": [
+    43,
+    59,
+    25.2,
+    0,
+    48,
+    56
+   ],
+   "N/gwalk0": [
+    43,
+    59,
+    25.2,
+    0,
+    48,
+    56
+   ],
+   "N/gwalk1": [
+    43,
+    59,
+    25.2,
+    0,
+    48,
+    56
+   ],
+   "N/gwalk2": [
+    43,
+    59,
+    25.4,
+    0,
+    48,
+    56
+   ],
+   "N/gwalk3": [
+    43,
+    59,
+    25.4,
+    0,
+    48,
+    56
+   ],
+   "N/ghit0": [
+    43,
+    59,
+    23.4,
+    0,
+    48,
+    56
+   ],
+   "N/ghit1": [
+    43,
+    59,
+    24.8,
+    0,
+    48,
+    56
+   ],
+   "N/parry0": [
+    43,
+    59,
+    27.8,
+    0,
+    48,
+    56
+   ],
+   "N/parry1": [
+    44,
+    58,
+    31.1,
+    0,
+    48,
+    56
+   ],
+   "N/parry2": [
+    43,
+    59,
+    26.3,
+    0,
+    48,
+    56
+   ],
+   "N/broken0": [
+    43,
+    59,
+    28.7,
+    0,
+    48,
+    56
+   ],
+   "N/broken1": [
+    43,
+    59,
+    25.2,
+    0,
+    48,
+    57
+   ],
+   "N/broken2": [
+    43,
+    59,
+    23.1,
+    0,
+    48,
+    56
+   ],
+   "N/kick0": [
+    43,
+    59,
+    24.8,
+    0,
+    48,
+    56
+   ],
+   "N/kick1": [
+    43,
+    59,
+    26.1,
+    0,
+    48,
+    56
+   ],
+   "N/kick2": [
+    43,
+    59,
+    26.7,
+    0,
+    48,
+    56
+   ],
+   "N/kick3": [
+    43,
+    59,
+    25.4,
+    0,
+    48,
+    56
+   ],
+   "N/kick4": [
+    43,
+    59,
+    23.5,
+    0,
+    48,
+    56
+   ],
+   "N/riposte0": [
+    43,
+    59,
+    27.4,
+    0,
+    48,
+    56
+   ],
+   "N/riposte1": [
+    43,
+    59,
+    23.0,
+    0,
+    48,
+    55
+   ],
+   "N/riposte2": [
+    43,
+    59,
+    21.2,
+    0,
+    48,
+    57
+   ],
+   "N/riposte3": [
+    43,
+    59,
+    19.7,
+    0,
+    48,
+    57
+   ],
+   "N/riposte4": [
+    43,
+    59,
+    21.2,
+    0,
+    48,
+    55
+   ],
+   "N/riposte5": [
+    43,
+    59,
+    21.6,
+    0,
+    48,
+    55
+   ],
+   "N/kneel0": [
+    43,
+    59,
+    23.9,
+    0,
+    48,
+    56
+   ],
+   "N/kneel1": [
+    43,
+    61,
+    23.9,
+    0,
+    48,
+    57
+   ],
+   "N/kneel2": [
+    43,
+    62,
+    24.0,
+    0,
+    48,
+    59
+   ],
+   "N/kneel3": [
+    43,
+    63,
+    24.1,
+    0,
+    48,
+    59
+   ],
+   "N/kneel4": [
+    43,
+    63,
+    24.0,
+    0,
+    48,
+    59
+   ],
+   "N/kneel5": [
+    43,
+    63,
+    23.9,
+    0,
+    48,
+    60
+   ],
+   "N/kneel6": [
+    43,
+    62,
+    23.9,
+    0,
+    48,
+    58
+   ],
+   "N/kneel7": [
+    43,
+    60,
+    23.9,
+    0,
+    48,
+    57
+   ],
+   "N/kneel8": [
+    43,
+    59,
+    24.0,
+    0,
+    48,
+    56
+   ],
+   "NW/guard0": [
+    44,
+    61,
+    -4.0,
+    1,
+    48,
+    56
+   ],
+   "NW/guard1": [
+    44,
+    61,
+    -3.4,
+    1,
+    48,
+    56
+   ],
+   "NW/gwalk0": [
+    44,
+    61,
+    -3.4,
+    1,
+    48,
+    56
+   ],
+   "NW/gwalk1": [
+    44,
+    61,
+    -3.4,
+    1,
+    48,
+    56
+   ],
+   "NW/gwalk2": [
+    44,
+    61,
+    -3.9,
+    1,
+    48,
+    56
+   ],
+   "NW/gwalk3": [
+    44,
+    61,
+    -4.1,
+    1,
+    48,
+    56
+   ],
+   "NW/ghit0": [
+    44,
+    61,
+    -5.6,
+    1,
+    48,
+    56
+   ],
+   "NW/ghit1": [
+    44,
+    61,
+    -4.0,
+    1,
+    48,
+    56
+   ],
+   "NW/parry0": [
+    43,
+    61,
+    -0.2,
+    0,
+    48,
+    56
+   ],
+   "NW/parry1": [
+    43,
+    60,
+    4.1,
+    0,
+    48,
+    56
+   ],
+   "NW/parry2": [
+    44,
+    61,
+    -2.8,
+    1,
+    48,
+    56
+   ],
+   "NW/broken0": [
+    43,
+    60,
+    0.9,
+    0,
+    48,
+    56
+   ],
+   "NW/broken1": [
+    44,
+    61,
+    -3.4,
+    1,
+    48,
+    57
+   ],
+   "NW/broken2": [
+    44,
+    61,
+    -6.6,
+    1,
+    48,
+    56
+   ],
+   "NW/kick0": [
+    44,
+    61,
+    -4.0,
+    1,
+    48,
+    56
+   ],
+   "NW/kick1": [
+    44,
+    61,
+    -2.4,
+    1,
+    48,
+    56
+   ],
+   "NW/kick2": [
+    44,
+    61,
+    -2.2,
+    1,
+    48,
+    56
+   ],
+   "NW/kick3": [
+    44,
+    61,
+    -4.1,
+    1,
+    48,
+    56
+   ],
+   "NW/kick4": [
+    44,
+    61,
+    -6.1,
+    1,
+    48,
+    56
+   ],
+   "NW/riposte0": [
+    43,
+    60,
+    -0.7,
+    0,
+    48,
+    56
+   ],
+   "NW/riposte1": [
+    44,
+    61,
+    -6.1,
+    1,
+    48,
+    56
+   ],
+   "NW/riposte2": [
+    44,
+    61,
+    -8.8,
+    1,
+    46,
+    57
+   ],
+   "NW/riposte3": [
+    44,
+    61,
+    -10.7,
+    1,
+    46,
+    57
+   ],
+   "NW/riposte4": [
+    44,
+    61,
+    -8.8,
+    1,
+    47,
+    56
+   ],
+   "NW/riposte5": [
+    44,
+    61,
+    -7.7,
+    1,
+    48,
+    56
+   ],
+   "NW/kneel0": [
+    44,
+    61,
+    -5.1,
+    1,
+    48,
+    56
+   ],
+   "NW/kneel1": [
+    44,
+    63,
+    -5.1,
+    1,
+    47,
+    57
+   ],
+   "NW/kneel2": [
+    44,
+    64,
+    -5.5,
+    1,
+    47,
+    59
+   ],
+   "NW/kneel3": [
+    44,
+    65,
+    -5.8,
+    1,
+    47,
+    60
+   ],
+   "NW/kneel4": [
+    44,
+    65,
+    -5.5,
+    1,
+    47,
+    60
+   ],
+   "NW/kneel5": [
+    44,
+    65,
+    -5.1,
+    1,
+    47,
+    60
+   ],
+   "NW/kneel6": [
+    44,
+    63,
+    -5.1,
+    1,
+    47,
+    58
+   ],
+   "NW/kneel7": [
+    44,
+    62,
+    -5.1,
+    1,
+    47,
+    57
+   ],
+   "NW/kneel8": [
+    44,
+    61,
+    -5.5,
+    1,
+    48,
+    56
+   ],
+   "W/guard0": [
+    47,
+    62,
+    -35.1,
+    1,
+    48,
+    56
+   ],
+   "W/guard1": [
+    47,
+    62,
+    -34.7,
+    1,
+    48,
+    56
+   ],
+   "W/gwalk0": [
+    47,
+    62,
+    -34.7,
+    1,
+    48,
+    56
+   ],
+   "W/gwalk1": [
+    47,
+    62,
+    -34.7,
+    1,
+    48,
+    56
+   ],
+   "W/gwalk2": [
+    47,
+    62,
+    -35.6,
+    1,
+    48,
+    56
+   ],
+   "W/gwalk3": [
+    47,
+    62,
+    -36.0,
+    1,
+    48,
+    56
+   ],
+   "W/ghit0": [
+    47,
+    62,
+    -36.1,
+    1,
+    49,
+    56
+   ],
+   "W/ghit1": [
+    47,
+    62,
+    -35.1,
+    1,
+    48,
+    56
+   ],
+   "W/parry0": [
+    47,
+    62,
+    -32.5,
+    1,
+    48,
+    56
+   ],
+   "W/parry1": [
+    46,
+    62,
+    -29.4,
+    1,
+    48,
+    56
+   ],
+   "W/parry2": [
+    47,
+    62,
+    -34.8,
+    1,
+    48,
+    56
+   ],
+   "W/broken0": [
+    47,
+    62,
+    -31.7,
+    1,
+    49,
+    55
+   ],
+   "W/broken1": [
+    47,
+    62,
+    -34.7,
+    1,
+    48,
+    56
+   ],
+   "W/broken2": [
+    48,
+    62,
+    -37.3,
+    1,
+    47,
+    56
+   ],
+   "W/kick0": [
+    47,
+    62,
+    -35.1,
+    1,
+    48,
+    56
+   ],
+   "W/kick1": [
+    47,
+    62,
+    -34.0,
+    1,
+    48,
+    56
+   ],
+   "W/kick2": [
+    47,
+    63,
+    -34.5,
+    1,
+    48,
+    56
+   ],
+   "W/kick3": [
+    47,
+    62,
+    -36.0,
+    1,
+    48,
+    56
+   ],
+   "W/kick4": [
+    47,
+    62,
+    -37.0,
+    1,
+    48,
+    56
+   ],
+   "W/riposte0": [
+    47,
+    62,
+    -32.9,
+    1,
+    48,
+    55
+   ],
+   "W/riposte1": [
+    48,
+    62,
+    -36.4,
+    1,
+    48,
+    56
+   ],
+   "W/riposte2": [
+    48,
+    62,
+    -38.6,
+    1,
+    46,
+    58
+   ],
+   "W/riposte3": [
+    48,
+    62,
+    -40.0,
+    1,
+    46,
+    58
+   ],
+   "W/riposte4": [
+    48,
+    62,
+    -38.6,
+    1,
+    47,
+    56
+   ],
+   "W/riposte5": [
+    48,
+    62,
+    -37.4,
+    1,
+    48,
+    56
+   ],
+   "W/kneel0": [
+    47,
+    62,
+    -35.8,
+    1,
+    47,
+    56
+   ],
+   "W/kneel1": [
+    47,
+    64,
+    -35.8,
+    1,
+    47,
+    58
+   ],
+   "W/kneel2": [
+    47,
+    65,
+    -36.6,
+    1,
+    47,
+    59
+   ],
+   "W/kneel3": [
+    47,
+    66,
+    -37.1,
+    1,
+    47,
+    60
+   ],
+   "W/kneel4": [
+    47,
+    66,
+    -36.6,
+    1,
+    47,
+    60
+   ],
+   "W/kneel5": [
+    47,
+    66,
+    -35.8,
+    1,
+    47,
+    61
+   ],
+   "W/kneel6": [
+    47,
+    65,
+    -35.8,
+    1,
+    47,
+    59
+   ],
+   "W/kneel7": [
+    47,
+    63,
+    -35.8,
+    1,
+    47,
+    57
+   ],
+   "W/kneel8": [
+    47,
+    62,
+    -36.6,
+    1,
+    47,
+    56
+   ],
+   "SW/guard0": [
+    50,
+    62,
+    -47.0,
+    1,
+    48,
+    56
+   ],
+   "SW/guard1": [
+    50,
+    62,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "SW/gwalk0": [
+    50,
+    62,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "SW/gwalk1": [
+    50,
+    62,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "SW/gwalk2": [
+    50,
+    62,
+    -47.8,
+    1,
+    48,
+    56
+   ],
+   "SW/gwalk3": [
+    50,
+    62,
+    -48.3,
+    1,
+    48,
+    56
+   ],
+   "SW/ghit0": [
+    50,
+    62,
+    -47.5,
+    1,
+    48,
+    56
+   ],
+   "SW/ghit1": [
+    50,
+    62,
+    -47.0,
+    1,
+    48,
+    56
+   ],
+   "SW/parry0": [
+    50,
+    62,
+    -45.7,
+    1,
+    48,
+    56
+   ],
+   "SW/parry1": [
+    49,
+    62,
+    -44.0,
+    1,
+    48,
+    56
+   ],
+   "SW/parry2": [
+    50,
+    62,
+    -47.5,
+    1,
+    48,
+    56
+   ],
+   "SW/broken0": [
+    50,
+    62,
+    -45.3,
+    1,
+    49,
+    55
+   ],
+   "SW/broken1": [
+    50,
+    62,
+    -46.9,
+    1,
+    48,
+    56
+   ],
+   "SW/broken2": [
+    51,
+    62,
+    -48.7,
+    1,
+    48,
+    56
+   ],
+   "SW/kick0": [
+    50,
+    62,
+    -47.0,
+    1,
+    48,
+    56
+   ],
+   "SW/kick1": [
+    50,
+    62,
+    -46.5,
+    1,
+    48,
+    56
+   ],
+   "SW/kick2": [
+    50,
+    62,
+    -47.3,
+    1,
+    48,
+    56
+   ],
+   "SW/kick3": [
+    50,
+    62,
+    -48.3,
+    1,
+    48,
+    56
+   ],
+   "SW/kick4": [
+    50,
+    62,
+    -48.5,
+    1,
+    48,
+    56
+   ],
+   "SW/riposte0": [
+    50,
+    62,
+    -45.9,
+    1,
+    48,
+    55
+   ],
+   "SW/riposte1": [
+    51,
+    62,
+    -47.7,
+    1,
+    48,
+    56
+   ],
+   "SW/riposte2": [
+    51,
+    62,
+    -49.3,
+    1,
+    47,
+    58
+   ],
+   "SW/riposte3": [
+    51,
+    62,
+    -50.2,
+    1,
+    47,
+    59
+   ],
+   "SW/riposte4": [
+    51,
+    62,
+    -49.3,
+    1,
+    47,
+    57
+   ],
+   "SW/riposte5": [
+    51,
+    62,
+    -48.1,
+    1,
+    48,
+    56
+   ],
+   "SW/kneel0": [
+    50,
+    62,
+    -47.4,
+    1,
+    47,
+    56
+   ],
+   "SW/kneel1": [
+    50,
+    64,
+    -47.4,
+    1,
+    47,
+    58
+   ],
+   "SW/kneel2": [
+    50,
+    65,
+    -48.4,
+    1,
+    47,
+    60
+   ],
+   "SW/kneel3": [
+    50,
+    66,
+    -48.9,
+    1,
+    47,
+    60
+   ],
+   "SW/kneel4": [
+    50,
+    66,
+    -48.4,
+    1,
+    47,
+    60
+   ],
+   "SW/kneel5": [
+    50,
+    66,
+    -47.4,
+    1,
+    47,
+    61
+   ],
+   "SW/kneel6": [
+    50,
+    64,
+    -47.4,
+    1,
+    47,
+    59
+   ],
+   "SW/kneel7": [
+    50,
+    63,
+    -47.4,
+    1,
+    47,
+    57
+   ],
+   "SW/kneel8": [
+    50,
+    62,
+    -48.4,
+    1,
+    48,
+    56
+   ]
+  }
+ },
+ "foot": {
+  "S/guard0": [
+   43,
+   73,
+   1.0
+  ],
+  "S/guard1": [
+   43,
+   73,
+   1.0
+  ],
+  "S/gwalk0": [
+   43,
+   70,
+   1.9
+  ],
+  "S/gwalk1": [
+   43,
+   70,
+   1.8
+  ],
+  "S/gwalk2": [
+   43,
+   73,
+   1.0
+  ],
+  "S/gwalk3": [
+   43,
+   72,
+   1.0
+  ],
+  "S/ghit0": [
+   43,
+   72,
+   1.0
+  ],
+  "S/ghit1": [
+   43,
+   73,
+   1.0
+  ],
+  "S/parry0": [
+   43,
+   73,
+   1.0
+  ],
+  "S/parry1": [
+   43,
+   73,
+   1.0
+  ],
+  "S/parry2": [
+   43,
+   73,
+   1.0
+  ],
+  "S/broken0": [
+   43,
+   72,
+   1.0
+  ],
+  "S/broken1": [
+   43,
+   73,
+   1.0
+  ],
+  "S/broken2": [
+   43,
+   72,
+   1.0
+  ],
+  "S/kick0": [
+   43,
+   69,
+   5.1
+  ],
+  "S/kick1": [
+   43,
+   70,
+   8.3
+  ],
+  "S/kick2": [
+   43,
+   70,
+   8.2
+  ],
+  "S/kick3": [
+   43,
+   70,
+   4.1
+  ],
+  "S/kick4": [
+   43,
+   73,
+   1.0
+  ],
+  "S/riposte0": [
+   43,
+   71,
+   1.3
+  ],
+  "S/riposte1": [
+   43,
+   71,
+   1.4
+  ],
+  "S/riposte2": [
+   43,
+   70,
+   1.6
+  ],
+  "S/riposte3": [
+   43,
+   70,
+   1.7
+  ],
+  "S/riposte4": [
+   43,
+   71,
+   1.4
+  ],
+  "S/riposte5": [
+   43,
+   72,
+   1.0
+  ],
+  "S/kneel0": [
+   43,
+   71,
+   1.1
+  ],
+  "S/kneel1": [
+   43,
+   69,
+   2.6
+  ],
+  "S/kneel2": [
+   43,
+   68,
+   3.3
+  ],
+  "S/kneel3": [
+   43,
+   68,
+   3.3
+  ],
+  "S/kneel4": [
+   43,
+   68,
+   3.3
+  ],
+  "S/kneel5": [
+   43,
+   68,
+   3.3
+  ],
+  "S/kneel6": [
+   43,
+   68,
+   3.3
+  ],
+  "S/kneel7": [
+   43,
+   70,
+   1.8
+  ],
+  "S/kneel8": [
+   43,
+   72,
+   1.0
+  ],
+  "SE/guard0": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/guard1": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/gwalk0": [
+   44,
+   72,
+   1.9
+  ],
+  "SE/gwalk1": [
+   45,
+   72,
+   1.8
+  ],
+  "SE/gwalk2": [
+   48,
+   74,
+   1.0
+  ],
+  "SE/gwalk3": [
+   46,
+   73,
+   1.0
+  ],
+  "SE/ghit0": [
+   46,
+   73,
+   1.0
+  ],
+  "SE/ghit1": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/parry0": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/parry1": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/parry2": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/broken0": [
+   46,
+   73,
+   1.0
+  ],
+  "SE/broken1": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/broken2": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/kick0": [
+   48,
+   70,
+   5.1
+  ],
+  "SE/kick1": [
+   53,
+   70,
+   8.3
+  ],
+  "SE/kick2": [
+   53,
+   70,
+   8.2
+  ],
+  "SE/kick3": [
+   48,
+   71,
+   4.1
+  ],
+  "SE/kick4": [
+   48,
+   74,
+   1.0
+  ],
+  "SE/riposte0": [
+   45,
+   73,
+   1.3
+  ],
+  "SE/riposte1": [
+   45,
+   72,
+   1.4
+  ],
+  "SE/riposte2": [
+   44,
+   72,
+   1.6
+  ],
+  "SE/riposte3": [
+   44,
+   72,
+   1.7
+  ],
+  "SE/riposte4": [
+   45,
+   72,
+   1.4
+  ],
+  "SE/riposte5": [
+   47,
+   74,
+   1.0
+  ],
+  "SE/kneel0": [
+   45,
+   73,
+   1.1
+  ],
+  "SE/kneel1": [
+   43,
+   70,
+   2.6
+  ],
+  "SE/kneel2": [
+   43,
+   70,
+   3.3
+  ],
+  "SE/kneel3": [
+   43,
+   70,
+   3.3
+  ],
+  "SE/kneel4": [
+   43,
+   70,
+   3.3
+  ],
+  "SE/kneel5": [
+   43,
+   70,
+   3.3
+  ],
+  "SE/kneel6": [
+   43,
+   70,
+   3.3
+  ],
+  "SE/kneel7": [
+   44,
+   72,
+   1.8
+  ],
+  "SE/kneel8": [
+   46,
+   73,
+   1.0
+  ],
+  "E/guard0": [
+   51,
+   73,
+   1.0
+  ],
+  "E/guard1": [
+   51,
+   73,
+   1.0
+  ],
+  "E/gwalk0": [
+   47,
+   72,
+   1.9
+  ],
+  "E/gwalk1": [
+   48,
+   73,
+   1.8
+  ],
+  "E/gwalk2": [
+   53,
+   73,
+   1.0
+  ],
+  "E/gwalk3": [
+   50,
+   73,
+   1.0
+  ],
+  "E/ghit0": [
+   50,
+   73,
+   1.0
+  ],
+  "E/ghit1": [
+   51,
+   73,
+   1.0
+  ],
+  "E/parry0": [
+   51,
+   73,
+   1.0
+  ],
+  "E/parry1": [
+   51,
+   73,
+   1.0
+  ],
+  "E/parry2": [
+   51,
+   73,
+   1.0
+  ],
+  "E/broken0": [
+   50,
+   73,
+   1.0
+  ],
+  "E/broken1": [
+   51,
+   73,
+   1.0
+  ],
+  "E/broken2": [
+   51,
+   73,
+   1.0
+  ],
+  "E/kick0": [
+   53,
+   69,
+   5.1
+  ],
+  "E/kick1": [
+   60,
+   66,
+   8.3
+  ],
+  "E/kick2": [
+   60,
+   66,
+   8.2
+  ],
+  "E/kick3": [
+   52,
+   70,
+   4.1
+  ],
+  "E/kick4": [
+   52,
+   73,
+   1.0
+  ],
+  "E/riposte0": [
+   49,
+   73,
+   1.3
+  ],
+  "E/riposte1": [
+   48,
+   73,
+   1.4
+  ],
+  "E/riposte2": [
+   47,
+   73,
+   1.6
+  ],
+  "E/riposte3": [
+   47,
+   73,
+   1.7
+  ],
+  "E/riposte4": [
+   48,
+   73,
+   1.4
+  ],
+  "E/riposte5": [
+   51,
+   73,
+   1.0
+  ],
+  "E/kneel0": [
+   49,
+   73,
+   1.1
+  ],
+  "E/kneel1": [
+   46,
+   72,
+   2.6
+  ],
+  "E/kneel2": [
+   46,
+   71,
+   3.3
+  ],
+  "E/kneel3": [
+   46,
+   71,
+   3.3
+  ],
+  "E/kneel4": [
+   46,
+   71,
+   3.3
+  ],
+  "E/kneel5": [
+   46,
+   71,
+   3.3
+  ],
+  "E/kneel6": [
+   46,
+   71,
+   3.3
+  ],
+  "E/kneel7": [
+   47,
+   73,
+   1.8
+  ],
+  "E/kneel8": [
+   50,
+   73,
+   1.0
+  ],
+  "NE/guard0": [
+   54,
+   72,
+   1.0
+  ],
+  "NE/guard1": [
+   54,
+   72,
+   1.0
+  ],
+  "NE/gwalk0": [
+   51,
+   72,
+   1.9
+  ],
+  "NE/gwalk1": [
+   52,
+   72,
+   1.8
+  ],
+  "NE/gwalk2": [
+   55,
+   71,
+   1.0
+  ],
+  "NE/gwalk3": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/ghit0": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/ghit1": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/parry0": [
+   54,
+   71,
+   1.0
+  ],
+  "NE/parry1": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/parry2": [
+   54,
+   71,
+   1.0
+  ],
+  "NE/broken0": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/broken1": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/broken2": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/kick0": [
+   55,
+   67,
+   5.1
+  ],
+  "NE/kick1": [
+   60,
+   61,
+   8.3
+  ],
+  "NE/kick2": [
+   60,
+   61,
+   8.2
+  ],
+  "NE/kick3": [
+   54,
+   68,
+   4.1
+  ],
+  "NE/kick4": [
+   54,
+   71,
+   1.0
+  ],
+  "NE/riposte0": [
+   52,
+   72,
+   1.3
+  ],
+  "NE/riposte1": [
+   52,
+   72,
+   1.4
+  ],
+  "NE/riposte2": [
+   51,
+   72,
+   1.6
+  ],
+  "NE/riposte3": [
+   51,
+   72,
+   1.7
+  ],
+  "NE/riposte4": [
+   52,
+   72,
+   1.4
+  ],
+  "NE/riposte5": [
+   53,
+   72,
+   1.0
+  ],
+  "NE/kneel0": [
+   52,
+   72,
+   1.1
+  ],
+  "NE/kneel1": [
+   50,
+   72,
+   2.6
+  ],
+  "NE/kneel2": [
+   50,
+   71,
+   3.3
+  ],
+  "NE/kneel3": [
+   50,
+   71,
+   3.3
+  ],
+  "NE/kneel4": [
+   50,
+   71,
+   3.3
+  ],
+  "NE/kneel5": [
+   50,
+   71,
+   3.3
+  ],
+  "NE/kneel6": [
+   50,
+   71,
+   3.3
+  ],
+  "NE/kneel7": [
+   51,
+   72,
+   1.8
+  ],
+  "NE/kneel8": [
+   53,
+   72,
+   1.0
+  ],
+  "N/guard0": [
+   53,
+   69,
+   1.0
+  ],
+  "N/guard1": [
+   53,
+   69,
+   1.0
+  ],
+  "N/gwalk0": [
+   53,
+   70,
+   1.9
+  ],
+  "N/gwalk1": [
+   53,
+   70,
+   1.8
+  ],
+  "N/gwalk2": [
+   53,
+   69,
+   1.0
+  ],
+  "N/gwalk3": [
+   53,
+   70,
+   1.0
+  ],
+  "N/ghit0": [
+   53,
+   70,
+   1.0
+  ],
+  "N/ghit1": [
+   53,
+   69,
+   1.0
+  ],
+  "N/parry0": [
+   53,
+   69,
+   1.0
+  ],
+  "N/parry1": [
+   53,
+   69,
+   1.0
+  ],
+  "N/parry2": [
+   53,
+   69,
+   1.0
+  ],
+  "N/broken0": [
+   53,
+   70,
+   1.0
+  ],
+  "N/broken1": [
+   53,
+   69,
+   1.0
+  ],
+  "N/broken2": [
+   53,
+   70,
+   1.0
+  ],
+  "N/kick0": [
+   53,
+   65,
+   5.1
+  ],
+  "N/kick1": [
+   53,
+   58,
+   8.3
+  ],
+  "N/kick2": [
+   53,
+   58,
+   8.2
+  ],
+  "N/kick3": [
+   53,
+   66,
+   4.1
+  ],
+  "N/kick4": [
+   53,
+   69,
+   1.0
+  ],
+  "N/riposte0": [
+   53,
+   70,
+   1.3
+  ],
+  "N/riposte1": [
+   53,
+   70,
+   1.4
+  ],
+  "N/riposte2": [
+   53,
+   71,
+   1.6
+  ],
+  "N/riposte3": [
+   53,
+   71,
+   1.7
+  ],
+  "N/riposte4": [
+   53,
+   70,
+   1.4
+  ],
+  "N/riposte5": [
+   53,
+   70,
+   1.0
+  ],
+  "N/kneel0": [
+   53,
+   71,
+   1.1
+  ],
+  "N/kneel1": [
+   53,
+   70,
+   2.6
+  ],
+  "N/kneel2": [
+   53,
+   70,
+   3.3
+  ],
+  "N/kneel3": [
+   53,
+   70,
+   3.3
+  ],
+  "N/kneel4": [
+   53,
+   70,
+   3.3
+  ],
+  "N/kneel5": [
+   53,
+   70,
+   3.3
+  ],
+  "N/kneel6": [
+   53,
+   70,
+   3.3
+  ],
+  "N/kneel7": [
+   53,
+   71,
+   1.8
+  ],
+  "N/kneel8": [
+   53,
+   70,
+   1.0
+  ],
+  "NW/guard0": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/guard1": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/gwalk0": [
+   52,
+   69,
+   1.9
+  ],
+  "NW/gwalk1": [
+   51,
+   68,
+   1.8
+  ],
+  "NW/gwalk2": [
+   48,
+   68,
+   1.0
+  ],
+  "NW/gwalk3": [
+   50,
+   69,
+   1.0
+  ],
+  "NW/ghit0": [
+   50,
+   69,
+   1.0
+  ],
+  "NW/ghit1": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/parry0": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/parry1": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/parry2": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/broken0": [
+   50,
+   69,
+   1.0
+  ],
+  "NW/broken1": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/broken2": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/kick0": [
+   48,
+   64,
+   5.1
+  ],
+  "NW/kick1": [
+   43,
+   58,
+   8.3
+  ],
+  "NW/kick2": [
+   43,
+   58,
+   8.2
+  ],
+  "NW/kick3": [
+   48,
+   65,
+   4.1
+  ],
+  "NW/kick4": [
+   48,
+   68,
+   1.0
+  ],
+  "NW/riposte0": [
+   51,
+   69,
+   1.3
+  ],
+  "NW/riposte1": [
+   51,
+   69,
+   1.4
+  ],
+  "NW/riposte2": [
+   52,
+   69,
+   1.6
+  ],
+  "NW/riposte3": [
+   52,
+   69,
+   1.7
+  ],
+  "NW/riposte4": [
+   51,
+   69,
+   1.4
+  ],
+  "NW/riposte5": [
+   49,
+   68,
+   1.0
+  ],
+  "NW/kneel0": [
+   51,
+   69,
+   1.1
+  ],
+  "NW/kneel1": [
+   53,
+   68,
+   2.6
+  ],
+  "NW/kneel2": [
+   53,
+   68,
+   3.3
+  ],
+  "NW/kneel3": [
+   53,
+   68,
+   3.3
+  ],
+  "NW/kneel4": [
+   53,
+   68,
+   3.3
+  ],
+  "NW/kneel5": [
+   53,
+   68,
+   3.3
+  ],
+  "NW/kneel6": [
+   53,
+   68,
+   3.3
+  ],
+  "NW/kneel7": [
+   52,
+   69,
+   1.8
+  ],
+  "NW/kneel8": [
+   50,
+   69,
+   1.0
+  ],
+  "W/guard0": [
+   45,
+   69,
+   1.0
+  ],
+  "W/guard1": [
+   45,
+   69,
+   1.0
+  ],
+  "W/gwalk0": [
+   49,
+   68,
+   1.9
+  ],
+  "W/gwalk1": [
+   48,
+   68,
+   1.8
+  ],
+  "W/gwalk2": [
+   43,
+   69,
+   1.0
+  ],
+  "W/gwalk3": [
+   46,
+   69,
+   1.0
+  ],
+  "W/ghit0": [
+   46,
+   69,
+   1.0
+  ],
+  "W/ghit1": [
+   45,
+   69,
+   1.0
+  ],
+  "W/parry0": [
+   45,
+   69,
+   1.0
+  ],
+  "W/parry1": [
+   45,
+   69,
+   1.0
+  ],
+  "W/parry2": [
+   45,
+   69,
+   1.0
+  ],
+  "W/broken0": [
+   46,
+   69,
+   1.0
+  ],
+  "W/broken1": [
+   45,
+   69,
+   1.0
+  ],
+  "W/broken2": [
+   45,
+   69,
+   1.0
+  ],
+  "W/kick0": [
+   43,
+   65,
+   5.1
+  ],
+  "W/kick1": [
+   36,
+   61,
+   8.3
+  ],
+  "W/kick2": [
+   36,
+   61,
+   8.2
+  ],
+  "W/kick3": [
+   44,
+   66,
+   4.1
+  ],
+  "W/kick4": [
+   44,
+   69,
+   1.0
+  ],
+  "W/riposte0": [
+   47,
+   68,
+   1.3
+  ],
+  "W/riposte1": [
+   48,
+   68,
+   1.4
+  ],
+  "W/riposte2": [
+   49,
+   68,
+   1.6
+  ],
+  "W/riposte3": [
+   49,
+   68,
+   1.7
+  ],
+  "W/riposte4": [
+   48,
+   68,
+   1.4
+  ],
+  "W/riposte5": [
+   45,
+   69,
+   1.0
+  ],
+  "W/kneel0": [
+   47,
+   69,
+   1.1
+  ],
+  "W/kneel1": [
+   50,
+   67,
+   2.6
+  ],
+  "W/kneel2": [
+   50,
+   66,
+   3.3
+  ],
+  "W/kneel3": [
+   50,
+   66,
+   3.3
+  ],
+  "W/kneel4": [
+   50,
+   66,
+   3.3
+  ],
+  "W/kneel5": [
+   50,
+   66,
+   3.3
+  ],
+  "W/kneel6": [
+   50,
+   66,
+   3.3
+  ],
+  "W/kneel7": [
+   49,
+   68,
+   1.8
+  ],
+  "W/kneel8": [
+   46,
+   69,
+   1.0
+  ],
+  "SW/guard0": [
+   42,
+   70,
+   1.0
+  ],
+  "SW/guard1": [
+   42,
+   70,
+   1.0
+  ],
+  "SW/gwalk0": [
+   45,
+   68,
+   1.9
+  ],
+  "SW/gwalk1": [
+   44,
+   69,
+   1.8
+  ],
+  "SW/gwalk2": [
+   41,
+   71,
+   1.0
+  ],
+  "SW/gwalk3": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/ghit0": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/ghit1": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/parry0": [
+   42,
+   71,
+   1.0
+  ],
+  "SW/parry1": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/parry2": [
+   42,
+   71,
+   1.0
+  ],
+  "SW/broken0": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/broken1": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/broken2": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/kick0": [
+   41,
+   67,
+   5.1
+  ],
+  "SW/kick1": [
+   36,
+   66,
+   8.3
+  ],
+  "SW/kick2": [
+   36,
+   67,
+   8.2
+  ],
+  "SW/kick3": [
+   42,
+   68,
+   4.1
+  ],
+  "SW/kick4": [
+   42,
+   71,
+   1.0
+  ],
+  "SW/riposte0": [
+   44,
+   69,
+   1.3
+  ],
+  "SW/riposte1": [
+   44,
+   69,
+   1.4
+  ],
+  "SW/riposte2": [
+   45,
+   68,
+   1.6
+  ],
+  "SW/riposte3": [
+   45,
+   68,
+   1.7
+  ],
+  "SW/riposte4": [
+   44,
+   69,
+   1.4
+  ],
+  "SW/riposte5": [
+   43,
+   70,
+   1.0
+  ],
+  "SW/kneel0": [
+   44,
+   70,
+   1.1
+  ],
+  "SW/kneel1": [
+   46,
+   67,
+   2.6
+  ],
+  "SW/kneel2": [
+   46,
+   66,
+   3.3
+  ],
+  "SW/kneel3": [
+   46,
+   66,
+   3.3
+  ],
+  "SW/kneel4": [
+   46,
+   66,
+   3.3
+  ],
+  "SW/kneel5": [
+   46,
+   66,
+   3.3
+  ],
+  "SW/kneel6": [
+   46,
+   66,
+   3.3
+  ],
+  "SW/kneel7": [
+   45,
+   68,
+   1.8
+  ],
+  "SW/kneel8": [
+   43,
+   70,
+   1.0
+  ]
+ },
+ "images": {
+  "plate": "knight_verbs_plate_halberd.png",
+  "mail": "knight_verbs_mail_halberd.png",
+  "brig": "knight_verbs_brig_halberd.png",
+  "leather": "knight_verbs_leather_halberd.png"
+ }
+}

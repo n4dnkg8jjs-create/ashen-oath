@@ -1,0 +1,42 @@
+# THE UPPER HALLS: ambient. Long string chords that come and go (each a swell, then air), the contrabass under them, a folk
+# harp now and then with the oath's figure (D F E D: the Phrygian Eb gone natural up here), a lone bell, the psaltery high.
+# Chords by four bars: Dm | C/D | Dm | G/D | F | C | Am | Dm.
+include upper.inc
+bars 32
+loop yes
+lufs -14
+gain 0.55
+quality 4
+
+voice cb    bass       vol -3   pan 0.1   verb 0.4
+voice vc    cello      vol -2   pan -0.25 verb 0.45
+voice va    viola      vol -4   pan 0.25  verb 0.45
+voice vn    violin     vol -12  pan 0     verb 0.55
+voice hp    folkharp   vol -3   pan 0.35  verb 0.5
+voice bell  bell       vol -12  pan -0.4  verb 0.7
+voice psal  psaltery   vol -12  pan -0.35 verb 0.6
+voice org   renorgan   vol -10  pan 0.1   verb 0.55  lp 3000
+
+# the bass: long notes, each a hairpin
+at 1    cb:   D2/16!p~ | D2/16!pp~ | D2/12!p~ _/4 | D2/16!pp~ | F2/16!p~ | C2/16!pp~ | A1/16!p~ | D2/16!pp~
+# the strings' chords: in, held, out; then air
+at 1    vc:   A2+D3/10!pp~ _/6 | G2+C3/10!pp~ _/6 | A2+D3/8!p~ _/8 | G2+B2/10!pp~ _/6 | F2+C3/10!p~ _/6 | E2+G2/10!pp~ _/6 | A2+E3/10!p~ _/6 | A2+D3/12!pp~ _/4
+at 2    va:   F3/10!pp~ _/6 | E3+G3/10!pp~ _/6 | F3+A3/8!pp~ _/8 | D3+G3/10!pp~ _/6 | A3/10!pp~ _/6 | E3+C4/10!pp~ _/6 | C4/10!pp~ _/6 | F3/8!pp~
+at 21   vn:   E4/12!ppp~ _/4 | A4/12!ppp~
+# the oath's figure on the harp (Dorian), and its answers
+at 3    hp:   D4/1!mp F4/0.5 E4/0.5 D4/2 | A3/2!p _/2
+at 7    hp:   C4/0.5!p E4/0.5 G4/1 E4/2 | D4/4!pp
+at 11.4 hp:   D3/0.5!p A3/0.5 | D4/1 F4/0.5 E4/0.5 D4/1 A3/1 | _/4
+at 14   hp:   B3/1!p D4/1 G4/2 | A4/1!mp G4/0.5 F4/0.5 E4/1 D4/1
+at 19   hp:   F3/0.5!p A3/0.5 C4/0.5 E4/0.5 F4/2 | _/4
+at 23   hp:   G3/0.5!p C4/0.5 E4/0.5 G4/0.5 E4/1 C4/1 | _/4
+at 26.4 hp:   E3/0.5!p A3/0.5 | C4/1 E4/1 A4/2 | G4/1!pp E4/1 D4/2
+at 30   hp:   D4/1!p F4/0.5 E4/0.5 D4/2 | A3/4!pp
+# a bell, far off
+at 1    bell: D4/4!p
+at 17   bell: A4/4!pp
+# the psaltery: a thin high line (bars 9-12 and 25-28)
+at 9    psal: A4/6!pp~ D5/6~ | C5/4!ppp~
+at 25.3 psal: E5/4!pp~ D5/6~ C5/4~
+# a chapel organ, very soft, under F and C
+at 17   org:  F3+A3+C4/7!pp~ _/1 | E3+G3+C4/7!pp~ _/1 | _/16 | _/8 F3+A3/8!ppp~

@@ -1,0 +1,28 @@
+# THE ROT, the fight: pinned to F#. Timpani on F# (the lowest drum's own note), the contrabass in bursts of four, the bass
+# drum, the wood of the bow in sixteenths, the violins' tremolo on a semitone cluster that grows.
+include rot.inc
+bars 8
+loop yes
+lufs -14
+gain 0.7
+quality 4.5
+
+voice cbs   bass_spic   vol -2  pan 0.1   verb 0.35
+voice tp    timp        vol -2  pan 0     verb 0.45
+voice bd    bdrum       vol -4  pan 0     verb 0.5
+voice lg    legno       vol -8  pan 0.35  verb 0.4
+voice tr    violin_trem vol -13 pan -0.1  verb 0.55
+voice vcs   cello_spic  vol -4  pan -0.3  verb 0.35
+voice fd    frame       vol -6  pan 0.2   verb 0.4
+
+pat burst: F#1/0.25!f^ F#1/0.25!mf F#1/0.25 F#1/0.25 _/1 _/0.5 G1/0.25!mf F#1/0.25 F#1/0.5!mf^ _/0.5
+at 1    cbs:  @burst*8
+at 1    tp:   F#2/1!f _/2 F#2/0.75!mf F#2/0.25 | F#2/1!f _/1.5 C3/0.5!mp _/1 | F#2/1!f _/2 F#2/0.75!mf F#2/0.25 | F#2/1!f _/1 F#2/1!mf G2/1!mp | F#2/1!f _/2 F#2/0.75!mf F#2/0.25 | F#2/1!f _/1.5 C3/0.5!mf _/1 | F#2/1!ff _/1 F#2/0.5!f F#2/0.5 F#2/0.5 F#2/0.5 | F#2/1!f F#2/1 G2/1!mf F#2/1
+at 1-7/2 bd:  x/2!mf x/2!mp | x/4!mf
+pat tick: F#4/0.25!mp G4/0.25!p _/0.5 F#4/0.25!p _/0.25 C5/0.25!mp _/0.25 _/0.5 F#4/0.25!mp G4/0.25 _/1
+at 1    lg:   @tick*8
+pat stab: F#2/0.5!mf^ _/1.5 G2/0.5!mf _/1 F#2/0.5!mf
+at 1    vcs:  @stab*8
+pat dm:   x/1!mp _/0.5 x/0.5!p x/1!mp x/1!p
+at 1    fd:   @dm*8
+at 1    tr:   F#4+G4/8!pp< | _/0 C5+C#5/8!p<

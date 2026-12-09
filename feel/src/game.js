@@ -205,13 +205,14 @@ const Game = {
     if (p === this.player) {
       A = Items.dmg(A);
       if (p.bonus && A.weapon !== 'slide') A = Object.assign({}, A, { dmg: Math.round(A.dmg * p.bonus.dmg), kb: (A.kb || 100) * p.bonus.kb, heavy: true });
-      // THE PARRY: cut into a demon while its claw is up (between its tell and its slash) and the blades clash. It reels, wide
-      // open, and for a couple of seconds the next blow that lands on it kills it outright.
-      if (e instanceof Demon && e.parryUntil > this.time) A = Object.assign({}, A, { dmg: Math.max(A.dmg, e.hp + 1), heavy: true, finisher: true });
-      else if (e instanceof Demon && e.state === 'attack' && !e.hitDone && e.attackPhase() >= 1 && e.attackPhase() < 3 && A.weapon !== 'beam') {
-        e.parryUntil = this.time + 2.6; e.stagger(1.2); e.vx = Math.cos(away) * 120; e.vy = Math.sin(away) * 120;
-        this.hitstop = Math.max(this.hitstop, 9); Cam.shake(0.5); Audio2.play('clang', 1.3); Light.flash(e.x, e.y - 18, 60, '255,255,255', 0.2);
-        FX.spark(e.x, e.y - 18, away + Math.PI, 16, 280, '#ffffff'); FX.ring(e.x, e.y - 18, 3, 30, 0.25, '#ffffff'); FX.glint(e.x, e.y - 22, 10, 0.3, 'steel');
+      // THE CLASH (the old parry, folded into the guard's): cut into a demon while its claw is up (between its tell and its slash)
+      // and the blades ring off each other. Its guard is broken, as a parry breaks it: it reels, open, and an attack on it now
+      // is the riposte (src/verbs.js)
+      if (e instanceof Demon && e.state === 'attack' && !e.hitDone && e.attackPhase() >= 1 && e.attackPhase() < 3 && A.weapon !== 'beam' && !A.riposte) {
+        if (typeof Verbs !== 'undefined') Verbs.offBalance(this, e, away, true);
+        else { e.parryUntil = this.time + 2.6; e.stagger(1.2); }
+        this.hitstop = Math.max(this.hitstop, 9); Cam.shake(0.5); Audio2.play('clang', 1.3); Light.flash(e.x, e.y - 18, 60, '255,236,210', 0.2);
+        FX.spark(e.x, e.y - 18, away + Math.PI, 16, 280, '#fff4e0'); FX.ring(e.x, e.y - 18, 3, 30, 0.25, '#fff4e0'); FX.glint(e.x, e.y - 22, 10, 0.3, 'steel');
       }
     }
     const killed = e.hurt(this, A, cut, away);
@@ -296,11 +297,17 @@ const Game = {
     if (Gen.floor) Gen.update(this, sdt);
     Items.update(this, sdt);
     for (const k in this.navs) this.navs[k].update(sdt, this.player.x, this.player.y);
-    for (const e of this.enemies) if (!e.dead) e.update(sdt, this);
+    // (striker: whose update a blow on the knight comes from, so his guard knows what hit it: src/verbs.js. held: one being
+    // finished by his riposte stands still in his grip)
+    for (const e of this.enemies) if (!e.dead) {
+      if (e.held > 0) { e.held -= sdt; e.vx = e.vy = 0; continue; }
+      this.striker = e; try { e.update(sdt, this); } finally { this.striker = null; }
+    }
+    if (typeof Verbs !== 'undefined') Verbs.afterEnemies(this, sdt);
     this.enemies = this.enemies.filter(e => !e.dead);
     this.bodies();
     this.javelins = this.javelins.filter(j => j.update(sdt, this));
-    this.hazards = this.hazards.filter(h => h.update(sdt, this));
+    this.hazards = this.hazards.filter(h => { this.striker = h; try { return h.update(sdt, this); } finally { this.striker = null; } });
     this.decals = this.decals.filter(d => d.update(sdt, this));
     Blood.update(sdt); FX.update(sdt); Light.update(sdt);
     if (this.arena.chestP && this.arena.chestP.t >= 0) this.arena.chestP.t += sdt;
@@ -442,7 +449,7 @@ const Game = {
   },
   // the knight's outline, shown through whatever wall stands in front of him, so he's never lost behind one
   behindOutline(c) {
-    const P = this.player, S = P.S.sheet, A = this.arena, fw = S.fw, fh = S.fh;
+    const P = this.player, S = P.S.anim ? P.sheetNow() : P.S.sheet, A = this.arena, fw = S.fw, fh = S.fh;      // (the sheet he is drawn from: a verb's too)
     const WH = A.dun && A.dun.wallH, hW = y => WH ? WH(0, y) : 48, x0 = Math.round(P.x) - S.ax, y0 = Math.round(P.y - P.z) - S.ay;
     let yS = Math.max(0, Math.ceil((P.y - 1.5 - 280) / 2) * 2); while (yS + 1.5 + hW(yS) <= P.y) yS += 2;      // (the first row of tops that sorts in front of him)
     const cols = (A.standing || []).filter(s => s.base - 0.5 > P.y && s.x < x0 + fw + 1 && s.x1 > x0 - 1 && s.y < y0 + fh + 1 && s.base > y0 - 1);

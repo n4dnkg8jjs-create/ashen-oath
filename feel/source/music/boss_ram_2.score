@@ -1,0 +1,22 @@
+# THE BLACK RAM, II: more. The violins and violas in sixteenths, the tuba doubling the riff, an anvil on the back beat, the
+# choir on the chords, brass stabs.
+include ram.inc
+bars 16
+loop yes
+lufs -14
+gain 0.85
+at 1    cbs:  @riff*8
+at 1    vcs:  @riff+12*8
+at 1    tps:  @riff+12*8
+at 1    tp:   @kit*8
+at 1    bd:   @boom*8
+at 1    tbn:  @chords
+at 1    tub:  @tchords
+at 1    hi:   @sx*32
+at 1    mid:  @sxm*32
+pat clang: _/1 x/1!mp _/1 x/1!mf
+at 1    anv:  @clang*16
+at 1    ch:   E3+B3/16!mf~ F3+C4/16!mf~ E3+B3/16!mf~ D3+A3/8!mf~ F3+C4/8!f<
+at 5    hn:   @oath+12
+at 13   hn:   @oath2
+at 2,6,10,14 tbn: @stab

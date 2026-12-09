@@ -354,11 +354,28 @@ const Audio2 = {
   duck(db, sec, all) {
     try {
       const t = this.t(), lo = Math.pow(10, -db / 20);
+      if (!this.musDk || this.musicDuck() > Math.pow(10, -db / 40)) this.musDk = { t, lo: Math.pow(10, -db * 0.5 / 20), sec };
       for (const [g, k] of [[this.ambDuck, 1], all ? [this.sfxDuck, 0.6] : null].filter(Boolean)) {
         const to = Math.pow(lo, k); g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.min(g.gain.value, 1), t);
         g.gain.linearRampToValueAtTime(to, t + 0.03); g.gain.setTargetAtTime(1, t + 0.03 + sec * 0.3, sec * 0.4);
       }
     } catch (e) {}
+  },
+  // The music (src/music.js) plays on media elements, outside this graph: it reads its duck here. Under the big moments it
+  // dips with the ambience, by half as many dB (the same shape: down in 30 ms, held, then back). 1 = no duck.
+  musDk: null,
+  musicDuck() {
+    const D = this.musDk; if (!D || !this.ready) return 1;
+    const d = this.t() - D.t, hold = 0.03 + D.sec * 0.3;
+    if (d < 0) return 1;
+    if (d < 0.03) return 1 - (1 - D.lo) * d / 0.03;
+    if (d < hold) return D.lo;
+    const g = 1 - (1 - D.lo) * Math.exp(-(d - hold) / (D.sec * 0.4)); if (g > 0.995) this.musDk = null; return g;
+  },
+  // and while music plays the ambience's bed steps back a little (k: 0 none .. 1 the music at full)
+  musicBed(k) {
+    if (!this.ready || !this.ambBus) return;
+    try { this.ambBus.gain.setTargetAtTime(0.8 * (1 - 0.3 * clamp(k, 0, 1)), this.t(), 0.8); } catch (e) {}
   },
   meter() {                                                       // the output's peak over the last ~46 ms (0..1+)
     if (!this.meterN) return 0; const a = new Float32Array(this.meterN.fftSize); this.meterN.getFloatTimeDomainData(a);

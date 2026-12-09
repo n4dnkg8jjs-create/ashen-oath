@@ -1,0 +1,32 @@
+# THE UPPER HALLS, the fight: laid over the floor's loop in step (8 bars, any part of it). Only D, A and E, so it sits on
+# every chord of the loop. Cellos and the contrabass driving spiccato, a frame drum and timpani, violas off the beat, the
+# violins' tremolo creeping up through the last four bars, a bass drum every four.
+include upper.inc
+bars 8
+loop yes
+lufs -14
+gain 0.7
+quality 4.5
+
+voice cbs   bass_spic   vol -2  pan 0.1   verb 0.25
+voice vcs   cello_spic  vol -1  pan -0.25 verb 0.25
+voice vas   viola_spic  vol -8  pan 0.3   verb 0.3
+voice tr    violin_trem vol -12 pan -0.1  verb 0.45
+voice fd    frame       vol -4  pan 0.2   verb 0.3
+voice tp    timp        vol -3  pan 0     verb 0.35
+voice tpr   timp_roll   vol -6  pan 0     verb 0.4
+voice bd    bdrum       vol -5  pan 0     verb 0.4
+
+pat ost:  D3/0.5!mf^ D3 A2 D3 D3^ A2 E3 D3
+pat ost2: D3/0.5!mf^ D3 A2 D3 E3^ D3 A2 A2
+at 1    vcs:  @ost @ost2 @ost @ost2 | @ost @ost2 @ost @ost2
+pat low:  D2/1.5!mf^ D2/0.5 _/1 A1/1
+at 1    cbs:  @low*8
+pat dum:  x/1!mf^ x/0.5!mp x/0.5 x/1!mf x/0.5!p x/0.5!mp
+at 1    fd:   @dum*8
+at 1    tp:   D2/2!mf A2/2!mp | D2/2!mf A2/1 A2/1!p | D2/2!mf A2/2!mp | D2/1!mf D2/1!mp A2/2 | D2/2!f A2/2!mp | D2/2!mf A2/1 A2/1!p | D2/2!f A2/2!mf | D2/1!f D2/1 A2/1 A2/1
+at 8    tpr:  A2/4!pp<
+pat off:  _/0.5 A3/0.5!mp _/0.5 D4/0.5 _/0.5 A3/0.5 _/0.5 E4/0.5
+at 1    vas:  @off*8
+at 5    tr:   A4+D5/16!pp<
+at 1,5  bd:   x/4!mf

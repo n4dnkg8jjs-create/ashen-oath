@@ -1,0 +1,27 @@
+# THE MONOLITH, the kill: the cluster lets go into C# major. A bell, a timpani roll that settles, the choir, horns and
+# strings on the chord.
+tempo 60
+meter 4
+bars 4
+loop no
+lufs -15
+gain 0.8
+hall 4.0
+voice bell  bell        vol -7   pan -0.3  verb 0.75
+voice tpr   timp_roll   vol -5   pan 0     verb 0.45
+voice tp    timp        vol -3   pan 0     verb 0.45
+voice cha   choir       vol -4   pan 0     verb 0.65 width 0.8
+voice hn    horn        vol -4   pan -0.2  verb 0.5
+voice vc    cello       vol -3   pan -0.3  verb 0.55
+voice va    viola       vol -5   pan 0.3   verb 0.55
+voice vn    violin      vol -7   pan 0     verb 0.6
+voice cb    bass        vol -4   pan 0.1   verb 0.5
+at 1    tpr:  C#3/2!p>
+at 1    cha:  C#3+D3/1!mp> C#3+F3+G#3/9!mp~
+at 1.2  bell: C#4/4!mf
+at 1.2  hn:   C#3+F3+G#3/9!mp~
+at 1.2  vc:   C#3+G#3/9!mp~
+at 1.2  va:   F4/9!p~
+at 1.2  vn:   C#5/9!p~
+at 1.2  cb:   C#2/9!mp~
+at 3    tp:   C#3/1!mp

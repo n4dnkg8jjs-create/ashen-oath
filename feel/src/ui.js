@@ -497,6 +497,14 @@ const UI = {
         : haste ? ['#f0f6b0', '#c8dc60', '#c8dc60', '#7a9228'] : [L.d, L.c, L.c, L.b];
       this.channel(c, sx + 1, sy, sw, 4, sf, Math.max(sf, sg), cols, { bg: '#100c08', ticks: [0.25, 0.5, 0.75], ghost: ['#c8604a', '#f0a080', '#8a3a2a'] });
       if (this.stFull < 0.14) { c.globalAlpha = 0.7 * (1 - this.stFull / 0.14); R('#fff6dc', sx + 1, sy, sw, 4); c.globalAlpha = 1; }
+      // behind the guard (src/verbs.js): the housing turns to steel, a small kite shield at its head, and a blow taken on it flashes
+      // the steel white; what it cost shows as the ghost draining after it
+      if (P.state === 'guard' || P.state === 'parry') {
+        const hot = P.blockFlash > 0 || P.state === 'parry', st = hot ? '#fff0d8' : '#a8b4c8', sd = hot ? '#d8c8a8' : '#5a6478';
+        R(st, sx, sy - 1, sw + 2, 1); R(sd, sx, sy + 5, sw + 2, 1);
+        const kx = sx - 7, ky = sy - 2;
+        R(L.k, kx - 1, ky - 1, 7, 9); R(st, kx, ky, 5, 4); R(sd, kx + 1, ky + 4, 3, 2); R(sd, kx + 2, ky + 6, 1, 1); R(L.k, kx + 2, ky + 1, 1, 3);
+      }
       R(L.c, sx - 1, sy - 1, 2, 1); R(L.d, sx - 1, sy - 1, 1, 1);
     }
     // the strike meter: a thread under the stamina: fills as a blow recovers, gold while a heavy charges, a blink when ready

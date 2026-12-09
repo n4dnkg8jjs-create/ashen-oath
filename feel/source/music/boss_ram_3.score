@@ -1,0 +1,25 @@
+# THE BLACK RAM, III: all of it, and in bars 9-12 the whole of it is wrenched up a semitone (F Phrygian) before it slams
+# back. Timpani rolls into every fourth bar, the violins' tremolo screaming on E-F, gong strokes, the horns' oath an octave up.
+include ram.inc
+bars 16
+loop yes
+lufs -14
+gain 0.85
+at 1    cbs:  @riff*4 @riff+1*2 @riff*2
+at 1    vcs:  @riff+12*4 @riff+13*2 @riff+12*2
+at 1    tps:  @riff+12*4 @riff+13*2 @riff+12*2
+at 1    tp:   @kit*4 @kit+1*2 @kit*2
+at 1    bd:   @boom*8
+at 1    tbn:  E2+B2/16!f~ F2+C3/16!f~ F2+C3/16!f~ D2+A2/8!f~ F2+C3/8!ff<
+at 1    tub:  E2/16!f~ F2/16!f~ F2/16!f~ D2/8!f~ F2/8!ff<
+at 1    hi:   @sx*16 @sx+1*8 @sx*8
+at 1    mid:  @sxm*16 @sxm+1*8 @sxm*8
+pat clang: _/1 x/1!mf _/1 x/1!f
+at 1    anv:  @clang*16
+at 1    ch:   E3+B3/16!f~ F3+C4/16!f~ F3+C4/16!f~ D3+A3/8!f~ F3+C4/8!ff<
+at 1    hn:   @oath+12
+at 9    hn:   @oath+13
+at 13   hn:   @oath2+12
+at 1    vtr:  E5+F5/16!mf~ _/16 F5+Gb5/16!mf~ E5+F5/16!f<
+at 4,8,12,16 tpr: E2/4!p<
+at 1,9  gong: x/4!f

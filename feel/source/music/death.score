@@ -1,0 +1,22 @@
+# HIS DEATH: a low gong and a bell's toll, the contrabass on D sinking away, the cellos falling through the oath's notes
+# backwards (F, Eb, D), the voices dying on an open fifth.
+tempo 60
+meter 4
+bars 3
+loop no
+lufs -16
+gain 0.85
+hall 4.5
+voice gong  gong        vol -4   pan -0.2  verb 0.6
+voice bd    bdrum       vol -4   pan 0     verb 0.5
+voice bell  bell        vol -6   pan 0.3   verb 0.75
+voice cb    bass        vol -3   pan 0.1   verb 0.5
+voice vc    cello       vol -2   pan -0.25 verb 0.55
+voice ch    choir_oo    vol -6   pan 0     verb 0.7 width 0.7
+at 1    gong: x/4!mp
+at 1    bd:   x/4!mf
+at 1    bell: D4/4!mf
+at 3    bell: D4/4!p
+at 1    cb:   D2/9!mf>
+at 1.2  vc:   F3/1!mf Eb3/1 D3/6!mp>
+at 1.3  ch:   D3+A3/7!p>

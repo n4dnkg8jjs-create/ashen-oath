@@ -1,0 +1,22 @@
+# THE MONOLITH, III (risen to D#): eighths in the drums, the violins' tremolo screaming on a semitone, gong strokes, the
+# horns' cluster, timpani rolling into every fourth bar.
+include mono.inc
+bars 12
+loop yes
+lufs -14
+gain 0.85
+at 1    bd:   @pulse3*12
+at 1    tp:   @tim3+2*12
+at 1    cb:   @drone+2*3
+at 1    cbs:  @ost+2*12
+at 1    vt:   @clus+2*3
+at 1    va:   @clus2+2*3
+at 1    ch:   @voices+2*3
+at 1    cha:  @voicesa+2*3
+at 1    lg:   @tick+2*12
+at 1    tbn:  @brass+2*3
+at 1    tub:  @tubp+2*3
+at 1    hn:   @horns+2*3
+at 1    vtr:  @scream+2*3
+at 4,8,12 tpr: D#3/4!pp<
+at 1,5,9 gong: x/4!mf

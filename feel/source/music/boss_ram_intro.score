@@ -1,0 +1,40 @@
+# THE BLACK RAM, its entrance: started so its blow (mark 'hit', beat 8 = 4 s in) lands as the title card stamps. Out of
+# the grate's crash: timpani roll, the cellos' tremolo on E and F, the contrabass and the choir, all rising; the blow
+# (bass drum, timpani, gong, anvil, the brass on E); one bar of the riff under the ringing; it gives way to the fight.
+tempo 120
+meter 4
+bars 6
+loop no
+lufs -14
+gain 0.85
+hall 2.8
+mark hit 8
+voice tpr   timp_roll   vol -2   pan 0     verb 0.35
+voice vt    cello_trem  vol -3   pan -0.25 verb 0.4
+voice cb    bass        vol -3   pan 0.1   verb 0.35
+voice ch    choir       vol -5   pan 0     verb 0.5  width 0.8
+voice cyb   cymbow      vol -6   pan 0.3   verb 0.5
+voice bd    bdrum       vol 0    pan 0     verb 0.4
+voice tp    timp        vol 0    pan 0     verb 0.35
+voice gong  gong        vol -3   pan -0.2  verb 0.5
+voice anv   anvil       vol -4   pan 0.3   verb 0.35
+voice tbn   trombone    vol -2   pan 0.25  verb 0.35
+voice tub   tuba        vol -2   pan 0.15  verb 0.3
+voice hn    horn        vol -2   pan -0.2  verb 0.45
+voice cbs   bass_spic   vol 0    pan 0.1   verb 0.25
+voice vcs   cello_spic  vol -2   pan -0.25 verb 0.25
+at 1    tpr:  E2/8!ppp<
+at 1    vt:   E2+F2/8!ppp<
+at 1    cb:   E1/8!pp<
+at 1.3  ch:   E3+B3/6!ppp<
+at 1.2  cyb:  x/6!mf
+at 3    bd:   x/4!fff
+at 3    tp:   E2/1!ff _/3 | E2/1!f
+at 3    gong: x/4!f
+at 3    anv:  x/1!f
+at 3    tbn:  E2+B2+E3/7!ff>
+at 3    tub:  E2/7!ff>
+at 3    hn:   E3+B3/7!f>
+at 3    ch:   E3+B3/6!f>
+at 3    cbs:  E1/0.5!ff _/3.5 | E1/0.5!f^ E1/0.5!mf _/0.5 E1/0.5!mf F1/0.5!f^ _/0.5 E1/0.5!mf _/0.5
+at 3    vcs:  E2/0.5!ff _/3.5 | E2/0.5!f^ E2/0.5!mf _/0.5 E2/0.5!mf F2/0.5!f^ _/0.5 E2/0.5!mf _/0.5

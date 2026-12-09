@@ -508,6 +508,157 @@ WEAPON_KEYS = {
 }
 
 
+# ---------------------------------------------------------------- the verbs (KNIGHT_VERBS=1): the guard, the parry, a broken guard, the kick, the riposte
+# Keyed like the attacks (the main hand 'h', the weapon's axis 'd', the twist 'yaw', the legs), all in this build's own measurements (x his
+# left, y up, z forward; the right shoulder at (-5.5, 19.2, -0.3), an arm reaches 8.3), with more a key may say: 'hl' the free hand, 'gl'
+# the other hand on the weapon that far along its axis (+ toward the head, - toward the butt), 'lean' the upper body forward (+) or back
+# (-), 'bob' the body lowered (-), 'walk' the legs stepping at that phase of the walk (the guard held as he edges along), 'ball' where the
+# flail's ball is pulled toward. Rendered for every look and weapon into sprites/knight/verbs/ by verbs_main.
+#   guard    2  the weapon (or the haft, the shaft) raised across him as a bar: rising, held
+#   gwalk    4  the guard held while he edges along (the legs stepping, the guard still)
+#   ghit     2  a blow taken on the guard: driven back on his heels, then braced again
+#   parry    3  the snap: the weapon struck out to meet the blow, flung wide by it, back to the guard
+#   broken   3  the guard beaten aside: arms flung wide, reeling back, gathering himself
+#   kick     5  a front kick (the weapon held clear): chambered, driven out, the contact, drawn back, set down
+#   riposte  6  the finisher, by weapon: the sword's thrust and wrench, the flail brought down over his head, the halberd's chop, the
+#               javelin driven in overhand
+#   kneel    9  before an oath altar: down onto his right knee (4), head bowed, the weapon planted point-down before him (the sword's hilt
+#               under both hands, the polearms upright, the flail laid by him), a breathing hold (2, looped), and up again (3)
+VERBS = ['guard', 'gwalk', 'ghit', 'parry', 'broken', 'kick', 'riposte', 'kneel']
+VERB_N = {'guard': 2, 'gwalk': 4, 'ghit': 2, 'parry': 3, 'broken': 3, 'kick': 5, 'riposte': 6, 'kneel': 9}
+VERB_MS = {'guard': [60, 100], 'gwalk': [130, 130, 130, 130], 'ghit': [90, 120], 'parry': [50, 90, 120], 'broken': [90, 260, 200],
+           'kick': [80, 60, 110, 90, 110], 'kneel': [110, 110, 120, 160, 600, 600, 120, 110, 110]}
+# the kneel's legs (left thigh forward, the shin upright; the right knee down, its shin along the floor behind), lean, head, per frame
+KNEEL_LEGS = [(26, 2, 36, 30), (52, -2, 62, 70), (72, -4, 78, 94), (80, -5, 82, 100), (80, -5, 82, 100), (80, -5, 82, 100), (64, -4, 70, 86), (40, 0, 48, 52), (14, 4, 22, 20)]
+KNEEL_LEAN = [0.5, 0.9, 1.2, 1.4, 1.4, 1.5, 1.1, 0.7, 0.3]
+KNEEL_HB = [-0.3, -0.8, -1.3, -1.7, -1.7, -2.0, -1.2, -0.6, -0.2]
+KNEEL_K = [0.25, 0.6, 0.9, 1.0, 1.0, 1.0, 0.75, 0.4, 0.1]      # how far the weapon has come to its planted place
+
+
+def KV(h, d, yaw, legs, **kw):
+    """a verb key, in this build's measurements"""
+    k = {'h': tuple(h), 'd': tuple(nrm(list(d))), 'yaw': yaw, 'legs': legs}; k.update(kw); return k
+
+
+KICK_LEGS = [(-8, 72, 16, 112), (-10, 86, 18, 14), (-12, 82, 20, 4), (-8, 62, 16, 98), (-6, 18, 14, 22)]
+KICK_LEAN = [-0.5, -1.3, -1.5, -0.7, -0.1]
+KICK_YAW = [-8, -14, -16, -10, -2]
+KICK_HL = [(6.4, 20.2, 4.6), (6.8, 21.0, 5.2), (6.8, 21.0, 5.4), (6.4, 20.4, 4.6), (6.6, 18.2, 3.6)]     # the free arm out before him, for balance
+
+
+def _verb_keys(weapon):
+    V = {}
+    if weapon == 'sword':
+        V['guard'] = [KV((-4.6, 18.8, 5.0), (0.7, 0.55, 0.45), -8, (-8, 10, 14, 16), hl=(5.6, 17.8, 4.2), lean=-0.1),
+                      KV((-4.4, 20.4, 6.6), (0.96, 0.2, 0.18), -10, (-12, 12, 18, 20), gl=9.0, lean=-0.3)]        # half-sword: the blade a bar
+        G = V['guard'][1]
+        V['ghit'] = [KV((-3.6, 21.4, 3.8), (0.96, 0.28, 0.02), -2, (-24, 2, 30, 14), gl=8.6, lean=-1.8, bob=-0.6, hbob=0.6, lag=1.0),
+                     KV((-4.2, 20.6, 5.8), (0.96, 0.22, 0.14), -8, (-16, 10, 22, 18), gl=9.0, lean=-0.8)]
+        V['parry'] = [KV((-6.0, 22.6, 6.0), (-0.35, 0.85, 0.42), -22, (-10, 14, 16, 22), hl=(6.0, 18.0, 3.0), lag=1.0),
+                      KV((-8.4, 21.2, 3.6), (-0.82, 0.48, 0.3), -38, (-14, 10, 20, 18), hl=(6.6, 17.0, 1.6), lean=-0.6, lag=0.8),
+                      KV((-5.0, 20.0, 5.0), (0.45, 0.6, 0.6), -14, (-10, 12, 16, 18), hl=(5.6, 18.0, 4.0))]
+        V['broken'] = [KV((-8.0, 24.4, -1.0), (-0.3, 0.6, -0.75), -26, (-24, 6, 34, 20), hl=(8.6, 21.0, -1.0), lean=-2.0, hbob=0.8, lag=1.0),
+                       KV((-8.4, 17.2, 1.0), (-0.45, -0.7, -0.4), -10, (-10, 18, 36, 34), hl=(8.0, 16.2, 1.4), lean=-1.0, bob=-0.6),
+                       KV((-7.0, 16.2, 3.0), (-0.2, -0.85, 0.48), 0, (-8, 10, 20, 22), hl=(7.0, 17.6, 3.4), lean=0.4)]
+        kick = lambda i: dict(h=(-7.0, 20.6, 1.4), d=(-0.12, 0.9, 0.4))
+        V['riposte'] = [KV((-6.6, 17.4, -1.6), (0.08, 0.1, 1.0), -32, (-10, 16, 18, 24), hl=(5.0, 19.6, 6.4), lean=-0.3),          # drawn back
+                        KV((-2.6, 17.4, 7.8), (0.05, -0.08, 1.0), 18, (-34, 44, 16, 62), hl=(6.2, 18.0, 0.8), lean=2.2, lag=1.0),  # the thrust
+                        KV((-1.6, 18.4, 7.0), (0.38, 0.22, 0.9), 26, (-34, 44, 16, 62), hl=(5.6, 19.6, 4.0), lean=2.4),             # the wrench
+                        KV((1.4, 18.0, 5.6), (0.92, 0.06, 0.36), 42, (-26, 34, 18, 44), hl=(6.6, 17.0, 0.8), lean=1.4, lag=1.0),   # torn out
+                        KV((2.4, 16.0, 4.6), (0.75, -0.55, 0.35), 34, (-16, 22, 14, 30), hl=(6.8, 17.0, 1.4), lean=0.8),
+                        KV((-5.4, 16.6, 3.4), (-0.2, -0.85, 0.48), 6, (-2, 6, 12, 13), hl=(7.0, 18.0, 3.4))]
+        V['_rip'] = {'ms': [120, 70, 150, 80, 100, 150], 'smear': (1, 3), 'hit': 1}
+    elif weapon == 'flail':
+        V['guard'] = [KV((-5.0, 19.4, 4.6), (0.5, 0.75, 0.42), -8, (-8, 10, 14, 16), hl=(5.4, 18.4, 4.4), lean=-0.1),
+                      KV((-3.8, 21.4, 5.8), (0.72, 0.62, 0.3), -10, (-12, 12, 18, 20), hl=(3.0, 22.6, 6.4), lean=-0.3)]
+        V['ghit'] = [KV((-3.2, 20.4, 4.4), (0.75, 0.6, 0.18), -4, (-20, 4, 26, 16), hl=(2.6, 21.6, 4.8), lean=-1.5, hbob=0.4, lag=1.0),
+                     KV((-3.6, 21.0, 5.4), (0.73, 0.62, 0.26), -8, (-14, 10, 20, 18), hl=(2.8, 22.2, 5.8), lean=-0.6)]
+        V['parry'] = [KV((-6.0, 22.6, 5.8), (-0.3, 0.9, 0.3), -22, (-10, 14, 16, 22), hl=(6.0, 18.0, 3.0), lag=1.0),
+                      KV((-8.4, 21.0, 3.4), (-0.82, 0.5, 0.25), -38, (-14, 10, 20, 18), hl=(6.6, 17.0, 1.6), lean=-0.6, lag=0.8),
+                      KV((-5.0, 20.4, 5.0), (0.4, 0.75, 0.5), -14, (-10, 12, 16, 18), hl=(5.6, 18.4, 4.2))]
+        V['broken'] = [KV((-8.0, 24.4, -0.8), (-0.4, 0.75, -0.5), -26, (-24, 6, 34, 20), hl=(8.6, 21.0, -1.0), lean=-2.0, hbob=0.8, lag=1.0),
+                       KV((-8.4, 17.8, 1.4), (-0.85, 0.3, -0.2), -10, (-10, 18, 36, 34), hl=(8.0, 16.2, 1.4), lean=-1.0, bob=-0.6),
+                       KV((-7.4, 17.6, 3.0), (-0.87, 0.47, 0.13), 0, (-8, 10, 20, 22), hl=(7.0, 17.6, 3.4), lean=0.4)]
+        kick = lambda i: dict(h=(-7.2, 20.8, 2.2), d=(-0.6, 0.72, 0.3))
+        V['riposte'] = [KV((-6.0, 27.6, -1.6), (-0.1, 0.95, -0.3), -20, (6, -10, 12, 8), ball=(-8.0, 37.0, -10.0), hl=(5.6, 21.0, 4.0), lean=-0.6),
+                        KV((-5.6, 28.0, 2.2), (0.0, 0.9, 0.44), -5, (10, -10, 12, 8), ball=(-7.0, 45.0, 4.0), hl=(5.6, 20.0, 4.2), lag=1.0),
+                        KV((-4.0, 16.4, 7.6), (-0.2, -0.5, 0.84), 12, (26, -18, 24, 10), ball=(-6.0, 2.4, 14.5), hl=(6.4, 17.6, 2.4), lean=2.6, bob=-1.0, lag=1.0),
+                        KV((-3.6, 15.2, 7.6), (-0.15, -0.72, 0.68), 14, (26, -18, 28, 12), ball=(-5.5, 2.4, 13.5), hl=(4.6, 15.8, 6.6), lean=2.8, bob=-1.2),
+                        KV((-5.0, 19.2, 5.6), (-0.3, 0.2, 0.93), 8, (16, -10, 16, 10), ball=(-7.0, 7.0, 12.0), hl=(6.6, 17.6, 3.0), lean=1.2),
+                        KV((-6.0, 16.8, 5.0), (-0.3, -0.1, 0.95), 6, (12, -8, 14, 10), ball=(-8.5, 2.4, 12.5), hl=(7.0, 18.0, 3.4))]
+        V['_rip'] = {'ms': [130, 80, 70, 170, 120, 170], 'sim_ms': [200, 130, 110, 170, 160, 240], 'smear': (1, 2), 'hit': 2}
+    elif weapon == 'halberd':
+        V['guard'] = [KV((-4.8, 20.0, 5.2), (-0.7, 0.68, 0.2), -8, (-8, 10, 14, 16), gl=-8.0, lean=-0.1),
+                      KV((-4.8, 22.4, 6.4), (-0.94, 0.27, 0.2), -10, (-12, 12, 18, 20), gl=-9.5, lean=-0.3)]       # the shaft a bar before him
+        V['ghit'] = [KV((-4.2, 22.6, 4.2), (-0.94, 0.33, 0.04), -2, (-24, 2, 30, 14), gl=-9.0, lean=-1.8, bob=-0.6, hbob=0.6, lag=1.0),
+                     KV((-4.6, 22.2, 5.8), (-0.94, 0.28, 0.16), -8, (-16, 10, 22, 18), gl=-9.4, lean=-0.8)]
+        V['parry'] = [KV((-5.4, 22.8, 6.0), (-0.55, 0.8, 0.25), -22, (-10, 14, 16, 22), gl=-8.0, lag=1.0),
+                      KV((-7.0, 22.0, 4.0), (-0.85, 0.4, -0.35), -38, (-14, 10, 20, 18), gl=-8.0, lean=-0.6, lag=0.8),
+                      KV((-4.6, 21.0, 5.6), (-0.75, 0.62, 0.2), -14, (-10, 12, 16, 18), gl=-8.5)]
+        V['broken'] = [KV((-6.4, 25.0, 0.0), (-0.45, 0.6, -0.65), -26, (-24, 6, 34, 20), gl=-7.0, lean=-2.0, hbob=0.8, lag=1.0),
+                       KV((-7.4, 18.0, 1.6), (-0.6, -0.3, -0.75), -10, (-10, 18, 36, 34), hl=(8.0, 16.2, 1.4), lean=-1.0, bob=-0.6),
+                       KV((-4.2, 20.0, 4.6), (-0.25, 0.75, -0.6), 0, (-8, 10, 20, 22), hl=(7.0, 17.6, 3.4), lean=0.4)]
+        kick = lambda i: dict(h=(-5.0, 20.6, 3.6), d=(-0.3, 0.88, -0.36))
+        V['riposte'] = [KV((-3.4, 28.4, 0.6), (-0.42, 0.7, -0.58), -20, (4, -8, 10, 8), gl=-6.0, lean=-0.8),                        # raised high
+                        KV((-1.6, 27.6, 8.0), (-0.16, 0.8, 0.58), 0, (10, -10, 12, 8), gl=-6.0, lag=1.0),                           # over the top
+                        KV((-1.2, 17.6, 9.0), (-0.1, -0.72, 0.68), 8, (24, -18, 22, 10), gl=-6.0, lean=2.6, bob=-1.0, lag=1.0),      # the chop
+                        KV((-2.0, 16.6, 8.6), (-0.3, -0.68, 0.66), 14, (24, -18, 26, 12), gl=-6.0, lean=2.8, bob=-1.2),              # wrenched
+                        KV((-2.6, 20.6, 8.0), (-0.35, -0.4, 0.85), 8, (14, -10, 16, 10), gl=-6.4, lean=1.4),                        # hauled free
+                        KV((-4.2, 20.0, 4.6), (-0.25, 0.75, -0.6), 6, (-2, 6, 12, 13), hl=(7.0, 18.0, 3.4))]
+        V['_rip'] = {'ms': [150, 70, 60, 170, 120, 170], 'smear': (1, 2), 'hit': 2}
+    else:                                                                       # the javelin, kept in the hand
+        V['guard'] = [KV((-5.0, 20.0, 5.0), (0.6, 0.72, 0.36), -8, (-8, 10, 14, 16), hl=(5.6, 18.0, 4.2), lean=-0.1),
+                      KV((-4.0, 21.2, 6.0), (0.9, 0.4, 0.14), -10, (-12, 12, 18, 20), gl=7.0, lean=-0.3)]
+        V['ghit'] = [KV((-3.2, 20.2, 4.4), (0.92, 0.36, 0.0), -4, (-20, 4, 26, 16), gl=6.8, lean=-1.5, hbob=0.4, lag=1.0),
+                     KV((-3.6, 20.8, 5.4), (0.9, 0.4, 0.1), -8, (-14, 10, 20, 18), gl=7.0, lean=-0.6)]
+        V['parry'] = [KV((-6.0, 22.6, 5.6), (-0.3, 0.9, 0.3), -22, (-10, 14, 16, 22), hl=(6.0, 18.0, 3.0), lag=1.0),
+                      KV((-8.0, 21.6, 3.6), (-0.8, 0.55, 0.2), -38, (-14, 10, 20, 18), hl=(6.6, 17.0, 1.6), lean=-0.6, lag=0.8),
+                      KV((-6.0, 20.8, 4.0), (-0.1, 0.9, 0.42), -14, (-10, 12, 16, 18), hl=(5.6, 18.0, 4.0))]
+        V['broken'] = [KV((-8.0, 24.4, -0.8), (-0.3, 0.7, -0.65), -26, (-24, 6, 34, 20), hl=(8.6, 21.0, -1.0), lean=-2.0, hbob=0.8, lag=1.0),
+                       KV((-8.4, 17.6, 1.2), (-0.5, 0.75, -0.4), -10, (-10, 18, 36, 34), hl=(8.0, 16.2, 1.4), lean=-1.0, bob=-0.6),
+                       KV((-7.4, 19.6, 3.0), (-0.12, 0.88, 0.46), 0, (-8, 10, 20, 22), hl=(7.0, 17.6, 3.4), lean=0.4)]
+        kick = lambda i: dict(h=(-7.4, 20.6, 2.0), d=(-0.12, 0.88, 0.46))
+        V['riposte'] = [KV((-5.6, 26.0, 0.0), (0.0, -0.45, 0.9), -18, (-6, 12, 14, 18), hl=(5.0, 21.0, 5.0), lean=-0.4),             # raised overhand
+                        KV((-2.6, 17.0, 7.6), (0.05, -0.55, 0.83), 14, (-30, 40, 16, 58), hl=(4.6, 18.0, 6.0), lean=2.2, lag=1.0),  # driven in
+                        KV((-1.8, 15.8, 7.6), (0.05, -0.58, 0.81), 18, (-30, 40, 18, 60), gl=-5.0, lean=2.6, bob=-0.6),            # both hands on it
+                        KV((-3.0, 19.4, 6.0), (0.1, -0.35, 0.93), 10, (-22, 30, 16, 40), gl=-5.0, lean=1.6),                      # twisted, drawn
+                        KV((-5.0, 23.0, 3.0), (0.0, 0.3, 0.95), -5, (-10, 14, 14, 18), hl=(5.6, 19.0, 4.0), lean=0.4),
+                        KV((-7.4, 20.8, 3.0), (-0.12, 0.88, 0.46), 0, (-6, 8, 12, 14), hl=(7.0, 17.8, 3.0))]
+        V['_rip'] = {'ms': [130, 60, 150, 90, 100, 150], 'smear': (1,), 'hit': 1}
+    g = V['guard'][1]
+    V['gwalk'] = [dict(g, walk=w, lean=g.get('lean', 0) + 0.1) for w in (0, 2, 4, 6)]
+    # the kneel: from the hold he carries it in (roughly) to where it is planted, by KNEEL_K
+    if weapon == 'sword':   R0, P0, gl = ((-7.0, 16.0, 3.0), (-0.2, -0.85, 0.48)), ((-1.2, 19.4, 6.8), (0.02, -1.0, 0.06)), None
+    elif weapon == 'flail': R0, P0, gl = ((-7.4, 19.4, 3.2), (-0.87, 0.47, 0.13)), ((-6.0, 16.0, 4.0), (-0.45, -0.75, 0.48)), None
+    elif weapon == 'halberd': R0, P0, gl = ((-4.2, 20.0, 4.6), (-0.25, 0.75, -0.6)), ((-2.6, 21.0, 6.6), (-0.06, 1.0, 0.08)), -5.0
+    else:                   R0, P0, gl = ((-7.4, 20.8, 3.0), (-0.12, 0.88, 0.46)), ((-2.8, 21.0, 6.6), (-0.04, 1.0, 0.1)), -5.0
+    kn = []
+    for i in range(9):
+        k = KNEEL_K[i]; h = lerp3(R0[0], P0[0], k); d = nrm(list(lerp3(R0[1], P0[1], k)))
+        kw = dict(lean=KNEEL_LEAN[i], hbob=KNEEL_HB[i], bob=-0.4 if i == 5 else 0.0)
+        if weapon == 'sword' and k > 0.5: kw['gl'] = -1.6                                         # (the left hand over the right on the hilt)
+        elif gl is not None and k > 0.5: kw['gl'] = gl
+        else: kw['hl'] = lerp3((7.0, 17.8, 3.4), (4.6, 15.2, 5.6), k)                              # (the free hand on his raised knee)
+        kn.append(KV(h, d, -4, KNEEL_LEGS[i], **kw))
+    V['kneel'] = kn
+    V['kick'] = [KV(kick(i)['h'], kick(i)['d'], KICK_YAW[i], KICK_LEGS[i], hl=KICK_HL[i], lean=KICK_LEAN[i], lag=0.8 if i in (1, 2) else 0.3) for i in range(5)]
+    return V
+
+
+_VK = {}
+def vkeys(weapon, kind):
+    """the keys of a verb ('v:guard'...) for a weapon"""
+    if weapon not in _VK: _VK[weapon] = _verb_keys(weapon)
+    return _VK[weapon][kind[2:]]
+
+
+def vspec(weapon, kind):
+    """a verb's timing, and which of its frames carry a swing's shine (smear) and the moment of contact (hit)"""
+    v = kind[2:]
+    if v == 'riposte': return vkeys(weapon, 'v:_rip')
+    return {'ms': VERB_MS[v], 'smear': (1,) if v == 'parry' else (), 'hit': 1 if v in ('parry', 'kick') else -1}
+
+
 # ---------------------------------------------------------------- moving: idle, walk, run, roll
 # Legs as (hip angle forward, knee bend) per frame for the left leg; the right leg does the same half a cycle later.
 # The walk: contact, down (the weight taken, lowest), passing (highest), up, and the same on the other foot.
@@ -536,6 +687,7 @@ ROLL_MS = [70, 55, 50, 50, 50, 60, 100]
 SUB = {'idle': 2, 'walk': 2, 'run': 2}
 NFRAMES = {'idle': 6 * 2, 'walk': 8 * 2, 'run': 8 * 2, 'roll': 7, 'attack': 6}
 KIND_MS = {'idle': [90] * 12, 'walk': [50] * 16, 'run': [35] * 16, 'roll': ROLL_MS}
+NFRAMES.update({'v:' + _v: _n for _v, _n in VERB_N.items()})       # (the verbs: see VERBS)
 
 
 def tab(T, p, n):
@@ -705,6 +857,7 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
     """joints and the weapon in local coordinates for one frame. kind: 'idle' (6 frames), 'walk' (8), 'run' (8), 'roll' (7), 'attack' (6)"""
     WK = WEAPON_KEYS[weapon]
     J = {}
+    VK = kind.startswith('v:')
     if SAME_HOLD and (kind in ('idle', 'walk', 'run') or weapon == 'flail'): theta = None      # (theta only ever turned the weapon for the view)
     hipy = HIP_Y
     swing = 0.0; bob = hbob = 0
@@ -722,6 +875,12 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
         roll = math.radians(ROLL_PHI[phase]) % (2 * math.pi); lean = ROLL_LEAN[phase]; hbob = ROLL_HEAD[phase]
     elif kind == 'attack':
         key = WK['attack'][phase]; aL, aR, bL, bR = key['legs']; yaw = math.radians(key['yaw']); lag = (0.3, -0.6, 0.4, 1.0, 0.6, 0.2)[phase]
+    elif VK:                                                                    # a verb: keyed as an attack is, with a lean, a crouch, the walk's legs
+        key = vkeys(weapon, kind)[int(round(phase))]; aL, aR, bL, bR = key['legs']; yaw = math.radians(key['yaw']); lag = key.get('lag', 0.3)
+        lean = key.get('lean', 0.0); bob = key.get('bob', 0.0); hbob = key.get('hbob', 0.0) + bob
+        if key.get('walk') is not None:                                         # edging along behind the guard: short steps, the knees soft
+            w_ = key['walk']; (aL, bL), (aR, bR) = tab(WALK_L, w_, 8), tab(WALK_L, w_ + 4, 8)
+            aL, aR = aL * 0.6 - 4, aR * 0.6 + 4; bL, bR = bL * 0.8 + 10, bR * 0.8 + 10; bob += tab(WALK_BOB, w_, 8); hbob = bob
     else:
         # the idle most action games use: a ready stance, feet apart and staggered (the weapon side forward), knees soft. It breathes in
         # whole pixels: the body sinks one pixel, then the head follows a frame later.
@@ -751,13 +910,15 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
     shR, shL = U(v(-SH_X, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean)), U(v(SH_X, SH_Y + up + bob - 0.25 * lean, -0.3 + 0.7 * lean))
     J['shR'], J['shL'] = shR, shL
     gl = None; ball = None
-    if kind == 'attack':
-        key = WK['attack'][phase]
-        hr = U(v(key['h'][0], key['h'][1] + up, key['h'][2])); d = nrm(list(key['d']) if key.get('dworld') else roty(list(key['d']), yaw))
+    if kind == 'attack' or VK:
+        key = WK['attack'][phase] if not VK else vkeys(weapon, kind)[int(round(phase))]
+        hb_ = bob if VK else 0.0                                                # (a verb's crouch takes the hands down with him)
+        hr = U(v(key['h'][0], key['h'][1] + up + hb_, key['h'][2])); d = nrm(list(key['d']) if key.get('dworld') else roty(list(key['d']), yaw))
         gl = key.get('gl'); hlk = key.get('hl')
-        hl = U(v(hlk[0], hlk[1] + up, hlk[2])) if hlk else None
+        hl = U(v(hlk[0], hlk[1] + up + hb_, hlk[2])) if hlk else None
         if 'ball' in key: ball = U(v(key['ball'][0], key['ball'][1] + up, key['ball'][2]))
-        if weapon == 'sword' and phase == 5 and theta is not None:              # the recovery settles toward the guard of this direction
+        if VK: pass
+        elif weapon == 'sword' and phase == 5 and theta is not None:              # the recovery settles toward the guard of this direction
             d = nrm(add(scl(d, 0.6), scl(roty([0.3, -0.92, 0.2], yaw), 0.4)))               # (point down, turning in)
         if weapon == 'halberd' and phase in (0, 5) and theta is not None:   # ...and the polearms toward their shouldered angle
             d = roty(d, carry_turn(weapon, theta, cheat) * (0.5 if phase == 0 else 0.8))
@@ -802,19 +963,19 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
                 if hc == 0 and rok(c): cands.append((-dot(n, outw), c))
             if cands: return min(cands)[1]
         return best[1]
-    if nudge is not None: hr = add(hr, nudge); hl = add(hl, nudge) if (hl is not None and kind == 'attack' and 'gl' in WK['attack'][phase]) else hl
+    if nudge is not None: hr = add(hr, nudge); hl = add(hl, nudge) if (hl is not None and ((kind == 'attack' and 'gl' in WK['attack'][phase]) or (VK and 'gl' in vkeys(weapon, kind)[int(round(phase))]))) else hl
     rdo = theta is not None and kind != 'roll' and not (kind in ('idle', 'walk', 'run') and weapon == 'sword')   # (the sword's rest hold: rest_hold)
     lev = 0.32 if weapon == 'spear' else 0.15
-    poised = weapon == 'spear' and (kind != 'attack' or phase in (0, 5))
+    poised = weapon == 'spear' and not VK and (kind != 'attack' or phase in (0, 5))
     want0 = -1 if d[1] < -lev else 1 if d[1] > lev else 0
     # a javelin in hand (or just thrown) shows its point raised, up on screen, and out toward the side he faces: pointed at the camera it
     # would hide its head behind his fist and read as held backwards
     side = 0
-    if weapon == 'spear' and theta is not None:
+    if weapon == 'spear' and theta is not None and not VK:
         want0 = 1; fx_ = facing_screen(theta)[0]; side = (1 if fx_ > 0 else -1) if abs(fx_) > 0.3 else 0
     # in a swing the blade must show: seen from behind, a blade swept round in front of him is lost behind his back, leaving only the smear
     vis = None
-    if theta is not None and kind == 'attack' and weapon in ('sword', 'halberd'):
+    if theta is not None and (kind == 'attack' or VK) and weapon in ('sword', 'halberd'):
         cam = [-math.sin(theta), 0.5, math.cos(theta)]                 # toward the camera, along which the screen point stays put
         reach0 = {'sword': SWORD_REACH, 'halberd': WSPEC['halberd']['reach']}[weapon]
         J['body'] = body; solid = solid_of(J)
@@ -826,8 +987,8 @@ def pose(phase, kind, cheat=0.0, weapon='sword', theta=None, nudge=None):
     reach_ = {'sword': SWORD_REACH, 'flail': FLAIL_TIP, 'halberd': WSPEC['halberd']['reach'], 'spear': WSPEC['spear']['reach']}[weapon]
     if weapon in ('sword', 'flail') and not J.get('rest'):
         d = clear(hr, d, 3.0, reach_)
-    elif kind == 'attack':
-        d = clear(hr, d, (gl or 4.0) + 2.0, reach_)
+    elif kind == 'attack' or VK:
+        d = clear(hr, d, (gl if (gl or 0) < 0 else 4.0) + 2.0 if (gl or 0) <= 0 else 3.0, reach_)
     poleR, poleL = roty([-1, -0.45, -0.35], yaw), roty([1, -0.45, -0.35], yaw)
     zback = {'run': -3.6, 'roll': -9.0}.get(kind, -1.2)          # (an arm pumping back in a run may go further)
     def back(E):                                                # an elbow folding round behind his back looks broken: avoid it
@@ -934,12 +1095,13 @@ def flail_sim(kind, cheat, theta=None):
     key = (kind, round(cheat, 3), None if theta is None else round(theta, 4))
     if key in _FSIM: return _FSIM[key]
     nf = NFRAMES[kind]
-    ms = WEAPON_KEYS['flail']['sim_ms'] if kind == 'attack' else KIND_MS[kind]
+    atk = kind == 'attack' or kind.startswith('v:')                                  # (a verb runs once from the rest, as the attack does)
+    ms = WEAPON_KEYS['flail']['sim_ms'] if kind == 'attack' else (lambda S_: S_.get('sim_ms', S_['ms']))(vspec('flail', kind)) if atk else KIND_MS[kind]
     poses = [pose(i / SUB[kind] if kind in SUB else i, kind, cheat, 'flail', theta) for i in range(nf)]
     anc = [add(p_['grip'], scl(p_['wdir'], FLAIL_TIP)) for p_ in poses]
     anc = [rotx(a_, p_['roll'], p_['rollc']) if p_.get('roll') else a_ for a_, p_ in zip(anc, poses)]   # rolling: the handle turns with him
     tgt = [p_['ballkey'] for p_ in poses]
-    if kind == 'attack':
+    if atk:
         rest = flail_sim('idle', cheat, theta)
         i0 = pose(0, 'idle', cheat, 'flail', theta); a_1 = add(i0['grip'], scl(i0['wdir'], FLAIL_TIP))
         seq = [a_1] + anc; tseq = [None] + tgt; times = [0]
@@ -962,7 +1124,7 @@ def flail_sim(kind, cheat, theta=None):
         for j in range(len(times) - 1):
             if times[j] <= tm <= times[j + 1]:
                 t = (tm - times[j]) / max(1e-6, times[j + 1] - times[j])
-                if kind == 'attack':
+                if atk:
                     p0 = seq[max(0, j - 1)]; p3 = seq[min(len(seq) - 1, j + 2)]
                 else:
                     n = len(anc); p0 = anc[(j - 1) % n]; p3 = anc[(j + 2) % n]
@@ -973,7 +1135,7 @@ def flail_sim(kind, cheat, theta=None):
         return seq[-1], tseq[-1]
     path = []
     for lp in range(loops):
-        tm = 0.0; fi = 1 if kind == 'attack' else 0
+        tm = 0.0; fi = 1 if atk else 0
         while tm <= times[-1] + 1e-9:
             a, tg = anchor_at(tm)
             pts[0] = a
@@ -999,9 +1161,9 @@ def flail_sim(kind, cheat, theta=None):
             # record at each key time
             for j in range(len(times)):
                 if abs(tm - times[j]) < 0.5 and (lp == loops - 1):
-                    f = j - 1 if kind == 'attack' else j % nf
+                    f = j - 1 if atk else j % nf
                     if 0 <= f < nf and out[f] is None:
-                        trail = path[-int(ms[f] / (dt * 1000)) - 1:] if kind == 'attack' or j > 0 else path[-int(ms[-1] / (dt * 1000)) - 1:]
+                        trail = path[-int(ms[f] / (dt * 1000)) - 1:] if atk or j > 0 else path[-int(ms[-1] / (dt * 1000)) - 1:]
                         out[f] = {'pts': [list(q) for q in pts], 'trail': [list(q) for q in trail[::4]]}
             if len(path) > 4000: path = path[-2000:]
     for f in range(nf):
@@ -1483,14 +1645,16 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
     WS = WSPEC[weapon]
     effect = None
     g3, sd = J['grip'], J['wdir']
-    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else ({'gone': True} if BOOK or KEEPK or DEAD else {})
+    VKp = kind.startswith('v:')
+    akey = WEAPON_KEYS[weapon]['attack'][phase] if kind == 'attack' else vkeys(weapon, kind)[phase] if VKp else ({'gone': True} if BOOK or KEEPK or DEAD else {})
     if akey.get('released'): g3 = add(g3, scl(sd, akey['released']))               # thrown: it has left the hand
     gs = P(g3)
 
     # the swing effect: where the business end went since the last key, as a band that shines
     effect = None
     WKk = WEAPON_KEYS[weapon]
-    if kind == 'attack' and phase in WKk['smear']:
+    if VKp: WKk = dict(vspec(weapon, kind), attack=vkeys(weapon, kind))           # (a verb's swing shines as an attack's does)
+    if (kind == 'attack' or VKp) and phase in WKk['smear']:
         ks = WKk['attack']
         k0, k1 = ks[phase - 1], ks[phase]
         y0, y1 = math.radians(k0['yaw']) + cheat, math.radians(k1['yaw']) + cheat
@@ -1498,7 +1662,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
         if weapon == 'flail':
             tr = flail_sim(kind, cheat, theta)[phase]['trail']
             effect = shine_trail([V0.p(q) for q in tr], FLAIL_R, [V0.depth(q) for q in tr])
-            if phase == 4:
+            if phase == WKk['hit'] and kind in ('attack', 'v:riposte'):
                 gp = [fs['pts'][-1][0], 0.0, fs['pts'][-1][2]]; shine_impact(effect, P(gp), V.depth(gp))
         elif weapon == 'spear':
             effect = shine_thrust(P, g3, sd, WS['reach'], phase, V)
@@ -1522,7 +1686,7 @@ def paint(theta, fi, kind, weapon='sword', _nudge=None):
                 off = add(scl(off0, 1 - t), scl(off1, t))
                 outer.append(add(add(hh, scl(dd, Rs + 0.5)), off)); inner.append(add(add(hh, scl(dd, Rs + 0.5 - w)), off)); tv.append(t)
             effect = shine_band([P(q) for q in outer], [P(q) for q in inner], tv, [V.depth(q) for q in outer], flash=phase == WKk['hit'])
-            if weapon == 'halberd' and phase == 3:
+            if weapon == 'halberd' and phase == (3 if kind == 'attack' else WKk['hit']) and kind in ('attack', 'v:riposte'):
                 hp = add(J['grip'], scl(sd, Rs)); gp = [hp[0], 0.0, hp[2]]; shine_impact(effect, P(gp), V.depth(gp))
 
     # dust from his feet. Each puff is kicked up where a foot pushes off (in the run) or where he dives, rolls over the ground and lands
@@ -2803,12 +2967,61 @@ def _death_frame(a):
     return fr['body'], fr['dmeta']
 
 
+def verbs_main(OUT):
+    """KNIGHT_VERBS=1: the verbs (see VERBS) for every look (KNIGHT_LOOKS=plate,mail,... to choose) and weapon (argv): one sheet per look and
+    weapon, 8 facings, and per weapon a JSON with the columns, the animations, where the hand grips the weapon, the gear (as the main
+    sheets have it) and the kicking foot. KNIGHT_INSTALL=1 puts them in sprites/knight/verbs/."""
+    import json, sys
+    from concurrent.futures import ProcessPoolExecutor
+    looks = os.environ.get('KNIGHT_LOOKS', 'plate,mail,brig,leather').split(',')
+    weapons = sys.argv[1:] or WEAPONS
+    cols = [(v, i) for v in VERBS for i in range(VERB_N[v])]
+    dst = os.path.normpath(os.path.join(HERE, '..', 'sprites', 'knight', 'verbs')) if os.environ.get('KNIGHT_INSTALL') else OUT
+    os.makedirs(dst, exist_ok=True)
+    jobs = [(look, w, d, v) for look in looks for w in weapons for d in ROWS for v in VERBS]
+    sheets = {(look, w): Image.new('RGBA', (W * len(cols), H * len(ROWS)), (0, 0, 0, 0)) for look in looks for w in weapons}
+    meta = {w: {} for w in weapons}; gear = {w: {} for w in weapons}; foot = {w: {} for w in weapons}
+    with ProcessPoolExecutor(int(os.environ.get('KNIGHT_JOBS', '4'))) as ex:
+        for (look, w, d, v), res in zip(jobs, ex.map(_verb_frames, jobs)):
+            r = ROWS.index(d)
+            for i, (im, m, g, ft) in enumerate(res):
+                c = cols.index((v, i)); sheets[(look, w)].alpha_composite(im, (c * W, r * H))
+                if look == looks[0]:
+                    k = '%s/%s%d' % (d, v, i); meta[w][k] = m; gear[w][k] = g; foot[w][k] = ft
+    for (look, w), im in sheets.items(): save_png(im, os.path.join(dst, 'knight_verbs_%s_%s.png' % (look, w)))
+    for w in weapons:
+        jp = os.path.join(dst, 'knight_verbs_%s.json' % w)
+        js = json.load(open(jp)) if os.path.exists(jp) else {}
+        A, at = {}, 0
+        for v in VERBS: A[v] = {'from': at, 'frames': VERB_N[v], 'ms': vspec(w, 'v:' + v)['ms'], 'loop': v == 'gwalk'}; at += VERB_N[v]
+        js.update({'note': 'the verbs, rendered by source/make_knight.py (KNIGHT_VERBS=1) on his skeleton, one sheet per look (images): guard (raised, held), gwalk (the guard held as he edges along), ghit (a blow taken on the guard), parry (the snap that meets a blow), broken (the guard beaten aside), kick (a front kick), riposte (the finisher). weapon_per_frame and gear_per_frame as in the main sheets; foot: the kicking foot [x, y, height] in native frame pixels.',
+                   'weapon': w, 'frame': {'w': W, 'h': H}, 'feet': {'x': FX, 'y': FY}, 'rows': ROWS, 'columns': ['%s %d' % (v, i + 1) for v, i in cols],
+                   'animations': A, 'contact': {'parry': 1, 'kick': 2, 'riposte': vspec(w, 'v:riposte')['hit']},
+                   'weapon_per_frame': {'frames': meta[w]}, 'gear_per_frame': {'frames': gear[w]}, 'foot': foot[w]})
+        imgs = js.setdefault('images', {})
+        for look in looks: imgs[look] = 'knight_verbs_%s_%s.png' % (look, w)
+        json.dump(js, open(jp, 'w'), indent=1)
+    print('verbs', looks, weapons, '->', dst)
+
+
+def _verb_frames(a):
+    look, w, d, v = a
+    set_armour(look); out = []
+    for i in range(VERB_N[v]):
+        fr = paint(math.radians(DIRS[d]), i, 'v:' + v, w); sw = fr['sword']
+        m = {'grip_x': sw['x'], 'grip_y': sw['y'], 'angle': sw['angle']}
+        J = fr['J']; V = View(math.radians(DIRS[d])); q = J['toeR']; p_ = V.p(q)
+        out.append((compose(fr, 1), m, fr['gear'], [FX + round(p_[0]), FY + round(p_[1]), round(q[1], 1)]))
+    return out
+
+
 if __name__ == '__main__':
     import json, sys
     only = sys.argv[1:] or WEAPONS
     OUT = os.environ.get('KNIGHT_OUT', HERE)            # (where the working sheets and previews go)
     if KEEPK: keeper_main(OUT); sys.exit(0)
     if os.environ.get('KNIGHT_DEATH'): death_main(OUT); sys.exit(0)
+    if os.environ.get('KNIGHT_VERBS'): verbs_main(OUT); sys.exit(0)
     if os.environ.get('KNIGHT_BACK'):                   # KNIGHT_BACK=1: the slung weapons for this look -> sprites/knight/back/
         dst = os.path.join(HERE, '..', 'sprites', 'knight', 'back'); os.makedirs(dst, exist_ok=True)
         im, anc = back_sheet(); name = 'knight_back_%s.png' % ARMOUR

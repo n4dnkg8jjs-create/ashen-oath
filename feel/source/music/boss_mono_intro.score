@@ -1,0 +1,37 @@
+# THE MONOLITH, its entrance: the pool boils (a rubbed drum, the bowed cymbal), voices and the cellos' tremolo rise on a
+# semitone, a timpani roll; the blow at beat 4 (4 s: mark 'hit') with the gong, the drums, the low brass's cluster and the
+# choir; then the cluster hangs, the violins' tremolo high above, and fades.
+tempo 60
+meter 4
+bars 3
+loop no
+lufs -14
+gain 0.85
+hall 4.2
+mark hit 4
+voice rub   bdrum_rub   vol -2   pan -0.2  verb 0.5
+voice cyb   cymbow      vol -5   pan 0.3   verb 0.55
+voice ch    choir_oo    vol -4   pan 0     verb 0.6 width 0.7
+voice vt    cello_trem  vol -3   pan -0.3  verb 0.5
+voice tpr   timp_roll   vol -3   pan 0     verb 0.45
+voice gong  gong        vol -2   pan -0.2  verb 0.6
+voice bd    bdrum       vol 0    pan 0     verb 0.45
+voice tp    timp        vol -1   pan 0     verb 0.45
+voice tbn   trombone    vol -3   pan 0.25  verb 0.45
+voice tub   tuba        vol -3   pan 0.15  verb 0.4
+voice cha   choir       vol -4   pan 0     verb 0.6 width 0.8
+voice vtr   violin_trem vol -8   pan -0.1  verb 0.55
+voice cb    bass        vol -3   pan 0.1   verb 0.45
+at 1    rub:  x/2!mf
+at 1.2  cyb:  x/3!mf
+at 1    ch:   C#3+D3/4!ppp<
+at 1    vt:   C#2+D2/4!ppp<
+at 1    tpr:  C#3/4!ppp<
+at 2    gong: x/4!fff
+at 2    bd:   x/4!fff
+at 2    tp:   C#2/2!ff C#2/2!mf
+at 2    tbn:  C#2+D2+G2/8!ff>
+at 2    tub:  C#2/8!ff>
+at 2    cha:  C#3+D3+G3/8!f>
+at 2    cb:   C#2/8!f>
+at 2.2  vtr:  C#5+D5/7!mp>

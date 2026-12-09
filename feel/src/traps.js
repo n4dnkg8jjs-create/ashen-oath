@@ -1630,16 +1630,23 @@ const Crumble = {
 // A low stone altar against the far wall of a small room off the way, a basin of still water in its top and a candle at each
 // end. The water heals him once, all the way: it flares, the candles gutter, and it is dark and dry after.
 // list: [{ x, y (the altar's foot), room }]
+// Shrines.add puts one down; Shrines.mends(P) says whether the water may heal him (always). s.flame, if set, colours its candles.
 const Shrines = {
   init(G, list) {
-    this.list = (list || []).map(o => Object.assign({ used: false, t: 0, ph: rr(0, 6) }, o));
-    for (const s of this.list) { G.arena.blockRect(s.x - 15, s.y - 12, s.x + 15, s.y + 1, 2); s.light = { x: s.x, y: s.y - 46, r: 58, ph: s.ph, shrine: true }; G.arena.lights.push(s.light); }
+    this.list = [];
+    for (const o of list || []) this.add(G, o);
   },
+  add(G, o) {
+    const s = Object.assign({ used: false, t: 0, ph: rr(0, 6) }, o); this.list.push(s);
+    G.arena.blockRect(s.x - 15, s.y - 12, s.x + 15, s.y + 1, 2); s.light = { x: s.x, y: s.y - 46, r: 58, ph: s.ph, shrine: true }; G.arena.lights.push(s.light);
+    return s;
+  },
+  mends(P) { return true; },
   update(G, dt) {
     const P = G.player;
     for (const s of this.list) {
-      if (s.used) { s.t += dt; if (s.light && s.t > 0.8) { const L = G.arena.lights, i = L.indexOf(s.light); if (i >= 0) L.splice(i, 1); s.light = null; } continue; }
-      if (P.alive && P.hp < P.maxHp && Math.abs(P.x - s.x) < 30 && P.y > s.y - 2 && P.y < s.y + 20) {
+      if (s.used) { s.t += dt; if (s.light && s.t > 0.8 && !s.flame) { const L = G.arena.lights, i = L.indexOf(s.light); if (i >= 0) L.splice(i, 1); s.light = null; } continue; }
+      if (P.alive && P.hp < P.maxHp && Math.abs(P.x - s.x) < 30 && P.y > s.y - 2 && P.y < s.y + 20 && this.mends(P)) {
         s.used = true; s.t = 0; P.hp = P.maxHp;
         Audio2.play('heal', 1); Audio2.play('pickup', 0.7); Light.flash(s.x, s.y - 14, 90, '160,200,255', 0.6);
         FX.ring(s.x, s.y - 12, 3, 22, 0.5, '#b8d8ff'); FX.ring(P.x, P.y - 12, 2, 18, 0.4, '#d8e8ff');
@@ -1657,12 +1664,17 @@ const Shrines = {
     R(I, x - 12, y - 18, 24, 14); R(W_[2], x - 11, y - 17, 22, 13); R(W_[3], x - 11, y - 17, 2, 13); R(W_[1], x + 8, y - 17, 3, 13);          // the block
     R(W_[1], x - 3, y - 14, 6, 6); R(W_[3], x - 2, y - 13, 4, 4); R(W_[1], x - 1, y - 12, 2, 2); R(W_[1], x - 1, y - 16, 2, 1); R(W_[1], x - 1, y - 7, 2, 1); R(W_[1], x - 6, y - 11, 1, 2); R(W_[1], x + 5, y - 11, 1, 2);   // a sun cut in it
     R(I, x - 14, y - 25, 28, 8); R(W_[4], x - 13, y - 24, 26, 3); R(W_[5], x - 13, y - 24, 26, 1); R(W_[3], x - 13, y - 21, 26, 3); R(W_[1], x - 13, y - 19, 26, 1);  // the slab
-    const lit = !s.used || s.t < 0.6, k = s.used ? clamp(1 - s.t / 0.6, 0, 1) : 1;
-    R(I, x - 8, y - 24, 16, 3); R(lit ? 'rgb(52,78,112)' : 'rgb(30,28,36)', x - 7, y - 23, 14, 2);                                                  // the basin
-    if (lit) { R('rgb(120,170,220)', x - 5, y - 23, 4, 1); if (Math.floor(t * 1.5 + s.ph) % 3 === 0) R('rgb(200,230,255)', x + 2, y - 23, 1, 1); }
+    const F = s.flame, lit = !s.used || s.t < 0.6 || !!F, k = s.used && !F ? clamp(1 - s.t / 0.6, 0, 1) : 1;
+    const wet = !s.used || s.t < 0.6;
+    R(I, x - 8, y - 24, 16, 3); R(wet ? 'rgb(52,78,112)' : 'rgb(30,28,36)', x - 7, y - 23, 14, 2);                                                  // the basin
+    if (wet) { R('rgb(120,170,220)', x - 5, y - 23, 4, 1); if (Math.floor(t * 1.5 + s.ph) % 3 === 0) R('rgb(200,230,255)', x + 2, y - 23, 1, 1); }
+    else if (F) { R(F[0], x - 6, y - 23, 12, 1); if (Math.floor(t * 1.5 + s.ph) % 3 === 0) R(F[1], x - 2, y - 23, 2, 1); }                     // (dry, an oath's glow in it)
     for (const cx of [x - 11, x + 9]) {                                                                                                           // the candles
       R(I, cx - 1, y - 30, 4, 6); R('rgb(206,196,170)', cx, y - 29, 2, 5); R('rgb(150,140,120)', cx + 1, y - 29, 1, 5);
-      if (lit) { const f = Math.floor(t * 8 + cx) % 3; R('rgb(255,200,110)', cx, y - 32 - (f === 0 ? 1 : 0), 2, 2); if (k > 0.5) R('rgb(255,246,210)', cx, y - 31, 1, 1); }
+      if (lit && F) {                                                     // an oath sworn here: a taller flame in its colour
+        const f = Math.floor(t * 8 + cx) % 3, h = f === 0 ? 5 : f === 1 ? 4 : 3;
+        R(F[0], cx, y - 30 - h, 2, h); R(F[1], cx, y - 29 - h, 2, h - 1); R(F[2], cx + (f === 2 ? 1 : 0), y - 30 - h, 1, 1); R(F[2], cx, y - 31, 1, 1);
+      } else if (lit) { const f = Math.floor(t * 8 + cx) % 3; R('rgb(255,200,110)', cx, y - 32 - (f === 0 ? 1 : 0), 2, 2); if (k > 0.5) R('rgb(255,246,210)', cx, y - 31, 1, 1); }
     }
   },
 };

@@ -74,10 +74,11 @@ const Menu = {
   },
   CONTROLS: [
     ['W A S D', 'MOVE (OR THE ARROWS)'], ['MOUSE', 'AIM'], ['LEFT CLICK', 'ATTACK; KEEP CLICKING TO COMBO'], ['HOLD RIGHT', 'A CHARGED HEAVY BLOW'],
-    ['SPACE', 'DODGE ROLL (IT COSTS STAMINA)'], ['1  2  /  Q', 'THE WEAPON IN EACH HAND / SWAP THEM'], ['5 6 7 8 9 0', 'THE BELT: DRAUGHTS AND BOOKS'],
-    ['E', 'OPEN A CHEST, BUY AT THE SHOP'], ['F', 'FULL SCREEN'], ['ESC  /  P', 'PAUSE'],
+    ['SPACE', 'DODGE ROLL (IT COSTS STAMINA)'], ['HOLD SHIFT', 'GUARD; PRESS AS A BLOW LANDS TO PARRY'], ['F  /  MIDDLE', 'KICK: INTO WALLS, PITS, SPIKES'],
+    ['1  2  /  Q', 'THE WEAPON IN EACH HAND / SWAP THEM'], ['5 6 7 8 9 0', 'THE BELT: DRAUGHTS AND BOOKS'],
+    ['E', 'OPEN A CHEST, BUY AT THE SHOP'], ['F11', 'FULL SCREEN'], ['ESC  /  P', 'PAUSE'],
   ],
-  COMBOS: 'LIGHT, LIGHT, HEAVY: THE CLEAVE    ROLL, ATTACK: THE THRUST    CUT INTO A WIND-UP: THE PARRY',
+  COMBOS: ['ATTACK ONE THAT REELS: THE RIPOSTE    A RED GLINT: ROLL, NO GUARD HOLDS IT', 'LIGHT, LIGHT, HEAVY: THE CLEAVE    ROLL, ATTACK: THE THRUST    CUT INTO A WIND-UP: A CLASH'],
   LABKEYS: 'LAB: Z X C V B N SPAWN, K SHOPKEEPER, M MAP, R RESET, H ARMOUR, L LIGHT, F1 TUNING',
 
   // ---------------------------------------------------------------- each step (the sim's clock: steady at 60 a second)
@@ -192,7 +193,7 @@ const Menu = {
     // the purse kept between runs (to come)
     if (typeof Shop !== 'undefined') Shop.coin(c, 10, H - 17);
     UI.text(c, 'COINS CARRIED OVER: SOON', 19, H - 12, { font: 'tiny', size: 8, col: L.u });
-    UI.text(c, Screen.full() ? 'F: LEAVE FULL SCREEN' : 'F: FULL SCREEN', W - 10, H - 12, { font: 'tiny', size: 8, align: 'right', col: L.u });
+    UI.text(c, Screen.full() ? 'F11: LEAVE FULL SCREEN' : 'F11: FULL SCREEN', W - 10, H - 12, { font: 'tiny', size: 8, align: 'right', col: L.u });
     UI.text(c, Touch.on ? 'TAP TO CHOOSE' : 'ARROWS / ENTER / MOUSE', cx, H - 12, { font: 'tiny', size: 8, align: 'center', col: '#4e4656' });
     c.globalAlpha = 1;
   },
@@ -207,21 +208,21 @@ const Menu = {
     if (R) UI.text(c, 'DEPTH ' + R.depth + '   ' + (R.kills || 0) + ' SLAIN   ' + (typeof Coins !== 'undefined' ? Coins.n + ' COIN' : ''), cx, y + h + 12, { font: 'tiny', size: 8, align: 'center', col: L.v, outline: L.k });
   },
   drawControls(G, c) {
-    const L = UI.PAL, cx = W / 2, w = 380, h = 226, x = Math.round(cx - w / 2), y = Math.round(H / 2 - h / 2) - 4;
+    const L = UI.PAL, cx = W / 2, w = 400, h = 248, x = Math.round(cx - w / 2), y = Math.round(H / 2 - h / 2);
     this.panel(c, x, y, w, h);
     const tw = UI.text(c, 'CONTROLS', cx, y + 26, { font: 'display', size: 22, align: 'center', track: 2, outline: L.k, shadow: L.k, bands: [[0.42, L.w], [0.78, L.v], [1, L.u]] });
     UI.rule(c, cx, y + 32, Math.round(tw / 2 + 8));
     const kx = x + 128;
     this.CONTROLS.forEach(([k, v], i) => {
-      const yy = y + 50 + i * 13;
+      const yy = y + 50 + i * 12;
       UI.text(c, k, kx - 8, yy, { font: 'label', size: 8, align: 'right', col: L.c, outline: L.k });
       UI.text(c, v, kx + 6, yy, { font: 'tiny', size: 8, col: L.w });
       if (i) this.R(c, '#1d1822', x + 16, yy - 10, w - 32, 1);
     });
-    const yb = y + 50 + this.CONTROLS.length * 13;
-    UI.text(c, this.COMBOS, cx, yb + 3, { font: 'tiny', size: 8, align: 'center', col: L.v });
-    UI.text(c, this.LABKEYS, cx, yb + 13, { font: 'tiny', size: 8, align: 'center', col: L.u });
-    if (Touch.on) UI.text(c, 'TOUCH: LEFT THUMB MOVES; ATTACK, HEAVY AND ROLL UNDER THE RIGHT', cx, yb + 23, { font: 'tiny', size: 8, align: 'center', col: L.u });
+    const yb = y + 50 + this.CONTROLS.length * 12;
+    this.COMBOS.forEach((t, i) => UI.text(c, t, cx, yb + 3 + i * 9, { font: 'tiny', size: 8, align: 'center', col: L.v }));
+    UI.text(c, this.LABKEYS, cx, yb + 22, { font: 'tiny', size: 8, align: 'center', col: L.u });
+    if (Touch.on) UI.text(c, 'TOUCH: LEFT THUMB MOVES; ATTACK, HEAVY AND ROLL UNDER THE RIGHT', cx, yb + 31, { font: 'tiny', size: 8, align: 'center', col: L.u });
     this.item(c, 0, this.items()[0], cx, y + h - 9, 90, this.sel === 0);
   },
   drawSettings(G, c) {
@@ -255,7 +256,7 @@ const Menu = {
   if (window.visualViewport) visualViewport.addEventListener('resize', () => Game.resize());
   // F: full screen (a key handler of its own: the browser only allows it in answer to a key or a click)
   addEventListener('keydown', e => {
-    if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(Game.manual)) { e.preventDefault(); Screen.toggle(); }
+    if (e.code === 'F11' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(Game.manual)) { e.preventDefault(); Screen.toggle(); }    // (F is the kick now)
     if (e.code === 'Escape' || e.code === 'KeyP') e.preventDefault();
   });
   // phones: a tap on the menus (the touch pad over the screen is hidden while they're up)

@@ -6,9 +6,9 @@ Open `index.html?test=NAME` to step a scripted test: combo, arterial, wall, weap
 Recorded runs are in `tests/*.mp4` (the 60 fps sim captured at 30 fps). Current: `gen`, `props`, `loot`, `dark`, `spitter`, `rot`, `rotwhip`, `dungeon`, `traps`, `obstacles`, `collapse`, `gate`, `ui`, `death`, `spears`, `blob`, `blobboss`. The older ones were recorded before the new HUD, demon, javelin rules and effects.
 
 Controls:
-- WASD move, mouse aim, LMB attack/combo (J), hold RMB for a charged heavy, SPACE or Left Shift roll (a roll toward a drop is a leap), E to open a chest, search bones or swap a weapon.
+- WASD move, mouse aim, LMB attack/combo (J; on a foe off balance it is a riposte), hold RMB for a charged heavy, SPACE roll (a roll toward a drop is a leap), hold SHIFT to guard (press it as a blow lands to parry), F or middle mouse to kick, E to open a chest, search bones or swap a weapon.
 - 1 and 2 take the weapon in each hand, Q swaps (he carries two at most). In the lab 1-4 call up any weapon.
-- 5 6 7 8 9 0: the six belt slots. Esc or P pauses; F toggles full screen.
+- 5 6 7 8 9 0: the six belt slots. Esc or P pauses; F11 toggles full screen.
 - Lab only (`?lab=1`): spawn Z demons, X bloaters, C monolith, V ram boss, B monolith boss, N the Forsworn, G an elite, Y a Shieldbearer; K opens a shop stall (with 150 coins); H cycles the armour; T puts the books of thorns and chains in 9 and 0; M switches to the clearing; R resets.
 - L toggles lighting, F1 opens the live tuning panel (`[` `]` select, `-` `=` adjust).
 
@@ -90,7 +90,21 @@ An elite: a knight the corruption took and grew. His grown side is a heap of ash
 
 ## Menus and the screen (src/menu.js, `Screen` in src/core.js)
 - A title screen drawn on the game canvas over the run's first floor (Descend, Feel Lab, Controls, Settings); Esc or P pauses (resume, restart, controls, settings, main menu). Volume and screen shake are kept between visits. `?test=`, `?lab=1`, `?depth=`, `?seed=` go straight in.
-- The canvas fills the window, at a whole-number scale when one nearly fills it and the exact fit otherwise, letterboxed in near-black. F toggles full screen.
+- The canvas fills the window, at a whole-number scale when one nearly fills it and the exact fit otherwise, letterboxed in near-black. F11 toggles full screen.
+
+## Guard, parry, riposte, kick (src/verbs.js; poses by `KNIGHT_VERBS=1 make_knight.py` into sprites/knight/verbs/)
+- **The guard:** hold Shift to raise his weapon across him and edge along slowly (42% pace). Blows from the front (within about 75 deg) cost stamina by weight (x1.1 light, x1.5 medium, x2.2 heavy) and push him back a step; a heavy one, or one he hasn't the breath for, beats the guard aside (he reels 0.55 s and 30% gets through). Stamina comes back at a third behind it. Roll is Space alone now.
+- **The parry:** guard in the last 0.17 s before a blow lands and it rings off: no stamina, sparks, a hit-stop, and the attacker is knocked off balance (a cracked guard over it). Pressing again within half a second narrows the window to 0.07 s. Cutting into a demon's wind-up is the same clash. Bosses need three.
+- **Unblockable** blows warn with a red glint: the Forsworn's slam and charge, the ram's charge, leap and stomp, the monoliths' sweeps and grabs, bile and vomit, bloaters, traps. Roll.
+- **The riposte:** attack a foe that is off balance (parried, a Shieldbearer's guard broken, kicked into a wall, the Forsworn staggered or stripped of his plate, the ram dazed) within about 46 px: the sword's thrust and wrench, the flail overhead, the halberd's chop, the javelin stab, a beat of slow motion and a camera push, and he can't be hurt during it. It kills most things; elites lose a third, bosses an eighth.
+- **The kick** (F or middle mouse, 14 stamina, 3 damage): a shove by weight (a demon flies about 90 px). Into a wall: off balance. Off ledges and into the ruin's drop, onto spikes, into fire, crushers and bile, into each other (bowling, up to three deep). It batters a Shieldbearer's guard, barely moves the Forsworn (staggers him once his plate is gone), doesn't move bosses. Barrels roll and crates slide, and break where they stop.
+- Against his guard, demons feint, wait or press; the Forsworn slams and the Shieldbearer bashes. A faint steel arc on the floor shows the guard's reach; the stamina housing turns steel while guarding. Tests `parry`, `kick`, `riposte`.
+
+## Music (music/, src/music.js, tools/make_music.py, source/music/)
+- Played from real recorded CC0 instruments (VSCO 2 CE, VCSL, a Freesound crowd choir; music/CREDITS.md) by a sampler in `tools/make_music.py`, from text scores in `source/music/*.score`, into Ogg loops with their loop points in `music/music.json` (mirrored into src/music.js).
+- The title plays the oath's theme (D Aeolian). Each depth band has its floor music: the upper halls (D Dorian), the deep (A Phrygian), the rot (F# Locrian). A combat layer in the same tempo and key fades in while enemies are awake near him and out 4 s after the fight. The keeper's room has its own tune; the floor's music resumes where it left off.
+- Each boss's entrance sting lands its blow on the title card; its fight music has one section per stage (the Black Ram: E Phrygian riffs, timpani and low brass; the Monolith: clusters and a pounding pulse rising a semitone each stage), changed on the next bar line; a resolution plays on the kill. Death and the stair down have stings. Pausing dips the music; the loudest sounds duck it.
+- Music plays on media elements (it works from file://) after the first click or key. Settings has its own MUSIC slider. `Music.log` records every change; `?test=music` walks every state. Rebuild: `python3 -I tools/make_music.py render DL [names]`; `check DL OUT` (waveforms, spectrograms, loudness, loop seams); `keys DL OUT` (every instrument's pitch).
 
 ## Your sprites
 - `sprites/` is the pack exactly as delivered (guide in `sprites/README.md`).
@@ -280,6 +294,8 @@ Run a script from `source/` (Python 3, Pillow, numpy), copy its sheet, shadow an
 | `src/books.js` | the books of thorns and chains; test `books2` |
 | `src/gear.js` | the brigandine and leather rules, the scabbard's hilt and the weapon on his back; test `gear` |
 | `src/brute.js` | the Forsworn, and the elite modifiers (`Elite`); tests `brute`, `brutelook`, `elites`, `elitelook` |
+| `src/verbs.js` | guard, parry, riposte, kick; tests `parry`, `kick`, `riposte` |
+| `src/music.js` | the music engine (tracks in music/); test `music` |
 | `src/shieldbearer.js` | the Shieldbearer; tests `shield`, `shieldlook` |
 | `src/ai.js` | senses, waking, attack tokens, hazard steering, unsticking; tests `ai`, `senses` |
 | `src/shop.js` | the shopkeeper, his wares and lines; test `shop` |

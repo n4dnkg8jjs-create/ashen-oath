@@ -126,6 +126,7 @@ class Knight {
     let rate = 32 * (typeof Items !== 'undefined' && Items.hasteT > 0 ? 2 : 1);
     if (this.state === 'heavy' && this.phase === 'charge') rate *= 0.35;          // holding a charge: slow to come back
     if (this.bookOut) rate *= 0.5;
+    if (this.state === 'guard' || this.state === 'parry') rate *= 0.35;           // behind the guard it comes back slowly
     if (this.windT > 0) rate *= 0.8;
     this.st = Math.min(this.maxSt, this.st + rate * dt);
     if (this.windT > 0) {                                                         // winded: breath puffing from his helm
@@ -181,6 +182,7 @@ class Knight {
     // the haste draught quickens his blows and his rising from a roll; winded, his blows come slower
     const q = this.quick(), swinging = this.state === 'attack' || this.state === 'heavy';
     const tk = swinging ? (this.tiredSwing ? 0.72 : 1) * q : this.state === 'roll' && this.t > TUNE.rollTime ? q : 1;
+    if (this.vS && !(typeof Verbs !== 'undefined' && Verbs.STATES.has(this.state))) this.vS = null;      // (out of a verb: his own sheets again)
     this.t += dt * tk; this.animT += dt; this.iframes -= dt; this.flash -= dt; this.rollCd -= dt * q; this.slow -= dt;
     this.emptyT -= dt; this.pipT -= dt; this.swapT -= dt; this.noHandT -= dt; this.tiredT -= dt;
     this.stUpdate(dt);
@@ -216,6 +218,7 @@ class Knight {
         if (this.t > 0.22) this.state = 'move';
         else if (this.t > 0.1 && Input.buffered('roll')) this.startRoll(mv, G);
         break;
+      default: if (typeof Verbs !== 'undefined' && Verbs.STATES.has(this.state)) Verbs.tick(this, dt, mv, G); break;     // guard, parry, broken, kick, riposte (src/verbs.js)
     }
     const col = G.arena.move(this, this.vx * dt, this.vy * dt, this.r);
     if (this.state === 'roll' && (col.hitX || col.hitY)) { this.vx *= col.hitX ? -0.2 : 1; this.vy *= col.hitY ? -0.2 : 1; }
@@ -243,7 +246,8 @@ class Knight {
   pickFrame(dt, moving) {
     const A = this.S.anim, sp = Math.hypot(this.vx, this.vy);
     let col, anim;
-    if (this.state === 'roll') { anim = 'roll'; col = this.sliding ? A.roll.from + 5 : A.roll.col(this.t * TUNE.rollAnim); }   // (sliding: held low on the landing frame)
+    if (this.vS && this.vAnim) { anim = this.vAnim; col = this.vCol; }                      // a verb: its frame on the verbs sheet (Verbs.tick)
+    else if (this.state === 'roll') { anim = 'roll'; col = this.sliding ? A.roll.from + 5 : A.roll.col(this.t * TUNE.rollAnim); }   // (sliding: held low on the landing frame)
     else if (this.state === 'attack' || this.state === 'heavy') { anim = 'attack'; col = this.atkCol; }
     else if (this.state === 'hurt') { anim = 'idle'; col = A.idle.from; }
     else {
@@ -283,6 +287,7 @@ class Knight {
     const dx = tx - this.vx, dy = ty - this.vy, dl = Math.hypot(dx, dy);
     if (dl > 0) { const st = Math.min(dl, acc * dt); this.vx += dx / dl * st; this.vy += dy / dl * st; }
     if (Input.buffered('roll') && this.rollCd <= 0) return this.startRoll(mv, G);
+    if (typeof Verbs !== 'undefined' && Verbs.fromMove(this, mv, G)) return;            // the guard, the kick (src/verbs.js)
     if (Input.consume('attack')) return this.startAttack(0, G);
     if (Input.consume('heavy')) return this.startHeavy(G);
   }
@@ -407,6 +412,7 @@ class Knight {
   }
   noThrow() { return this.W.hit === 'throw' && this.spears <= 0; }
   startAttack(i, G) {
+    if (i === 0 && typeof Verbs !== 'undefined' && Verbs.tryRiposte(this, G)) return;     // a foe reeling in reach: the finisher instead
     if (this.noThrow()) return this.noSpears();
     // the blow's cost: a tired blow still goes, slower and weaker (winded, or with nothing left)
     const A0 = this.W.combo[i]; this.tiredSwing = !this.spend(this.stCost(false) * (A0 && A0.finisher && this.W.hit === 'arc' ? 1.4 : 1), true);
@@ -514,7 +520,7 @@ class Knight {
   // aiming dots: the true path of a throw made now, stopping on whatever it would hit first (red on a head)
   drawAim(c, G) {
     this.drawPips(c);
-    if (this.weapon !== 'spear' || this.spears <= 0 || this.bookOut || this.state === 'roll' || this.state === 'hurt' || ((this.state === 'attack' || this.state === 'heavy') && this.thrown)) return;
+    if (this.weapon !== 'spear' || this.spears <= 0 || this.bookOut || this.vS || this.state === 'roll' || this.state === 'hurt' || ((this.state === 'attack' || this.state === 'heavy') && this.thrown)) return;
     const p = this.javelinPlan(G, this.state === 'move' ? undefined : this.row), dt = 1 / 60;
     let x = p.x, y = p.y, h = p.h, vh = p.vh, end = null;
     for (let i = 1; i < 150; i++) {
@@ -553,6 +559,7 @@ class Knight {
   }
   updateAttack(dt, mv, G) {
     const A = this.cur, ph = this.swing(dt, A, G), i = this.atkIdx, W = this.W;
+    if (i >= W.rollCancel && ph !== 'act' && typeof Verbs !== 'undefined' && Verbs.cancel(this, mv, G)) return;   // the recovery cancels into the guard or a kick
     if (ph === 'wind' && this.t < A.anim.dur[0] * 0.5 && Input.buffered('roll') && this.rollCd <= 0) return this.startRoll(mv, G);
     if (i >= W.rollCancel && ph !== 'act' && Input.buffered('roll')) return this.startRoll(mv, G);
     if (i >= W.chain && ph !== 'act' && Input.buffered('attack')) {
@@ -591,8 +598,9 @@ class Knight {
   }
   // where the main hand is in the current frame (weapon_per_frame), in world space
   grip() {
-    const idx = this.col - this.S.anim[this.anim].from;
-    const f = this.S.wpf[`${ROWS[this.row]}/${this.anim}${idx}`];
+    const S = this.vS && this.vAnim ? this.vS : this.S, an = S.anim[this.anim]; if (!an) return { x: this.x, y: this.y - 14, a: 0 };
+    const idx = this.col - an.from;
+    const f = S.wpf[`${ROWS[this.row]}/${this.anim}${idx}`];
     return f ? { x: this.x + f.grip_x - 48, y: this.y + f.grip_y - 72, a: wAng(f.angle) } : { x: this.x, y: this.y - 14, a: 0 };
   }
   // hit shapes on the ground plane: sword = an arc in front, flail = the ball's landing circle, halberd = a line out to the blade
@@ -659,6 +667,7 @@ class Knight {
   // (plate: the plate sheets whatever he wears; the body moves the same in both, so the bob is read off the plate's gold band)
   sheetNow(plate) {
     const swinging = this.state === 'attack' || this.state === 'heavy', K = plate ? Pack.knight : this.kit();
+    if (this.vS) return plate ? (Pack.knight['v:' + this.weapon] || this.vS).sheet : this.vS.sheet;            // a verb (src/verbs.js)
     if ((this.bookOut && this.state === 'move') || (this.weapon === 'spear' && this.spears <= 0 && !swinging)) return (K.book || Pack.knight.book).sheet;
     return plate ? Pack.knight[this.weapon].sheet : this.S.sheet;
   }
@@ -705,8 +714,8 @@ class Knight {
   // is read (nothing crosses the helm there); the attack frames are each weapon's own. null: tumbling, no bundle drawn.
   bob(col) {
     const A = this.S.anim, row = this.row, bk = Pack.knight.book.sheet;
-    if (col > A.roll.from && col < A.roll.from + 5) return null;
-    const ref = Knight.helm(bk, 0, row), h = Knight.helm(col >= A.attack.from ? this.sheetNow(true) : bk, col, row);
+    if (!this.vS && col > A.roll.from && col < A.roll.from + 5) return null;
+    const ref = Knight.helm(bk, 0, row), h = Knight.helm(this.vS || col >= A.attack.from ? this.sheetNow(true) : bk, col, row);
     if (!ref || !h || Math.abs(h.x - ref.x) > 7 || Math.abs(h.y - ref.y) > 8) return { dx: 0, dy: 0 };
     return { dx: Math.round(h.x - ref.x), dy: h.y - ref.y };
   }
