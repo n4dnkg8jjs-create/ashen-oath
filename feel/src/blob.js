@@ -1008,8 +1008,9 @@ class Burrow {
 // through it (the roll's safe frames carry him through), or be hit, thrown along and slowed.
 class FloodWave {
   constructor(G, o) {
-    this.A = G.arena; this.yy = o.y; this.v = o.v; this.end = o.end; this.xa = o.xa; this.xb = o.xb; this.gaps = o.gaps; this.dmg = o.dmg; this.hit = false; this.t = 0; this.drops = []; this.k = 0; this.spans = {};
-    addHazard({ ground: true, update: () => !this.done, draw: c => this.drawBack(c) });
+    this.A = G.arena; this.yy = this.y0 = o.y; this.v = o.v; this.end = o.end; this.xa = o.xa; this.xb = o.xb; this.gaps = o.gaps; this.dmg = o.dmg; this.hit = false; this.t = 0; this.drops = []; this.k = 0; this.spans = {}; this.after = 0;
+    this.ox = Math.floor(this.xa) - 6; this.W = Math.ceil(this.xb - this.xa) + 12; this.H = 64;          // (the wall is rastered into this box every frame, put once)
+    addHazard({ ground: true, update: (dt) => { if (this.done) this.after += dt; return this.after < 2.4; }, draw: c => this.drawBack(c) });
   }
   get y() { return this.yy + 2; }
   // how far x is from a gap: 0 inside one, rising to 1 over 7 px (the wave's ends are rounded)
@@ -1022,48 +1023,116 @@ class FloodWave {
     return (this.spans[y] = out);
   }
   update(dt, G) {
-    this.t += dt; const P = G.player; this.yy += this.v * dt;
+    this.t += dt; const P = G.player; if (!this.done) this.yy += this.v * dt;
     this.k = clamp(this.t / 0.3, 0, 1) * clamp((this.end - this.yy) / 30, 0, 1);
     if (!this.hit && P.alive && this.k > 0.4 && Math.abs(P.y - this.yy) < 6 && P.z < 10 && P.x > this.xa && P.x < this.xb && this.gapK(P.x) > 0.35 && P.hurt(G, this.dmg, Math.PI / 2)) {
       this.hit = true; P.vy += 90; P.slow = 0.8; Audio2.play('splat', 0.8);
       for (let j = 0; j < 10; j++) Bile.drop(P.x, P.y, 10, rr(-50, 50), rr(10, 60), rr(40, 110), 0.3, 1, true);
     }
-    if (this.k > 0.3 && !this.done) for (let j = 0; j < 3; j++) { const x = rr(this.xa, this.xb); if (this.gapK(x) > 0.8 && !this.A.solid(x, this.yy)) this.drops.push({ x, y: this.yy, z: 7 + rr(0, 5), vx: rr(-15, 15), vy: this.v * rr(0.5, 1.2), vz: rr(30, 85), s: BV() < 0.3 ? 3 : 2 }); }
-    for (const d of this.drops) { d.vz -= 400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; }
-    this.drops = this.drops.filter(d => d.z > 0);
+    if (this.k > 0.3 && !this.done) {
+      // globs break off the curling crest and are thrown on ahead; where it meets a wall or a pillar it rides up and splashes
+      for (let j = 0; j < 2; j++) { const x = rr(this.xa, this.xb); if (this.gapK(x) > 0.8 && !this.A.solid(x, this.yy)) this.drops.push({ x, y: this.yy, z: 12 + rr(0, 6), vx: rr(-12, 12), vy: this.v * rr(0.7, 1.4), vz: rr(20, 70), s: BV() < 0.35 ? 3 : 2 }); }
+      for (const [x0, x1] of this.row(this.yy)) for (const [wx, sd] of [[x0, 1], [x1 - 1, -1]]) {
+        if (wx <= this.xa + 2 && sd > 0 || wx >= this.xb - 3 && sd < 0) continue;
+        if (this.gapK(wx) > 0.6 && rnd() < dt * 22) this.drops.push({ x: wx + sd * 2, y: this.yy - 1, z: 16 + rr(0, 8), vx: sd * rr(10, 40), vy: rr(-10, 30), vz: rr(70, 140), s: BV() < 0.5 ? 3 : 2, wall: true });
+      }
+    }
+    for (const d of this.drops) { d.vz -= 400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.z <= 0 && !d.splat) { d.splat = 0.4; } }
+    for (const d of this.drops) if (d.splat) d.splat -= dt;
+    this.drops = this.drops.filter(d => !d.splat || d.splat > 0);
     if (G.frame % 12 === 0 && !this.done) Audio2.play('vomit', 0.7);
-    this.done = this.yy > this.end + 4;
+    if (!this.done && this.yy > this.end + 4) this.done = true;
     return !this.done || this.drops.length > 0;
   }
-  // the wall of it: column by column, a lumpy crest that rolls (its height running along it), outlined, near-black, an oily lit
-  // edge along the top, streaks of sheen flowing in it, glints on the crest; lower toward a gap's edges
+  // the column heights of the wall: lumps rolling along it, lower and rounded at a gap's edges, riding up where it meets stone
+  heights(Y) {
+    const out = [], t = this.t, sp = this.row(Y);
+    for (const [x0, x1] of sp) for (let x = x0; x < x1; x++) {
+      const gk = this.gapK(x); if (gk <= 0) continue;
+      const wall = (x0 > this.xa + 2 ? Math.max(0, 1 - (x - x0) / 6) : 0) + (x1 < this.xb - 2 ? Math.max(0, 1 - (x1 - 1 - x) / 6) : 0);
+      const h = (19 + 3.5 * Math.sin(x * 0.09 + t * 6) + 2.5 * Math.sin(x * 0.041 - t * 3.6) + 0.8 * Math.sin(x * 0.23 + t * 11) + 7 * wall) * this.k * (0.3 + 0.7 * Math.sqrt(gk));
+      if (h >= 1.5) out.push(x, h);
+    }
+    return out;
+  }
+  // the wall of it, rastered into the box and put down in one piece. Each column, front to back: a low shadow on the floor
+  // ahead; its foot, dark; the face, near-black with drips of a darker tone and a slow oily sheen; under the crest the dark
+  // hollow of the curl; the crest lit along its top with froth (wet highlights) moving on it; behind the crest its back
+  // seen from above, sheen streaks drawn back along it. A dark outline round the whole of it.
   draw(c) {
     if (this.k > 0.02 && !this.done) {
-      const Y = Math.round(this.yy), t = this.t, cols = [];
-      for (const [x0, x1] of this.row(Y)) for (let x = x0; x < x1; x++) {
-        const gk = this.gapK(x); if (gk <= 0) continue;
-        const h = Math.round((11 + 4 * Math.sin(x * 0.19 + t * 9) + 2.5 * Math.sin(x * 0.071 - t * 5)) * this.k * (0.3 + 0.7 * gk)); if (h < 1) continue;
-        cols.push(x, h);
+      const Y = Math.round(this.yy), t = this.t, cols = this.heights(Y), W_ = this.W, H_ = this.H, oy = Y - 50;
+      const B = this.buf && this.buf.length === W_ * H_ ? this.buf : (this.buf = new Uint32Array(W_ * H_)); B.fill(0);
+      if (!this.img || this.img.width !== W_) { this.img = new ImageData(new Uint8ClampedArray(B.buffer), W_, H_); this.cv = makeCanvas(W_, H_); this.ctx = this.cv.getContext('2d'); }
+      const C = BILEC, ink = C.rim, body = C.body32, deep = C.deep, thick = C.thick, sh1 = C.sheen1, sh2 = C.sheen2, gl = C.glint, shadow = P32([6, 4, 8]) & 0x00ffffff | (96 << 24), shadow2 = P32([6, 4, 8]) & 0x00ffffff | (48 << 24);
+      const put = (x, y, v) => { const X = x - this.ox, Yb = y - oy; if (X >= 0 && X < W_ && Yb >= 0 && Yb < H_) B[Yb * W_ + X] = v; };
+      const ft = Math.floor(t * 26);
+      for (let i = 0; i < cols.length; i += 2) {
+        const x = cols[i], h = Math.round(cols[i + 1]), top = Y - h, hash = (x * 73 + 11) % 17;
+        // its foot runs out ahead of it in tongues and fingers of different lengths that come and go; its back is ragged too
+        const tv = Math.sin(x * 0.11 + t * 3.1) + Math.sin(x * 0.047 - t * 1.7) + 0.6 * Math.sin(x * 0.29 + t * 5.3), tg = Math.round(Math.pow(Math.max(0, tv), 1.6) * 2.2 * this.k);
+        const back = Math.round(h * 0.4 + 3 + 2.2 * Math.sin(x * 0.13 - t * 2.1) + 1.2 * Math.sin(x * 0.37 + t * 3.7)), foot = Y + tg;
+        put(x, foot + 1, shadow); put(x, foot + 2, shadow); put(x, foot + 3, shadow2); if (hash % 3 === 0) put(x, foot + 4, shadow2);
+        for (let y = foot; y > Y; y--) put(x, y, y === Y + 1 && (x * 7 + ft) % 9 === 0 ? sh1 : y === foot ? deep : body);   // the tongue, flat on the floor
+        for (let y = Y; y > top + 4; y--) {                                        // the face
+          const u = (Y - y) / h; let v = y >= Y - 1 ? deep : body;
+          if (y < Y - 1 && (x + Math.floor((y + ft * 0.5) / 3)) % 11 === 0) v = thick;         // drips running down it
+          if (u > 0.35 && u < 0.7 && (x * 3 + y + ft) % 19 === 0) v = sh1;               // a slow oily sheen
+          put(x, y, v);
+        }
+        put(x, top + 4, ink); put(x, top + 3, ink); put(x, top + 2, deep);          // the hollow under the curling lip
+        put(x, top + 1, body);
+        { const e = Math.sin(x * 0.21 - t * 2.4) + 0.7 * Math.sin(x * 0.53 + t * 4.1); put(x, top, (x * 5 + ft) % 13 === 0 ? gl : e > -0.5 ? sh2 : sh1); }   // the lip, lit along its edge in broken runs, froth on it
+        for (let y = top - 1; y >= top - back; y--) {                              // its back, seen from above: an oily sheen in broken, curving streaks that flow
+          const r = top - y, f = r / back, n = Math.sin(x * 0.17 + r * 0.8 - t * 2.6) + 0.8 * Math.sin(x * 0.061 - r * 0.45 + t * 1.5) + 0.45 * Math.sin(x * 0.33 + r * 1.3 + t * 3.4);
+          put(x, y, f > 0.85 ? body : n > 1.55 ? (n > 1.95 ? gl : sh2) : n > 0.85 ? sh1 : body);
+        }
+        if ((x * 11 + ft * 3) % 23 < 3) { put(x, top - 1, gl); put(x, top - 2, sh2); put(x + 1, top - 1, sh2); }   // froth bubbling on the crest
       }
-      const pass = (col, f) => { c.fillStyle = col; for (let i = 0; i < cols.length; i += 2) f(cols[i], cols[i + 1]); };
-      pass(BILEC.ink, (x, h) => c.fillRect(x, Y - h - 1, 1, h + 4));
-      pass(BILEC.body, (x, h) => c.fillRect(x, Y - h, 1, h + 2));
-      pass(BILEC.shade, (x, h) => c.fillRect(x, Y + 1, 1, 1));
-      pass('#2c2a28', (x, h) => { if (h > 3 && (x + Math.floor(t * 40)) % 9 < 2) c.fillRect(x, Y - h + 2, 1, Math.min(3, h - 2)); });
-      pass(BILEC.lit, (x, h) => c.fillRect(x, Y - h, 1, 1));
-      pass(BILEC.hi, (x, h) => { if (h > 6 && (x * 7 + Math.floor(t * 18)) % 23 === 0) c.fillRect(x, Y - h, 1, 1); });
+      // the outline: wherever the mass meets nothing (not the shadow), a pixel of the darkest tone
+      for (let y = 1; y < H_ - 1; y++) for (let x = 1; x < W_ - 1; x++) {
+        const i = y * W_ + x, v = B[i]; if (v !== 0 && (v >>> 24) !== 255) continue; if (v !== 0) continue;
+        const n = B[i - 1], e = B[i + 1], u = B[i - W_], d = B[i + W_];
+        if (((n >>> 24) === 255 && n !== ink) || ((e >>> 24) === 255 && e !== ink) || ((d >>> 24) === 255 && d !== ink) || ((u >>> 24) === 255 && u !== ink)) B[i] = ink | 0;
+      }
+      this.ctx.putImageData(this.img, 0, 0); c.drawImage(this.cv, this.ox, oy);
     }
-    for (const d of this.drops) { const x = Math.round(d.x), y = Math.round(d.y - d.z); c.fillStyle = BILEC.ink; c.fillRect(x - 1, y - 1, d.s + 1, d.s + 1); c.fillStyle = BILEC.body; c.fillRect(x, y, d.s - 1, d.s - 1); c.fillStyle = BILEC.lit; c.fillRect(x - 1 + 1, y - 1 + 1, 1, 1); }
+    for (const d of this.drops) {                                                   // the globs: glossy, a rim, a lit side, a glint; a splat where they land
+      const x = Math.round(d.x), y = Math.round(d.y - Math.max(0, d.z)), s = d.s;
+      if (d.splat) {                                                                // landed: a flattened splat, its rim lit, a fleck or two thrown off it
+        const f = d.splat / 0.4, w = s + 2; c.globalAlpha = Math.min(1, f * 2);
+        c.fillStyle = BILEC.ink; c.fillRect(x - w, y - 1, w * 2 + 1, 3); c.fillRect(x - w + 1, y - 2, w * 2 - 1, 1);
+        c.fillStyle = BILEC.body; c.fillRect(x - w + 1, y - 1, w * 2 - 1, 1); c.fillStyle = BILEC.lit; c.fillRect(x - w + 1, y - 2, w, 1); c.fillStyle = BILEC.hi; c.fillRect(x - w + 2, y - 2, 1, 1);
+        c.fillStyle = BILEC.ink; c.fillRect(x + w + 2, y, 1, 1); c.fillRect(x - w - 2, y - 1, 1, 1); c.globalAlpha = 1; continue;
+      }
+      // in flight: a teardrop drawn out behind it along its path on the screen
+      const sx = d.vx, sy = d.vy - d.vz, L = Math.hypot(sx, sy) || 1, ux = -sx / L, uy = -sy / L, tl = Math.min(4, 1 + Math.round(L / 50));
+      c.fillStyle = BILEC.ink; for (let j = 1; j <= tl; j++) c.fillRect(Math.round(x + ux * j * 1.3), Math.round(y + uy * j * 1.3), j < tl ? 2 : 1, 1);
+      c.fillRect(x - 1, y - 1, s + 2, s + 1); c.fillRect(x, y - 2, s, s + 3);
+      c.fillStyle = BILEC.body; c.fillRect(x, y - 1, s, s);
+      c.fillStyle = BILEC.lit; c.fillRect(x, y - 1, 1, 1); if (s > 2) { c.fillStyle = BILEC.hi; c.fillRect(x, y - 1, 1, 1); }
+    }
   }
-  // where it has passed: a wet black sheen on the floor behind the crest, thinning out
+  // where it has passed: the floor soaked black behind it, wet and glossy just behind the crest, then draining away in patches;
+  // the gaps stay dry, their edges stained
   drawBack(c) {
-    if (this.k <= 0.02 || this.done) return;
-    const Y = Math.round(this.yy);
-    for (let j = 1; j <= 22; j++) {
-      const y = Y - j; if (y < this.yy - this.t * this.v) break;
-      c.globalAlpha = 0.6 * this.k * (1 - j / 23); c.fillStyle = j < 3 ? '#0b0a0a' : '#141212';
+    if (this.k <= 0.02 && !this.done) return;
+    const Y = Math.round(Math.min(this.yy, this.end)), fade = this.done ? Math.max(0, 1 - this.after / 2.4) : 1, top = Math.round(this.y0);
+    for (let y = Y - 2; y >= top; y--) {
+      const age = (Y - y) / this.v + (this.done ? this.after : 0), a = 0.62 * clamp(1 - age / 2.6, 0, 1) * fade * Math.min(1, this.k * 3 + (this.done ? 1 : 0)); if (a <= 0.02) continue;
+      c.globalAlpha = a;
       for (const [x0, x1] of this.row(y)) {
-        let s = -1; for (let x = x0; x <= x1; x++) { const o = x < x1 && this.gapK(x) > 0.5 && ((x * 13 + j * 7) % 31 !== 0 || j < 6); if (o && s < 0) s = x; else if (!o && s >= 0) { c.fillRect(s, y, x - s, 1); s = -1; } }
+        let s = -1;
+        for (let x = x0; x <= x1; x++) {
+          const g = x < x1 ? this.gapK(x) : 0, ch = ((Math.floor(x / 9) * 131 + Math.floor(y / 3) * 71) % 97) / 97;
+          const o = x < x1 && g > 0.4 && (age < 0.7 || ch > (age - 0.7) / 1.6);
+          if (o && s < 0) s = x; else if (!o && s >= 0) { c.fillStyle = age < 0.25 ? BILEC.shade : '#121010'; c.fillRect(s, y, x - s, 1); s = -1; }
+          if (x < x1 && g > 0 && g <= 0.4 && (x + y) % 3 !== 0) { c.fillStyle = BILEC.ink; c.fillRect(x, y, 1, 1); }      // the stained edge of a dry lane
+        }
+      }
+      if (age < 0.45) {                                                              // wet and glossy just behind it
+        c.fillStyle = BILEC.lit; c.globalAlpha = a * (1 - age / 0.45);
+        for (const [x0, x1] of this.row(y)) for (let x = x0 + ((y * 7) % 13); x < x1; x += 13 + (y % 5)) if (this.gapK(x) > 0.6) c.fillRect(x, y, 2 + (x % 3), 1);
       }
     }
     c.globalAlpha = 1;

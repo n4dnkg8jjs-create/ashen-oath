@@ -778,41 +778,52 @@ class FloorCrack {
 }
 // the chains it was bound with: iron rings let into the floor, the chains sagging up to it; drawn tight as it rises, they snap
 class RamChain {
-  constructor(b, ring, att, zz) { this.b = b; this.ring = ring; this.att = att; this.zz = zz; this.t = 0; this.state = 'slack'; this.tight = 0; this.cut = 0; }
-  get y() { return Math.max(this.b.y + this.att[1], this.ring[1]) + 0.2; }
+  // the ring is let into the floor where it kneels: fixed in the world. Only the other end is on the ram, and only while it holds
+  constructor(b, ring, att, zz) { this.b = b; this.rx = b.x + ring[0]; this.ry = b.y + ring[1]; this.att = att; this.zz = zz; this.t = 0; this.state = 'slack'; this.tight = 0; this.lie = null; this.bt = 0; }
+  get y() { return this.lie ? this.ry + 0.2 : Math.max(this.b.y + this.att[1], this.ry) + 0.2; }
   ends() {
     const b = this.b, k = b.state === 'rise' ? clamp(b.t / 0.5, 0, 1) : b.state === 'slumber' ? 0 : 1;
-    return { x0: b.x + this.ring[0], y0: b.y + this.ring[1], x1: b.x + this.att[0], y1: b.y + this.att[1], z1: lerp(this.zz[0], this.zz[1], k) + (b.state === 'slumber' ? Math.sin(b.animT * 1.6) * 0.6 : 0) };
+    return { x0: this.rx, y0: this.ry, x1: b.x + this.att[0], y1: b.y + this.att[1], z1: lerp(this.zz[0], this.zz[1], k) + (b.state === 'slumber' ? Math.sin(b.animT * 1.6) * 0.6 : 0) };
   }
   update(dt, G) {
     this.t += dt; const b = this.b;
-    if (b.dead || b.engaged) { if (this.state !== 'broken') this.state = 'broken'; return this.state !== 'gone'; }
+    if (this.state === 'broken') { this.bt += dt; return this.bt < 32; }
+    if (b.dead || b.engaged || !G.enemies.includes(b)) { this.fall(); return true; }       // (skipped, or the fight began: it lets go where it lies)
     if (this.state === 'slack' && b.state === 'rise') this.state = 'taut';
     if (this.state === 'taut') { this.tight = Math.min(1, this.tight + dt / 0.3); if (b.t > this.snapAt) this.snap(G); }
     return true;
   }
+  // what is left of it drops at the ring: loose links lying on the flags, run out toward where it was pulled and curled at the
+  // broken end. From then on it is fixed where it fell.
+  fall() {
+    if (this.lie) return; this.state = 'broken'; const e = this.ends(), a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0), L = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * 0.55 + 6;
+    const pts = [], n = Math.max(3, Math.round(L / 2)); let x = this.rx, y = this.ry, h = a;
+    for (let j = 0; j <= n; j++) { pts.push([Math.round(x), Math.round(y), j]); h += (j > n * 0.6 ? 0.45 : 0.12) * (this.att[0] < 0 ? 1 : -1) + rr(-0.15, 0.15); x += Math.cos(h) * 2; y += Math.sin(h) * 1.3; }
+    this.lie = pts;
+  }
   snap(G) {
-    this.state = 'broken'; const e = this.ends(), x = lerp(e.x0, e.x1, 0.55), y = lerp(e.y0, e.y1, 0.55), z = e.z1 * 0.55, a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0);
+    const e = this.ends(), x = lerp(e.x0, e.x1, 0.55), y = lerp(e.y0, e.y1, 0.55), z = e.z1 * 0.55, a = Math.atan2(e.y1 - e.y0, e.x1 - e.x0);
+    this.fall();
     FX.spark(x, y - z, a + Math.PI, 7, 190, '#ffe0a0'); FX.spark(x, y - z, a, 4, 120, '#c8c0c8'); Light.flash(x, y - z, 40, '255,220,170', 0.12);
     for (let k = 0; k < 6; k++) { const aa = a + rr(-1.2, 1.2), sp = rr(60, 150); Blood.gibs.push(new Gib(RamChain.link(), x, y, z, Math.cos(aa) * sp, Math.sin(aa) * sp * 0.7, rr(60, 160), { spin: rr(-14, 14), bleed: 0, r: 1.5, mass: 0.4 })); }
     Cam.shake(0.12); if (!this.quiet) Audio2.play('chainBreak', rr(0.85, 1.1));
   }
   static link() { if (RamChain.L) return RamChain.L; const cv = makeCanvas(3, 3), g = cv.getContext('2d'); g.fillStyle = BRZ.i3; g.fillRect(0, 0, 3, 3); g.fillStyle = BRZ.ink; g.fillRect(1, 1, 1, 1); g.fillStyle = BRZ.i4; g.fillRect(0, 0, 1, 1); return (RamChain.L = cv); }
   draw(c) {
-    const e = this.ends(), sag = (1 - this.tight) * 9, q = Game.frame % 2 && this.state === 'taut' ? 1 : 0;
     const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-    R(e.x0 - 2, e.y0 - 1, 5, 3, BRZ.ink); R(e.x0 - 1, e.y0 - 1, 3, 1, BRZ.i3); R(e.x0 - 1, e.y0, 3, 1, BRZ.i1);       // the ring in its plate
-    const L = Math.hypot(e.x1 - e.x0, e.y1 - e.y0, e.z1), n = Math.max(2, Math.round(L / 2));
-    const upto = this.state === 'broken' ? 0.42 : 1, pts = [];
-    for (let j = 0; j <= n; j++) {
-      const u = j / n; if (u > upto) break;
-      let x = lerp(e.x0, e.x1, u), y = lerp(e.y0, e.y1, u), z = e.z1 * u - sag * 4 * u * (1 - u);
-      if (this.state === 'broken') { x = e.x0 + (e.x1 - e.x0) * u * 0.9; y = e.y0 + (e.y1 - e.y0) * u * 0.9; z = 0; }      // what is left lies on the floor
-      z = Math.max(0, z) + (this.state === 'taut' ? q * Math.sin(u * Math.PI) * 0.6 : 0);
-      pts.push([Math.round(x), Math.round(y - z), j]);
+    const f = this.lie ? clamp((32 - this.bt) / 2, 0, 1) : 1; if (f < 1) c.globalAlpha = f;
+    R(this.rx - 2, this.ry - 1, 5, 3, BRZ.ink); R(this.rx - 1, this.ry - 1, 3, 1, BRZ.i3); R(this.rx - 1, this.ry, 3, 1, BRZ.i1);       // the ring in its plate
+    let pts = this.lie;
+    if (!pts) {
+      const e = this.ends(), sag = (1 - this.tight) * 9, q = Game.frame % 2 && this.state === 'taut' ? 1 : 0, L = Math.hypot(e.x1 - e.x0, e.y1 - e.y0, e.z1), n = Math.max(2, Math.round(L / 2)); pts = [];
+      for (let j = 0; j <= n; j++) {
+        const u = j / n, x = lerp(e.x0, e.x1, u), y = lerp(e.y0, e.y1, u), z = Math.max(0, e.z1 * u - sag * 4 * u * (1 - u)) + (this.state === 'taut' ? q * Math.sin(u * Math.PI) * 0.6 : 0);
+        pts.push([Math.round(x), Math.round(y - z), j]);
+      }
     }
     for (const [x, y] of pts) R(x - 1, y - 1, 4, 3, BRZ.ink);                                // the links: an iron line with an outline,
     for (const [x, y, j] of pts) { if (j % 2) R(x, y - 1, 2, 2, BRZ.i2); else { R(x, y, 2, 1, BRZ.i3); R(x, y, 1, 1, BRZ.i4); } }   // each link edge-on or face-on in turn
+    c.globalAlpha = 1;
   }
 }
 
