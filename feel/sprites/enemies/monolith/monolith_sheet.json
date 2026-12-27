@@ -1,0 +1,26 @@
+{
+ "image": "monolith_sheet.png",
+ "frame": {
+  "w": 128,
+  "h": 128
+ },
+ "base": {
+  "x": 64,
+  "y": 120
+ },
+ "animations": {
+  "idle": {
+   "row": 0,
+   "frames": 16,
+   "ms": 66,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 32,
+   "ms": 66,
+   "loop": false,
+   "notes": "tentacles out by frame 6; the lash lands about frame 14-17; all back in by frame 31"
+  }
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "note": "the shopkeeper, rendered by source/make_knight.py (KNIGHT_ARMOUR=keeper) on the knight's skeleton, at his scale and in his painter: a worn leather jerkin with a strap, pouches and a satchel under a hooded travel cloak, the face lost in the hood. No weapon. top: how far above his feet the top of his hood reaches (pixels).",
+ "image": "keeper_sheet.png",
+ "shadow": "keeper_shadow.png",
+ "frame": {
+  "w": 96,
+  "h": 96
+ },
+ "feet": {
+  "x": 48,
+  "y": 72
+ },
+ "top": 33,
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "idle 1",
+  "idle 2",
+  "idle 3",
+  "idle 4",
+  "idle 5",
+  "idle 6",
+  "idle 7",
+  "idle 8",
+  "idle 9",
+  "idle 10",
+  "idle 11",
+  "idle 12",
+  "talk 1",
+  "talk 2",
+  "talk 3",
+  "talk 4",
+  "talk 5",
+  "talk 6",
+  "talk 7",
+  "talk 8",
+  "beckon 1",
+  "beckon 2",
+  "beckon 3",
+  "beckon 4",
+  "beckon 5",
+  "beckon 6",
+  "beckon 7",
+  "beckon 8",
+  "nod 1",
+  "nod 2",
+  "nod 3",
+  "nod 4",
+  "nod 5",
+  "nod 6",
+  "flinch 1",
+  "flinch 2",
+  "flinch 3",
+  "flinch 4",
+  "flinch 5",
+  "glance 1",
+  "glance 2",
+  "glance 3",
+  "glance 4",
+  "glance 5",
+  "glance 6",
+  "glance 7",
+  "glance 8"
+ ],
+ "animations": {
+  "idle": {
+   "from": 0,
+   "frames": 12,
+   "ms": 150,
+   "loop": true
+  },
+  "talk": {
+   "from": 12,
+   "frames": 8,
+   "ms": 120,
+   "loop": true
+  },
+  "beckon": {
+   "from": 20,
+   "frames": 8,
+   "ms": [
+    140,
+    110,
+    110,
+    130,
+    110,
+    110,
+    130,
+    180
+   ],
+   "loop": false
+  },
+  "nod": {
+   "from": 28,
+   "frames": 6,
+   "ms": [
+    110,
+    120,
+    220,
+    160,
+    130,
+    170
+   ],
+   "loop": false
+  },
+  "flinch": {
+   "from": 34,
+   "frames": 5,
+   "ms": [
+    50,
+    70,
+    130,
+    180,
+    240
+   ],
+   "loop": false
+  },
+  "glance": {
+   "from": 39,
+   "frames": 8,
+   "ms": [
+    120,
+    110,
+    160,
+    300,
+    260,
+    150,
+    120,
+    160
+   ],
+   "loop": false
+  }
+ }
+}

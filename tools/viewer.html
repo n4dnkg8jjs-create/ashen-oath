@@ -1,0 +1,30 @@
+<!doctype html><html><body style="background:#3a3540;margin:0">
+<canvas id="v"></canvas>
+<script src="../src/palette.js"></script>
+<script src="../src/gfx.js"></script>
+<script src="../src/sprites/knight.js"></script>
+<script>
+const SC = +(new URLSearchParams(location.search).get('s') || 8);
+const list = [];
+const up = (u,l)=>u.concat(l);
+list.push(buildSprite(up(KN_E_UP,KN_E_LEGS_IDLE), KN_LEG, {outline:'k0'}));
+list.push(buildSprite(up(KN_E_UP_BREATH,KN_E_LEGS_IDLE), KN_LEG, {outline:'k0'}));
+for (const l of KN_E_LEGS_RUN) list.push(buildSprite(up(KN_E_UP,l), KN_LEG, {outline:'k0'}));
+
+list.push(buildSprite(up(KN_S_UP,KN_S_LEGS_IDLE), KN_LEG, {outline:'k0'}));
+for (const l of KN_S_LEGS_RUN) list.push(buildSprite(up(KN_S_UP,l), KN_LEG, {outline:'k0'}));
+list.push(buildSprite(up(KN_N_UP,KN_N_LEGS_IDLE), KN_LEG, {outline:'k0'}));
+for (const l of KN_N_LEGS_RUN) list.push(buildSprite(up(KN_N_UP,l), KN_LEG, {outline:'k0'}));
+list.push(buildSprite(KN_BALL, KN_LEG, {outline:'k0'}));
+list.push(buildSprite(KN_E_KNEEL, KN_LEG, {outline:'k0'}));
+list.push(buildSprite(KN_E_DEAD, KN_LEG, {outline:'k0'}));
+const v = document.getElementById('v');
+v.width = 1400; v.height = 900;
+const c = v.getContext('2d'); c.imageSmoothingEnabled=false;
+let x=10,y=10;
+for (const s of list) {
+  c.drawImage(s.c, x, y, s.w*SC, s.h*SC);
+  c.drawImage(s.c, x, y + s.h*SC + 10, s.w*2, s.h*2);
+  x += s.w*SC + 12; if (x > 1150) { x = 10; y += 260; }
+}
+</script></body></html>

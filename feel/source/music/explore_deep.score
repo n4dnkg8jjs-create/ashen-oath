@@ -1,0 +1,40 @@
+# THE DEEP: lower and darker. An organ pedal and the contrabass on A; the cellos' tremolo swelling and sinking; a choir far
+# off on "oo"; the bowed vibraphone's glassy ring; low harp notes like a slow heart; a bell. The oath comes back in the
+# bassoon, alone, with its Phrygian Bb (bars 13-18).
+# Chords by four bars: Am | Bb/A | Am | F | Gm/A | Dm | Bb Am.
+include deep.inc
+bars 28
+loop yes
+lufs -14
+gain 0.55
+quality 4
+
+voice org   organ      vol -6   pan 0     verb 0.5  lp 1800
+voice cb    bass       vol -3   pan 0.1   verb 0.4
+voice vt    cello_trem vol -5   pan -0.3  verb 0.5
+voice vc    cello      vol -4   pan -0.2  verb 0.45
+voice ch    choir_oo   vol -9   pan 0.1   verb 0.65 width 0.7
+voice vib   vibes_bow  vol -12  pan 0.4   verb 0.65
+voice hp    harp       vol -4   pan 0.3   verb 0.5
+voice bell  bell       vol -13  pan -0.4  verb 0.75
+voice bsn   bassoon    vol -5   pan 0.25  verb 0.5
+
+at 1    org:  A1+E2/16!pp~ | A1+E2/16!pp~ | A1+E2/16!pp~ | F1+C2/16!pp~ | A1+E2/16!pp~ | D2+A2/16!pp~ | Bb1+F2/8!pp~ A1+E2/8!pp~
+at 1    cb:   A1/16!p~ | A1/16!pp~ | A1/16!p~ | F1/16!pp~ | A1/16!p~ | D2/16!pp~ | Bb1/8!p~ A1/8!pp~
+at 1    vt:   _/4 C3+E3/8!pp~ _/4 | _/2 Bb2+D3/10!pp~ _/4 | _/4 C3+E3/8!pp~ _/4 | _/2 A2+C3/10!pp~ _/4 | _/4 Bb2+D3/8!pp~ _/4 | _/2 A2+F3/10!pp~ _/4 | _/2 D3/6!pp~ C3+E3/6~ _/2
+at 9    vc:   E3/6!pp~ F3/2 | E3/8!ppp~ _/8
+at 21   vc:   F3/6!pp~ E3/2 | D3/8!ppp~ _/8
+at 5    ch:   A2+E3/12!pp~ _/4 | _/16 | _/16 | G2+D3/12!pp~ _/4 | _/16 | A2+E3/12!pp~ _/4
+# a slow heart on the harp: low A, a fifth, the flat second leaning on it
+pat heart: A1/1!mp E2/1!p _/6
+at 1-25/4 hp: @heart
+at 3    hp:   E3/1!p A3/1 Bb3/2
+at 11   hp:   C4/1!p Bb3/1 A3/2
+at 27   hp:   Bb3/1!p A3/1 E3/2
+at 1    vib:  E4/8!pp
+at 15   vib:  A4/8!pp
+at 23   vib:  F4/8!pp
+at 9    bell: E4/4!pp
+at 25   bell: A4/4!pp
+# the oath, alone, in the bassoon: A C Bb A | G A | (answer) F E | D E
+at 13   bsn:  A2/2!p C3/1 Bb2/1 | A2/3 G2/1 | A2/4!pp> | _/4 | F2/2!p G2/1 F2/1 | E2/4!pp>

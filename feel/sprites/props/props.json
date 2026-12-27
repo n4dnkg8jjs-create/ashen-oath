@@ -1,0 +1,154 @@
+{
+ "note": "All sprites are native 1x pixel art. \"anchor\" is the pixel that sits on the ground point (for the sconce: the point where it is fixed to the wall). Contact shadows are baked in, half transparent.",
+ "chest": {
+  "image": "chest.png",
+  "frame": {
+   "w": 48,
+   "h": 48
+  },
+  "anchor": {
+   "x": 24,
+   "y": 38
+  },
+  "rows": [
+   "S",
+   "E",
+   "N",
+   "W"
+  ],
+  "columns": [
+   "closed",
+   "opening 1",
+   "opening 2",
+   "opening 3",
+   "opening 4",
+   "opening 5",
+   "opening 6",
+   "open 1",
+   "open 2",
+   "open 3",
+   "open 4"
+  ],
+  "animations": {
+   "closed": {
+    "from": 0,
+    "frames": 1
+   },
+   "opening": {
+    "from": 1,
+    "frames": 6,
+    "ms": [
+     70,
+     60,
+     55,
+     55,
+     60,
+     80
+    ],
+    "note": "the lid swings past and settles"
+   },
+   "open": {
+    "from": 7,
+    "frames": 4,
+    "ms": [
+     700,
+     80,
+     130,
+     80
+    ],
+    "loop": true,
+    "note": "the gem glints"
+   }
+  },
+  "facings": "S: lock toward the camera; E/W: seen from its end; N: hinges toward the camera"
+ },
+ "torch_stand": {
+  "image": "torch_stand.png",
+  "frame": {
+   "w": 32,
+   "h": 64
+  },
+  "anchor": {
+   "x": 16,
+   "y": 60
+  },
+  "frames": 8,
+  "ms": 90,
+  "loop": true,
+  "glow": {
+   "image": "torch_stand_glow.png",
+   "frame": {
+    "w": 64,
+    "h": 64
+   },
+   "offset_from_anchor": {
+    "x": -32,
+    "y": -66
+   },
+   "note": "draw it over the ground under the torch, or additively over everything; same frame as the flame"
+  }
+ },
+ "torch_sconce": {
+  "image": "torch_sconce.png",
+  "frame": {
+   "w": 32,
+   "h": 56
+  },
+  "anchor": {
+   "x": 16,
+   "y": 38
+  },
+  "rows": [
+   "S",
+   "E",
+   "W"
+  ],
+  "frames": 8,
+  "ms": 90,
+  "loop": true,
+  "note": "S hangs on a north wall facing the camera; E and W hang on walls seen from the side",
+  "glow": {
+   "image": "torch_sconce_glow.png",
+   "frame": {
+    "w": 64,
+    "h": 64
+   },
+   "offset_from_anchor": {
+    "S": {
+     "x": -32,
+     "y": -35
+    },
+    "E": {
+     "x": -26,
+     "y": -38
+    },
+    "W": {
+     "x": -38,
+     "y": -38
+    }
+   }
+  }
+ },
+ "bones_small": {
+  "image": "bones_small.png",
+  "frame": {
+   "w": 40,
+   "h": 28
+  },
+  "anchor": {
+   "x": 20,
+   "y": 19
+  }
+ },
+ "bones_large": {
+  "image": "bones_large.png",
+  "frame": {
+   "w": 64,
+   "h": 40
+  },
+  "anchor": {
+   "x": 32,
+   "y": 29
+  }
+ }
+}

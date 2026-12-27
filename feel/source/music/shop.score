@@ -1,0 +1,37 @@
+# THE KEEPER'S STALL: calm, a little wry. G Dorian (the raised sixth, E, is the wink), 3/4 at 84. A lute (a harpsichord's
+# lute stop) over a folk harp's broken chords and plucked cellos; in the middle the bassoon takes the tune, a bit too
+# pleased with itself; low strings hold under the return. 32 bars.
+# A: Gm | C | Gm | F | Gm | C | Dm | Gm    B: Gm | Dm | C | Gm | Gm | Dm | C | D
+tempo 84
+meter 3
+bars 32
+loop yes
+lufs -15
+gain 0.6
+quality 4.5
+hall 2.4
+
+voice lute  lute        vol -2   pan -0.2  verb 0.3
+voice fh    folkharp    vol -4   pan 0.3   verb 0.35
+voice mel   folkharp    vol -7   pan -0.15 verb 0.35
+voice pz    cello_pizz  vol -3   pan 0.1   verb 0.3
+voice bsn   bassoon     vol -2   pan 0.25  verb 0.35
+voice vc    cello       vol -9   pan -0.3  verb 0.45
+
+pat tuneA: D5/1!mf Bb4/0.5 C5/0.5 D5/1 | E5/1.5 D5/0.5 C5/1 | Bb4/1 A4/0.5 G4/0.5 A4/1 | F4/2 A4/1 | D5/1 Bb4/0.5 C5/0.5 D5/1 | E5/1 G5/1 E5/1 | F5/1 E5/0.5 D5/0.5 A4/1 | G4/3
+pat accA:  G2/1!mp D3+Bb3/1!p D3+G3/1 | C3/1!mp E3+G3/1!p C3+G3/1 | G2/1!mp D3+Bb3/1!p D3+G3/1 | F2/1!mp C3+A3/1!p C3+F3/1 | G2/1!mp D3+Bb3/1!p D3+G3/1 | C3/1!mp E3+G3/1!p C3+G3/1 | D3/1!mp A3+F4/1!p A3+D4/1 | G2/1!mp D3+G3/1!p Bb3/1
+pat accB:  G2/1!mp D3+Bb3/1!p D3+G3/1 | D3/1!mp A3+F4/1!p A3+D4/1 | C3/1!mp E3+G3/1!p C3+G3/1 | G2/1!mp D3+Bb3/1!p D3+G3/1 | G2/1!mp D3+Bb3/1!p D3+G3/1 | D3/1!mp A3+F4/1!p A3+D4/1 | C3/1!mp E3+G3/1!p C3+G3/1 | D3/1!mp A3+F#4/1!p A3+D4/1
+pat bassA: G2/3!mf | C3/3 | G2/3 | F2/3 | G2/3 | C3/3 | D3/3 | G2/3
+pat bassB: G2/3!mf | D3/3 | C3/3 | G2/3 | G2/3 | D3/3 | C3/3 | D3/3
+# the tune on the lute (and an octave down on the harp, softly, to hold its pitch)
+at 1    lute: @tuneA-12 | @tuneA-12
+at 1    mel:  @tuneA-12
+at 9    mel:  @tuneA-12
+at 25   lute: @tuneA-12
+at 25   mel:  @tuneA-12
+at 1    fh:   @accA | @accA | @accB | @accA
+at 1    pz:   @bassA | @bassA | @bassB | @bassA
+# the bassoon: an echo in A', the tune in B
+at 10   bsn:  D3/1!p C3/0.5 Bb2/0.5 A2/1 | _/3 | _/3 | C3/1!p Bb2/0.5 A2/0.5 G2/1
+at 17   bsn:  G2/1!mf A2/0.5 Bb2/0.5 C3/1 | D3/2 A2/1 | E3/1 G3/1 E3/1 | D3/2 Bb2/1 | G2/1 A2/0.5 Bb2/0.5 C3/1 | D3/1 F3/1 A3/1 | G3/1 E3/0.5 C3/0.5 E3/1 | F#3/2!mp D3/1
+at 25   vc:   G2+D3/3!pp~ | C3+G3/3~ | G2+D3/3~ | F2+C3/3~ | G2+D3/3~ | C3+G3/3~ | D3+A3/3~ | G2+D3/3~

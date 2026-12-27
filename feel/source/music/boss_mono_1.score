@@ -1,0 +1,16 @@
+# THE MONOLITH, I (in C#): a slow pound (bass drum, a timpani stroke), the contrabass's drone, clusters in the cellos'
+# tremolo and the violas, voices on a semitone, the wood of the bow ticking, a bowed vibraphone, the gong scraped.
+include mono.inc
+bars 12
+loop yes
+lufs -14
+gain 0.85
+at 1    bd:   @pulse1*12
+at 1    tp:   @tim1*12
+at 1    cb:   @drone*3
+at 1    vt:   @clus*3
+at 3    va:   @clus2*2 _/8
+at 1    ch:   @voices*3
+at 1    lg:   @tick*12
+at 5    vib:  @shimmer
+at 1    gs:   x/16!mp

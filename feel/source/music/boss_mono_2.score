@@ -1,0 +1,20 @@
+# THE MONOLITH, II (risen to D): the pulse on every beat, the contrabass's ostinato with its tritone, the low brass's
+# cluster swelling, the choir open on "ah".
+include mono.inc
+bars 12
+loop yes
+lufs -14
+gain 0.85
+at 1    bd:   @pulse2*12
+at 1    tp:   @tim2+1*12
+at 1    cb:   @drone+1*3
+at 1    cbs:  @ost+1*12
+at 1    vt:   @clus+1*3
+at 3    va:   @clus2+1*2 _/8
+at 1    ch:   @voices+1*3
+at 5    cha:  @voicesa+1 _/16
+at 1    lg:   @tick+1*12
+at 1    tbn:  @brass+1*3
+at 1    tub:  @tubp+1*3
+at 9    vib:  @shimmer+1
+at 1    gs:   x/16!mf

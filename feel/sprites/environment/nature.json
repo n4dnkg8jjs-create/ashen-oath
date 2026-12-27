@@ -1,0 +1,243 @@
+{
+ "tile": 32,
+ "view": "top down with a slight 3/4 tilt (things show a south face); light from the upper left; all sheets are 1x pixel art",
+ "anchors": "sprite anchors are (x, y) in the frame: the point that sits on the ground. Depth-sort sprites by the anchor's map y.",
+ "tiles_base": {
+  "image": "tiles_base.png",
+  "tile": 32,
+  "rows": [
+   "grass",
+   "dirt",
+   "decay"
+  ],
+  "columns": [
+   "variant 0",
+   "variant 1",
+   "variant 2",
+   "variant 3"
+  ],
+  "note": "every tile repeats onto itself and any variant fits next to any other: grass and decay share their outer 4 px band across variants (strokes and cracks may cross the edge), dirt keeps its clods and pebbles off the edges. Decay variant 1 has a sludge pool, 2 dead roots and a bone splinter, 3 a small pool and a root."
+ },
+ "tiles_grass_dirt": {
+  "image": "tiles_grass_dirt.png",
+  "tile": 32,
+  "materials": [
+   "grass",
+   "dirt"
+  ],
+  "layout": "two 4 x 4 blocks: variant 0 on the left (columns 0-3), variant 1 on the right (columns 4-7); in a block, tile index i is at column i % 4, row i // 4",
+  "index": "i = TL*1 + TR*2 + BL*4 + BR*8 over the tile's four map corners; a set bit means that corner is dirt (the higher material number). 0 is all grass, 15 all dirt. Either variant fits anywhere.",
+  "look": "the grass edge is a jagged fringe of blade tips; the grass lip is dark on its south and east sides and casts a dark line onto the dirt below it and a lighter one to its right"
+ },
+ "tiles_dirt_decay": {
+  "image": "tiles_dirt_decay.png",
+  "tile": 32,
+  "materials": [
+   "dirt",
+   "decay"
+  ],
+  "layout": "as tiles_grass_dirt",
+  "index": "as tiles_grass_dirt; a set bit means that corner is decay",
+  "look": "decay creeps over the dirt with a black crust and jagged ash teeth; the dirt is stained along it"
+ },
+ "placing_ground": "Give each map corner (vertex) a material: 0 grass, 1 dirt, 2 decay. A cell whose four corners agree takes tiles_base (row = material, any variant). A cell mixing grass and dirt takes tiles_grass_dirt, one mixing dirt and decay takes tiles_dirt_decay, with i built from the corners as above (bit set = the corner has the higher material). Grass and decay never share a cell: keep at least one dirt corner between them (make any grass corner next to a decay corner, diagonals included, dirt).",
+ "tiles_cliff_grass": {
+  "image": "tiles_cliff_grass.png",
+  "tile": 32,
+  "layout": "8 x 8 tiles. Rows 0-3: TOP tiles; rows 4-7: FACE tiles. In each half, two 4 x 4 blocks: variant 0 in columns 0-3, variant 1 in columns 4-7; tile index i at column (variant*4 + i % 4), row (i // 4) for TOP and (4 + i // 4) for FACE.",
+  "index": "i = TL*1 + TR*2 + BL*4 + BR*8 over the cell's four map corners; a set bit means that corner is RAISED. TOP tile: index of the cell itself. FACE tile: index of the cell directly ABOVE (north of) it.",
+  "variant": "variant = the map column % 2, for both TOP and FACE (the face pattern repeats every 64 px, so neighbours must alternate). Not free to choose.",
+  "look": "a raised grass ledge, its top the lawn a shade lighter than the low ground: a broad lit rim, blade tips over its north edge, a dark line where it meets the low ground, short side walls on the west (lit) and east (shaded) edges, a thick tufted grass overhang along the south lip with long blades hanging over the face, then a 32 px face of rounded stones of one size laid in three bonded courses, a shadow at its foot"
+ },
+ "tiles_cliff_dirt": {
+  "image": "tiles_cliff_dirt.png",
+  "tile": 32,
+  "layout": "as tiles_cliff_grass",
+  "index": "as tiles_cliff_grass",
+  "variant": "as tiles_cliff_grass",
+  "look": "a dirt-topped plateau: a crisp lit lip, then earth strata: a lighter topsoil band with root ends, compacted darker layers (each a little ledge with a lit top row), stones and pebbles set on a steady 16 px rhythm, a clean shadow at the foot"
+ },
+ "tiles_cliff_rock": {
+  "image": "tiles_cliff_rock.png",
+  "tile": 32,
+  "layout": "as tiles_cliff_grass",
+  "index": "as tiles_cliff_grass",
+  "variant": "as tiles_cliff_grass",
+  "look": "a rocky cliff with a lawn on top: a thinner grass overhang in clumps, a face of big chunky grey blocks in two rough courses (crisp lit top faces, lit left edges, shaded right facets, dark zigzag cracks), grass growing on two ledges, and dark moss creeping up from the foot"
+ },
+ "placing_cliffs": "Give each map corner a height: 0 low, 1 raised (one height per cliff sheet; use a separate height map per cliff kind - grass, dirt, rock - and don't let two kinds touch). Draw the ground layer first everywhere (the low ground under a plateau is hidden by it). Then for every cell (row r, column c), top row first: draw FACE[index of cell (r-1, c)] if that index is not 0, then TOP[index of cell (r, c)] if it is not 0, both with variant c % 2. Index 0 tiles are empty; TOP 15 is a full raised top. A FACE tile holds only the face hanging from the cell above's own south edge (it is empty for indices 0, 4, 5, 8, 10 and 12-15). The raised top on screen is the region within 16 px of raised corners; its south face fills the 32 px below its south edge, so it ends on the next tile midline; side walls are 3 px wide. For walking: the top is a separate level, and both the top and the face block the low ground. All low-ground pixels are transparent, shadows are semi-transparent.",
+ "grass_tufts": {
+  "image": "grass_tufts.png",
+  "frame": [
+   24,
+   20
+  ],
+  "anchor": [
+   12,
+   16
+  ],
+  "rows": [
+   "living",
+   "dead"
+  ],
+  "columns": [
+   "small",
+   "clump",
+   "leafy",
+   "flower"
+  ],
+  "note": "overlays to scatter on the grass texture (dead ones on dirt, decay or dead grass): the grass tile's own tones, only a dark-green (dead: dark brown) line along the bottom, no shadow. The anchor is the bottom row."
+ },
+ "grass_tufts_wind": {
+  "image": "grass_tufts_wind.png",
+  "frame": [
+   24,
+   20
+  ],
+  "anchor": [
+   12,
+   16
+  ],
+  "rows": [
+   "living small",
+   "living clump",
+   "living leafy",
+   "living flower"
+  ],
+  "columns": [
+   "sway 1 (rest)",
+   "sway 2 (right)",
+   "sway 3 (rest)",
+   "sway 4 (left)"
+  ],
+  "ms": 180,
+  "note": "the upper rows lean a pixel; frame 1 equals the still tuft. Dead tufts have no wind frames."
+ },
+ "rocks": {
+  "image": "rocks.png",
+  "frame": [
+   32,
+   28
+  ],
+  "anchor": [
+   16,
+   21
+  ],
+  "columns": [
+   "boulder",
+   "medium",
+   "small cluster",
+   "mossy boulder"
+  ],
+  "note": "soft cast shadow baked in (to the lower right)"
+ },
+ "trees": {
+  "image": "trees.png",
+  "frame": [
+   96,
+   104
+  ],
+  "anchor": [
+   48,
+   96
+  ],
+  "columns": [
+   "alive",
+   "dying",
+   "dead"
+  ],
+  "note": "one tree from one skeleton in three states, about 75 px tall (the knight is about 40); cast shadow baked in (semi-transparent, under the roots, to the lower right). trees_noshadow.png holds the same trees without it and trees_shadow.png the shadows alone (same frames and anchor), for an engine that draws shadows on the ground layer."
+ },
+ "decor": {
+  "image": "decor.png",
+  "frame": [
+   24,
+   24
+  ],
+  "anchor": [
+   12,
+   20
+  ],
+  "layout": "2 rows x 8 columns, read left to right, top to bottom",
+  "order": [
+   "pebbles",
+   "pebbles2",
+   "flowers_yellow",
+   "flowers_white",
+   "flowers_pink",
+   "leaves",
+   "stepping",
+   "stepping2",
+   "branch",
+   "mushrooms_red",
+   "mushrooms_brown",
+   "stump",
+   "log",
+   "bush",
+   "bush_berries",
+   "bush_dead"
+  ],
+  "flat": [
+   "pebbles",
+   "pebbles2",
+   "flowers_yellow",
+   "flowers_white",
+   "flowers_pink",
+   "leaves",
+   "stepping",
+   "stepping2",
+   "branch"
+  ],
+  "standing": [
+   "mushrooms_red",
+   "mushrooms_brown",
+   "stump",
+   "log",
+   "bush",
+   "bush_berries",
+   "bush_dead"
+  ],
+  "note": "small overlays to scatter. Flat pieces (pebbles, flowers in three colours, fallen leaves, stepping stones, a fallen branch) lie on the ground: no outline, only a soft semi-transparent dark line at their foot; draw them on the ground layer or sort them like sprites. Standing pieces (mushrooms, stump, log, bushes) have the 1 px outline and a small cast shadow baked in; depth-sort them by the anchor like trees and rocks."
+ },
+ "trees_noshadow": {
+  "image": "trees_noshadow.png",
+  "frame": [
+   96,
+   104
+  ],
+  "anchor": [
+   48,
+   96
+  ],
+  "columns": [
+   "alive",
+   "dying",
+   "dead"
+  ]
+ },
+ "trees_shadow": {
+  "image": "trees_shadow.png",
+  "frame": [
+   96,
+   104
+  ],
+  "anchor": [
+   48,
+   96
+  ],
+  "columns": [
+   "alive",
+   "dying",
+   "dead"
+  ]
+ },
+ "changes_since_last_version": [
+  "grass_tufts.png: was 3 rows (living, dying, dead) x 3 columns (small, medium, large); now 2 rows (living, dead) x 4 columns (small, clump, leafy, flower); no baked contact shadow. Same frame and anchor.",
+  "grass_tufts_wind.png: was 6 rows (living and dying, 3 sizes); now 4 rows (the 4 living tufts) x 4 frames, 180 ms.",
+  "rocks.png: a 4th column, the mossy boulder.",
+  "trees.png: same frame, anchor and columns; new trees_noshadow.png and trees_shadow.png.",
+  "tiles_base / tiles_grass_dirt / tiles_dirt_decay: same layouts and index convention, redrawn.",
+  "new: tiles_cliff_grass.png and tiles_cliff_dirt.png (raised plateaus), see placing_cliffs.",
+  "round 3: tiles_cliff_grass.png and tiles_cliff_dirt.png redrawn (same layout and rules); new tiles_cliff_rock.png (same layout and rules); new decor.png."
+ ]
+}

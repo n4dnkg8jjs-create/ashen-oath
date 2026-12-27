@@ -1,0 +1,62 @@
+# THE OATH (the title). D, Aeolian with the Phrygian flat second (Eb): the oath's leitmotif is D - F - Eb - D, falling to C
+# and back. Four phrases of four bars over a drone: the drone and a lone bell; the cellos give the oath; the violas take it
+# higher over a moving bass; horns and low brass with the choir and timpani (no louder than f); the harp's echo and the drone.
+tempo 54
+meter 4
+bars 20
+loop yes
+lufs -14
+gain 0.8
+hall 3.4
+
+voice cb    bass       vol -2   pan 0.1   verb 0.35
+voice org   organ      vol -9   pan 0     verb 0.5   lp 2500
+voice bell  bell       vol -9   pan -0.35 verb 0.6
+voice harp  harp       vol -4   pan 0.35  verb 0.45
+voice psal  psaltery   vol -13  pan -0.4  verb 0.6
+voice vc    cello      vol 0    pan -0.25 verb 0.35
+voice vcp   cello      vol -6   pan -0.3  verb 0.4
+voice va    viola      vol -2   pan 0.2   verb 0.4
+voice vn    violin     vol -8   pan -0.1  verb 0.5
+voice hn    horn       vol -3   pan -0.15 verb 0.45
+voice tbn   trombone   vol -7   pan 0.25  verb 0.4
+voice tuba  tuba       vol -6   pan 0.15  verb 0.35
+voice timp  timp_roll  vol -4   pan 0     verb 0.4
+voice timh  timp       vol -3   pan 0     verb 0.4
+voice ch    choir      vol -6   pan 0     verb 0.55  width 0.8
+
+# ---- 1-4: the drone, a bell, the harp low, a thin high wail
+at 1    cb:   D2/8!p~ D2/8!p~ | D2/8!pp~ D2/8!p~ | D2/8!pp~ D2/8!pp~ | _/16 | D2/8!pp~ D2/8!pp~
+at 1    org:  D2+A2/16!pp~ | D2+A2/16!pp~ | D2+A2/16!pp~ | _/16 | D2+A2/16!pp~
+at 1    bell: D4/4!mf
+at 2    harp: D2/1!mp A2/1 D3/1 F3/1 | A3/2!p _/2
+at 4    harp: D3/1!mp A3/1 F4/1 E4/0.5 D4/0.5
+at 3    psal: A4/8!pp~
+at 3    vcp:  A2/8!pp~ | | A2/16!pp~
+
+# ---- 5-8: the oath, cellos (Dm | Bb | Eb | Dm)
+at 5    vc:   D3/2!mp F3/1 Eb3/1 | D3/3 C3/1 | Bb2/2 C3/1 Eb3/1 | D3/4!p>
+at 5    va:   F3+A3/4!pp~ | F3+Bb3/4~ | G3+Bb3/4~ | F3+A3/4~
+at 7    harp: Eb3/1!p Bb3/1 G4/2
+# ---- 9-12: higher, the violas; the cellos walk the bass (Gm | Bb | Eb | A)
+at 9    va:   D4/2!mf F4/1 Eb4/1 | D4/3 C4/1 | Bb3/2 C4/1 Eb4/1 | C#4/2 E4/2!mp>
+at 9    vcp:  G2/4!mp | F2/4 | Eb2/2 G2/2 | A2/4
+at 9    vn:   Bb4/4!pp~ | D5/4~ | Eb5/4~ | E5/4!p~
+at 9    ch:   D3+G3/4!pp~ | D3+F3/4~ | Eb3+G3/4~ | C#3+E3/4~
+at 9    harp: G2/1!p D3/1 Bb3/1 D4/1 | Bb2/1 F3/1 D4/2 | Eb2/1 Bb2/1 G3/2 | A2/1 E3/1 C#4/2
+# ---- 13-16: the horns and the low brass, timpani, the choir (Dm | Bb | Gm | Eb  A)
+at 12   timp: D2/4!pp<
+at 13   timh: D2/1!f _/3 | _/4 | G2/1!mf _/3 | Eb2/2!mf A2/2
+at 13   hn:   D4/2!f F4/1 Eb4/1 | D4/3 C4/1 | Bb3/2 D4/1 C4/1 | Bb3/2 A3/2!mf>
+at 13   tbn:  A2+D3+F3/4!mf~ | F2+Bb2+D3/4~ | G2+Bb2+D3/4~ | G2+Bb2+Eb3/2 A2+C#3+E3/2>
+at 13   tuba: D2/4!mf~ | Bb1/4~ | G1/4~ | Eb2/2 A1/2>
+at 13   cb:   D2/4!mf | Bb1/4 | G1/4 | Eb2/2 A1/2!p>
+at 13   ch:   D3+F3+A3/4!mf~ | D3+F3+Bb3/4~ | D3+G3+Bb3/4~ | Eb3+G3+Bb3/2 C#3+E3+A3/2>
+at 13   vn:   A4/4!mp~ | F4/4~ | G4/4~ | G4/2 A4/2>
+at 13   vc:   F3/4!mp | D3/4 | D3/4 | Eb3/2 E3/2>
+# ---- 17-20: the harp's echo of the oath, the bell, the drone (into the loop)
+at 17   bell: D4/4!p
+at 17   harp: D4/1!mp F4/0.5 Eb4/0.5 D4/2 | C4/1!p D4/1 A3/2 | D3/1!pp A3/1 D4/1 F4/1 | A3/4
+at 17   vcp:  A2/8!pp~ | | D3/8!pp~
+at 18   va:   F3/8!pp~ | | F3/4!ppp>
+at 19   psal: D5/6!pp~

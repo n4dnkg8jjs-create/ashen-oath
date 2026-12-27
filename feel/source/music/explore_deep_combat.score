@@ -1,0 +1,29 @@
+# THE DEEP, the fight: 3+3+2 against the bar. The contrabass and the low tuba hammer A, the cellos' spiccato run the
+# figure, timpani on A and E, the bass drum every two bars, the wood of the bow ticking, the violins' tremolo on Bb (the
+# flat second) rising in the second half.
+include deep.inc
+bars 8
+loop yes
+lufs -14
+gain 0.7
+quality 4.5
+
+voice cbs   bass_spic   vol -2  pan 0.1   verb 0.3
+voice tub   tuba_stac   vol -6  pan 0.2   verb 0.3
+voice vcs   cello_spic  vol -2  pan -0.25 verb 0.3
+voice tp    timp        vol -2  pan 0     verb 0.4
+voice bd    bdrum       vol -4  pan 0     verb 0.45
+voice lg    legno       vol -9  pan 0.35  verb 0.35
+voice tr    violin_trem vol -12 pan -0.1  verb 0.5
+
+pat ttt:  A1/1.5!f^ A1/1.5!mf A1/1!mf
+at 1    cbs:  @ttt*8
+at 1-7/2 tub: A1/1.5!mf^ _/2.5 | _/4
+pat fig:  A2/0.5!mf^ A2 E3 A2 A2^ Bb2 A2 E3
+pat fig2: A2/0.5!mf^ A2 E3 A2 C3^ Bb2 A2 G2
+at 1    vcs:  @fig @fig2 @fig @fig2 @fig @fig2 @fig+0 @fig2
+at 1    tp:   A2/1.5!f E2/1.5!mf A2/1!mf | A2/1.5!f _/1.5 E2/1!mp | A2/1.5!f E2/1.5!mf A2/1!mf | A2/1.5!f A2/1.5!mf E2/0.5 E2/0.5 | A2/1.5!f E2/1.5!mf A2/1!mf | A2/1.5!f _/1.5 E2/1!mf | A2/1.5!ff E2/1.5!mf A2/1!f | A2/1!f A2/1 E2/1 E2/1!mf
+at 1-7/2 bd:  x/4!mf | _/4
+pat tick: _/0.25 A4/0.25!mp _/0.5 _/0.25 E5/0.25 _/0.5 _/0.25 A4/0.25!p _/0.25 A4/0.25 _/0.5 E5/0.5!mp
+at 1    lg:   @tick*8
+at 5    tr:   Bb4/16!pp<

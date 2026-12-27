@@ -1,0 +1,37 @@
+# THE ROT BELOW: no tune, a sickness. Clusters in the cellos' tremolo that swell and rot away, the voices bending on a
+# semitone, a bowed cymbal and a scraped gong, the bass drum rubbed (a groan), a low pizzicato heartbeat that misses beats,
+# the psaltery's thin wail, one bell on the tritone (C). Roots by bars: F# (1-6) | G (7-10) | C (11-14) | F# (15-18) | D (19-22) | F#.
+include rot.inc
+bars 24
+loop yes
+lufs -14
+gain 0.55
+quality 4
+
+voice cb    bass       vol -4   pan 0.1   verb 0.45
+voice vt    cello_trem vol -4   pan -0.3  verb 0.55
+voice vat   viola      vol -9   pan 0.3   verb 0.55
+voice ch    choir_oo   vol -9   pan 0     verb 0.7  width 0.6
+voice pz    bass_pizz  vol -3   pan 0.15  verb 0.5
+voice cyb   cymbow     vol -6   pan -0.4  verb 0.6
+voice gs    gongscrape vol -8   pan 0.4   verb 0.6
+voice rub   bdrum_rub  vol -4   pan -0.2  verb 0.5
+voice psal  psaltery   vol -15  pan 0.35  verb 0.7
+voice bell  bell       vol -14  pan -0.3  verb 0.8
+voice glass glass      vol -14  pan 0.4   verb 0.7
+
+at 1    cb:   F#1/24!p~ | G1/16!pp~ | C2/16!pp~ | F#1/16!p~ | D2/16!pp~ | F#1/8!pp~
+at 1    vt:   F#2+G2/10!pp~ _/6 | _/4 F#2+C3/8!pp~ _/4 | G2+Ab2/8!pp~ C3+Db3/8!p~ | _/4 C3+Db3/4!ppp> F#2+G2/8!pp~ | _/8 D3+Eb3/8!pp~ | D3+Eb3/6!pp~ _/2 F#2+G2/8!pp~
+at 5    vat:  A3+Bb3/10!ppp~ _/6 | _/16 | _/16 | C4+C#4/10!ppp~ _/6 | _/16
+at 3    ch:   F#3/8!pp~ G3/8!pp~ | _/16 | C3/6!pp~ C#3/10!pp~ | _/16 | D3/8!pp~ Eb3/8~
+# the heart, and its missed beats
+at 1    pz:   F#1/1!mp F#1/3!p | _/4 | F#1/1!mp F#1/2!p _/1 | _/4 | F#1/1!mp _/3 | _/4 | G1/1!mp G1/3!p | _/4 | G1/1!mp _/3 | _/4 | C2/1!mp C2/3!p | _/4 | C2/1!mp _/3 | _/4 | F#1/1!mp F#1/3!p | _/4 | F#1/1!mp F#1/1!p _/2 | _/4 | D2/1!mp D2/3!p | _/4 | D2/1!mp _/3 | _/4 | F#1/1!mp F#1/3!p | _/4
+at 4    cyb:  x/8!mp
+at 13   cyb:  x/8!p
+at 9    gs:   x/8!p
+at 21   gs:   x/8!pp
+at 7,17 rub:  x/4!mp
+at 11   bell: C4/4!pp
+at 15   psal: C5/6!pp~ B4/6~ | _/4
+at 19   glass: D#4/8!pp~
+at 23   glass: F#4/6!ppp~

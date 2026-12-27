@@ -1,0 +1,195 @@
+{
+ "image": "bloater_sheet.png",
+ "frame": {
+  "w": 96,
+  "h": 96
+ },
+ "feet": {
+  "x": 48,
+  "y": 72
+ },
+ "rows": [
+  "S",
+  "SE",
+  "E",
+  "NE",
+  "N",
+  "NW",
+  "W",
+  "SW"
+ ],
+ "columns": [
+  "idle 1",
+  "idle 2",
+  "idle 3",
+  "idle 4",
+  "idle 5",
+  "idle 6",
+  "walk 1",
+  "walk 2",
+  "walk 3",
+  "walk 4",
+  "walk 5",
+  "walk 6",
+  "walk 7",
+  "walk 8",
+  "swell 1",
+  "swell 2",
+  "swell 3",
+  "swell 4",
+  "swell 5",
+  "swell 6",
+  "swell 7",
+  "swell 8",
+  "pop 1",
+  "pop 2",
+  "pop 3",
+  "pop 4",
+  "pop 5",
+  "pop 6",
+  "pop 7"
+ ],
+ "animations": {
+  "idle": {
+   "from": 0,
+   "frames": 6,
+   "ms": [
+    200,
+    190,
+    190,
+    230,
+    110,
+    150
+   ],
+   "loop": true
+  },
+  "walk": {
+   "from": 6,
+   "frames": 8,
+   "ms": 120,
+   "loop": true
+  },
+  "swell": {
+   "from": 14,
+   "frames": 8,
+   "ms": [
+    150,
+    130,
+    120,
+    110,
+    100,
+    90,
+    60,
+    60
+   ],
+   "loop": false
+  },
+  "swell_hold": {
+   "from": 20,
+   "frames": 2,
+   "ms": 60,
+   "loop": true
+  },
+  "pop": {
+   "from": 22,
+   "frames": 7,
+   "ms": [
+    130,
+    50,
+    60,
+    70,
+    90,
+    110,
+    160
+   ],
+   "loop": false
+  }
+ },
+ "shadow": {
+  "image": "bloater_shadow.png",
+  "swell_scale_x": [
+   1.04,
+   1.09,
+   1.15,
+   1.21,
+   1.27,
+   1.34,
+   1.42,
+   1.42
+  ],
+  "hide_from_pop_frame": 1,
+  "note": "draw it under every frame at the feet; during swell widen it by swell_scale_x (per swell frame); from pop 2 (index 1) on, drop it: the stain takes its place"
+ },
+ "behaviour": {
+  "walk_speed_px_per_s": 14,
+  "trigger_distance_px": 40,
+  "fuse_hold_ms": 360,
+  "ms_from_trigger_to_blast": 1310,
+  "note": "walk at the player at walk_speed_px_per_s (the feet do not slide at that speed); when the player is within trigger_distance_px of the feet, play swell once, then loop swell_hold for fuse_hold_ms (longer to give the player more time to run), then pop. Once it starts swelling it cannot stop."
+ },
+ "pop": {
+  "damage_frame": 1,
+  "damage_column": 23,
+  "damage_radius_px": 32,
+  "damage_center": "feet",
+  "remove_after_frame": 6,
+  "note": "pop 1 (index 0) is the skin splitting; the flash on pop 2 (index 1, column 23) is the blast: hurt the player if within damage_radius_px of the feet. The ring on the ground reaches that radius on pop 4. From pop 2 on the frames are the same in every row (a burst has no facing). Pop 7 is exactly the stain (fresh) under the first cloud frame: when it ends, remove the bloater and spawn bloater_stain.png and bloater_cloud.png at its feet."
+ },
+ "cloud": {
+  "image": "bloater_cloud.png",
+  "frame": {
+   "w": 96,
+   "h": 64
+  },
+  "anchor": {
+   "x": 48,
+   "y": 40
+  },
+  "animations": {
+   "linger": {
+    "from": 0,
+    "frames": 6,
+    "ms": 150,
+    "loop": true
+   },
+   "fade": {
+    "from": 6,
+    "frames": 4,
+    "ms": [
+     130,
+     130,
+     150,
+     170
+    ],
+    "loop": false
+   }
+  },
+  "linger_ms": 4000,
+  "radius_px": 26,
+  "note": "spawn at the feet when the pop ends; loop linger for linger_ms, then play fade once and remove it. Draw it above the ground and the stain, sorted at its anchor y like a sprite; its puffs are already a little see-through. Suggested: while the player is within radius_px, poison or slow them."
+ },
+ "stain": {
+  "image": "bloater_stain.png",
+  "frame": {
+   "w": 96,
+   "h": 64
+  },
+  "anchor": {
+   "x": 48,
+   "y": 40
+  },
+  "columns": [
+   "fresh",
+   "dried"
+  ],
+  "fresh_ms": 4000,
+  "note": "a ground decal: draw it with the ground, under everything. Show fresh while the cloud lingers, then dried (or fade it out whenever you like)."
+ },
+ "notes": [
+  "every direction is the figure turned, not mirrored",
+  "feet anchor is the knight's (48, 72) in a 96 x 96 frame; the cloud and stain frames are the bottom 64 rows of a frame, so their anchor (48, 40) is the same ground point",
+  "idle: a slow wheeze in and a rattling breath out; walk: a waddle with the belly and jowls simulated as springy masses",
+  "swell: 8 frames growing to its biggest; the last two (swell_hold) tremble against each other and can loop",
+  "spores pulse in three groups in idle and walk, flicker faster and brighter through the swell"
+ ]
+}
