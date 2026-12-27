@@ -1,0 +1,310 @@
+{
+ "tracks": {
+  "title": {
+   "file": "music/title.ogg",
+   "dur": 90.8889,
+   "loop": [
+    0,
+    88.888889
+   ],
+   "loopN": 3920000,
+   "bpm": 54.0,
+   "beats": 4,
+   "bars": 20,
+   "gain": 0.8,
+   "lufs": -14.2,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "explore_upper": {
+   "file": "music/explore_upper.ogg",
+   "dur": 118.3636,
+   "loop": [
+    0,
+    116.363628
+   ],
+   "loopN": 5131636,
+   "bpm": 66.0,
+   "beats": 4,
+   "bars": 32,
+   "gain": 0.55,
+   "lufs": -14.1,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "explore_upper_combat": {
+   "file": "music/explore_upper_combat.ogg",
+   "dur": 31.0909,
+   "loop": [
+    0,
+    29.090907
+   ],
+   "loopN": 1282909,
+   "bpm": 66.0,
+   "beats": 4,
+   "bars": 8,
+   "gain": 0.7,
+   "lufs": -14.2,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "explore_deep": {
+   "file": "music/explore_deep.ogg",
+   "dur": 117.8621,
+   "loop": [
+    0,
+    115.862063
+   ],
+   "loopN": 5109517,
+   "bpm": 58.0,
+   "beats": 4,
+   "bars": 28,
+   "gain": 0.55,
+   "lufs": -14.0,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "explore_deep_combat": {
+   "file": "music/explore_deep_combat.ogg",
+   "dur": 35.1034,
+   "loop": [
+    0,
+    33.103447
+   ],
+   "loopN": 1459862,
+   "bpm": 58.0,
+   "beats": 4,
+   "bars": 8,
+   "gain": 0.7,
+   "lufs": -14.1,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "explore_rot": {
+   "file": "music/explore_rot.ogg",
+   "dur": 112.7692,
+   "loop": [
+    0,
+    110.769229
+   ],
+   "loopN": 4884923,
+   "bpm": 52.0,
+   "beats": 4,
+   "bars": 24,
+   "gain": 0.55,
+   "lufs": -14.0,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "explore_rot_combat": {
+   "file": "music/explore_rot_combat.ogg",
+   "dur": 38.9231,
+   "loop": [
+    0,
+    36.923084
+   ],
+   "loopN": 1628308,
+   "bpm": 52.0,
+   "beats": 4,
+   "bars": 8,
+   "gain": 0.7,
+   "lufs": -14.2,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "boss_mono_1": {
+   "file": "music/boss_mono_1.ogg",
+   "dur": 42.0,
+   "loop": [
+    0,
+    40.0
+   ],
+   "loopN": 1764000,
+   "bpm": 72.0,
+   "beats": 4,
+   "bars": 12,
+   "gain": 0.85,
+   "lufs": -14.1,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "boss_mono_2": {
+   "file": "music/boss_mono_2.ogg",
+   "dur": 42.0,
+   "loop": [
+    0,
+    40.0
+   ],
+   "loopN": 1764000,
+   "bpm": 72.0,
+   "beats": 4,
+   "bars": 12,
+   "gain": 0.85,
+   "lufs": -14.1,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "boss_mono_3": {
+   "file": "music/boss_mono_3.ogg",
+   "dur": 42.0,
+   "loop": [
+    0,
+    40.0
+   ],
+   "loopN": 1764000,
+   "bpm": 72.0,
+   "beats": 4,
+   "bars": 12,
+   "gain": 0.85,
+   "lufs": -14.0,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "boss_mono_intro": {
+   "file": "music/boss_mono_intro.ogg",
+   "dur": 17.0,
+   "loop": null,
+   "loopN": null,
+   "bpm": 60.0,
+   "beats": 4,
+   "bars": 3,
+   "gain": 0.85,
+   "lufs": -14.2,
+   "tp": -1.8,
+   "marks": {
+    "hit": 4.0
+   }
+  },
+  "boss_mono_win": {
+   "file": "music/boss_mono_win.ogg",
+   "dur": 17.4094,
+   "loop": null,
+   "loopN": null,
+   "bpm": 60.0,
+   "beats": 4,
+   "bars": 4,
+   "gain": 0.8,
+   "lufs": -15.0,
+   "tp": -2.0,
+   "marks": {}
+  },
+  "boss_ram_1": {
+   "file": "music/boss_ram_1.ogg",
+   "dur": 34.0,
+   "loop": [
+    0,
+    32.0
+   ],
+   "loopN": 1411200,
+   "bpm": 120.0,
+   "beats": 4,
+   "bars": 16,
+   "gain": 0.85,
+   "lufs": -14.0,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "boss_ram_2": {
+   "file": "music/boss_ram_2.ogg",
+   "dur": 34.0,
+   "loop": [
+    0,
+    32.0
+   ],
+   "loopN": 1411200,
+   "bpm": 120.0,
+   "beats": 4,
+   "bars": 16,
+   "gain": 0.85,
+   "lufs": -14.0,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "boss_ram_3": {
+   "file": "music/boss_ram_3.ogg",
+   "dur": 34.0,
+   "loop": [
+    0,
+    32.0
+   ],
+   "loopN": 1411200,
+   "bpm": 120.0,
+   "beats": 4,
+   "bars": 16,
+   "gain": 0.85,
+   "lufs": -14.0,
+   "tp": -1.8,
+   "marks": {}
+  },
+  "boss_ram_intro": {
+   "file": "music/boss_ram_intro.ogg",
+   "dur": 11.9108,
+   "loop": null,
+   "loopN": null,
+   "bpm": 120.0,
+   "beats": 4,
+   "bars": 6,
+   "gain": 0.85,
+   "lufs": -14.2,
+   "tp": -1.8,
+   "marks": {
+    "hit": 8.0
+   }
+  },
+  "boss_ram_win": {
+   "file": "music/boss_ram_win.ogg",
+   "dur": 13.9499,
+   "loop": null,
+   "loopN": null,
+   "bpm": 60.0,
+   "beats": 4,
+   "bars": 4,
+   "gain": 0.8,
+   "lufs": -15.0,
+   "tp": -2.7,
+   "marks": {}
+  },
+  "death": {
+   "file": "music/death.ogg",
+   "dur": 17.0,
+   "loop": null,
+   "loopN": null,
+   "bpm": 60.0,
+   "beats": 4,
+   "bars": 3,
+   "gain": 0.85,
+   "lufs": -16.0,
+   "tp": -3.5,
+   "marks": {}
+  },
+  "descent": {
+   "file": "music/descent.ogg",
+   "dur": 13.0,
+   "loop": null,
+   "loopN": null,
+   "bpm": 60.0,
+   "beats": 4,
+   "bars": 2,
+   "gain": 0.75,
+   "lufs": -16.0,
+   "tp": -2.2,
+   "marks": {}
+  },
+  "shop": {
+   "file": "music/shop.ogg",
+   "dur": 70.5714,
+   "loop": [
+    0,
+    68.571429
+   ],
+   "loopN": 3024000,
+   "bpm": 84.0,
+   "beats": 3,
+   "bars": 32,
+   "gain": 0.6,
+   "lufs": -15.0,
+   "tp": -1.2,
+   "marks": {}
+  }
+ }
+}
